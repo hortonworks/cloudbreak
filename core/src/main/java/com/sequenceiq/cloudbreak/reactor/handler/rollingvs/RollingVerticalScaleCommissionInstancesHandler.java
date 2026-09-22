@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -20,11 +21,15 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
+import com.sequenceiq.cloudbreak.api.endpoint.v4.common.Status;
+import com.sequenceiq.cloudbreak.cluster.api.ClusterApi;
 import com.sequenceiq.cloudbreak.cluster.api.ClusterCommissionService;
 import com.sequenceiq.cloudbreak.cluster.api.ClusterSetupService;
+import com.sequenceiq.cloudbreak.cluster.service.ClusterClientInitException;
 import com.sequenceiq.cloudbreak.cmtemplate.CmTemplateProcessor;
 import com.sequenceiq.cloudbreak.cmtemplate.CmTemplateProcessorFactory;
 import com.sequenceiq.cloudbreak.common.event.Selectable;
+import com.sequenceiq.cloudbreak.common.exception.CloudbreakServiceException;
 import com.sequenceiq.cloudbreak.common.exception.NotFoundException;
 import com.sequenceiq.cloudbreak.core.flow2.cluster.verticalscale.rollingvs.RollingVerticalScaleEvent;
 import com.sequenceiq.cloudbreak.core.flow2.cluster.verticalscale.rollingvs.RollingVerticalScaleResult;
@@ -90,10 +95,15 @@ public class RollingVerticalScaleCommissionInstancesHandler extends ExceptionCat
         Long stackId = request.getResourceId();
         try {
             Stack stack = stackService.getByIdWithLists(request.getResourceId());
-            CmTemplateProcessor processor = cmTemplateProcessorFactory.get(stack.getBlueprintJsonText());
-            Set<String> nonGatewayComponents = processor.getNonGatewayComponentsByHostGroup()
-                    .getOrDefault(request.getHostGroupName(), Set.of());
-            if (!nonGatewayComponents.contains(KAFKA_BROKER) && !startedInstancesToCommission.isEmpty()) {
+            boolean cmServerInHostGroup = stack.getInstanceGroups()
+                    .stream()
+                    .filter(ig -> request.getHostGroupName().equals(ig.getGroupName()))
+                    .findFirst()
+                    .map(ig -> ig.getAllAvailableInstanceMetadata().stream()
+                            .anyMatch(instanceMetadataView -> Boolean.TRUE.equals(instanceMetadataView.getClusterManagerServer())))
+                    .orElse(false);
+            boolean stackStopped = isStackStoppedBeforeOperation(request.getPreOperationStatus());
+            if (shouldCommissionInstancesViaCm(stack, request.getHostGroupName(), startedInstancesToCommission, stackStopped, cmServerInHostGroup)) {
                 flowMessageService.fireEventAndLog(stackId, UPDATE_IN_PROGRESS.name(), CLUSTER_VERTICALSCALE_WAITING_HOSTSTART,
                         String.valueOf(startedInstancesToCommission.size()));
 
@@ -125,6 +135,7 @@ public class RollingVerticalScaleCommissionInstancesHandler extends ExceptionCat
                 flowMessageService.fireEventAndLog(stack.getId(), UPDATE_IN_PROGRESS.name(), CLUSTER_SCALING_STOPSTART_UPSCALE_CMHOSTSSTARTED,
                         String.valueOf(healthyInstancesToCommission.size()));
 
+                reallocateMemoryInCm(stack, healthyInstancesToCommission);
                 ClusterCommissionService clusterCommissionService = clusterApiConnectors.getConnector(stack).clusterCommissionService();
 
                 Set<String> hostNames = healthyInstancesToCommission.stream().map(InstanceMetadataView::getDiscoveryFQDN).collect(Collectors.toSet());
@@ -157,9 +168,10 @@ public class RollingVerticalScaleCommissionInstancesHandler extends ExceptionCat
                     updateRollingVerticalScaleResultWithNonHealthyServices(stackId, rollingVerticalScaleResult, unhealthyInstanceIds);
                 }
                 updateRollingVerticalScaleResult(stackId, rollingVerticalScaleResult, recommissionedInstanceIds);
-            } else if (nonGatewayComponents.contains(KAFKA_BROKER)) {
-                LOGGER.info("Instances of Hostgroup: '{}' has KAFKA_BROKER running on them. " +
+            } else if (!startedInstancesToCommission.isEmpty()) {
+                LOGGER.info("Instances of Hostgroup: '{}' have KAFKA_BROKER or the CM server running on them, or the stack is stopped. " +
                         "Starting the instances without commissioning the services.", request.getHostGroupName());
+                reallocateMemoryAndRestartRoles(stack, startedInstancesToCommission, stackStopped);
                 List<String> startedInstanceIds = startedInstancesToCommission.stream().map(InstanceMetadataView::getInstanceId).toList();
                 updateRollingVerticalScaleResult(stackId, rollingVerticalScaleResult, startedInstanceIds);
             }
@@ -172,6 +184,69 @@ public class RollingVerticalScaleCommissionInstancesHandler extends ExceptionCat
                     e.getMessage());
             return new RollingVerticalScaleCommissionInstancesResult(stackId, rollingVerticalScaleResult);
         }
+    }
+
+    private boolean shouldCommissionInstancesViaCm(Stack stack, String hostGroupName, List<InstanceMetadataView> startedInstancesToCommission,
+            boolean stackStopped, boolean cmServerInHostGroup) {
+        CmTemplateProcessor processor = cmTemplateProcessorFactory.get(stack.getBlueprintJsonText());
+        Set<String> nonGatewayComponents = processor.getNonGatewayComponentsByHostGroup()
+                .getOrDefault(hostGroupName, Set.of());
+        return !nonGatewayComponents.contains(KAFKA_BROKER) && !startedInstancesToCommission.isEmpty() && !stackStopped && !cmServerInHostGroup;
+    }
+
+    private boolean isStackStoppedBeforeOperation(Status preOperationStatus) {
+        if (preOperationStatus == null) {
+            return false;
+        }
+        return preOperationStatus.isStopped();
+    }
+
+    private void reallocateMemoryAndRestartRoles(Stack stack, List<InstanceMetadataView> scaledInstances,
+            boolean stackStopped) throws ClusterClientInitException {
+        if (stackStopped) {
+            LOGGER.info("The cluster was stopped before the vertical scale, skipping the memory reallocation of the hosts [{}].",
+                    discoveryFqdnsOf(scaledInstances));
+            return;
+        }
+        ClusterApi connector = clusterApiConnectors.getConnector(stack);
+        ExtendedPollingResult hostsHealthyResult = connector.clusterSetupService().waitForHostsHealthy(new HashSet<>(scaledInstances));
+        if (!hostsHealthyResult.isSuccess()) {
+            LOGGER.warn("Not every vertically scaled host became healthy in Cloudera Manager, skipping the memory reallocation of the hosts [{}].",
+                    discoveryFqdnsOf(scaledInstances));
+            return;
+        }
+        if (reallocateMemoryInCm(stack, scaledInstances)) {
+            List<String> hostFqdns = discoveryFqdnsOf(scaledInstances);
+            LOGGER.debug("Restarting the roles on hosts {} so that the reallocated memory takes effect.", hostFqdns);
+            connector.hostsStopRoles(hostFqdns);
+            connector.hostsStartRoles(hostFqdns);
+        }
+    }
+
+    private List<String> discoveryFqdnsOf(List<InstanceMetadataView> instances) {
+        return instances.stream()
+                .map(InstanceMetadataView::getDiscoveryFQDN)
+                .filter(Objects::nonNull)
+                .toList();
+    }
+
+    private boolean reallocateMemoryInCm(Stack stack, List<InstanceMetadataView> scaledInstances) {
+        List<String> hostFqdns = discoveryFqdnsOf(scaledInstances);
+        if (hostFqdns.isEmpty()) {
+            LOGGER.info("None of the vertically scaled instances has an FQDN, skipping the memory reallocation in Cloudera Manager.");
+            return false;
+        }
+        try {
+            LOGGER.debug("Reallocating the memory of the services on hosts {} in Cloudera Manager.", hostFqdns);
+            return clusterApiConnectors.getConnector(stack).reallocateMemory(false, hostFqdns);
+        } catch (NotFoundException e) {
+            LOGGER.warn("Cloudera Manager repo details not found for memory reallocation, continuing with the commissioning of the hosts.", e);
+        } catch (CloudbreakServiceException e) {
+            LOGGER.warn("Failed to read the Cloudera Manager repo details for memory reallocation, continuing with the commissioning of the hosts.", e);
+        } catch (Exception e) {
+            LOGGER.warn("Failed to reallocate the memory of the services in Cloudera Manager, continuing with the commissioning of the hosts.", e);
+        }
+        return false;
     }
 
     private void updateRollingVerticalScaleResultWithNonHealthyServices(Long stackId,

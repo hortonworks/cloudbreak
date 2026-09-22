@@ -79,7 +79,7 @@ public class RollingVerticalScaleDecommissionInstancesHandler extends ExceptionC
             CmTemplateProcessor processor = cmTemplateProcessorFactory.get(stack.getBlueprintJsonText());
             Set<String> nonGatewayComponents = processor.getNonGatewayComponentsByHostGroup()
                     .getOrDefault(request.getHostGroupName(), Set.of());
-            if (!nonGatewayComponents.contains(KAFKA_BROKER) && !request.getHostsNameToDecommission().isEmpty()) {
+            if (shouldDecommissionInstancesViaCm(stack, request.getHostGroupName(), nonGatewayComponents, request.getHostsNameToDecommission())) {
                 ClusterDecomissionService clusterDecomissionService = clusterApiConnectors.getConnector(stack).clusterDecomissionService();
                 Set<String> hostNames = request.getHostsNameToDecommission();
                 rollingVerticalScaleService.decommissionInstances(request.getResourceId(), hostNames, request.getHostGroupName());
@@ -115,9 +115,9 @@ public class RollingVerticalScaleDecommissionInstancesHandler extends ExceptionC
                 } else {
                     LOGGER.debug("No nodes decommissioned, hence no nodes being put into maintenance mode");
                 }
-            } else if (nonGatewayComponents.contains(KAFKA_BROKER)) {
+            } else if (!request.getHostsNameToDecommission().isEmpty()) {
                 rollingVerticalScaleService.updateClusterStatus(stack.getId());
-                LOGGER.info("Instances of Hostgroup: '{}' has KAFKA_BROKER running on them. " +
+                LOGGER.info("Instances of Hostgroup: '{}' have KAFKA_BROKER or the CM server running on them, or the stack is stopped. " +
                         "Moving forward for vertical scaling without decommissioning them.", request.getHostGroupName());
             }
             return new RollingVerticalScaleDecommissionInstancesResult(request.getResourceId(), rollingVerticalScaleResult);
@@ -128,5 +128,17 @@ public class RollingVerticalScaleDecommissionInstancesHandler extends ExceptionC
                     request.getHostGroupName(), e.getMessage());
             return new RollingVerticalScaleDecommissionInstancesResult(request.getResourceId(), rollingVerticalScaleResult);
         }
+    }
+
+    private boolean shouldDecommissionInstancesViaCm(Stack stack, String hostGroupName, Set<String> nonGatewayComponents,
+            Set<String> hostsNameToDecommission) {
+        boolean cmServerInHostGroup = stack.getInstanceGroups()
+                .stream()
+                .filter(ig -> hostGroupName.equals(ig.getGroupName()))
+                .findFirst()
+                .map(ig -> ig.getAllAvailableInstanceMetadata().stream()
+                        .anyMatch(instanceMetadataView -> Boolean.TRUE.equals(instanceMetadataView.getClusterManagerServer())))
+                .orElse(false);
+        return !nonGatewayComponents.contains(KAFKA_BROKER) && !hostsNameToDecommission.isEmpty() && !stack.isStopped() && !cmServerInHostGroup;
     }
 }

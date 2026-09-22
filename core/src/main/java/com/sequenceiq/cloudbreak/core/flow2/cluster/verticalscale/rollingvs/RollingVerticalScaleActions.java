@@ -286,8 +286,9 @@ public class RollingVerticalScaleActions {
                         allInstanceMetadata, result.getGroup(), startedInstanceIds);
 
                 LOGGER.info("StartedInstanceMetadataCount={}", startedInstancesMetaData.size());
+                Status preOperationStatus = (Status) variables.get(PRE_OPERATION_STATUS);
                 RollingVerticalScaleCommissionInstancesRequest request = new RollingVerticalScaleCommissionInstancesRequest(stackId,
-                        payload.getRollingVerticalScaleResult().getGroup(), startedInstancesMetaData, result);
+                        payload.getRollingVerticalScaleResult().getGroup(), startedInstancesMetaData, result, preOperationStatus);
                 sendEvent(context, request);
             }
         };
@@ -323,7 +324,7 @@ public class RollingVerticalScaleActions {
                 } else {
                     String message = String.format("Successfully vertically scaled instances: [%s]", result.getInstanceIds());
                     Status preOperationStatus = (Status) variables.get(PRE_OPERATION_STATUS);
-                    rollingVerticalScaleService.verticalScalingCompletedSuccessfully(stackId, message, preOperationStatus);
+                    rollingVerticalScaleService.verticalScalingCompletedSuccessfully(stackId, message, preOperationStatus, successfulInstanceIds);
                     sendEvent(context, RollingVerticalScaleEvent.ROLLING_VERTICALSCALE_FINALIZED_EVENT.event(), payload);
                 }
             }

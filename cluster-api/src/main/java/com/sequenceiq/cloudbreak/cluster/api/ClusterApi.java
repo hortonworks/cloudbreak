@@ -116,6 +116,10 @@ public interface ClusterApi {
         clusterModificationService().reallocateMemory(resetUserConfigs);
     }
 
+    default boolean reallocateMemory(boolean resetUserConfigs, List<String> hostFqdns) throws Exception {
+        return clusterModificationService().reallocateMemory(resetUserConfigs, hostFqdns);
+    }
+
     default ResetJvmParamsDiff reallocateMemoryDiff() {
         return clusterModificationService().reallocateMemoryDiff();
     }
@@ -200,6 +204,10 @@ public interface ClusterApi {
 
     default void hostsStartRoles(List<String> hosts) {
         clusterModificationService().hostsStartRoles(hosts);
+    }
+
+    default void hostsStopRoles(List<String> hosts) {
+        clusterModificationService().hostsStopRoles(hosts);
     }
 
     default ClusterStatus getStatus(boolean blueprintPresent) {

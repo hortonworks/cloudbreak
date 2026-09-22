@@ -157,6 +157,68 @@ public class RollingVerticalScaleDecommissionInstancesHandlerTest {
     }
 
     @Test
+    void testNoneDecommissionedWhenStackIsStopped() throws Exception {
+        CmTemplateProcessor cmTemplateProcessor = mock(CmTemplateProcessor.class);
+        when(cmTemplateProcessorFactory.get(null)).thenReturn(cmTemplateProcessor);
+        when(cmTemplateProcessor.getNonGatewayComponentsByHostGroup()).thenReturn(Map.of(INSTANCE_GROUP_NAME, Set.of("NODEMANAGER")));
+        when(stack.isStopped()).thenReturn(true);
+
+        List<InstanceMetadataView> instancesToDecommission = getInstancesWithStatus(0, 5, INSTANCE_ID_PREFIX, FQDN_PREFIX,
+                InstanceStatus.SERVICES_HEALTHY);
+        Set<String> hostnamesToDecommission = instancesToDecommission.stream()
+                .map(InstanceMetadataView::getDiscoveryFQDN)
+                .collect(Collectors.toUnmodifiableSet());
+        rollingVerticalScaleResult = new RollingVerticalScaleResult(instancesToDecommission.stream().map(InstanceMetadataView::getInstanceId).toList(),
+                INSTANCE_GROUP_NAME);
+        RollingVerticalScaleDecommissionInstancesRequest request =
+                new RollingVerticalScaleDecommissionInstancesRequest(STACK_ID, INSTANCE_GROUP_NAME, hostnamesToDecommission, rollingVerticalScaleResult);
+        HandlerEvent handlerEvent = new HandlerEvent(Event.wrap(request));
+        Selectable selectable = underTest.doAccept(handlerEvent);
+
+        assertThat(selectable).isInstanceOf(RollingVerticalScaleDecommissionInstancesResult.class);
+        verify(rollingVerticalScaleService).updateClusterStatus(STACK_ID);
+        verifyNoMoreInteractions(rollingVerticalScaleService);
+        verifyNoInteractions(clusterApiConnectors);
+        verifyNoInteractions(flowMessageService);
+    }
+
+    @Test
+    void testNoneDecommissionedWhenCmServerIsInHostGroup() throws Exception {
+        CmTemplateProcessor cmTemplateProcessor = mock(CmTemplateProcessor.class);
+        when(cmTemplateProcessorFactory.get(null)).thenReturn(cmTemplateProcessor);
+        when(cmTemplateProcessor.getNonGatewayComponentsByHostGroup()).thenReturn(Map.of(INSTANCE_GROUP_NAME, Set.of("NODEMANAGER")));
+        when(stack.getInstanceGroups()).thenReturn(Set.of(createInstanceGroupWithCmServerFlag(INSTANCE_GROUP_NAME, true)));
+
+        List<InstanceMetadataView> instancesToDecommission = getInstancesWithStatus(0, 5, INSTANCE_ID_PREFIX, FQDN_PREFIX,
+                InstanceStatus.SERVICES_HEALTHY);
+        Set<String> hostnamesToDecommission = instancesToDecommission.stream()
+                .map(InstanceMetadataView::getDiscoveryFQDN)
+                .collect(Collectors.toUnmodifiableSet());
+        rollingVerticalScaleResult = new RollingVerticalScaleResult(instancesToDecommission.stream().map(InstanceMetadataView::getInstanceId).toList(),
+                INSTANCE_GROUP_NAME);
+        RollingVerticalScaleDecommissionInstancesRequest request =
+                new RollingVerticalScaleDecommissionInstancesRequest(STACK_ID, INSTANCE_GROUP_NAME, hostnamesToDecommission, rollingVerticalScaleResult);
+        HandlerEvent handlerEvent = new HandlerEvent(Event.wrap(request));
+        Selectable selectable = underTest.doAccept(handlerEvent);
+
+        assertThat(selectable).isInstanceOf(RollingVerticalScaleDecommissionInstancesResult.class);
+        verify(rollingVerticalScaleService).updateClusterStatus(STACK_ID);
+        verifyNoMoreInteractions(rollingVerticalScaleService);
+        verifyNoInteractions(clusterApiConnectors);
+        verifyNoInteractions(flowMessageService);
+    }
+
+    @Test
+    void testAllDecommissionedWhenCmServerIsInOtherHostGroup() throws Exception {
+        CmTemplateProcessor cmTemplateProcessor = mock(CmTemplateProcessor.class);
+        when(cmTemplateProcessorFactory.get(null)).thenReturn(cmTemplateProcessor);
+        when(cmTemplateProcessor.getNonGatewayComponentsByHostGroup()).thenReturn(Map.of(INSTANCE_GROUP_NAME, Set.of("NODEMANAGER")));
+        when(stack.getInstanceGroups()).thenReturn(Set.of(createInstanceGroupWithCmServerFlag(INSTANCE_GROUP_NAME, false),
+                createInstanceGroupWithCmServerFlag("master", true)));
+        testCollectDecommissionCombinationsInternal(5, 5, 5);
+    }
+
+    @Test
     void testDecommissionReturnsFewerNodes() throws Exception {
         CmTemplateProcessor cmTemplateProcessor = mock(CmTemplateProcessor.class);
         when(cmTemplateProcessorFactory.get(null)).thenReturn(cmTemplateProcessor);
@@ -234,6 +296,16 @@ public class RollingVerticalScaleDecommissionInstancesHandlerTest {
         lenient().when(clusterDecomissionService.collectHostsToRemove(eq(hostGroupName), eq(hostnames))).thenReturn(collectedInstances);
 
         lenient().when(clusterDecomissionService.decommissionClusterNodesStopStart(eq(collectedInstances), anyLong())).thenReturn(decommissionedInstances);
+    }
+
+    private InstanceGroup createInstanceGroupWithCmServerFlag(String groupName, boolean clusterManagerServer) {
+        InstanceMetaData instanceMetaData = new InstanceMetaData();
+        instanceMetaData.setInstanceStatus(InstanceStatus.SERVICES_HEALTHY);
+        instanceMetaData.setClusterManagerServer(clusterManagerServer);
+        InstanceGroup instanceGroup = new InstanceGroup();
+        instanceGroup.setGroupName(groupName);
+        instanceGroup.setInstanceMetaData(Set.of(instanceMetaData));
+        return instanceGroup;
     }
 
     private List<InstanceMetadataView> getInstancesWithStatus(int startIndex, int count, String instanceIdPrefix, String fqdnPrefix, InstanceStatus status) {

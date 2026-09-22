@@ -17,6 +17,7 @@ import static com.sequenceiq.cloudbreak.event.ResourceEvent.CLUSTER_VERTICALSCAL
 import static com.sequenceiq.cloudbreak.event.ResourceEvent.CLUSTER_VERTICALSCALE_STOPPED_INSTANCES;
 import static com.sequenceiq.cloudbreak.event.ResourceEvent.CLUSTER_VERTICALSCALE_STOPPING_INSTANCES;
 import static com.sequenceiq.cloudbreak.event.ResourceEvent.CLUSTER_VERTICALSCALE_STOP_INSTANCES_FAILED;
+import static com.sequenceiq.cloudbreak.event.ResourceEvent.CLUSTER_VERTICALSCALE_SUCCESSFULLY_COMPLETED;
 import static com.sequenceiq.cloudbreak.event.ResourceEvent.CLUSTER_VERTICALSCALE_WAITING_FOR_SERVICES_HEALTHY;
 import static com.sequenceiq.cloudbreak.event.ResourceEvent.CLUSTER_VERTICALSCALE_WAITING_FOR_SERVICES_HEALTHY_UNSUCCESSFUL;
 import static com.sequenceiq.cloudbreak.event.ResourceEvent.CLUSTER_VERTICALSCALING_FAILED;
@@ -178,10 +179,12 @@ public class RollingVerticalScaleService {
                 CLUSTER_VERTICALSCALING_FAILED, message, String.join(", ", instanceIds));
     }
 
-    public void verticalScalingCompletedSuccessfully(Long stackId, String message, Status preOperationStatus) {
+    public void verticalScalingCompletedSuccessfully(Long stackId, String message, Status preOperationStatus, List<String> successfulInstanceIds) {
         DetailedStackStatus completionStatus = Status.STOPPED.equals(preOperationStatus)
                 ? DetailedStackStatus.STOPPED
                 : DetailedStackStatus.CLUSTER_VERTICALSCALE_COMPLETE;
+        flowMessageService.fireEventAndLog(stackId, completionStatus.getStatus().name(),
+                CLUSTER_VERTICALSCALE_SUCCESSFULLY_COMPLETED, String.join(", ", successfulInstanceIds));
         clusterService.updateClusterStatusByStackId(stackId, completionStatus, message);
     }
 

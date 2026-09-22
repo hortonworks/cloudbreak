@@ -1,5 +1,7 @@
 package com.sequenceiq.cloudbreak.reactor.handler.rollingvs;
 
+import static com.sequenceiq.cloudbreak.api.endpoint.v4.common.Status.AVAILABLE;
+import static com.sequenceiq.cloudbreak.api.endpoint.v4.common.Status.STOPPED;
 import static com.sequenceiq.cloudbreak.api.endpoint.v4.common.Status.UPDATE_IN_PROGRESS;
 import static com.sequenceiq.cloudbreak.event.ResourceEvent.CLUSTER_SCALING_STOPSTART_UPSCALE_CMHOSTSSTARTED;
 import static com.sequenceiq.cloudbreak.event.ResourceEvent.CLUSTER_VERTICALSCALE_CM_TIMEOUT;
@@ -7,9 +9,14 @@ import static com.sequenceiq.cloudbreak.event.ResourceEvent.CLUSTER_VERTICALSCAL
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -105,13 +112,13 @@ class RollingVerticalScaleCommissionInstancesHandlerTest {
     private RollingVerticalScaleCommissionInstancesHandler underTest;
 
     @BeforeEach
-    void setUp() {
+    void setUp() throws Exception {
         setupBasicMocks();
         when(stackService.getByIdWithLists(any())).thenReturn(stack);
     }
 
     @Test
-    void testAllCommissioned() throws ClusterClientInitException {
+    void testAllCommissioned() throws Exception {
         CmTemplateProcessor cmTemplateProcessor = mock(CmTemplateProcessor.class);
         when(cmTemplateProcessorFactory.get(null)).thenReturn(cmTemplateProcessor);
         when(cmTemplateProcessor.getNonGatewayComponentsByHostGroup()).thenReturn(Map.of(INSTANCE_GROUP_NAME, Set.of("NODEMANAGER")));
@@ -132,7 +139,7 @@ class RollingVerticalScaleCommissionInstancesHandlerTest {
 
         RollingVerticalScaleCommissionInstancesRequest request =
                 new RollingVerticalScaleCommissionInstancesRequest(STACK_ID,  INSTANCE_GROUP_NAME, new ArrayList<>(instancesToCommission),
-                        rollingVerticalScaleResult);
+                        rollingVerticalScaleResult, AVAILABLE);
 
         HandlerEvent handlerEvent = new HandlerEvent(Event.wrap(request));
         Selectable selectable = underTest.doAccept(handlerEvent);
@@ -149,6 +156,44 @@ class RollingVerticalScaleCommissionInstancesHandlerTest {
                 eq(CLUSTER_SCALING_STOPSTART_UPSCALE_CMHOSTSSTARTED), eq(String.valueOf(instancesToCommission.size())));
         verify(rollingVerticalScaleService).waitingForServicesHealthy(eq(STACK_ID), eq(INSTANCE_GROUP_NAME),
                 eq(instancesToCommission.stream().map(InstanceMetaData::getInstanceId).toList()));
+        verify(clusterApi).reallocateMemory(eq(false), eq(fqdnsOf(instancesToCommission)));
+        verify(clusterCommissionService).recommissionClusterNodes(eq(cmAvailableHosts));
+    }
+
+    @Test
+    void testCommissionProceedsWhenMemoryReallocationFails() throws Exception {
+        CmTemplateProcessor cmTemplateProcessor = mock(CmTemplateProcessor.class);
+        when(cmTemplateProcessorFactory.get(null)).thenReturn(cmTemplateProcessor);
+        when(cmTemplateProcessor.getNonGatewayComponentsByHostGroup()).thenReturn(Map.of(INSTANCE_GROUP_NAME, Set.of("NODEMANAGER")));
+        int commissionInstanceCount = 5;
+        List<InstanceMetaData> instancesToCommission = createInstanceMetaDataWithStatus(commissionInstanceCount, "fqdn-",
+                InstanceStatus.SERVICES_RUNNING);
+        ExtendedPollingResult extendedPollingResult = new ExtendedPollingResult.ExtendedPollingResultBuilder().success().build();
+        when(clusterSetupService.waitForHostsHealthy(new HashSet<>(instancesToCommission))).thenReturn(extendedPollingResult);
+        HostGroup hostGroup = createHostGroup(instancesToCommission);
+
+        Set<String> hostNames = instancesToCommission.stream().map(i -> i.getDiscoveryFQDN()).collect(Collectors.toSet());
+        Map<String, InstanceMetaData> cmAvailableHosts = instancesToCommission.stream().collect(Collectors.toMap(i -> i.getDiscoveryFQDN(), i -> i));
+        Set<String> recommissionedFqdns = cmAvailableHosts.keySet().stream().collect(Collectors.toUnmodifiableSet());
+
+        setupPerTestMocks(hostGroup, hostNames, cmAvailableHosts,  recommissionedFqdns);
+        doThrow(new RuntimeException("reallocateMemoryError")).when(clusterApi).reallocateMemory(eq(false), anyList());
+
+        rollingVerticalScaleResult = new RollingVerticalScaleResult(instancesToCommission.stream().map(InstanceMetaData::getInstanceId).toList(),
+                INSTANCE_GROUP_NAME);
+        RollingVerticalScaleCommissionInstancesRequest request =
+                new RollingVerticalScaleCommissionInstancesRequest(STACK_ID,  INSTANCE_GROUP_NAME, new ArrayList<>(instancesToCommission),
+                        rollingVerticalScaleResult, AVAILABLE);
+
+        HandlerEvent handlerEvent = new HandlerEvent(Event.wrap(request));
+        Selectable selectable = underTest.doAccept(handlerEvent);
+        assertThat(selectable).isInstanceOf(RollingVerticalScaleCommissionInstancesResult.class);
+
+        RollingVerticalScaleCommissionInstancesResult result = (RollingVerticalScaleCommissionInstancesResult) selectable;
+        assertEquals(RollingVerticalScaleStatus.SUCCESS, result.getRollingVerticalScaleResult().getInstanceStatus().get("i-1").getStatus());
+
+        verify(clusterCommissionService).recommissionClusterNodes(eq(cmAvailableHosts));
+        verify(rollingVerticalScaleService, never()).failedCommissionInstances(any(), any(), any(), any());
     }
 
     @Test
@@ -173,7 +218,7 @@ class RollingVerticalScaleCommissionInstancesHandlerTest {
 
         RollingVerticalScaleCommissionInstancesRequest request =
                 new RollingVerticalScaleCommissionInstancesRequest(STACK_ID,  INSTANCE_GROUP_NAME, new ArrayList<>(instancesToCommission),
-                        rollingVerticalScaleResult);
+                        rollingVerticalScaleResult, AVAILABLE);
 
         HandlerEvent handlerEvent = new HandlerEvent(Event.wrap(request));
         Selectable selectable = underTest.doAccept(handlerEvent);
@@ -193,7 +238,7 @@ class RollingVerticalScaleCommissionInstancesHandlerTest {
     }
 
     @Test
-    void testNoneCommissionedWithKafka() {
+    void testNoneCommissionedWithKafka() throws Exception {
         CmTemplateProcessor cmTemplateProcessor = mock(CmTemplateProcessor.class);
         when(cmTemplateProcessorFactory.get(null)).thenReturn(cmTemplateProcessor);
         when(cmTemplateProcessor.getNonGatewayComponentsByHostGroup()).thenReturn(Map.of(INSTANCE_GROUP_NAME, Set.of("KAFKA_BROKER")));
@@ -205,7 +250,7 @@ class RollingVerticalScaleCommissionInstancesHandlerTest {
 
         RollingVerticalScaleCommissionInstancesRequest request =
                 new RollingVerticalScaleCommissionInstancesRequest(1L,  INSTANCE_GROUP_NAME, new ArrayList<>(instancesToCommission),
-                        rollingVerticalScaleResult);
+                        rollingVerticalScaleResult, AVAILABLE);
 
         HandlerEvent handlerEvent = new HandlerEvent(Event.wrap(request));
         Selectable selectable = underTest.doAccept(handlerEvent);
@@ -215,6 +260,229 @@ class RollingVerticalScaleCommissionInstancesHandlerTest {
         assertEquals(RollingVerticalScaleStatus.SUCCESS, result.getRollingVerticalScaleResult().getInstanceStatus().get("i-1").getStatus());
         verifyNoInteractions(flowMessageService);
         verifyNoInteractions(clusterCommissionService);
+        verify(clusterApi).reallocateMemory(eq(false), eq(fqdnsOf(instancesToCommission)));
+        verify(clusterApi).hostsStopRoles(eq(fqdnsOf(instancesToCommission)));
+        verify(clusterApi).hostsStartRoles(eq(fqdnsOf(instancesToCommission)));
+    }
+
+    @Test
+    void testNoneCommissionedWhenStackIsStopped() throws Exception {
+        CmTemplateProcessor cmTemplateProcessor = mock(CmTemplateProcessor.class);
+        when(cmTemplateProcessorFactory.get(null)).thenReturn(cmTemplateProcessor);
+        when(cmTemplateProcessor.getNonGatewayComponentsByHostGroup()).thenReturn(Map.of(INSTANCE_GROUP_NAME, Set.of("NODEMANAGER")));
+        int commissionInstanceCount = 5;
+        List<InstanceMetaData> instancesToCommission = createInstanceMetaDataWithStatus(commissionInstanceCount, "fqdn-",
+                InstanceStatus.SERVICES_RUNNING);
+        List<String> instanceIds = instancesToCommission.stream().map(InstanceMetaData::getInstanceId).toList();
+        rollingVerticalScaleResult = new RollingVerticalScaleResult(instanceIds, INSTANCE_GROUP_NAME);
+
+        RollingVerticalScaleCommissionInstancesRequest request =
+                new RollingVerticalScaleCommissionInstancesRequest(STACK_ID,  INSTANCE_GROUP_NAME, new ArrayList<>(instancesToCommission),
+                        rollingVerticalScaleResult, STOPPED);
+
+        HandlerEvent handlerEvent = new HandlerEvent(Event.wrap(request));
+        Selectable selectable = underTest.doAccept(handlerEvent);
+        assertThat(selectable).isInstanceOf(RollingVerticalScaleCommissionInstancesResult.class);
+
+        RollingVerticalScaleCommissionInstancesResult result = (RollingVerticalScaleCommissionInstancesResult) selectable;
+        instanceIds.forEach(instanceId ->
+                assertEquals(RollingVerticalScaleStatus.SUCCESS, result.getRollingVerticalScaleResult().getInstanceStatus().get(instanceId).getStatus()));
+        verify(rollingVerticalScaleService).updateInstancesToServicesHealthy(STACK_ID, instanceIds);
+        verifyNoInteractions(clusterApiConnectors);
+        verifyNoInteractions(flowMessageService);
+        verifyNoInteractions(hostGroupService);
+    }
+
+    @Test
+    void testNoneCommissionedButMemoryReallocatedAndRolesRestartedWhenCmServerIsInHostGroup() throws Exception {
+        CmTemplateProcessor cmTemplateProcessor = mock(CmTemplateProcessor.class);
+        when(cmTemplateProcessorFactory.get(null)).thenReturn(cmTemplateProcessor);
+        when(cmTemplateProcessor.getNonGatewayComponentsByHostGroup()).thenReturn(Map.of(INSTANCE_GROUP_NAME, Set.of("NODEMANAGER")));
+        when(stack.getInstanceGroups()).thenReturn(Set.of(createInstanceGroupWithCmServerFlag(INSTANCE_GROUP_NAME, true)));
+        int commissionInstanceCount = 5;
+        List<InstanceMetaData> instancesToCommission = createInstanceMetaDataWithStatus(commissionInstanceCount, "fqdn-",
+                InstanceStatus.SERVICES_RUNNING);
+        List<String> instanceIds = instancesToCommission.stream().map(InstanceMetaData::getInstanceId).toList();
+        rollingVerticalScaleResult = new RollingVerticalScaleResult(instanceIds, INSTANCE_GROUP_NAME);
+
+        RollingVerticalScaleCommissionInstancesRequest request =
+                new RollingVerticalScaleCommissionInstancesRequest(STACK_ID,  INSTANCE_GROUP_NAME, new ArrayList<>(instancesToCommission),
+                        rollingVerticalScaleResult, AVAILABLE);
+
+        HandlerEvent handlerEvent = new HandlerEvent(Event.wrap(request));
+        Selectable selectable = underTest.doAccept(handlerEvent);
+        assertThat(selectable).isInstanceOf(RollingVerticalScaleCommissionInstancesResult.class);
+
+        RollingVerticalScaleCommissionInstancesResult result = (RollingVerticalScaleCommissionInstancesResult) selectable;
+        instanceIds.forEach(instanceId ->
+                assertEquals(RollingVerticalScaleStatus.SUCCESS, result.getRollingVerticalScaleResult().getInstanceStatus().get(instanceId).getStatus()));
+        verify(rollingVerticalScaleService).updateInstancesToServicesHealthy(STACK_ID, instanceIds);
+        // Nothing recommissions these hosts, so the roles are restarted explicitly to apply the reallocated memory
+        verify(clusterSetupService).waitForHostsHealthy(anySet());
+        verify(clusterApi).reallocateMemory(eq(false), eq(fqdnsOf(instancesToCommission)));
+        verify(clusterApi).hostsStopRoles(eq(fqdnsOf(instancesToCommission)));
+        verify(clusterApi).hostsStartRoles(eq(fqdnsOf(instancesToCommission)));
+        verifyNoInteractions(clusterCommissionService);
+        verifyNoInteractions(flowMessageService);
+        verifyNoInteractions(hostGroupService);
+    }
+
+    @Test
+    void testAllCommissionedWhenPreOperationStatusIsMissing() throws Exception {
+        CmTemplateProcessor cmTemplateProcessor = mock(CmTemplateProcessor.class);
+        when(cmTemplateProcessorFactory.get(null)).thenReturn(cmTemplateProcessor);
+        when(cmTemplateProcessor.getNonGatewayComponentsByHostGroup()).thenReturn(Map.of(INSTANCE_GROUP_NAME, Set.of("NODEMANAGER")));
+        int commissionInstanceCount = 5;
+        List<InstanceMetaData> instancesToCommission = createInstanceMetaDataWithStatus(commissionInstanceCount, "fqdn-",
+                InstanceStatus.SERVICES_RUNNING);
+        ExtendedPollingResult extendedPollingResult = new ExtendedPollingResult.ExtendedPollingResultBuilder().success().build();
+        when(clusterSetupService.waitForHostsHealthy(new HashSet<>(instancesToCommission))).thenReturn(extendedPollingResult);
+        HostGroup hostGroup = createHostGroup(instancesToCommission);
+
+        Set<String> hostNames = instancesToCommission.stream().map(i -> i.getDiscoveryFQDN()).collect(Collectors.toSet());
+        Map<String, InstanceMetaData> cmAvailableHosts = instancesToCommission.stream().collect(Collectors.toMap(i -> i.getDiscoveryFQDN(), i -> i));
+        Set<String> recommissionedFqdns = cmAvailableHosts.keySet().stream().collect(Collectors.toUnmodifiableSet());
+
+        setupPerTestMocks(hostGroup, hostNames, cmAvailableHosts,  recommissionedFqdns);
+        rollingVerticalScaleResult = new RollingVerticalScaleResult(instancesToCommission.stream().map(InstanceMetaData::getInstanceId).toList(),
+                INSTANCE_GROUP_NAME);
+
+        RollingVerticalScaleCommissionInstancesRequest request =
+                new RollingVerticalScaleCommissionInstancesRequest(STACK_ID,  INSTANCE_GROUP_NAME, new ArrayList<>(instancesToCommission),
+                        rollingVerticalScaleResult, null);
+
+        HandlerEvent handlerEvent = new HandlerEvent(Event.wrap(request));
+        Selectable selectable = underTest.doAccept(handlerEvent);
+        assertThat(selectable).isInstanceOf(RollingVerticalScaleCommissionInstancesResult.class);
+
+        RollingVerticalScaleCommissionInstancesResult result = (RollingVerticalScaleCommissionInstancesResult) selectable;
+        assertEquals(RollingVerticalScaleStatus.SUCCESS, result.getRollingVerticalScaleResult().getInstanceStatus().get("i-1").getStatus());
+        verify(clusterApi).reallocateMemory(eq(false), eq(fqdnsOf(instancesToCommission)));
+        verify(clusterCommissionService).recommissionClusterNodes(eq(cmAvailableHosts));
+        verify(rollingVerticalScaleService, never()).failedCommissionInstances(any(), any(), any(), any());
+    }
+
+    @Test
+    void testMemoryNotReallocatedAndNoneCommissionedWhenStackIsStoppedAndCmServerIsInHostGroup() throws Exception {
+        CmTemplateProcessor cmTemplateProcessor = mock(CmTemplateProcessor.class);
+        when(cmTemplateProcessorFactory.get(null)).thenReturn(cmTemplateProcessor);
+        when(cmTemplateProcessor.getNonGatewayComponentsByHostGroup()).thenReturn(Map.of(INSTANCE_GROUP_NAME, Set.of("NODEMANAGER")));
+        when(stack.getInstanceGroups()).thenReturn(Set.of(createInstanceGroupWithCmServerFlag(INSTANCE_GROUP_NAME, true)));
+        int commissionInstanceCount = 5;
+        List<InstanceMetaData> instancesToCommission = createInstanceMetaDataWithStatus(commissionInstanceCount, "fqdn-",
+                InstanceStatus.SERVICES_RUNNING);
+        List<String> instanceIds = instancesToCommission.stream().map(InstanceMetaData::getInstanceId).toList();
+        rollingVerticalScaleResult = new RollingVerticalScaleResult(instanceIds, INSTANCE_GROUP_NAME);
+
+        RollingVerticalScaleCommissionInstancesRequest request =
+                new RollingVerticalScaleCommissionInstancesRequest(STACK_ID,  INSTANCE_GROUP_NAME, new ArrayList<>(instancesToCommission),
+                        rollingVerticalScaleResult, STOPPED);
+
+        HandlerEvent handlerEvent = new HandlerEvent(Event.wrap(request));
+        Selectable selectable = underTest.doAccept(handlerEvent);
+        assertThat(selectable).isInstanceOf(RollingVerticalScaleCommissionInstancesResult.class);
+
+        RollingVerticalScaleCommissionInstancesResult result = (RollingVerticalScaleCommissionInstancesResult) selectable;
+        instanceIds.forEach(instanceId ->
+                assertEquals(RollingVerticalScaleStatus.SUCCESS, result.getRollingVerticalScaleResult().getInstanceStatus().get(instanceId).getStatus()));
+        verify(rollingVerticalScaleService).updateInstancesToServicesHealthy(STACK_ID, instanceIds);
+        verify(rollingVerticalScaleService, never()).failedCommissionInstances(any(), any(), any(), any());
+        verify(clusterApi, never()).reallocateMemory(anyBoolean(), anyList());
+        verifyNoInteractions(clusterCommissionService);
+        verifyNoInteractions(clusterSetupService);
+        verifyNoInteractions(flowMessageService);
+        verifyNoInteractions(hostGroupService);
+    }
+
+    @Test
+    void testNothingHappensWhenNoStartedInstancesAndCmServerIsInHostGroup() throws Exception {
+        CmTemplateProcessor cmTemplateProcessor = mock(CmTemplateProcessor.class);
+        when(cmTemplateProcessorFactory.get(null)).thenReturn(cmTemplateProcessor);
+        when(cmTemplateProcessor.getNonGatewayComponentsByHostGroup()).thenReturn(Map.of(INSTANCE_GROUP_NAME, Set.of("NODEMANAGER")));
+        when(stack.getInstanceGroups()).thenReturn(Set.of(createInstanceGroupWithCmServerFlag(INSTANCE_GROUP_NAME, true)));
+        rollingVerticalScaleResult = new RollingVerticalScaleResult(List.of(INSTANCE_ID_PREFIX + 0), INSTANCE_GROUP_NAME);
+
+        RollingVerticalScaleCommissionInstancesRequest request =
+                new RollingVerticalScaleCommissionInstancesRequest(STACK_ID,  INSTANCE_GROUP_NAME, new ArrayList<>(), rollingVerticalScaleResult, AVAILABLE);
+
+        HandlerEvent handlerEvent = new HandlerEvent(Event.wrap(request));
+        Selectable selectable = underTest.doAccept(handlerEvent);
+        assertThat(selectable).isInstanceOf(RollingVerticalScaleCommissionInstancesResult.class);
+
+        verifyNoInteractions(clusterApiConnectors);
+        verifyNoInteractions(rollingVerticalScaleService);
+        verifyNoInteractions(flowMessageService);
+    }
+
+    @Test
+    void testAllCommissionedWhenPreOperationStatusIsAvailableEvenIfStackIsCurrentlyStopped() throws Exception {
+        CmTemplateProcessor cmTemplateProcessor = mock(CmTemplateProcessor.class);
+        when(cmTemplateProcessorFactory.get(null)).thenReturn(cmTemplateProcessor);
+        when(cmTemplateProcessor.getNonGatewayComponentsByHostGroup()).thenReturn(Map.of(INSTANCE_GROUP_NAME, Set.of("NODEMANAGER")));
+        lenient().when(stack.isStopped()).thenReturn(true);
+        int commissionInstanceCount = 5;
+        List<InstanceMetaData> instancesToCommission = createInstanceMetaDataWithStatus(commissionInstanceCount, "fqdn-",
+                InstanceStatus.SERVICES_RUNNING);
+        ExtendedPollingResult extendedPollingResult = new ExtendedPollingResult.ExtendedPollingResultBuilder().success().build();
+        when(clusterSetupService.waitForHostsHealthy(new HashSet<>(instancesToCommission))).thenReturn(extendedPollingResult);
+        HostGroup hostGroup = createHostGroup(instancesToCommission);
+
+        Set<String> hostNames = instancesToCommission.stream().map(i -> i.getDiscoveryFQDN()).collect(Collectors.toSet());
+        Map<String, InstanceMetaData> cmAvailableHosts = instancesToCommission.stream().collect(Collectors.toMap(i -> i.getDiscoveryFQDN(), i -> i));
+        Set<String> recommissionedFqdns = cmAvailableHosts.keySet().stream().collect(Collectors.toUnmodifiableSet());
+
+        setupPerTestMocks(hostGroup, hostNames, cmAvailableHosts,  recommissionedFqdns);
+        rollingVerticalScaleResult = new RollingVerticalScaleResult(instancesToCommission.stream().map(InstanceMetaData::getInstanceId).toList(),
+                INSTANCE_GROUP_NAME);
+
+        RollingVerticalScaleCommissionInstancesRequest request =
+                new RollingVerticalScaleCommissionInstancesRequest(STACK_ID,  INSTANCE_GROUP_NAME, new ArrayList<>(instancesToCommission),
+                        rollingVerticalScaleResult, AVAILABLE);
+
+        HandlerEvent handlerEvent = new HandlerEvent(Event.wrap(request));
+        Selectable selectable = underTest.doAccept(handlerEvent);
+        assertThat(selectable).isInstanceOf(RollingVerticalScaleCommissionInstancesResult.class);
+
+        verify(clusterCommissionService).collectHostsToCommission(eq(hostGroup), eq(hostNames));
+        verify(clusterCommissionService).recommissionClusterNodes(eq(cmAvailableHosts));
+        verify(clusterApi).reallocateMemory(eq(false), eq(fqdnsOf(instancesToCommission)));
+    }
+
+    @Test
+    void testAllCommissionedWhenCmServerIsInOtherHostGroup() throws Exception {
+        CmTemplateProcessor cmTemplateProcessor = mock(CmTemplateProcessor.class);
+        when(cmTemplateProcessorFactory.get(null)).thenReturn(cmTemplateProcessor);
+        when(cmTemplateProcessor.getNonGatewayComponentsByHostGroup()).thenReturn(Map.of(INSTANCE_GROUP_NAME, Set.of("NODEMANAGER")));
+        when(stack.getInstanceGroups()).thenReturn(Set.of(createInstanceGroupWithCmServerFlag(INSTANCE_GROUP_NAME, false),
+                createInstanceGroupWithCmServerFlag("master", true)));
+        int commissionInstanceCount = 5;
+        List<InstanceMetaData> instancesToCommission = createInstanceMetaDataWithStatus(commissionInstanceCount, "fqdn-",
+                InstanceStatus.SERVICES_RUNNING);
+        ExtendedPollingResult extendedPollingResult = new ExtendedPollingResult.ExtendedPollingResultBuilder().success().build();
+        when(clusterSetupService.waitForHostsHealthy(new HashSet<>(instancesToCommission))).thenReturn(extendedPollingResult);
+        HostGroup hostGroup = createHostGroup(instancesToCommission);
+
+        Set<String> hostNames = instancesToCommission.stream().map(i -> i.getDiscoveryFQDN()).collect(Collectors.toSet());
+        Map<String, InstanceMetaData> cmAvailableHosts = instancesToCommission.stream().collect(Collectors.toMap(i -> i.getDiscoveryFQDN(), i -> i));
+        Set<String> recommissionedFqdns = cmAvailableHosts.keySet().stream().collect(Collectors.toUnmodifiableSet());
+
+        setupPerTestMocks(hostGroup, hostNames, cmAvailableHosts,  recommissionedFqdns);
+        rollingVerticalScaleResult = new RollingVerticalScaleResult(instancesToCommission.stream().map(InstanceMetaData::getInstanceId).toList(),
+                INSTANCE_GROUP_NAME);
+
+        RollingVerticalScaleCommissionInstancesRequest request =
+                new RollingVerticalScaleCommissionInstancesRequest(STACK_ID,  INSTANCE_GROUP_NAME, new ArrayList<>(instancesToCommission),
+                        rollingVerticalScaleResult, AVAILABLE);
+
+        HandlerEvent handlerEvent = new HandlerEvent(Event.wrap(request));
+        Selectable selectable = underTest.doAccept(handlerEvent);
+        assertThat(selectable).isInstanceOf(RollingVerticalScaleCommissionInstancesResult.class);
+
+        RollingVerticalScaleCommissionInstancesResult result = (RollingVerticalScaleCommissionInstancesResult) selectable;
+        assertEquals(RollingVerticalScaleStatus.SUCCESS, result.getRollingVerticalScaleResult().getInstanceStatus().get("i-1").getStatus());
+        verify(clusterCommissionService).collectHostsToCommission(eq(hostGroup), eq(hostNames));
+        verify(clusterCommissionService).recommissionClusterNodes(eq(cmAvailableHosts));
+        verify(clusterApi).reallocateMemory(eq(false), eq(fqdnsOf(instancesToCommission)));
     }
 
     @Test
@@ -239,7 +507,7 @@ class RollingVerticalScaleCommissionInstancesHandlerTest {
 
         RollingVerticalScaleCommissionInstancesRequest request =
                 new RollingVerticalScaleCommissionInstancesRequest(STACK_ID,  INSTANCE_GROUP_NAME, new ArrayList<>(instancesToCommission),
-                        rollingVerticalScaleResult);
+                        rollingVerticalScaleResult, AVAILABLE);
 
         HandlerEvent handlerEvent = new HandlerEvent(Event.wrap(request));
         Selectable selectable = underTest.doAccept(handlerEvent);
@@ -283,7 +551,7 @@ class RollingVerticalScaleCommissionInstancesHandlerTest {
 
         RollingVerticalScaleCommissionInstancesRequest request =
                 new RollingVerticalScaleCommissionInstancesRequest(STACK_ID,  INSTANCE_GROUP_NAME, new ArrayList<>(instancesToCommission),
-                        rollingVerticalScaleResult);
+                        rollingVerticalScaleResult, AVAILABLE);
 
         HandlerEvent handlerEvent = new HandlerEvent(Event.wrap(request));
         Selectable selectable = underTest.doAccept(handlerEvent);
@@ -305,7 +573,7 @@ class RollingVerticalScaleCommissionInstancesHandlerTest {
     }
 
     @Test
-    void testWhenOneCmHostDidNotStart() throws ClusterClientInitException {
+    void testWhenOneCmHostDidNotStart() throws Exception {
         CmTemplateProcessor cmTemplateProcessor = mock(CmTemplateProcessor.class);
         when(cmTemplateProcessorFactory.get(null)).thenReturn(cmTemplateProcessor);
         when(cmTemplateProcessor.getNonGatewayComponentsByHostGroup()).thenReturn(Map.of(INSTANCE_GROUP_NAME, Set.of("NODEMANAGER")));
@@ -320,7 +588,7 @@ class RollingVerticalScaleCommissionInstancesHandlerTest {
                 INSTANCE_GROUP_NAME);
         RollingVerticalScaleCommissionInstancesRequest request =
                 new RollingVerticalScaleCommissionInstancesRequest(STACK_ID,  INSTANCE_GROUP_NAME, new ArrayList<>(instancesToCommission),
-                        rollingVerticalScaleResult);
+                        rollingVerticalScaleResult, AVAILABLE);
         instancesToCommission = createInstanceMetaDataWithStatus(4, "fqdn-",
                 InstanceStatus.SERVICES_RUNNING);
         HostGroup hostGroup = createHostGroup(instancesToCommission);
@@ -350,6 +618,8 @@ class RollingVerticalScaleCommissionInstancesHandlerTest {
                 eq(CLUSTER_SCALING_STOPSTART_UPSCALE_CMHOSTSSTARTED), eq(String.valueOf(instancesToCommission.size())));
         verify(rollingVerticalScaleService).waitingForServicesHealthy(eq(STACK_ID), eq(INSTANCE_GROUP_NAME),
                 eq(instancesToCommission.stream().map(InstanceMetaData::getInstanceId).toList()));
+        // The host that never became healthy is not reallocated, only the four healthy ones
+        verify(clusterApi).reallocateMemory(eq(false), eq(fqdnsOf(instancesToCommission)));
     }
 
     @Test
@@ -376,7 +646,7 @@ class RollingVerticalScaleCommissionInstancesHandlerTest {
                 INSTANCE_GROUP_NAME);
         RollingVerticalScaleCommissionInstancesRequest request =
                 new RollingVerticalScaleCommissionInstancesRequest(STACK_ID,  INSTANCE_GROUP_NAME, new ArrayList<>(instancesToCommission),
-                        rollingVerticalScaleResult);
+                        rollingVerticalScaleResult, AVAILABLE);
 
         HandlerEvent handlerEvent = new HandlerEvent(Event.wrap(request));
         Selectable selectable = underTest.doAccept(handlerEvent);
@@ -396,6 +666,10 @@ class RollingVerticalScaleCommissionInstancesHandlerTest {
                 eq("collectHostsToCommissionError"));
     }
 
+    private List<String> fqdnsOf(List<InstanceMetaData> instances) {
+        return instances.stream().map(InstanceMetaData::getDiscoveryFQDN).toList();
+    }
+
     private List<InstanceMetaData> createInstanceMetaDataWithStatus(int count, String fqdnPrefix, InstanceStatus status) {
         List<InstanceMetaData> instances = new ArrayList<>(count);
         InstanceGroup instanceGroup = new InstanceGroup();
@@ -412,6 +686,16 @@ class RollingVerticalScaleCommissionInstancesHandlerTest {
         return instances;
     }
 
+    private InstanceGroup createInstanceGroupWithCmServerFlag(String groupName, boolean clusterManagerServer) {
+        InstanceMetaData instanceMetaData = new InstanceMetaData();
+        instanceMetaData.setInstanceStatus(InstanceStatus.SERVICES_RUNNING);
+        instanceMetaData.setClusterManagerServer(clusterManagerServer);
+        InstanceGroup instanceGroup = new InstanceGroup();
+        instanceGroup.setGroupName(groupName);
+        instanceGroup.setInstanceMetaData(Set.of(instanceMetaData));
+        return instanceGroup;
+    }
+
     private HostGroup createHostGroup(List<InstanceMetaData> instancesToCommission) {
         HostGroup hostGroup = new HostGroup();
         hostGroup.setName(INSTANCE_GROUP_NAME);
@@ -422,7 +706,7 @@ class RollingVerticalScaleCommissionInstancesHandlerTest {
         return hostGroup;
     }
 
-    private void setupBasicMocks() {
+    private void setupBasicMocks() throws Exception {
         lenient().when(stack.getId()).thenReturn(STACK_ID);
         lenient().when(stack.getCluster()).thenReturn(cluster);
         lenient().when(cluster.getId()).thenReturn(CLUSTER_ID);
@@ -430,6 +714,9 @@ class RollingVerticalScaleCommissionInstancesHandlerTest {
         lenient().when(clusterApiConnectors.getConnector(any(Stack.class))).thenReturn(clusterApi);
         lenient().when(clusterApi.clusterSetupService()).thenReturn(clusterSetupService);
         lenient().when(clusterApi.clusterCommissionService()).thenReturn(clusterCommissionService);
+        lenient().when(clusterSetupService.waitForHostsHealthy(anySet()))
+                .thenReturn(new ExtendedPollingResult.ExtendedPollingResultBuilder().success().build());
+        lenient().when(clusterApi.reallocateMemory(anyBoolean(), anyList())).thenReturn(true);
     }
 
     private void setupPerTestMocks(HostGroup hostGroup, Set<String> hostnames,

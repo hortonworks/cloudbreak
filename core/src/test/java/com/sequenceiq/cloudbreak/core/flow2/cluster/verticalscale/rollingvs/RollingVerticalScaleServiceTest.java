@@ -17,6 +17,7 @@ import static com.sequenceiq.cloudbreak.event.ResourceEvent.CLUSTER_VERTICALSCAL
 import static com.sequenceiq.cloudbreak.event.ResourceEvent.CLUSTER_VERTICALSCALE_STOPPED_INSTANCES;
 import static com.sequenceiq.cloudbreak.event.ResourceEvent.CLUSTER_VERTICALSCALE_STOPPING_INSTANCES;
 import static com.sequenceiq.cloudbreak.event.ResourceEvent.CLUSTER_VERTICALSCALE_STOP_INSTANCES_FAILED;
+import static com.sequenceiq.cloudbreak.event.ResourceEvent.CLUSTER_VERTICALSCALE_SUCCESSFULLY_COMPLETED;
 import static com.sequenceiq.cloudbreak.event.ResourceEvent.CLUSTER_VERTICALSCALE_WAITING_FOR_SERVICES_HEALTHY;
 import static com.sequenceiq.cloudbreak.event.ResourceEvent.CLUSTER_VERTICALSCALE_WAITING_FOR_SERVICES_HEALTHY_UNSUCCESSFUL;
 import static com.sequenceiq.cloudbreak.event.ResourceEvent.CLUSTER_VERTICALSCALING_FAILED;
@@ -375,8 +376,10 @@ class RollingVerticalScaleServiceTest {
     void testVerticalScalingCompletedSuccessfullyRestoresStoppedStatusWhenDlWasStopped() {
         String message = "Successfully vertically scaled instances";
 
-        underTest.verticalScalingCompletedSuccessfully(STACK_ID, message, STOPPED);
+        underTest.verticalScalingCompletedSuccessfully(STACK_ID, message, STOPPED, INSTANCE_IDS);
 
+        verify(flowMessageService).fireEventAndLog(eq(STACK_ID), eq(STOPPED.name()),
+                eq(CLUSTER_VERTICALSCALE_SUCCESSFULLY_COMPLETED), eq(String.join(", ", INSTANCE_IDS)));
         verify(clusterService).updateClusterStatusByStackId(eq(STACK_ID), eq(DetailedStackStatus.STOPPED), eq(message));
     }
 
@@ -384,8 +387,10 @@ class RollingVerticalScaleServiceTest {
     void testVerticalScalingCompletedSuccessfullySetsCompleteStatusWhenDlWasRunning() {
         String message = "Successfully vertically scaled instances";
 
-        underTest.verticalScalingCompletedSuccessfully(STACK_ID, message, AVAILABLE);
+        underTest.verticalScalingCompletedSuccessfully(STACK_ID, message, AVAILABLE, INSTANCE_IDS);
 
+        verify(flowMessageService).fireEventAndLog(eq(STACK_ID), eq(AVAILABLE.name()),
+                eq(CLUSTER_VERTICALSCALE_SUCCESSFULLY_COMPLETED), eq(String.join(", ", INSTANCE_IDS)));
         verify(clusterService).updateClusterStatusByStackId(eq(STACK_ID), eq(DetailedStackStatus.CLUSTER_VERTICALSCALE_COMPLETE), eq(message));
     }
 
@@ -393,8 +398,10 @@ class RollingVerticalScaleServiceTest {
     void testVerticalScalingCompletedSuccessfullySetsCompleteStatusWhenPreOperationStatusIsNull() {
         String message = "Successfully vertically scaled instances";
 
-        underTest.verticalScalingCompletedSuccessfully(STACK_ID, message, null);
+        underTest.verticalScalingCompletedSuccessfully(STACK_ID, message, null, INSTANCE_IDS);
 
+        verify(flowMessageService).fireEventAndLog(eq(STACK_ID), eq(AVAILABLE.name()),
+                eq(CLUSTER_VERTICALSCALE_SUCCESSFULLY_COMPLETED), eq(String.join(", ", INSTANCE_IDS)));
         verify(clusterService).updateClusterStatusByStackId(eq(STACK_ID), eq(DetailedStackStatus.CLUSTER_VERTICALSCALE_COMPLETE), eq(message));
     }
 

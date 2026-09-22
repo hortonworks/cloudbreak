@@ -16,9 +16,12 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -35,6 +38,7 @@ import com.sequenceiq.cloudbreak.cloud.model.CloudCredential;
 import com.sequenceiq.cloudbreak.cloud.model.CloudInstance;
 import com.sequenceiq.cloudbreak.cloud.model.CloudResource;
 import com.sequenceiq.cloudbreak.common.metrics.MetricService;
+import com.sequenceiq.cloudbreak.converter.CloudInstanceIdToInstanceMetaDataConverter;
 import com.sequenceiq.cloudbreak.converter.spi.InstanceMetaDataToCloudInstanceConverter;
 import com.sequenceiq.cloudbreak.converter.spi.ResourceToCloudResourceConverter;
 import com.sequenceiq.cloudbreak.core.flow2.cluster.verticalscale.rollingvs.RollingVerticalScaleActions.AbstractRollingVerticalScaleActions;
@@ -51,12 +55,14 @@ import com.sequenceiq.cloudbreak.eventbus.Event;
 import com.sequenceiq.cloudbreak.eventbus.EventBus;
 import com.sequenceiq.cloudbreak.reactor.api.event.StackEvent;
 import com.sequenceiq.cloudbreak.reactor.api.event.StackFailureEvent;
+import com.sequenceiq.cloudbreak.reactor.api.event.resource.RollingVerticalScaleCommissionInstancesRequest;
 import com.sequenceiq.cloudbreak.reactor.api.event.resource.RollingVerticalScaleCommissionInstancesResult;
 import com.sequenceiq.cloudbreak.reactor.api.event.resource.RollingVerticalScaleDecommissionInstancesRequest;
 import com.sequenceiq.cloudbreak.reactor.api.event.resource.RollingVerticalScaleDecommissionInstancesResult;
 import com.sequenceiq.cloudbreak.reactor.api.event.resource.RollingVerticalScaleInstancesRequest;
 import com.sequenceiq.cloudbreak.reactor.api.event.resource.RollingVerticalScaleInstancesResult;
 import com.sequenceiq.cloudbreak.reactor.api.event.resource.RollingVerticalScaleStartInstancesRequest;
+import com.sequenceiq.cloudbreak.reactor.api.event.resource.RollingVerticalScaleStartInstancesResult;
 import com.sequenceiq.cloudbreak.reactor.api.event.resource.RollingVerticalScaleStopInstancesRequest;
 import com.sequenceiq.cloudbreak.reactor.api.event.resource.RollingVerticalScaleStopInstancesResult;
 import com.sequenceiq.cloudbreak.service.resource.ResourceService;
@@ -101,6 +107,9 @@ public class RollingVerticalScaleActionsTest {
 
     @Mock
     private ResourceToCloudResourceConverter resourceToCloudResourceConverter;
+
+    @Mock
+    private CloudInstanceIdToInstanceMetaDataConverter cloudInstanceIdToInstanceMetaDataConverter;
 
     @Mock
     private RollingVerticalScaleService rollingVerticalScaleService;
@@ -288,6 +297,42 @@ public class RollingVerticalScaleActionsTest {
         assertThat(req.getRollingVerticalScaleResult()).isEqualTo(result);
     }
 
+    @ParameterizedTest
+    @EnumSource(value = Status.class, names = {"AVAILABLE", "STOPPED"})
+    void testCommissionInstancesActionPassesPreOperationStatus(Status preOperationStatus) throws Exception {
+        AbstractRollingVerticalScaleActions<RollingVerticalScaleStartInstancesResult> action =
+                (AbstractRollingVerticalScaleActions<RollingVerticalScaleStartInstancesResult>) underTest.commissionInstancesAction();
+        initActionPrivateFields(action);
+
+        RollingVerticalScaleContext context = createContext();
+        List<String> instanceIds = createInstanceIds(3);
+        RollingVerticalScaleResult result = createRollingVerticalScaleResult(instanceIds, RollingVerticalScaleStatus.STARTED);
+        result.setStatus(instanceIds.get(2), RollingVerticalScaleStatus.RESTART_FAILED, "Failed to start");
+        RollingVerticalScaleStartInstancesResult payload = new RollingVerticalScaleStartInstancesResult(STACK_ID, result);
+
+        List<InstanceMetadataView> instances = generateInstances(instanceIds, INSTANCE_GROUP_NAME);
+        List<InstanceMetadataView> startedInstances = instances.subList(0, 2);
+        when(instanceMetaDataService.getAllAvailableInstanceMetadataViewsByStackId(STACK_ID)).thenReturn(instances);
+        when(cloudInstanceIdToInstanceMetaDataConverter.getNotDeletedAndNotZombieInstances(instances, INSTANCE_GROUP_NAME,
+                Set.of(instanceIds.get(0), instanceIds.get(1)))).thenReturn(startedInstances);
+        when(reactorEventFactory.createEvent(anyMap(), isNotNull())).thenReturn(event);
+
+        Map<Object, Object> variables = createVariables(instanceIds);
+        variables.put(AbstractRollingVerticalScaleActions.PRE_OPERATION_STATUS, preOperationStatus);
+        new AbstractActionTestSupport<>(action).doExecute(context, payload, variables);
+
+        ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
+        verify(reactorEventFactory).createEvent(anyMap(), captor.capture());
+        verify(eventBus).notify("ROLLINGVERTICALSCALECOMMISSIONINSTANCESREQUEST", event);
+        assertThat(captor.getValue()).isInstanceOf(RollingVerticalScaleCommissionInstancesRequest.class);
+
+        RollingVerticalScaleCommissionInstancesRequest req = (RollingVerticalScaleCommissionInstancesRequest) captor.getValue();
+        assertThat(req.getHostGroupName()).isEqualTo(INSTANCE_GROUP_NAME);
+        assertThat(req.getStartedInstancesToCommission()).containsExactlyElementsOf(startedInstances);
+        assertThat(req.getRollingVerticalScaleResult()).isEqualTo(result);
+        assertThat(req.getPreOperationStatus()).isEqualTo(preOperationStatus);
+    }
+
     @Test
     void testVerticalScaleFinishedAction() throws Exception {
         AbstractRollingVerticalScaleActions<RollingVerticalScaleCommissionInstancesResult> action =
@@ -326,7 +371,7 @@ public class RollingVerticalScaleActionsTest {
         variables.put(AbstractRollingVerticalScaleActions.PRE_OPERATION_STATUS, Status.STOPPED);
         new AbstractActionTestSupport<>(action).doExecute(context, payload, variables);
 
-        verify(rollingVerticalScaleService).verticalScalingCompletedSuccessfully(eq(STACK_ID), any(String.class), eq(Status.STOPPED));
+        verify(rollingVerticalScaleService).verticalScalingCompletedSuccessfully(eq(STACK_ID), any(String.class), eq(Status.STOPPED), eq(instanceIds));
         verify(eventBus).notify("ROLLING_VERTICALSCALE_FINALIZED_EVENT", event);
     }
 

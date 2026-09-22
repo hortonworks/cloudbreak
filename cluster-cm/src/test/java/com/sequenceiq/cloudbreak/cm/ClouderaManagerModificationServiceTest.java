@@ -1,5 +1,6 @@
 package com.sequenceiq.cloudbreak.cm;
 
+import static com.sequenceiq.cloudbreak.api.endpoint.v4.common.Status.UPDATE_FAILED;
 import static com.sequenceiq.cloudbreak.api.endpoint.v4.common.Status.UPDATE_IN_PROGRESS;
 import static com.sequenceiq.cloudbreak.cluster.model.ParcelStatus.ACTIVATED;
 import static com.sequenceiq.cloudbreak.cm.util.ClouderaManagerConstants.SUMMARY;
@@ -14,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -42,6 +44,7 @@ import com.cloudera.api.swagger.model.ApiCommand;
 import com.cloudera.api.swagger.model.ApiCommandList;
 import com.cloudera.api.swagger.model.ApiConfigRecord;
 import com.cloudera.api.swagger.model.ApiConfigStalenessStatus;
+import com.cloudera.api.swagger.model.ApiGenericResponse;
 import com.cloudera.api.swagger.model.ApiHostNameList;
 import com.cloudera.api.swagger.model.ApiHostReallocateMemoryResponse;
 import com.cloudera.api.swagger.model.ApiParcel;
@@ -68,6 +71,8 @@ import com.sequenceiq.cloudbreak.polling.ExtendedPollingResult;
 import com.sequenceiq.cloudbreak.service.CloudbreakException;
 
 class ClouderaManagerModificationServiceTest extends ClouderaManagerModificationServiceTestBase {
+
+    private static final String HOST_FQDN = "host1.example.com";
 
     @Test
     void testPollRefreshWhenCancelled() throws CloudbreakException {
@@ -343,6 +348,76 @@ class ClouderaManagerModificationServiceTest extends ClouderaManagerModification
         ClusterCommand startRoleClusterCommand = clusterCommandArgumentCaptor.getValue();
         verify(clusterCommandService).delete(startRoleClusterCommand);
         assertEquals(ClusterCommandType.HOST_START_ROLES, startRoleClusterCommand.getClusterCommandType());
+    }
+
+    @Test
+    void testHostsStopRoles() throws ApiException {
+        ClouderaManagerRepo clouderaManagerRepo = new ClouderaManagerRepo();
+        clouderaManagerRepo.setVersion("7.9.0");
+        when(clusterComponentProvider.getClouderaManagerRepoDetails(CLUSTER_ID)).thenReturn(clouderaManagerRepo);
+        when(clouderaManagerApiFactory.getClouderaManagerResourceApi(any())).thenReturn(clouderaManagerResourceApi);
+        ApiCommand apiCommand = new ApiCommand();
+        apiCommand.setId(2L);
+        when(clouderaManagerResourceApi.hostsStopRolesCommand(any())).thenReturn(apiCommand);
+        when(clouderaManagerPollingServiceProvider.startPollingStopRolesCommand(stack, v31Client, apiCommand.getId())).thenReturn(success);
+
+        underTest.hostsStopRoles(List.of("fqdn1", "fqdn2"));
+
+        ArgumentCaptor<ApiHostNameList> apiHostNameListArgumentCaptor = ArgumentCaptor.forClass(ApiHostNameList.class);
+        verify(clouderaManagerResourceApi, times(1)).hostsStopRolesCommand(apiHostNameListArgumentCaptor.capture());
+        assertThat(apiHostNameListArgumentCaptor.getValue().getItems()).containsOnly("fqdn1", "fqdn2");
+        verify(clouderaManagerPollingServiceProvider, times(1)).startPollingStopRolesCommand(stack, v31Client, apiCommand.getId());
+    }
+
+    @Test
+    void testHostsStopRolesWhenNoHostIsGiven() throws ApiException {
+        underTest.hostsStopRoles(List.of());
+
+        verifyNoInteractions(clouderaManagerResourceApi);
+        verifyNoInteractions(clusterComponentProvider);
+    }
+
+    @Test
+    void testHostsStopRolesWhenVersionNotSupported() throws ApiException {
+        ClouderaManagerRepo clouderaManagerRepo = new ClouderaManagerRepo();
+        clouderaManagerRepo.setVersion(CLOUDERAMANAGER_VERSION_7_6_0.getVersion());
+        when(clusterComponentProvider.getClouderaManagerRepoDetails(CLUSTER_ID)).thenReturn(clouderaManagerRepo);
+
+        underTest.hostsStopRoles(List.of("fqdn1"));
+
+        verify(clouderaManagerResourceApi, times(0)).hostsStopRolesCommand(any());
+        verifyNoInteractions(clouderaManagerPollingServiceProvider);
+    }
+
+    @Test
+    void testHostsStopRolesWhenTheCommandTimesOut() throws ApiException {
+        ClouderaManagerRepo clouderaManagerRepo = new ClouderaManagerRepo();
+        clouderaManagerRepo.setVersion("7.9.0");
+        when(clusterComponentProvider.getClouderaManagerRepoDetails(CLUSTER_ID)).thenReturn(clouderaManagerRepo);
+        when(clouderaManagerApiFactory.getClouderaManagerResourceApi(any())).thenReturn(clouderaManagerResourceApi);
+        ApiCommand apiCommand = new ApiCommand();
+        apiCommand.setId(2L);
+        when(clouderaManagerResourceApi.hostsStopRolesCommand(any())).thenReturn(apiCommand);
+        when(clouderaManagerPollingServiceProvider.startPollingStopRolesCommand(stack, v31Client, apiCommand.getId())).thenReturn(timeout);
+
+        CloudbreakServiceException exception = assertThrows(CloudbreakServiceException.class,
+                () -> underTest.hostsStopRoles(List.of("fqdn1")));
+
+        assertThat(exception.getMessage()).contains("stop roles command timed out");
+    }
+
+    @Test
+    void testHostsStopRolesWhenTheCmCallFails() throws ApiException {
+        ClouderaManagerRepo clouderaManagerRepo = new ClouderaManagerRepo();
+        clouderaManagerRepo.setVersion("7.9.0");
+        when(clusterComponentProvider.getClouderaManagerRepoDetails(CLUSTER_ID)).thenReturn(clouderaManagerRepo);
+        when(clouderaManagerApiFactory.getClouderaManagerResourceApi(any())).thenReturn(clouderaManagerResourceApi);
+        when(clouderaManagerResourceApi.hostsStopRolesCommand(any())).thenThrow(new ApiException("api exception"));
+
+        CloudbreakServiceException exception = assertThrows(CloudbreakServiceException.class,
+                () -> underTest.hostsStopRoles(List.of("fqdn1")));
+
+        assertThat(exception.getMessage()).isEqualTo("Failed to stop roles on nodes: [fqdn1]");
     }
 
     @Test
@@ -878,6 +953,104 @@ class ClouderaManagerModificationServiceTest extends ClouderaManagerModification
         underTest.startClouderaManagerService("YARN", true);
 
         verify(clouderaManagerServiceManagementService, times(0)).startClouderaManagerService(v31Client, stack, "YARN", true);
+    }
+
+    @Test
+    void testReallocateMemoryWhenVersionNotSupported() {
+        when(clusterComponentProvider.getClouderaManagerRepoDetails(CLUSTER_ID)).thenReturn(clouderaManagerRepo);
+        when(clouderaManagerRepo.getVersion()).thenReturn(CLOUDERAMANAGER_VERSION_7_6_0.getVersion());
+
+        underTest.reallocateMemory(false);
+
+        // the host list of the cluster is not even read when the version does not support the reallocation
+        verifyNoInteractions(hostResourceApi);
+        verifyNoInteractions(hostsResourceApi);
+        verifyNoInteractions(eventService);
+    }
+
+    @Test
+    void testReallocateMemoryWhenReadHostsThrowsApiException() throws ApiException {
+        when(clusterComponentProvider.getClouderaManagerRepoDetails(CLUSTER_ID)).thenReturn(clouderaManagerRepo);
+        when(clouderaManagerRepo.getVersion()).thenReturn(CLOUDERAMANAGER_VERSION_7_13_2_0.getVersion());
+        when(clouderaManagerApiFactory.getHostsResourceApi(any())).thenReturn(hostResourceApi);
+        when(hostResourceApi.readHosts(eq(null), eq(null), eq("SUMMARY"))).thenThrow(new ApiException("api exception"));
+
+        underTest.reallocateMemory(false);
+
+        verify(eventService).fireCloudbreakEvent(stack.getId(), UPDATE_FAILED.name(), ResourceEvent.CLUSTER_CM_REALLOCATION_FAILED);
+    }
+
+    @Test
+    void testReallocateMemorySuccess() throws ApiException {
+        when(clusterComponentProvider.getClouderaManagerRepoDetails(CLUSTER_ID)).thenReturn(clouderaManagerRepo);
+        when(clouderaManagerRepo.getVersion()).thenReturn(CLOUDERAMANAGER_VERSION_7_13_2_0.getVersion());
+        when(clouderaManagerApiFactory.getHostsResourceApi(any())).thenReturn(hostsResourceApi);
+        setUpReadHosts(false);
+        when(hostsResourceApi.reallocateMemory(any(ApiHostNameList.class), anyBoolean())).thenReturn(new ApiGenericResponse());
+
+        underTest.reallocateMemory(true);
+
+        ArgumentCaptor<ApiHostNameList> hostNameListCaptor = ArgumentCaptor.forClass(ApiHostNameList.class);
+        verify(hostsResourceApi).reallocateMemory(hostNameListCaptor.capture(), eq(true));
+        assertEquals(List.of("original"), hostNameListCaptor.getValue().getItems());
+        verify(eventService).fireCloudbreakEvent(stack.getId(), UPDATE_IN_PROGRESS.name(), ResourceEvent.CLUSTER_CM_REALLOCATION_SUCCESSFUL);
+    }
+
+    @Test
+    void testReallocateMemoryWhenCmCallThrowsApiException() throws ApiException {
+        when(clusterComponentProvider.getClouderaManagerRepoDetails(CLUSTER_ID)).thenReturn(clouderaManagerRepo);
+        when(clouderaManagerRepo.getVersion()).thenReturn(CLOUDERAMANAGER_VERSION_7_13_2_0.getVersion());
+        when(clouderaManagerApiFactory.getHostsResourceApi(any())).thenReturn(hostsResourceApi);
+        setUpReadHosts(false);
+        when(hostsResourceApi.reallocateMemory(any(ApiHostNameList.class), anyBoolean())).thenThrow(new ApiException("api exception"));
+
+        underTest.reallocateMemory(false);
+
+        verify(eventService).fireCloudbreakEvent(stack.getId(), UPDATE_FAILED.name(), ResourceEvent.CLUSTER_CM_REALLOCATION_FAILED);
+    }
+
+    @Test
+    void testReallocateMemoryForHostsSuccess() throws ApiException {
+        when(clusterComponentProvider.getClouderaManagerRepoDetails(CLUSTER_ID)).thenReturn(clouderaManagerRepo);
+        when(clouderaManagerRepo.getVersion()).thenReturn(CLOUDERAMANAGER_VERSION_7_13_2_0.getVersion());
+        when(clouderaManagerApiFactory.getHostsResourceApi(any())).thenReturn(hostsResourceApi);
+        when(hostsResourceApi.reallocateMemory(any(ApiHostNameList.class), anyBoolean())).thenReturn(new ApiGenericResponse());
+
+        boolean result = underTest.reallocateMemory(false, List.of(HOST_FQDN));
+
+        assertTrue(result);
+        ArgumentCaptor<ApiHostNameList> hostNameListCaptor = ArgumentCaptor.forClass(ApiHostNameList.class);
+        verify(hostsResourceApi).reallocateMemory(hostNameListCaptor.capture(), eq(false));
+        assertEquals(List.of(HOST_FQDN), hostNameListCaptor.getValue().getItems());
+        // Only the given hosts are reallocated, the host list of the whole cluster is not read from CM
+        verifyNoInteractions(hostResourceApi);
+        verify(eventService).fireCloudbreakEvent(stack.getId(), UPDATE_IN_PROGRESS.name(), ResourceEvent.CLUSTER_CM_REALLOCATION_SUCCESSFUL);
+    }
+
+    @Test
+    void testReallocateMemoryForHostsWhenVersionNotSupported() {
+        when(clusterComponentProvider.getClouderaManagerRepoDetails(CLUSTER_ID)).thenReturn(clouderaManagerRepo);
+        when(clouderaManagerRepo.getVersion()).thenReturn(CLOUDERAMANAGER_VERSION_7_6_0.getVersion());
+
+        boolean result = underTest.reallocateMemory(false, List.of(HOST_FQDN));
+
+        assertFalse(result);
+        verifyNoInteractions(hostsResourceApi);
+        verifyNoInteractions(hostResourceApi);
+        verifyNoInteractions(eventService);
+    }
+
+    @Test
+    void testReallocateMemoryForHostsWhenCmCallThrowsApiException() throws ApiException {
+        when(clusterComponentProvider.getClouderaManagerRepoDetails(CLUSTER_ID)).thenReturn(clouderaManagerRepo);
+        when(clouderaManagerRepo.getVersion()).thenReturn(CLOUDERAMANAGER_VERSION_7_13_2_0.getVersion());
+        when(clouderaManagerApiFactory.getHostsResourceApi(any())).thenReturn(hostsResourceApi);
+        when(hostsResourceApi.reallocateMemory(any(ApiHostNameList.class), anyBoolean())).thenThrow(new ApiException("api exception"));
+
+        boolean result = underTest.reallocateMemory(false, List.of(HOST_FQDN));
+
+        assertFalse(result);
+        verify(eventService).fireCloudbreakEvent(stack.getId(), UPDATE_FAILED.name(), ResourceEvent.CLUSTER_CM_REALLOCATION_FAILED);
     }
 
     @Test

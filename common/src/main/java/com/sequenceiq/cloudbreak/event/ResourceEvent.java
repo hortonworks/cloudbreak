@@ -384,6 +384,7 @@ public enum ResourceEvent {
     CLUSTER_VERTICALSCALE_COMMISSION_INSTANCES_FAILED("cluster.verticalscale.commission.instances.failed"),
     CLUSTER_VERTICALSCALE_WAITING_FOR_SERVICES_HEALTHY("cluster.verticalscale.waiting.for.services.healthy"),
     CLUSTER_VERTICALSCALE_SERVICES_HEALTHY("cluster.verticalscale.services.healthy"),
+    CLUSTER_VERTICALSCALE_SUCCESSFULLY_COMPLETED("cluster.verticalscale.successfully.completed"),
     CLUSTER_VERTICALSCALE_WAITING_FOR_SERVICES_HEALTHY_UNSUCCESSFUL("cluster.verticalscale.waiting.for.services.healthy.unsuccessful"),
     CLUSTER_ROOT_VOLUME_INCREASING("cluster.increasing.rootvolume"),
     CLUSTER_ROOT_VOLUME_INCREASED("cluster.increased.rootvolume"),

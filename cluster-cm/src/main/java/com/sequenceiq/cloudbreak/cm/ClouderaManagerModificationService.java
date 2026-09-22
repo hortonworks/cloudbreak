@@ -660,20 +660,33 @@ public class ClouderaManagerModificationService implements ClusterModificationSe
 
     @Override
     public void reallocateMemory(boolean resetUserConfigs) {
+        reallocateMemoryForHosts(null, resetUserConfigs);
+    }
+
+    @Override
+    public boolean reallocateMemory(boolean resetUserConfigs, List<String> hostFqdns) {
+        return reallocateMemoryForHosts(hostFqdns, resetUserConfigs);
+    }
+
+    private boolean reallocateMemoryForHosts(List<String> hostFqdns, boolean resetUserConfigs) {
         ClouderaManagerRepo clouderaManagerRepoDetails = clusterComponentProvider.getClouderaManagerRepoDetails(stack.getCluster().getId());
         if (CMRepositoryVersionUtil.isMemoryRelocationSupported(clouderaManagerRepoDetails.getVersion())) {
             try {
-                List<ApiHost> hosts = getHostsFromCM();
-                ApiHostNameList items = new ApiHostNameList().items(hosts.stream().map(ApiHost::getHostname).collect(Collectors.toList()));
+                ApiHostNameList items = new ApiHostNameList().items(hostFqdns == null
+                        ? getHostsFromCM().stream().map(ApiHost::getHostname).collect(Collectors.toList())
+                        : hostFqdns);
                 ApiGenericResponse apiGenericResponse = clouderaManagerApiFactory.getHostsResourceApi(v55Client).reallocateMemory(items, resetUserConfigs);
                 LOGGER.info("Reallocate response: {}", apiGenericResponse);
                 eventService.fireCloudbreakEvent(stack.getId(), UPDATE_IN_PROGRESS.name(), ResourceEvent.CLUSTER_CM_REALLOCATION_SUCCESSFUL);
+                return true;
             } catch (ApiException e) {
                 LOGGER.error("Error during memory reallocation! ", e);
                 eventService.fireCloudbreakEvent(stack.getId(), UPDATE_FAILED.name(), ResourceEvent.CLUSTER_CM_REALLOCATION_FAILED);
+                return false;
             }
         } else {
             LOGGER.info("Memory relocation is not supported for Cloudera Manager version: {}", clouderaManagerRepoDetails.getVersion());
+            return false;
         }
     }
 
@@ -1358,6 +1371,35 @@ public class ClouderaManagerModificationService implements ClusterModificationSe
             }
         } else {
             LOGGER.warn("Don't run start roles command because hosts are empty");
+        }
+    }
+
+    @Override
+    public void hostsStopRoles(List<String> hosts) {
+        if (hosts.isEmpty()) {
+            LOGGER.warn("Don't run stop roles command because hosts are empty");
+            return;
+        }
+        ClouderaManagerRepo clouderaManagerRepoDetails = clusterComponentProvider.getClouderaManagerRepoDetails(stack.getCluster().getId());
+        if (!isHostsStartRolesSupported(clouderaManagerRepoDetails)) {
+            LOGGER.info("Stopping the roles of hosts is not supported for Cloudera Manager version: {}", clouderaManagerRepoDetails.getVersion());
+            return;
+        }
+        LOGGER.info("Stop roles on hosts: {}", hosts);
+        try {
+            ApiHostNameList items = new ApiHostNameList().items(hosts);
+            ApiCommand apiCommand = clouderaManagerApiFactory.getClouderaManagerResourceApi(v31Client).hostsStopRolesCommand(items);
+            ExtendedPollingResult extendedPollingResult =
+                    clouderaManagerPollingServiceProvider.startPollingStopRolesCommand(stack, v31Client, apiCommand.getId());
+            if (extendedPollingResult.isExited()) {
+                throw new CancellationException("Cluster was terminated while waiting for stop roles on hosts");
+            } else if (extendedPollingResult.isTimeout()) {
+                throw new CloudbreakServiceException(
+                        String.format("Cloudera Manager stop roles command timed out. CM command Id: %s", apiCommand.getId()));
+            }
+        } catch (ApiException e) {
+            LOGGER.error("Failed to stop roles on nodes: {}", hosts, e);
+            throw new CloudbreakServiceException("Failed to stop roles on nodes: " + hosts, e);
         }
     }
 

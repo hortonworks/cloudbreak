@@ -111,6 +111,8 @@ public interface ClusterModificationService {
 
     void hostsStartRoles(List<String> hostNames);
 
+    void hostsStopRoles(List<String> hostNames);
+
     void restartAll(boolean withMgmtServices);
 
     default void restartClusterServices(boolean restartStaleServices) {
@@ -146,6 +148,8 @@ public interface ClusterModificationService {
     void restartMgmtServices() throws Exception;
 
     void reallocateMemory(boolean resetUserConfigs) throws Exception;
+
+    boolean reallocateMemory(boolean resetUserConfigs, List<String> hostFqdns) throws Exception;
 
     ResetJvmParamsDiff reallocateMemoryDiff();
 
