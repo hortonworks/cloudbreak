@@ -154,7 +154,8 @@ class ExposedServiceCollectorTest {
                 "CLO_SERVER",
                 "DATAVIZ_WEBSERVER",
                 "OPENSEARCH_MASTER",
-                "OPENSEARCH_COORDINATOR");
+                "OPENSEARCH_COORDINATOR",
+                "OPENSEARCH_DASHBOARD");
     }
 
     @Test
@@ -225,7 +226,8 @@ class ExposedServiceCollectorTest {
                 "LAKEHOUSE_OPTIMIZER",
                 "DATAVIZ",
                 "OPENSEARCH_MASTER",
-                "OPENSEARCH_COORDINATOR");
+                "OPENSEARCH_COORDINATOR",
+                "OPENSEARCH-DASHBOARDS");
     }
 
     @Test

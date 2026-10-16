@@ -35,7 +35,9 @@ import com.sequenceiq.cloudbreak.init.blueprint.overlay.RuntimeBlueprintOverlayL
  * <ul>
  *   <li>every synthesized name is the base name with only the {@code 7.3.3 -> <version>} prefix swapped,</li>
  *   <li>the in-file version fields ({@code /description} and the bare {@code /blueprint/cdhVersion}) are injected,</li>
- *   <li>7.3.4 and 7.3.5 ship no overlay patch, so they equal the base modulo those injected version fields,</li>
+ *   <li>7.3.4 and 7.3.5 ship no overlay patch for the registered stems, so they equal the base modulo those
+ *       injected version fields,</li>
+ *   <li>the Semantic Search blueprint sets the OpenSearch service display name from 7.3.5 onward,</li>
  *   <li>a config patch (the test-only 7.3.6 fixture) changes exactly one field and forward-propagates into the
  *       empty 7.3.7 overlay above it, tombstones a whole blueprint, and adds a brand-new one,</li>
  *   <li>a whole-file replacement supersedes a base blueprint while still taking its display name from the base
@@ -76,6 +78,10 @@ class RuntimeBlueprintOverlayLoaderTest {
     private static final String SDX_STEM = "cdp-sdx";
 
     private static final String SDX_NAME = "7.3.3 - SDX Light Duty: Apache Hive Metastore, Apache Ranger, Apache Atlas";
+
+    private static final String SEMANTIC_SEARCH_STEM = "cdp-semantic-search";
+
+    private static final String SEMANTIC_SEARCH_NAME = "7.3.3 - Semantic Search";
 
     private final RuntimeVersions runtimeVersions = new RuntimeVersions();
 
@@ -163,6 +169,26 @@ class RuntimeBlueprintOverlayLoaderTest {
                 "7.3.6's patch applies to fs_trash_interval");
         assertEquals("2880", fsTrashInterval(byName.get(swapPrefix(DE_SPARK3_NAME, "7.3.7")).fileJson()),
                 "the 7.3.6 change must forward-propagate into 7.3.7");
+    }
+
+    @Test
+    void semanticSearchServiceDisplayNameIsSetFrom735Onward() {
+        BlueprintEntities entities = new BlueprintEntities();
+        entities.getDefaults().put(BASE_VERSION, SEMANTIC_SEARCH_NAME + "=" + SEMANTIC_SEARCH_STEM);
+        ReflectionTestUtils.setField(underTest, "blueprintEntities", entities);
+
+        Map<String, MaterializedBlueprint> byName = byName(underTest.materializeOverlayBlueprints(PATCHED));
+
+        JsonNode service734 = serviceByRefName(byName.get(swapPrefix(SEMANTIC_SEARCH_NAME, "7.3.4")).fileJson(), "opensearch");
+        assertTrue(service734.path("displayName").isMissingNode(),
+                "7.3.4 keeps the base OpenSearch service, which has no display name");
+
+        JsonNode service735 = serviceByRefName(byName.get(swapPrefix(SEMANTIC_SEARCH_NAME, "7.3.5")).fileJson(), "opensearch");
+        assertEquals("Semantic Search", service735.path("displayName").asText(),
+                "7.3.5's patch must set the service display name Cloudera Manager shows");
+        assertEquals("opensearch", service735.path("refName").asText(),
+                "the service refName stays the stable Cloudera Manager service name");
+        assertEquals("OPENSEARCH", service735.path("serviceType").asText());
     }
 
     @Test

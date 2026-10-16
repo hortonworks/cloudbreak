@@ -448,6 +448,13 @@
                      <value>enabled=true;maxFailoverAttempts=3;failoverSleep=1000</value>
                  </param>
              {%- endif %}
+
+             {% if 'OPENSEARCH-DASHBOARDS' in exposed and 'OPENSEARCH_DASHBOARD' in salt['pillar.get']('gateway:location') -%}
+             <param>
+                 <name>OPENSEARCH-DASHBOARDS</name>
+                 <value>enabled=true;maxFailoverAttempts=3;failoverSleep=1000</value>
+             </param>
+             {%- endif %}
          </provider>
 
     </gateway>
@@ -1030,6 +1037,17 @@
         <role>DATAVIZ</role>
         {% for hostloc in salt['pillar.get']('gateway:location')['DATAVIZ_WEBSERVER'] -%}
         <url>{{ protocols['DATAVIZ'] }}://{{ hostloc }}:{{ ports['DATAVIZ'] }}</url>
+        {%- endfor %}
+    </service>
+    {%- endif %}
+    {%- endif %}
+
+    {% if 'OPENSEARCH_DASHBOARD' in salt['pillar.get']('gateway:location') -%}
+    {% if 'OPENSEARCH-DASHBOARDS' in exposed -%}
+    <service>
+        <role>OPENSEARCH-DASHBOARDS</role>
+        {% for hostloc in salt['pillar.get']('gateway:location')['OPENSEARCH_DASHBOARD'] -%}
+        <url>{{ protocols['OPENSEARCH-DASHBOARDS'] }}://{{ hostloc }}:{{ ports['OPENSEARCH-DASHBOARDS'] }}</url>
         {%- endfor %}
     </service>
     {%- endif %}

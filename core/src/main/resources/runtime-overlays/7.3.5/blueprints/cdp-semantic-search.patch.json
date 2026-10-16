@@ -1,0 +1,4 @@
+[
+  { "op": "test", "path": "/blueprint/services/refName=opensearch/serviceType", "value": "OPENSEARCH" },
+  { "op": "add",  "path": "/blueprint/services/refName=opensearch/displayName", "value": "Semantic Search" }
+]

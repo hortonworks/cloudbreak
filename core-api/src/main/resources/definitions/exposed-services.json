@@ -965,7 +965,7 @@
     },
     {
       "name": "OPENSEARCH_MASTER",
-      "displayName": "Cloudera OpenSearch",
+      "displayName": "Cloudera SemanticSearch",
       "serviceName": "OPENSEARCH_MASTER",
       "knoxService": "OPENSEARCH_MASTER",
       "knoxUrl": "/opensearch/",
@@ -980,7 +980,7 @@
     },
     {
       "name": "OPENSEARCH_COORDINATOR",
-      "displayName": "Cloudera OpenSearch",
+      "displayName": "Cloudera SemanticSearch",
       "serviceName": "OPENSEARCH_COORDINATOR",
       "knoxService": "OPENSEARCH_COORDINATOR",
       "knoxUrl": "/opensearch/",
@@ -992,6 +992,21 @@
       "visibleForDatalake": false,
       "visibleForDatahub": true,
       "minVersion": "7.3.2"
+    },
+    {
+      "name": "OPENSEARCH_DASHBOARD",
+      "displayName": "Cloudera SemanticSearch",
+      "serviceName": "OPENSEARCH_DASHBOARD",
+      "knoxService": "OPENSEARCH-DASHBOARDS",
+      "knoxUrl": "/opensearch-dashboards/",
+      "ssoSupported": true,
+      "port": 5601,
+      "tlsPort": 5601,
+      "apiOnly": false,
+      "apiIncluded": false,
+      "visibleForDatalake": false,
+      "visibleForDatahub": true,
+      "minVersion": "7.3.5"
     }
   ]
 }

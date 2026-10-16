@@ -1,0 +1,4 @@
+[
+  { "op": "test",    "path": "/featureState", "value": "PREVIEW" },
+  { "op": "replace", "path": "/featureState", "value": "RELEASED" }
+]
