@@ -52,16 +52,18 @@ import com.sequenceiq.cloudbreak.view.StackView;
 @Service
 public class StackSyncService {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(StackSyncService.class);
+    public static final String SYNC_STATUS_REASON = "Synced instance states with the cloud provider.";
 
-    private static final String SYNC_STATUS_REASON = "Synced instance states with the cloud provider.";
+    public static final String CM_SERVER_NOT_RESPONDING = "Cloudera Manager server not responding.";
 
-    private static final String CM_SERVER_NOT_RESPONDING = "Cloudera Manager server not responding.";
+    public static final String PROVIDER_NOT_RESPONDING = "Cloud provider didn't respond. Please check the privileges of the credential.";
 
-    private static final String PROVIDER_NOT_RESPONDING = "Cloud provider didn't respond. Please check the privileges of the credential.";
-
-    private static final String INVALID_CREDENTIAL_REASON = "The cluster is unreachable and the credential has been invalid for at least %s days." +
+    public static final String INVALID_CREDENTIAL_REASON = "The cluster is unreachable and the credential has been invalid for at least %s days." +
             "As a result, the CDP Control Plane cannot retrieve information from the cloud provider about the current status of the cluster.";
+
+    public static final String SERVICES_HEALTHY_REASON = "Services healthy";
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(StackSyncService.class);
 
     @Value("${cb.statuschecker.stale.after.days:30}")
     private int staleAfterDays;
@@ -318,7 +320,7 @@ public class StackSyncService {
 
     private void updateMetaDataToHealthy(InstanceMetadataView instanceMetaData) {
         LOGGER.info("Instance '{}' state to HEALTHY.", instanceMetaData.getInstanceId());
-        instanceMetaDataService.updateInstanceStatus(instanceMetaData, InstanceStatus.SERVICES_HEALTHY, "Services healthy");
+        instanceMetaDataService.updateInstanceStatus(instanceMetaData, InstanceStatus.SERVICES_HEALTHY, SERVICES_HEALTHY_REASON);
     }
 
     private String getInstanceName(InstanceMetadataView instanceMetaData) {

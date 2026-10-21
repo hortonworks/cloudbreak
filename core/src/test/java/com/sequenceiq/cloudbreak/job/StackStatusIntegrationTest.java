@@ -72,6 +72,9 @@ import com.sequenceiq.cloudbreak.domain.stack.StackStatus;
 import com.sequenceiq.cloudbreak.domain.stack.cluster.Cluster;
 import com.sequenceiq.cloudbreak.domain.stack.instance.InstanceMetaData;
 import com.sequenceiq.cloudbreak.dto.StackDto;
+import com.sequenceiq.cloudbreak.job.statuscheck.StackObserver;
+import com.sequenceiq.cloudbreak.job.statuscheck.StackStatusDecider;
+import com.sequenceiq.cloudbreak.job.statuscheck.StackStatusWriter;
 import com.sequenceiq.cloudbreak.message.CloudbreakMessagesService;
 import com.sequenceiq.cloudbreak.metrics.MetricsClient;
 import com.sequenceiq.cloudbreak.orchestrator.salt.SaltSyncService;
@@ -492,6 +495,11 @@ class StackStatusIntegrationTest {
     @Configuration
     @Import({
             StackStatusCheckerJob.class,
+            HostHealthService.class,
+            ProviderInstanceStatusService.class,
+            StackObserver.class,
+            StackStatusDecider.class,
+            StackStatusWriter.class,
             StackSyncService.class,
             ClusterOperationService.class
     })

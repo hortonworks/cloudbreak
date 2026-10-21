@@ -39,6 +39,7 @@ import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.quartz.JobDataMap;
 import org.quartz.JobExecutionContext;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import com.google.common.collect.Sets;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.common.DetailedStackStatus;
@@ -93,6 +94,12 @@ public class StackStatusCheckerJobTest {
 
     @InjectMocks
     private StackStatusCheckerJob underTest;
+
+    @InjectMocks
+    private HostHealthService hostHealthService;
+
+    @InjectMocks
+    private ProviderInstanceStatusService providerInstanceStatusService;
 
     @Mock
     private SaltSyncService saltSyncService;
@@ -197,6 +204,8 @@ public class StackStatusCheckerJobTest {
     public void init() {
         underTest = new StackStatusCheckerJob();
         MockitoAnnotations.openMocks(this);
+        ReflectionTestUtils.setField(underTest, "hostHealthService", hostHealthService);
+        ReflectionTestUtils.setField(underTest, "providerInstanceStatusService", providerInstanceStatusService);
         lenient().when(flowLogService.isOtherFlowRunning(anyLong())).thenReturn(Boolean.FALSE);
         underTest.setLocalId("1");
         underTest.setRemoteResourceCrn("remote:crn");

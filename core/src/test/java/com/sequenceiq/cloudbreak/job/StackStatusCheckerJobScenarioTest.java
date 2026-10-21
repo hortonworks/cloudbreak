@@ -13,13 +13,18 @@ import static com.sequenceiq.cloudbreak.api.endpoint.v4.common.DetailedStackStat
 import static com.sequenceiq.cloudbreak.cloud.model.HostName.hostName;
 import static com.sequenceiq.cloudbreak.event.ResourceEvent.CLUSTER_FAILED_NODES_REPORTED_CLUSTER_EVENT;
 import static com.sequenceiq.cloudbreak.event.ResourceEvent.CLUSTER_RECOVERED_NODES_REPORTED_CLUSTER_EVENT;
+import static com.sequenceiq.cloudbreak.event.ResourceEvent.STACK_SYNC_INSTANCE_DELETED_BY_PROVIDER_CBMETADATA;
 import static com.sequenceiq.cloudbreak.event.ResourceEvent.STALE_STATUS_NOTIFICATION;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -41,6 +46,7 @@ import java.util.Set;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import jakarta.inject.Inject;
 
@@ -48,6 +54,11 @@ import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -116,6 +127,7 @@ import com.sequenceiq.cloudbreak.service.stack.StackInstanceStatusChecker;
 import com.sequenceiq.cloudbreak.service.stack.StackService;
 import com.sequenceiq.cloudbreak.service.stack.StackStopRestrictionService;
 import com.sequenceiq.cloudbreak.service.stack.StackViewService;
+import com.sequenceiq.cloudbreak.service.stack.flow.StackSyncService;
 import com.sequenceiq.cloudbreak.service.telemetry.DynamicEntitlementRefreshService;
 import com.sequenceiq.cloudbreak.structuredevent.event.CloudbreakEventService;
 import com.sequenceiq.cloudbreak.util.StackUtil;
@@ -285,9 +297,13 @@ class StackStatusCheckerJobScenarioTest {
 
     private final List<DetailedStackStatus> stackStatusChanges = new ArrayList<>();
 
+    private final List<String> stackStatusReasons = new ArrayList<>();
+
     private final Map<String, InstanceDefinition> instanceDefinitions = new LinkedHashMap<>();
 
     private final Map<String, InstanceStatus> storedInstanceStatuses = new HashMap<>();
+
+    private final Map<String, String> storedInstanceStatusReasons = new HashMap<>();
 
     private final Map<String, List<InstanceStatus>> instanceStatusChanges = new HashMap<>();
 
@@ -300,6 +316,16 @@ class StackStatusCheckerJobScenarioTest {
     private final List<HealthEvent> healthEvents = new ArrayList<>();
 
     private boolean clusterManagerRunning;
+
+    private FlowLog lastFinishedFlowLog;
+
+    private int failingStackStatusWrites;
+
+    private Runnable duringClusterManagerQuery = () -> {
+    };
+
+    private Runnable duringProviderQuery = () -> {
+    };
 
     @BeforeEach
     void setUp() throws Exception {
@@ -314,11 +340,14 @@ class StackStatusCheckerJobScenarioTest {
         setUpInstanceStore();
         setUpStackStatusStore();
         setUpHealthEvents();
+        setUpFlowLog();
         when(transactionService.required(any(Supplier.class))).thenAnswer(invocation -> ((Supplier<?>) invocation.getArgument(0)).get());
     }
 
-    @Test
-    void healthyAvailableStackIsNotUpdatedAndProviderIsNotAsked() {
+    @ParameterizedTest(name = "singleWriteEnabled={0}")
+    @ValueSource(booleans = {false, true})
+    void healthyAvailableStackIsNotUpdatedAndProviderIsNotAsked(boolean singleWriteEnabled) {
+        setSingleWriteEnabled(singleWriteEnabled);
         healthy("i1", "i2");
 
         underTest.executeJob(jobExecutionContext);
@@ -329,8 +358,10 @@ class StackStatusCheckerJobScenarioTest {
         assertClusterManagerCalls(1, 1);
     }
 
-    @Test
-    void unhealthyRunningHostMovesStackToNodeFailure() {
+    @ParameterizedTest(name = "singleWriteEnabled={0}")
+    @ValueSource(booleans = {false, true})
+    void unhealthyRunningHostMovesStackToNodeFailure(boolean singleWriteEnabled) {
+        setSingleWriteEnabled(singleWriteEnabled);
         healthy("i1");
         unhealthy("i2");
         runningOnProvider("i2");
@@ -357,6 +388,20 @@ class StackStatusCheckerJobScenarioTest {
     }
 
     @Test
+    void unhealthyHostTerminatedOnProviderMovesStackToNodeFailureWithSingleWrite() {
+        setSingleWriteEnabled(true);
+        healthy("i1");
+        unhealthy("i2");
+        terminatedOnProvider("i2");
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertEquals(List.of(NODE_FAILURE), stackStatusChanges);
+        assertEquals(List.of(InstanceStatus.DELETED_ON_PROVIDER_SIDE), instanceStatusChanges.get("i2"));
+        assertEquals(List.of(failedHostsReported("i2")), healthEvents);
+    }
+
+    @Test
     void allHostsStoppedWhileClusterManagerAnswersPassesThroughNodeFailure() {
         unhealthy("i1", "i2");
         stoppedOnProvider("i1", "i2");
@@ -366,6 +411,21 @@ class StackStatusCheckerJobScenarioTest {
         assertEquals(List.of(NODE_FAILURE, STOPPED), stackStatusChanges);
         assertEquals(List.of(InstanceStatus.SERVICES_UNHEALTHY, InstanceStatus.STOPPED), instanceStatusChanges.get("i1"));
         assertEquals(List.of(InstanceStatus.SERVICES_UNHEALTHY, InstanceStatus.STOPPED), instanceStatusChanges.get("i2"));
+        assertEquals(List.of(Set.of("i1", "i2")), providerQueries);
+        assertEquals(List.of(failedHostsReported("i1", "i2")), healthEvents);
+    }
+
+    @Test
+    void allHostsStoppedWhileClusterManagerAnswersMovesStackToStoppedWithSingleWrite() {
+        setSingleWriteEnabled(true);
+        unhealthy("i1", "i2");
+        stoppedOnProvider("i1", "i2");
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertEquals(List.of(STOPPED), stackStatusChanges);
+        assertEquals(List.of(InstanceStatus.STOPPED), instanceStatusChanges.get("i1"));
+        assertEquals(List.of(InstanceStatus.STOPPED), instanceStatusChanges.get("i2"));
         assertEquals(List.of(Set.of("i1", "i2")), providerQueries);
         assertEquals(List.of(failedHostsReported("i1", "i2")), healthEvents);
     }
@@ -383,6 +443,19 @@ class StackStatusCheckerJobScenarioTest {
     }
 
     @Test
+    void allHostsTerminatedWhileClusterManagerAnswersMovesStackToDeletedOnProviderSideWithSingleWrite() {
+        setSingleWriteEnabled(true);
+        unhealthy("i1", "i2");
+        terminatedOnProvider("i1", "i2");
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertEquals(List.of(DELETED_ON_PROVIDER_SIDE), stackStatusChanges);
+        assertEquals(List.of(InstanceStatus.DELETED_ON_PROVIDER_SIDE), instanceStatusChanges.get("i1"));
+        assertEquals(List.of(failedHostsReported("i1"), failedHostsReported("i2")), healthEvents);
+    }
+
+    @Test
     void startFailedStackWithUnhealthyRunningHostEndsAvailable() {
         storedStackStatus = START_FAILED;
         healthy("i1");
@@ -392,6 +465,20 @@ class StackStatusCheckerJobScenarioTest {
         underTest.executeJob(jobExecutionContext);
 
         assertEquals(List.of(NODE_FAILURE, AVAILABLE), stackStatusChanges);
+        assertEquals(List.of(failedHostsReported("i2")), healthEvents);
+    }
+
+    @Test
+    void startFailedStackWithUnhealthyRunningHostMovesStackToNodeFailureWithSingleWrite() {
+        setSingleWriteEnabled(true);
+        storedStackStatus = START_FAILED;
+        healthy("i1");
+        unhealthy("i2");
+        runningOnProvider("i2");
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertEquals(List.of(NODE_FAILURE), stackStatusChanges);
         assertEquals(List.of(failedHostsReported("i2")), healthEvents);
     }
 
@@ -411,7 +498,53 @@ class StackStatusCheckerJobScenarioTest {
     }
 
     @Test
-    void clusterManagerDownAndAllHostsStoppedMovesStackToStopped() {
+    void failureWhileWritingAnInstanceStatusStillWritesTheOtherInstancesAndTheStackStatusWithSingleWrite() {
+        setSingleWriteEnabled(true);
+        addInstance("i3", WORKER, InstanceGroupType.CORE, InstanceMetadataType.CORE);
+        healthy("i1");
+        unhealthy("i2", "i3");
+        runningOnProvider("i1", "i2");
+        terminatedOnProvider("i3");
+        doThrow(new RuntimeException("database error")).when(instanceMetaDataService).updateInstanceStatus(any(), eq(InstanceStatus.SERVICES_UNHEALTHY), any());
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertEquals(List.of(NODE_FAILURE), stackStatusChanges);
+        assertEquals(List.of(), instanceStatusChanges.get("i1"));
+        assertEquals(List.of(), instanceStatusChanges.get("i2"));
+        assertEquals(List.of(InstanceStatus.DELETED_ON_PROVIDER_SIDE), instanceStatusChanges.get("i3"));
+        assertEquals(List.of(Set.of("i2", "i3")), providerQueries);
+        assertEquals(List.of(failedHostsReported("i3")), healthEvents);
+    }
+
+    @ParameterizedTest(name = "singleWriteEnabled={0}")
+    @ValueSource(booleans = {false, true})
+    void providerQueryFailureForTheUnhealthyHostsKeepsTheClusterManagerResult(boolean singleWriteEnabled) {
+        setSingleWriteEnabled(singleWriteEnabled);
+        addInstance("i3", COMPUTE, InstanceGroupType.CORE, InstanceMetadataType.CORE);
+        storeInitialInstanceStatus(InstanceStatus.STOPPED, "i3");
+        healthy("i1");
+        unhealthy("i2", "i3");
+        when(stackInstanceStatusChecker.queryInstanceStatuses(any(StackDto.class), any())).thenAnswer(invocation -> {
+            List<CloudInstance> cloudInstances = invocation.getArgument(1);
+            if (!cloudInstances.isEmpty()) {
+                throw new RuntimeException("environment service unavailable");
+            }
+            return List.of();
+        });
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertEquals(List.of(NODE_FAILURE), stackStatusChanges);
+        assertEquals(List.of(InstanceStatus.SERVICES_UNHEALTHY), instanceStatusChanges.get("i2"));
+        assertEquals(List.of(), instanceStatusChanges.get("i3"));
+        assertEquals(List.of(failedHostsReported("i2")), healthEvents);
+    }
+
+    @ParameterizedTest(name = "singleWriteEnabled={0}")
+    @ValueSource(booleans = {false, true})
+    void clusterManagerDownAndAllHostsStoppedMovesStackToStopped(boolean singleWriteEnabled) {
+        setSingleWriteEnabled(singleWriteEnabled);
         clusterManagerRunning = false;
         stoppedOnProvider("i1", "i2");
 
@@ -422,8 +555,10 @@ class StackStatusCheckerJobScenarioTest {
         assertClusterManagerCalls(1, 0);
     }
 
-    @Test
-    void clusterManagerDownAndAllHostsRunningMovesStackToClusterManagerNotResponding() {
+    @ParameterizedTest(name = "singleWriteEnabled={0}")
+    @ValueSource(booleans = {false, true})
+    void clusterManagerDownAndAllHostsRunningMovesStackToClusterManagerNotResponding(boolean singleWriteEnabled) {
+        setSingleWriteEnabled(singleWriteEnabled);
         clusterManagerRunning = false;
         runningOnProvider("i1", "i2");
 
@@ -434,8 +569,10 @@ class StackStatusCheckerJobScenarioTest {
         assertEquals(List.of(), instanceStatusChanges.get("i2"));
     }
 
-    @Test
-    void clusterManagerDownAndProviderUnknownMovesStackToProviderNotResponding() {
+    @ParameterizedTest(name = "singleWriteEnabled={0}")
+    @ValueSource(booleans = {false, true})
+    void clusterManagerDownAndProviderUnknownMovesStackToProviderNotResponding(boolean singleWriteEnabled) {
+        setSingleWriteEnabled(singleWriteEnabled);
         clusterManagerRunning = false;
         unknownOnProvider("i1", "i2");
 
@@ -466,23 +603,63 @@ class StackStatusCheckerJobScenarioTest {
     }
 
     @Test
-    void clusterManagerNotRespondingStackWithHealthyClusterMovesStackToAvailable() {
+    void stoppedStackStartedOutsideCloudbreakMovesStackToAvailableWithSingleWrite() {
+        setSingleWriteEnabled(true);
+        storedStackStatus = STOPPED;
+        storeInitialInstanceStatus(InstanceStatus.STOPPED, "i1", "i2");
+        healthy("i1", "i2");
+        runningOnProvider("i1", "i2");
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertEquals(List.of(AVAILABLE), stackStatusChanges);
+        assertEquals(List.of(StackSyncService.SYNC_STATUS_REASON), stackStatusReasons);
+        assertEquals(List.of(Set.of("i1", "i2")), providerQueries);
+        assertClusterManagerCalls(1, 1);
+        assertEquals(InstanceStatus.SERVICES_HEALTHY, storedInstanceStatuses.get("i1"));
+        assertEquals(InstanceStatus.SERVICES_HEALTHY, storedInstanceStatuses.get("i2"));
+        assertEquals(List.of(), healthEvents);
+    }
+
+    @Test
+    void stoppedStackStartedOutsideCloudbreakWithClusterManagerDownMovesStackToClusterManagerNotRespondingWithSingleWrite() {
+        setSingleWriteEnabled(true);
+        clusterManagerRunning = false;
+        storedStackStatus = STOPPED;
+        storeInitialInstanceStatus(InstanceStatus.STOPPED, "i1", "i2");
+        runningOnProvider("i1", "i2");
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertEquals(List.of(CLUSTER_MANAGER_NOT_RESPONDING), stackStatusChanges);
+        assertClusterManagerCalls(1, 0);
+        assertEquals(List.of(), healthEvents);
+    }
+
+    @ParameterizedTest(name = "singleWriteEnabled={0}")
+    @ValueSource(booleans = {false, true})
+    void clusterManagerNotRespondingStackWithHealthyClusterMovesStackToAvailable(boolean singleWriteEnabled) {
+        setSingleWriteEnabled(singleWriteEnabled);
         storedStackStatus = CLUSTER_MANAGER_NOT_RESPONDING;
         healthy("i1", "i2");
 
         underTest.executeJob(jobExecutionContext);
 
         assertEquals(List.of(AVAILABLE), stackStatusChanges);
+        assertEquals(List.of("Synced instance states with the cloud provider."), stackStatusReasons);
     }
 
-    @Test
-    void nodeFailureStackWithHealthyClusterMovesStackToAvailable() {
+    @ParameterizedTest(name = "singleWriteEnabled={0}")
+    @ValueSource(booleans = {false, true})
+    void nodeFailureStackWithHealthyClusterMovesStackToAvailable(boolean singleWriteEnabled) {
+        setSingleWriteEnabled(singleWriteEnabled);
         storedStackStatus = NODE_FAILURE;
         healthy("i1", "i2");
 
         underTest.executeJob(jobExecutionContext);
 
         assertEquals(List.of(AVAILABLE), stackStatusChanges);
+        assertEquals(List.of(""), stackStatusReasons);
     }
 
     @Test
@@ -505,6 +682,22 @@ class StackStatusCheckerJobScenarioTest {
     }
 
     @Test
+    void stoppedComputeHostKeepsStackAvailableWithSingleWrite() {
+        setSingleWriteEnabled(true);
+        addInstance("i3", COMPUTE, InstanceGroupType.CORE, InstanceMetadataType.CORE);
+        healthy("i1", "i2");
+        unhealthy("i3");
+        stoppedOnProvider("i3");
+
+        underTest.executeJob(jobExecutionContext);
+        underTest.executeJob(jobExecutionContext);
+
+        assertEquals(List.of(), stackStatusChanges);
+        assertEquals(List.of(InstanceStatus.STOPPED), instanceStatusChanges.get("i3"));
+        assertEquals(List.of(), healthEvents);
+    }
+
+    @Test
     void saltIsCheckedEvenWhenClusterManagerIsDown() {
         clusterManagerRunning = false;
         enableSaltCheck();
@@ -516,7 +709,32 @@ class StackStatusCheckerJobScenarioTest {
     }
 
     @Test
-    void runningFlowSkipsTheWholeCheck() {
+    void saltIsNotCheckedWhenClusterManagerIsDownWithSingleWrite() {
+        setSingleWriteEnabled(true);
+        clusterManagerRunning = false;
+        enableSaltCheck();
+        runningOnProvider("i1", "i2");
+
+        underTest.executeJob(jobExecutionContext);
+
+        verify(saltSyncService, never()).checkSaltMinions(any());
+    }
+
+    @Test
+    void saltIsCheckedWhenClusterManagerAnswersWithSingleWrite() {
+        setSingleWriteEnabled(true);
+        enableSaltCheck();
+        healthy("i1", "i2");
+
+        underTest.executeJob(jobExecutionContext);
+
+        verify(saltSyncService, times(1)).checkSaltMinions(any());
+    }
+
+    @ParameterizedTest(name = "singleWriteEnabled={0}")
+    @ValueSource(booleans = {false, true})
+    void runningFlowSkipsTheWholeCheck(boolean singleWriteEnabled) {
+        setSingleWriteEnabled(singleWriteEnabled);
         when(flowLogService.isOtherFlowRunning(STACK_ID)).thenReturn(true);
         unhealthy("i1", "i2");
 
@@ -527,10 +745,12 @@ class StackStatusCheckerJobScenarioTest {
         assertClusterManagerCalls(0, 0);
     }
 
-    @Test
-    void providerNotRespondingForLongerThanTheStaleWindowMovesStackToInvalidCredential() {
+    @ParameterizedTest(name = "singleWriteEnabled={0}")
+    @ValueSource(booleans = {false, true})
+    void providerNotRespondingForLongerThanTheStaleWindowMovesStackToInvalidCredential(boolean singleWriteEnabled) {
+        setSingleWriteEnabled(singleWriteEnabled);
         storedStackStatus = PROVIDER_NOT_RESPONDING;
-        storedStackStatusCreated = Instant.now().minus(Duration.ofDays(31)).toEpochMilli();
+        storedStackStatusCreated = Instant.now().minus(Duration.ofDays(30).plusMinutes(1)).toEpochMilli();
         clusterManagerRunning = false;
         unknownOnProvider("i1", "i2");
 
@@ -540,10 +760,29 @@ class StackStatusCheckerJobScenarioTest {
         verify(eventService).fireCloudbreakEvent(STACK_ID, "STALE", STALE_STATUS_NOTIFICATION);
     }
 
-    @Test
-    void providerNotRespondingWithinTheStaleWindowIsNotUpdated() {
+    @ParameterizedTest(name = "singleWriteEnabled={0}")
+    @ValueSource(booleans = {false, true})
+    void staleStackWithUnhealthyHostsReportsTheHostsBeforeTheStaleEvent(boolean singleWriteEnabled) {
+        setSingleWriteEnabled(singleWriteEnabled);
         storedStackStatus = PROVIDER_NOT_RESPONDING;
-        storedStackStatusCreated = Instant.now().minus(Duration.ofDays(1)).toEpochMilli();
+        storedStackStatusCreated = Instant.now().minus(Duration.ofDays(31)).toEpochMilli();
+        unhealthy("i1", "i2");
+        unknownOnProvider("i1", "i2");
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertEquals(INVALID_CREDENTIAL, stackStatusChanges.getLast());
+        InOrder inOrder = inOrder(eventService);
+        inOrder.verify(eventService).fireCloudbreakEvent(eq(STACK_ID), eq("RECOVERY"), eq(CLUSTER_FAILED_NODES_REPORTED_CLUSTER_EVENT), any());
+        inOrder.verify(eventService).fireCloudbreakEvent(STACK_ID, "STALE", STALE_STATUS_NOTIFICATION);
+    }
+
+    @ParameterizedTest(name = "singleWriteEnabled={0}")
+    @ValueSource(booleans = {false, true})
+    void providerNotRespondingWithinTheStaleWindowIsNotUpdated(boolean singleWriteEnabled) {
+        setSingleWriteEnabled(singleWriteEnabled);
+        storedStackStatus = PROVIDER_NOT_RESPONDING;
+        storedStackStatusCreated = Instant.now().minus(Duration.ofDays(30).minusMinutes(1)).toEpochMilli();
         clusterManagerRunning = false;
         unknownOnProvider("i1", "i2");
 
@@ -553,8 +792,10 @@ class StackStatusCheckerJobScenarioTest {
         verify(eventService, never()).fireCloudbreakEvent(STACK_ID, "STALE", STALE_STATUS_NOTIFICATION);
     }
 
-    @Test
-    void clusterManagerNotRespondingStackWithProviderUnknownMovesStackToProviderNotResponding() {
+    @ParameterizedTest(name = "singleWriteEnabled={0}")
+    @ValueSource(booleans = {false, true})
+    void clusterManagerNotRespondingStackWithProviderUnknownMovesStackToProviderNotResponding(boolean singleWriteEnabled) {
+        setSingleWriteEnabled(singleWriteEnabled);
         storedStackStatus = CLUSTER_MANAGER_NOT_RESPONDING;
         clusterManagerRunning = false;
         unknownOnProvider("i1", "i2");
@@ -564,8 +805,10 @@ class StackStatusCheckerJobScenarioTest {
         assertEquals(List.of(PROVIDER_NOT_RESPONDING), stackStatusChanges);
     }
 
-    @Test
-    void clusterManagerQuickCheckFailureFallsBackToTheProvider() {
+    @ParameterizedTest(name = "singleWriteEnabled={0}")
+    @ValueSource(booleans = {false, true})
+    void clusterManagerQuickCheckFailureFallsBackToTheProvider(boolean singleWriteEnabled) {
+        setSingleWriteEnabled(singleWriteEnabled);
         when(clusterStatusService.isClusterManagerRunningQuickCheck()).thenThrow(new RuntimeException("connection refused"));
         runningOnProvider("i1", "i2");
 
@@ -576,8 +819,10 @@ class StackStatusCheckerJobScenarioTest {
         assertClusterManagerCalls(1, 0);
     }
 
-    @Test
-    void hostStatusQueryFailureFallsBackToTheProvider() {
+    @ParameterizedTest(name = "singleWriteEnabled={0}")
+    @ValueSource(booleans = {false, true})
+    void hostStatusQueryFailureFallsBackToTheProvider(boolean singleWriteEnabled) {
+        setSingleWriteEnabled(singleWriteEnabled);
         when(clusterStatusService.getExtendedHostStatuses(any())).thenThrow(new RuntimeException("read timed out"));
         runningOnProvider("i1", "i2");
 
@@ -589,8 +834,10 @@ class StackStatusCheckerJobScenarioTest {
         assertClusterManagerCalls(1, 1);
     }
 
-    @Test
-    void hostNotReportedByClusterManagerMovesStackToNodeFailure() {
+    @ParameterizedTest(name = "singleWriteEnabled={0}")
+    @ValueSource(booleans = {false, true})
+    void hostNotReportedByClusterManagerMovesStackToNodeFailure(boolean singleWriteEnabled) {
+        setSingleWriteEnabled(singleWriteEnabled);
         healthy("i1");
         runningOnProvider("i2");
 
@@ -602,8 +849,10 @@ class StackStatusCheckerJobScenarioTest {
         assertEquals(List.of(failedHostsReported("i2")), healthEvents);
     }
 
-    @Test
-    void saltFailureOnHealthyHostMovesStackToNodeFailure() {
+    @ParameterizedTest(name = "singleWriteEnabled={0}")
+    @ValueSource(booleans = {false, true})
+    void saltFailureOnHealthyHostMovesStackToNodeFailure(boolean singleWriteEnabled) {
+        setSingleWriteEnabled(singleWriteEnabled);
         enableSaltCheck();
         when(config.isSaltCheckStatusChangeEnabled()).thenReturn(true);
         when(saltSyncService.checkSaltMinions(any())).thenReturn(Optional.of(Set.of("i2")));
@@ -619,8 +868,10 @@ class StackStatusCheckerJobScenarioTest {
         assertEquals(List.of(failedHostsReported("i2")), healthEvents);
     }
 
-    @Test
-    void recoveredHostIsMarkedHealthyAndMovesStackToAvailable() {
+    @ParameterizedTest(name = "singleWriteEnabled={0}")
+    @ValueSource(booleans = {false, true})
+    void recoveredHostIsMarkedHealthyAndMovesStackToAvailable(boolean singleWriteEnabled) {
+        setSingleWriteEnabled(singleWriteEnabled);
         storedStackStatus = NODE_FAILURE;
         storeInitialInstanceStatus(InstanceStatus.SERVICES_UNHEALTHY, "i2");
         healthy("i1", "i2");
@@ -633,8 +884,10 @@ class StackStatusCheckerJobScenarioTest {
         assertEquals(List.of(recoveredHostsReported("i2")), healthEvents);
     }
 
-    @Test
-    void startFailedStackWithHealthyClusterMovesStackToAvailable() {
+    @ParameterizedTest(name = "singleWriteEnabled={0}")
+    @ValueSource(booleans = {false, true})
+    void startFailedStackWithHealthyClusterMovesStackToAvailable(boolean singleWriteEnabled) {
+        setSingleWriteEnabled(singleWriteEnabled);
         storedStackStatus = START_FAILED;
         healthy("i1", "i2");
 
@@ -643,8 +896,10 @@ class StackStatusCheckerJobScenarioTest {
         assertEquals(List.of(AVAILABLE), stackStatusChanges);
     }
 
-    @Test
-    void stoppedStackStillStoppedOnProviderIsNotUpdatedAndClusterManagerIsNotAsked() {
+    @ParameterizedTest(name = "singleWriteEnabled={0}")
+    @ValueSource(booleans = {false, true})
+    void stoppedStackStillStoppedOnProviderIsNotUpdatedAndClusterManagerIsNotAsked(boolean singleWriteEnabled) {
+        setSingleWriteEnabled(singleWriteEnabled);
         storedStackStatus = STOPPED;
         storeInitialInstanceStatus(InstanceStatus.STOPPED, "i1", "i2");
         stoppedOnProvider("i1", "i2");
@@ -672,7 +927,124 @@ class StackStatusCheckerJobScenarioTest {
     }
 
     @Test
-    void deletedOnProviderSideStackSwitchesToTheLongSyncJob() {
+    void stoppedComputeHostWithUnhealthyWorkerMovesStackToNodeFailureWithSingleWrite() {
+        setSingleWriteEnabled(true);
+        addInstance("i3", COMPUTE, InstanceGroupType.CORE, InstanceMetadataType.CORE);
+        healthy("i1");
+        unhealthy("i2", "i3");
+        runningOnProvider("i2");
+        stoppedOnProvider("i3");
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertEquals(List.of(NODE_FAILURE), stackStatusChanges);
+        assertEquals(List.of(InstanceStatus.SERVICES_UNHEALTHY), instanceStatusChanges.get("i2"));
+        assertEquals(List.of(failedHostsReported("i2")), healthEvents);
+    }
+
+    @ParameterizedTest(name = "singleWriteEnabled={0}")
+    @ValueSource(booleans = {false, true})
+    void healthyClusterKeepsTheDetailedStatusOfAnAvailableStack(boolean singleWriteEnabled) {
+        setSingleWriteEnabled(singleWriteEnabled);
+        storedStackStatus = DetailedStackStatus.CLUSTER_UPGRADE_VALIDATION_FAILED;
+        healthy("i1", "i2");
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertEquals(List.of(), stackStatusChanges);
+        assertEquals(List.of(), healthEvents);
+    }
+
+    @ParameterizedTest(name = "singleWriteEnabled={0}")
+    @ValueSource(booleans = {false, true})
+    void failedHostReportedHealthyIsReportedRecovered(boolean singleWriteEnabled) {
+        setSingleWriteEnabled(singleWriteEnabled);
+        storeInitialInstanceStatus(InstanceStatus.FAILED, "i2");
+        healthy("i1", "i2");
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertEquals(List.of(), stackStatusChanges);
+        assertEquals(List.of(InstanceStatus.SERVICES_HEALTHY), instanceStatusChanges.get("i2"));
+        assertEquals(List.of(recoveredHostsReported("i2")), healthEvents);
+    }
+
+    @Test
+    void unhealthyWorkerStoppedOnProviderIsReportedAndMovesStackToNodeFailure() {
+        healthy("i1");
+        unhealthy("i2");
+        stoppedOnProvider("i2");
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertEquals(List.of(NODE_FAILURE), stackStatusChanges);
+        assertEquals(List.of(InstanceStatus.SERVICES_UNHEALTHY, InstanceStatus.STOPPED), instanceStatusChanges.get("i2"));
+        assertEquals(List.of(failedHostsReported("i2")), healthEvents);
+    }
+
+    @Test
+    void unhealthyWorkerStoppedOnProviderIsReportedAndMovesStackToNodeFailureWithSingleWrite() {
+        setSingleWriteEnabled(true);
+        healthy("i1");
+        unhealthy("i2");
+        stoppedOnProvider("i2");
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertEquals(List.of(NODE_FAILURE), stackStatusChanges);
+        assertEquals(List.of(InstanceStatus.STOPPED), instanceStatusChanges.get("i2"));
+        assertEquals(List.of(failedHostsReported("i2")), healthEvents);
+    }
+
+    @Test
+    void stoppedComputeHostKeepsTheDownscaleByStopFailedStatusWithSingleWrite() {
+        setSingleWriteEnabled(true);
+        storedStackStatus = DetailedStackStatus.DOWNSCALE_BY_STOP_FAILED;
+        addInstance("i3", COMPUTE, InstanceGroupType.CORE, InstanceMetadataType.CORE);
+        storeInitialInstanceStatus(InstanceStatus.STOPPED, "i3");
+        healthy("i1", "i2");
+        unhealthy("i3");
+        stoppedOnProvider("i3");
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertEquals(List.of(), stackStatusChanges);
+        assertEquals(List.of(), healthEvents);
+    }
+
+    @Test
+    void unhealthyHostWhileExternalDatabaseStartIsInProgressIsReportedAndEndsAvailable() {
+        storedStackStatus = DetailedStackStatus.EXTERNAL_DATABASE_START_IN_PROGRESS;
+        healthy("i1");
+        unhealthy("i2");
+        runningOnProvider("i2");
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertEquals(List.of(NODE_FAILURE, AVAILABLE), stackStatusChanges);
+        assertEquals(List.of(InstanceStatus.SERVICES_UNHEALTHY), instanceStatusChanges.get("i2"));
+        assertEquals(List.of(failedHostsReported("i2")), healthEvents);
+    }
+
+    @Test
+    void unhealthyHostWhileExternalDatabaseStartIsInProgressIsReportedAndMovesStackToNodeFailureWithSingleWrite() {
+        setSingleWriteEnabled(true);
+        storedStackStatus = DetailedStackStatus.EXTERNAL_DATABASE_START_IN_PROGRESS;
+        healthy("i1");
+        unhealthy("i2");
+        runningOnProvider("i2");
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertEquals(List.of(NODE_FAILURE), stackStatusChanges);
+        assertEquals(List.of(InstanceStatus.SERVICES_UNHEALTHY), instanceStatusChanges.get("i2"));
+        assertEquals(List.of(failedHostsReported("i2")), healthEvents);
+    }
+
+    @ParameterizedTest(name = "singleWriteEnabled={0}")
+    @ValueSource(booleans = {false, true})
+    void deletedOnProviderSideStackSwitchesToTheLongSyncJob(boolean singleWriteEnabled) {
+        setSingleWriteEnabled(singleWriteEnabled);
         storedStackStatus = DELETED_ON_PROVIDER_SIDE;
 
         underTest.executeJob(jobExecutionContext);
@@ -683,8 +1055,10 @@ class StackStatusCheckerJobScenarioTest {
         assertClusterManagerCalls(0, 0);
     }
 
-    @Test
-    void deletedOnProviderSideStackRunningAgainMovesToAvailableAndBackToTheShortSyncJobOnTheNextRun() {
+    @ParameterizedTest(name = "singleWriteEnabled={0}")
+    @ValueSource(booleans = {false, true})
+    void deletedOnProviderSideStackRunningAgainMovesToAvailableAndBackToTheShortSyncJobOnTheNextRun(boolean singleWriteEnabled) {
+        setSingleWriteEnabled(singleWriteEnabled);
         storedStackStatus = DELETED_ON_PROVIDER_SIDE;
         when(jobService.isLongSyncJob(jobExecutionContext)).thenReturn(true);
         healthy("i1", "i2");
@@ -699,8 +1073,10 @@ class StackStatusCheckerJobScenarioTest {
         verify(jobService).schedule(STACK_ID, StackJobAdapter.class);
     }
 
-    @Test
-    void flowStartedDuringTheCheckSkipsTheStatusWrites() {
+    @ParameterizedTest(name = "singleWriteEnabled={0}")
+    @ValueSource(booleans = {false, true})
+    void flowStartedDuringTheCheckSkipsTheStatusWrites(boolean singleWriteEnabled) {
+        setSingleWriteEnabled(singleWriteEnabled);
         when(flowLogService.isOtherFlowRunning(STACK_ID)).thenReturn(false, true);
         healthy("i1");
         unhealthy("i2");
@@ -713,13 +1089,11 @@ class StackStatusCheckerJobScenarioTest {
         assertEquals(List.of(), healthEvents);
     }
 
-    @Test
-    void flowFinishedWithinTheSkipWindowSkipsTheWholeCheck() {
-        FlowLog lastFlowLog = new FlowLog();
-        lastFlowLog.setEndTime(Instant.now().toEpochMilli());
-        when(flowLogService.getLastFlowLogWithEndTime(STACK_ID)).thenReturn(Optional.of(lastFlowLog));
-        when(config.getSkipWindow()).thenReturn(2);
-        when(clock.nowMinus(any())).thenAnswer(invocation -> Instant.now().minus(invocation.<Duration>getArgument(0)));
+    @ParameterizedTest(name = "singleWriteEnabled={0}")
+    @ValueSource(booleans = {false, true})
+    void flowFinishedWithinTheSkipWindowSkipsTheWholeCheck(boolean singleWriteEnabled) {
+        setSingleWriteEnabled(singleWriteEnabled);
+        finishFlow(Instant.now());
         unhealthy("i1", "i2");
 
         underTest.executeJob(jobExecutionContext);
@@ -728,8 +1102,10 @@ class StackStatusCheckerJobScenarioTest {
         assertClusterManagerCalls(0, 0);
     }
 
-    @Test
-    void inProgressStackIsNotChecked() {
+    @ParameterizedTest(name = "singleWriteEnabled={0}")
+    @ValueSource(booleans = {false, true})
+    void inProgressStackIsNotChecked(boolean singleWriteEnabled) {
+        setSingleWriteEnabled(singleWriteEnabled);
         storedStackStatus = CLUSTER_UPGRADE_IN_PROGRESS;
         unhealthy("i1", "i2");
 
@@ -740,8 +1116,10 @@ class StackStatusCheckerJobScenarioTest {
         assertClusterManagerCalls(0, 0);
     }
 
-    @Test
-    void deletedStackUnschedulesTheJob() {
+    @ParameterizedTest(name = "singleWriteEnabled={0}")
+    @ValueSource(booleans = {false, true})
+    void deletedStackUnschedulesTheJob(boolean singleWriteEnabled) {
+        setSingleWriteEnabled(singleWriteEnabled);
         storedStackStatus = DELETE_COMPLETED;
 
         underTest.executeJob(jobExecutionContext);
@@ -751,13 +1129,548 @@ class StackStatusCheckerJobScenarioTest {
         assertClusterManagerCalls(0, 0);
     }
 
+    @ParameterizedTest(name = "singleWriteEnabled={0}")
+    @ValueSource(booleans = {false, true})
+    void hostsFailedOnProviderAreMarkedDeletedWithoutChangingTheStackStatus(boolean singleWriteEnabled) {
+        setSingleWriteEnabled(singleWriteEnabled);
+        clusterManagerRunning = false;
+        setProviderStatus(com.sequenceiq.cloudbreak.cloud.model.InstanceStatus.FAILED, "i1", "i2");
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertEquals(List.of(), stackStatusChanges);
+        assertEquals(List.of(InstanceStatus.DELETED_ON_PROVIDER_SIDE), instanceStatusChanges.get("i1"));
+        assertEquals(List.of(InstanceStatus.DELETED_ON_PROVIDER_SIDE), instanceStatusChanges.get("i2"));
+        assertEquals(List.of(failedHostsReported("i1"), failedHostsReported("i2")), healthEvents);
+    }
+
     @Test
-    void runningInstancesScheduleTheMeteringSync() {
+    void unhealthyHostDeletedByProviderIsMarkedDeletedByProviderAndMovesStackToNodeFailureWithSingleWrite() {
+        setSingleWriteEnabled(true);
+        healthy("i1");
+        unhealthy("i2");
+        setProviderStatus(com.sequenceiq.cloudbreak.cloud.model.InstanceStatus.TERMINATED_BY_PROVIDER, "i2");
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertEquals(List.of(NODE_FAILURE), stackStatusChanges);
+        assertEquals(List.of(InstanceStatus.DELETED_BY_PROVIDER), instanceStatusChanges.get("i2"));
+        assertEquals(List.of(failedHostsReported("i2")), healthEvents);
+        verify(eventService).fireCloudbreakEvent(STACK_ID, DELETED_ON_PROVIDER_SIDE.getStatus().name(), STACK_SYNC_INSTANCE_DELETED_BY_PROVIDER_CBMETADATA,
+                List.of("i2 (i2)"));
+    }
+
+    @Test
+    void zombieHostNotReportedByClusterManagerIsMarkedHealthy() {
+        storeInitialInstanceStatus(InstanceStatus.ZOMBIE, "i2");
+        healthy("i1");
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertEquals(List.of(), stackStatusChanges);
+        assertEquals(List.of(InstanceStatus.SERVICES_HEALTHY), instanceStatusChanges.get("i2"));
+        assertEquals(List.of(), healthEvents);
+    }
+
+    @Test
+    void zombieHostIsNotChangedWithSingleWrite() {
+        setSingleWriteEnabled(true);
+        storeInitialInstanceStatus(InstanceStatus.ZOMBIE, "i2");
+        healthy("i1");
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertEquals(List.of(), stackStatusChanges);
+        assertEquals(List.of(), instanceStatusChanges.get("i2"));
+        assertEquals(List.of(), healthEvents);
+    }
+
+    @Test
+    void unhealthyStoppedComputeHostRunningOnProviderIsMarkedHealthyAndReportedOnTheNextRun() {
+        addInstance("i3", COMPUTE, InstanceGroupType.CORE, InstanceMetadataType.CORE);
+        storeInitialInstanceStatus(InstanceStatus.STOPPED, "i3");
+        healthy("i1", "i2");
+        unhealthy("i3");
+        runningOnProvider("i3");
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertEquals(List.of(), stackStatusChanges);
+        assertEquals(List.of(InstanceStatus.SERVICES_HEALTHY), instanceStatusChanges.get("i3"));
+        assertEquals(List.of(), healthEvents);
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertEquals(List.of(NODE_FAILURE), stackStatusChanges);
+        assertEquals(List.of(InstanceStatus.SERVICES_HEALTHY, InstanceStatus.SERVICES_UNHEALTHY), instanceStatusChanges.get("i3"));
+        assertEquals(List.of(failedHostsReported("i3")), healthEvents);
+    }
+
+    @Test
+    void unhealthyStoppedComputeHostRunningOnProviderIsReportedAndMovesStackToNodeFailureWithSingleWrite() {
+        setSingleWriteEnabled(true);
+        addInstance("i3", COMPUTE, InstanceGroupType.CORE, InstanceMetadataType.CORE);
+        storeInitialInstanceStatus(InstanceStatus.STOPPED, "i3");
+        healthy("i1", "i2");
+        unhealthy("i3");
+        runningOnProvider("i3");
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertEquals(List.of(NODE_FAILURE), stackStatusChanges);
+        assertEquals(List.of(InstanceStatus.SERVICES_UNHEALTHY), instanceStatusChanges.get("i3"));
+        assertEquals(List.of(failedHostsReported("i3")), healthEvents);
+    }
+
+    @Test
+    void primaryGatewayStartedOutsideCloudbreakWithClusterManagerDownIsMarkedHealthyThenUnhealthy() {
+        clusterManagerRunning = false;
+        storedStackStatus = STOPPED;
+        storeInitialInstanceStatus(InstanceStatus.STOPPED, "i1", "i2");
+        runningOnProvider("i1", "i2");
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertEquals(List.of(CLUSTER_MANAGER_NOT_RESPONDING), stackStatusChanges);
+        assertEquals(List.of(InstanceStatus.SERVICES_HEALTHY, InstanceStatus.SERVICES_UNHEALTHY), instanceStatusChanges.get("i1"));
+        assertEquals(List.of(InstanceStatus.SERVICES_HEALTHY), instanceStatusChanges.get("i2"));
+    }
+
+    @Test
+    void primaryGatewayStartedOutsideCloudbreakWithClusterManagerDownIsMarkedUnhealthyOnceWithSingleWrite() {
+        setSingleWriteEnabled(true);
+        clusterManagerRunning = false;
+        storedStackStatus = STOPPED;
+        storeInitialInstanceStatus(InstanceStatus.STOPPED, "i1", "i2");
+        runningOnProvider("i1", "i2");
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertEquals(List.of(CLUSTER_MANAGER_NOT_RESPONDING), stackStatusChanges);
+        assertEquals(List.of(InstanceStatus.SERVICES_UNHEALTHY), instanceStatusChanges.get("i1"));
+        assertEquals(List.of(InstanceStatus.SERVICES_HEALTHY), instanceStatusChanges.get("i2"));
+    }
+
+    @ParameterizedTest(name = "singleWriteEnabled={0}")
+    @ValueSource(booleans = {false, true})
+    void runningInstancesScheduleTheMeteringSync(boolean singleWriteEnabled) {
+        setSingleWriteEnabled(singleWriteEnabled);
         healthy("i1", "i2");
 
         underTest.executeJob(jobExecutionContext);
 
         verify(meteringService).scheduleSyncIfNotScheduled(STACK_ID);
+    }
+
+    @ParameterizedTest(name = "singleWriteEnabled={0}")
+    @ValueSource(booleans = {false, true})
+    void flowFinishedBeforeTheCheckStartedDoesNotBlockTheStatusWrites(boolean singleWriteEnabled) {
+        setSingleWriteEnabled(singleWriteEnabled);
+        finishFlow(Instant.now().minus(Duration.ofMinutes(3)));
+        healthy("i1");
+        unhealthy("i2");
+        runningOnProvider("i2");
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertEquals(List.of(NODE_FAILURE), stackStatusChanges);
+        assertEquals(List.of(InstanceStatus.SERVICES_UNHEALTHY), instanceStatusChanges.get("i2"));
+        assertEquals(List.of(failedHostsReported("i2")), healthEvents);
+    }
+
+    @Test
+    void hostRemovedByADownscaleWhileClusterManagerIsAskedMovesStackToNodeFailure() {
+        addInstance("i3", WORKER, InstanceGroupType.CORE, InstanceMetadataType.CORE);
+        healthy("i1", "i2");
+        unhealthy("i3");
+        terminatedOnProvider("i3");
+        duringClusterManagerQuery = flowFinishing(() -> storeInitialInstanceStatus(InstanceStatus.TERMINATED, "i3"));
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertEquals(List.of(NODE_FAILURE), stackStatusChanges);
+        assertEquals(List.of(), instanceStatusChanges.get("i3"));
+        assertEquals(List.of(failedHostsReported("i3")), healthEvents);
+    }
+
+    @Test
+    void hostRemovedByADownscaleWhileClusterManagerIsAskedWritesNothingWithSingleWrite() {
+        setSingleWriteEnabled(true);
+        addInstance("i3", WORKER, InstanceGroupType.CORE, InstanceMetadataType.CORE);
+        healthy("i1", "i2");
+        unhealthy("i3");
+        terminatedOnProvider("i3");
+        duringClusterManagerQuery = flowFinishing(() -> storeInitialInstanceStatus(InstanceStatus.TERMINATED, "i3"));
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertNothingWritten();
+    }
+
+    @Test
+    void hostAddedByAnUpscaleWhileTheProviderIsAskedIsLeftAlone() {
+        clusterManagerRunning = false;
+        runningOnProvider("i1", "i2", "i3");
+        duringProviderQuery = flowFinishing(() -> addInstance("i3", WORKER, InstanceGroupType.CORE, InstanceMetadataType.CORE));
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertEquals(List.of(CLUSTER_MANAGER_NOT_RESPONDING), stackStatusChanges);
+        assertEquals(List.of(InstanceStatus.SERVICES_UNHEALTHY), instanceStatusChanges.get("i1"));
+        assertEquals(List.of(), instanceStatusChanges.get("i3"));
+    }
+
+    @Test
+    void hostAddedByAnUpscaleWhileTheProviderIsAskedWritesNothingWithSingleWrite() {
+        setSingleWriteEnabled(true);
+        clusterManagerRunning = false;
+        runningOnProvider("i1", "i2", "i3");
+        duringProviderQuery = flowFinishing(() -> addInstance("i3", WORKER, InstanceGroupType.CORE, InstanceMetadataType.CORE));
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertNothingWritten();
+    }
+
+    @ParameterizedTest(name = "singleWriteEnabled={0}")
+    @ValueSource(booleans = {false, true})
+    void hostNotSeenByTheProviderQueryIsLeftAlone(boolean singleWriteEnabled) {
+        setSingleWriteEnabled(singleWriteEnabled);
+        clusterManagerRunning = false;
+        runningOnProvider("i1", "i2", "i3");
+        duringProviderQuery = () -> addInstance("i3", WORKER, InstanceGroupType.CORE, InstanceMetadataType.CORE);
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertEquals(List.of(CLUSTER_MANAGER_NOT_RESPONDING), stackStatusChanges);
+        assertEquals(List.of(InstanceStatus.SERVICES_UNHEALTHY), instanceStatusChanges.get("i1"));
+        assertEquals(List.of(), instanceStatusChanges.get("i3"));
+    }
+
+    @ParameterizedTest(name = "singleWriteEnabled={0}")
+    @ValueSource(booleans = {false, true})
+    void hostNotSeenByTheClusterManagerQueryIsLeftAlone(boolean singleWriteEnabled) {
+        setSingleWriteEnabled(singleWriteEnabled);
+        healthy("i1", "i2");
+        duringClusterManagerQuery = () -> {
+            addInstance("i3", WORKER, InstanceGroupType.CORE, InstanceMetadataType.CORE);
+            storeInitialInstanceStatus(InstanceStatus.REQUESTED, "i3");
+        };
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertNoStatusWritten();
+    }
+
+    @Test
+    void hostStoppedWhileTheProviderIsAskedIsReportedBeforeTheProviderAnswers() {
+        healthy("i1");
+        unhealthy("i2");
+        runningOnProvider("i2");
+        duringProviderQuery = flowFinishing(() -> storeInitialInstanceStatus(InstanceStatus.STOPPED, "i2"));
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertEquals(List.of(NODE_FAILURE), stackStatusChanges);
+        assertEquals(List.of(InstanceStatus.SERVICES_UNHEALTHY), instanceStatusChanges.get("i2"));
+        assertEquals(List.of(failedHostsReported("i2")), healthEvents);
+    }
+
+    @Test
+    void hostStoppedWhileTheProviderIsAskedWritesNothingWithSingleWrite() {
+        setSingleWriteEnabled(true);
+        healthy("i1");
+        unhealthy("i2");
+        runningOnProvider("i2");
+        duringProviderQuery = flowFinishing(() -> storeInitialInstanceStatus(InstanceStatus.STOPPED, "i2"));
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertNothingWritten();
+    }
+
+    @ParameterizedTest(name = "singleWriteEnabled={0}")
+    @ValueSource(booleans = {false, true})
+    void stoppedComputeHostStartedWhileTheProviderIsAskedIsNotMarkedStopped(boolean singleWriteEnabled) {
+        setSingleWriteEnabled(singleWriteEnabled);
+        addInstance("i3", COMPUTE, InstanceGroupType.CORE, InstanceMetadataType.CORE);
+        storeInitialInstanceStatus(InstanceStatus.STOPPED, "i3");
+        healthy("i1", "i2");
+        unhealthy("i3");
+        stoppedOnProvider("i3");
+        duringProviderQuery = flowFinishing(() -> storeInitialInstanceStatus(InstanceStatus.SERVICES_RUNNING, "i3"));
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertNoStatusWritten();
+    }
+
+    @ParameterizedTest(name = "singleWriteEnabled={0}")
+    @ValueSource(booleans = {false, true})
+    void stackStoppedWhileClusterManagerIsAskedIsNotMarkedHealthy(boolean singleWriteEnabled) {
+        setSingleWriteEnabled(singleWriteEnabled);
+        healthy("i1", "i2");
+        duringClusterManagerQuery = flowFinishing(() -> {
+            storedStackStatus = STOPPED;
+            storeInitialInstanceStatus(InstanceStatus.STOPPED, "i1", "i2");
+        });
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertNoStatusWritten();
+    }
+
+    @Test
+    void stackStatusWriteFailureWritesNothingElseAndTheNextRunWritesEverythingWithSingleWrite() {
+        setSingleWriteEnabled(true);
+        healthy("i1");
+        unhealthy("i2");
+        runningOnProvider("i2");
+        failingStackStatusWrites = 1;
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertNoStatusWritten();
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertEquals(List.of(NODE_FAILURE), stackStatusChanges);
+        assertEquals(List.of(InstanceStatus.SERVICES_UNHEALTHY), instanceStatusChanges.get("i2"));
+        assertEquals(List.of(failedHostsReported("i2")), healthEvents);
+    }
+
+    @Test
+    void certificateStateUpdateFailureStillWritesTheStatusesAndSchedulesTheMeteringWithSingleWrite() {
+        setSingleWriteEnabled(true);
+        healthy("i1");
+        unhealthy("i2");
+        runningOnProvider("i2");
+        doThrow(new RuntimeException("database error")).when(clusterService).updateClusterCertExpirationState(any(), anyBoolean(), any());
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertEquals(List.of(NODE_FAILURE), stackStatusChanges);
+        assertEquals(List.of(InstanceStatus.SERVICES_UNHEALTHY), instanceStatusChanges.get("i2"));
+        assertEquals(List.of(failedHostsReported("i2")), healthEvents);
+        verify(meteringService).scheduleSyncIfNotScheduled(STACK_ID);
+        verify(metricsClient).processStackStatus(eq(STACK_CRN), any(), any(), any(), any());
+    }
+
+    @Test
+    void flowLogPurgedWhileTheStatusIsCheckedSkipsTheWritesOnceWithSingleWrite() {
+        setSingleWriteEnabled(true);
+        finishFlow(Instant.now().minus(Duration.ofHours(2)));
+        healthy("i1");
+        unhealthy("i2");
+        runningOnProvider("i2");
+        duringClusterManagerQuery = () -> lastFinishedFlowLog = null;
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertNothingWritten();
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertEquals(List.of(NODE_FAILURE), stackStatusChanges);
+        assertEquals(List.of(failedHostsReported("i2")), healthEvents);
+    }
+
+    @ParameterizedTest(name = "singleWriteEnabled={0}")
+    @ValueSource(booleans = {false, true})
+    void onlyStoppedComputeHostUnhealthyMovesAClusterManagerNotRespondingStackToAvailableWithoutReason(boolean singleWriteEnabled) {
+        setSingleWriteEnabled(singleWriteEnabled);
+        storedStackStatus = CLUSTER_MANAGER_NOT_RESPONDING;
+        addInstance("i3", COMPUTE, InstanceGroupType.CORE, InstanceMetadataType.CORE);
+        storeInitialInstanceStatus(InstanceStatus.STOPPED, "i3");
+        healthy("i1", "i2");
+        unhealthy("i3");
+        stoppedOnProvider("i3");
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertEquals(List.of(AVAILABLE), stackStatusChanges);
+        assertEquals(List.of(""), stackStatusReasons);
+        assertEquals(List.of(), healthEvents);
+    }
+
+    @ParameterizedTest(name = "singleWriteEnabled={0}")
+    @ValueSource(booleans = {false, true})
+    void failedNodesEventAlsoListsTheUnhealthyHostsThatAreNotChanged(boolean singleWriteEnabled) {
+        setSingleWriteEnabled(singleWriteEnabled);
+        addInstance("i3", WORKER, InstanceGroupType.CORE, InstanceMetadataType.CORE);
+        storeInitialInstanceStatus(InstanceStatus.DECOMMISSION_FAILED, "i3");
+        healthy("i1");
+        unhealthy("i2", "i3");
+        runningOnProvider("i2", "i3");
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertEquals(List.of(NODE_FAILURE), stackStatusChanges);
+        assertEquals(List.of(InstanceStatus.SERVICES_UNHEALTHY), instanceStatusChanges.get("i2"));
+        assertEquals(List.of(), instanceStatusChanges.get("i3"));
+        assertEquals(List.of(failedHostsReported("i2", "i3")), healthEvents);
+    }
+
+    @ParameterizedTest(name = "singleWriteEnabled={0}")
+    @ValueSource(booleans = {false, true})
+    void unhealthyHostsThatAreNotChangedDoNotFireTheFailedNodesEventAlone(boolean singleWriteEnabled) {
+        setSingleWriteEnabled(singleWriteEnabled);
+        addInstance("i3", WORKER, InstanceGroupType.CORE, InstanceMetadataType.CORE);
+        storeInitialInstanceStatus(InstanceStatus.DECOMMISSION_FAILED, "i3");
+        healthy("i1", "i2");
+        unhealthy("i3");
+        runningOnProvider("i3");
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertEquals(List.of(NODE_FAILURE), stackStatusChanges);
+        assertEquals(List.of(), instanceStatusChanges.get("i3"));
+        assertEquals(List.of(), healthEvents);
+    }
+
+    @Test
+    void failedNodesEventDoesNotListHostsDeletedOnTheProviderOrStoppedComputeHostsWithSingleWrite() {
+        setSingleWriteEnabled(true);
+        addInstance("i3", COMPUTE, InstanceGroupType.CORE, InstanceMetadataType.CORE);
+        addInstance("i4", WORKER, InstanceGroupType.CORE, InstanceMetadataType.CORE);
+        addInstance("i5", WORKER, InstanceGroupType.CORE, InstanceMetadataType.CORE);
+        storeInitialInstanceStatus(InstanceStatus.DECOMMISSION_FAILED, "i4", "i5");
+        healthy("i1");
+        unhealthy("i2", "i3", "i4", "i5");
+        runningOnProvider("i2", "i5");
+        stoppedOnProvider("i3");
+        terminatedOnProvider("i4");
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertEquals(List.of(NODE_FAILURE), stackStatusChanges);
+        assertEquals(List.of(InstanceStatus.SERVICES_UNHEALTHY), instanceStatusChanges.get("i2"));
+        assertEquals(List.of(InstanceStatus.STOPPED), instanceStatusChanges.get("i3"));
+        assertEquals(List.of(InstanceStatus.DELETED_ON_PROVIDER_SIDE), instanceStatusChanges.get("i4"));
+        assertEquals(List.of(), instanceStatusChanges.get("i5"));
+        assertEquals(List.of(failedHostsReported("i4"), failedHostsReported("i2", "i5")), healthEvents);
+    }
+
+    @Test
+    void computeHostGroupLookupFailureWritesNothingWithSingleWrite() {
+        setSingleWriteEnabled(true);
+        healthy("i1");
+        unhealthy("i2");
+        runningOnProvider("i2");
+        when(cmTemplateProcessorFactory.get(anyString())).thenThrow(new RuntimeException("invalid blueprint"));
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertNothingWritten();
+    }
+
+    @ParameterizedTest(name = "singleWriteEnabled={0}")
+    @ValueSource(booleans = {false, true})
+    void providerFailureWhileClusterManagerIsDownWritesNothing(boolean singleWriteEnabled) {
+        setSingleWriteEnabled(singleWriteEnabled);
+        clusterManagerRunning = false;
+        when(stackInstanceStatusChecker.queryInstanceStatuses(any(StackDto.class), any())).thenThrow(new RuntimeException("environment service unavailable"));
+
+        underTest.executeJob(jobExecutionContext);
+
+        assertNoStatusWritten();
+    }
+
+    static Stream<Arguments> settledStates() {
+        return Stream.of(
+                scenario("unhealthy running host", test -> {
+                    test.healthy("i1");
+                    test.unhealthy("i2");
+                    test.runningOnProvider("i2");
+                }),
+                scenario("unhealthy host stopped on the provider", test -> {
+                    test.healthy("i1");
+                    test.unhealthy("i2");
+                    test.stoppedOnProvider("i2");
+                }),
+                scenario("all hosts stopped while Cloudera Manager answers", test -> {
+                    test.unhealthy("i1", "i2");
+                    test.stoppedOnProvider("i1", "i2");
+                }),
+                scenario("all hosts terminated while Cloudera Manager answers", test -> {
+                    test.unhealthy("i1", "i2");
+                    test.terminatedOnProvider("i1", "i2");
+                }),
+                scenario("host deleted by the provider", test -> {
+                    test.healthy("i1");
+                    test.unhealthy("i2");
+                    test.setProviderStatus(com.sequenceiq.cloudbreak.cloud.model.InstanceStatus.TERMINATED_BY_PROVIDER, "i2");
+                }),
+                scenario("hosts failed on the provider", test -> {
+                    test.clusterManagerRunning = false;
+                    test.setProviderStatus(com.sequenceiq.cloudbreak.cloud.model.InstanceStatus.FAILED, "i1", "i2");
+                }),
+                scenario("Cloudera Manager down while the hosts run", test -> {
+                    test.clusterManagerRunning = false;
+                    test.runningOnProvider("i1", "i2");
+                }),
+                scenario("provider not responding", test -> {
+                    test.clusterManagerRunning = false;
+                    test.unknownOnProvider("i1", "i2");
+                }),
+                scenario("provider not responding for longer than the stale window", test -> {
+                    test.storedStackStatus = PROVIDER_NOT_RESPONDING;
+                    test.storedStackStatusCreated = Instant.now().minus(Duration.ofDays(31)).toEpochMilli();
+                    test.clusterManagerRunning = false;
+                    test.unknownOnProvider("i1", "i2");
+                }),
+                scenario("stopped stack started outside Cloudbreak", test -> {
+                    test.storedStackStatus = STOPPED;
+                    test.storeInitialInstanceStatus(InstanceStatus.STOPPED, "i1", "i2");
+                    test.runningOnProvider("i1", "i2");
+                    test.healthy("i1", "i2");
+                }),
+                scenario("stopped stack started outside Cloudbreak while Cloudera Manager is down", test -> {
+                    test.clusterManagerRunning = false;
+                    test.storedStackStatus = STOPPED;
+                    test.storeInitialInstanceStatus(InstanceStatus.STOPPED, "i1", "i2");
+                    test.runningOnProvider("i1", "i2");
+                }),
+                scenario("recovered host", test -> {
+                    test.storedStackStatus = NODE_FAILURE;
+                    test.storeInitialInstanceStatus(InstanceStatus.SERVICES_UNHEALTHY, "i2");
+                    test.healthy("i1", "i2");
+                }),
+                scenario("zombie host", test -> {
+                    test.storeInitialInstanceStatus(InstanceStatus.ZOMBIE, "i2");
+                    test.healthy("i1");
+                }),
+                scenario("unhealthy stopped compute host", test -> {
+                    test.addInstance("i3", COMPUTE, InstanceGroupType.CORE, InstanceMetadataType.CORE);
+                    test.storeInitialInstanceStatus(InstanceStatus.STOPPED, "i3");
+                    test.healthy("i1", "i2");
+                    test.unhealthy("i3");
+                    test.stoppedOnProvider("i3");
+                }),
+                scenario("unhealthy stopped compute host running again", test -> {
+                    test.addInstance("i3", COMPUTE, InstanceGroupType.CORE, InstanceMetadataType.CORE);
+                    test.storeInitialInstanceStatus(InstanceStatus.STOPPED, "i3");
+                    test.healthy("i1", "i2");
+                    test.unhealthy("i3");
+                    test.runningOnProvider("i3");
+                })
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("settledStates")
+    void secondRunWithTheSameStateWritesNothingWithSingleWrite(String description, Scenario scenario) {
+        setSingleWriteEnabled(true);
+        scenario.setUp(this);
+        underTest.executeJob(jobExecutionContext);
+        clearInvocations(stackUpdater, instanceMetaDataService, eventService);
+
+        underTest.executeJob(jobExecutionContext);
+
+        verify(stackUpdater, never()).updateStackStatus(anyLong(), any(DetailedStackStatus.class), any());
+        verify(instanceMetaDataService, never()).updateInstanceStatus(any(), any(), any());
+        verify(eventService, never()).fireCloudbreakEvent(anyLong(), anyString(), any(ResourceEvent.class));
+        verify(eventService, never()).fireCloudbreakEvent(anyLong(), anyString(), any(ResourceEvent.class), any());
     }
 
     private void setUpStack() {
@@ -805,7 +1718,11 @@ class StackStatusCheckerJobScenarioTest {
         when(clusterApi.clusterStatusService()).thenReturn(clusterStatusService);
         when(clusterApiConnectors.getConnector(any(StackDto.class))).thenReturn(clusterApi);
         when(clusterStatusService.isClusterManagerRunningQuickCheck()).thenAnswer(invocation -> clusterManagerRunning);
-        when(clusterStatusService.getExtendedHostStatuses(any())).thenAnswer(invocation -> new ExtendedHostStatuses(Map.copyOf(hostHealth)));
+        when(clusterStatusService.getExtendedHostStatuses(any())).thenAnswer(invocation -> {
+            ExtendedHostStatuses extendedHostStatuses = new ExtendedHostStatuses(Map.copyOf(hostHealth));
+            duringClusterManagerQuery = runAndClear(duringClusterManagerQuery);
+            return extendedHostStatuses;
+        });
     }
 
     private void setUpProvider() {
@@ -817,13 +1734,15 @@ class StackStatusCheckerJobScenarioTest {
         });
         when(stackInstanceStatusChecker.queryInstanceStatuses(any(StackDto.class), any())).thenAnswer(invocation -> {
             List<CloudInstance> cloudInstances = invocation.getArgument(1);
-            if (!cloudInstances.isEmpty()) {
-                providerQueries.add(cloudInstances.stream().map(CloudInstance::getInstanceId).collect(Collectors.toSet()));
-            }
-            return cloudInstances.stream()
+            List<CloudVmInstanceStatus> instanceStatuses = cloudInstances.stream()
                     .filter(cloudInstance -> providerStatuses.containsKey(cloudInstance.getInstanceId()))
                     .map(cloudInstance -> new CloudVmInstanceStatus(cloudInstance, providerStatuses.get(cloudInstance.getInstanceId())))
                     .collect(Collectors.toList());
+            if (!cloudInstances.isEmpty()) {
+                providerQueries.add(cloudInstances.stream().map(CloudInstance::getInstanceId).collect(Collectors.toSet()));
+                duringProviderQuery = runAndClear(duringProviderQuery);
+            }
+            return instanceStatuses;
         });
     }
 
@@ -838,7 +1757,10 @@ class StackStatusCheckerJobScenarioTest {
                 .thenAnswer(invocation -> Set.copyOf(loadInstances(instance -> !NOT_AVAILABLE_INSTANCE_STATUSES.contains(instance.getInstanceStatus()))));
         Answer<Void> instanceStatusUpdate = invocation -> {
             InstanceMetadataView instance = invocation.getArgument(0);
-            storeInstanceStatus(instance.getInstanceId(), invocation.getArgument(1));
+            if (storedInstanceStatuses.get(instance.getInstanceId()) != InstanceStatus.TERMINATED) {
+                storeInstanceStatus(instance.getInstanceId(), invocation.getArgument(1));
+                storedInstanceStatusReasons.put(instance.getInstanceId(), invocation.getArguments().length > 2 ? invocation.getArgument(2) : null);
+            }
             return null;
         };
         lenient().doAnswer(instanceStatusUpdate).when(instanceMetaDataService).updateInstanceStatus(any(), any());
@@ -857,7 +1779,11 @@ class StackStatusCheckerJobScenarioTest {
 
     private void setUpStackStatusStore() {
         Answer<Object> stackStatusUpdate = invocation -> {
-            storeStackStatus(invocation.getArgument(1));
+            if (failingStackStatusWrites > 0) {
+                failingStackStatusWrites--;
+                throw new RuntimeException("database error");
+            }
+            storeStackStatus(invocation.getArgument(1), invocation.getArguments().length > 2 ? invocation.getArgument(2) : "");
             return null;
         };
         lenient().when(clusterService.updateClusterStatusByStackId(eq(STACK_ID), any(DetailedStackStatus.class))).thenAnswer(stackStatusUpdate);
@@ -877,6 +1803,32 @@ class StackStatusCheckerJobScenarioTest {
         }).when(eventService).fireCloudbreakEvent(eq(STACK_ID), anyString(), any(ResourceEvent.class), any());
     }
 
+    private void setUpFlowLog() {
+        when(flowLogService.getLastFlowLogWithEndTime(STACK_ID)).thenAnswer(invocation -> Optional.ofNullable(lastFinishedFlowLog));
+        when(config.getSkipWindow()).thenReturn(2);
+        when(clock.nowMinus(any())).thenAnswer(invocation -> Instant.now().minus(invocation.<Duration>getArgument(0)));
+    }
+
+    private void finishFlow(Instant endTime) {
+        FlowLog flowLog = new FlowLog();
+        flowLog.setId(lastFinishedFlowLog == null ? 1L : lastFinishedFlowLog.getId() + 1);
+        flowLog.setEndTime(endTime.toEpochMilli());
+        lastFinishedFlowLog = flowLog;
+    }
+
+    private Runnable runAndClear(Runnable concurrentChange) {
+        concurrentChange.run();
+        return () -> {
+        };
+    }
+
+    private Runnable flowFinishing(Runnable flowChange) {
+        return () -> {
+            flowChange.run();
+            finishFlow(Instant.now());
+        };
+    }
+
     private Set<String> reportedHosts(Collection<String> messageArguments) {
         return messageArguments.stream()
                 .flatMap(hostsWithReason -> Arrays.stream(hostsWithReason.split(", ")))
@@ -884,11 +1836,12 @@ class StackStatusCheckerJobScenarioTest {
                 .collect(Collectors.toSet());
     }
 
-    private void storeStackStatus(DetailedStackStatus detailedStackStatus) {
+    private void storeStackStatus(DetailedStackStatus detailedStackStatus, String statusReason) {
         if (storedStackStatus != detailedStackStatus) {
             storedStackStatus = detailedStackStatus;
             storedStackStatusCreated = null;
             stackStatusChanges.add(detailedStackStatus);
+            stackStatusReasons.add(statusReason);
         }
     }
 
@@ -925,6 +1878,7 @@ class StackStatusCheckerJobScenarioTest {
         instance.setInstanceMetadataType(instanceDefinition.instanceMetadataType());
         instance.setInstanceGroup(instanceGroup(instanceDefinition.groupName(), instanceDefinition.instanceGroupType()));
         instance.setInstanceStatus(storedInstanceStatuses.get(instanceDefinition.instanceId()));
+        instance.setStatusReason(storedInstanceStatusReasons.get(instanceDefinition.instanceId()));
         return instance;
     }
 
@@ -977,6 +1931,10 @@ class StackStatusCheckerJobScenarioTest {
         }
     }
 
+    private void setSingleWriteEnabled(boolean singleWriteEnabled) {
+        when(config.isSingleWriteEnabled()).thenReturn(singleWriteEnabled);
+    }
+
     private void enableSaltCheck() {
         when(config.isSaltCheckEnabled()).thenReturn(true);
         when(gatewayConfigService.getPrimaryGatewayConfigIfPresent(any(StackDto.class))).thenReturn(Optional.of(GatewayConfig.builder().build()));
@@ -991,6 +1949,26 @@ class StackStatusCheckerJobScenarioTest {
         return new HealthEvent(CLUSTER_RECOVERED_NODES_REPORTED_CLUSTER_EVENT, Set.of(hosts));
     }
 
+    private void assertNoStatusWritten() {
+        assertEquals(List.of(), stackStatusChanges);
+        instanceStatusChanges.forEach((instanceId, changes) -> assertEquals(List.of(), changes, instanceId));
+        assertEquals(List.of(), healthEvents);
+    }
+
+    private void assertNothingWritten() {
+        assertNoStatusWritten();
+        verify(stackUpdater, never()).updateStackStatus(anyLong(), any(DetailedStackStatus.class), any());
+        verify(instanceMetaDataService, never()).updateInstanceStatus(any(), any(), any());
+        verify(eventService, never()).fireCloudbreakEvent(anyLong(), anyString(), any(ResourceEvent.class));
+        verify(eventService, never()).fireCloudbreakEvent(anyLong(), anyString(), any(ResourceEvent.class), any());
+        verify(clusterService, never()).updateClusterCertExpirationState(any(), anyBoolean(), any());
+        verify(meteringService, never()).scheduleSyncIfNotScheduled(anyLong());
+    }
+
+    private static Arguments scenario(String description, Scenario scenario) {
+        return Arguments.of(description, scenario);
+    }
+
     private void assertClusterManagerCalls(int runningChecks, int hostStatusQueries) {
         verify(clusterStatusService, times(runningChecks)).isClusterManagerRunningQuickCheck();
         if (hostStatusQueries == 0) {
@@ -1001,6 +1979,10 @@ class StackStatusCheckerJobScenarioTest {
     }
 
     private record HealthEvent(ResourceEvent resourceEvent, Set<String> hosts) {
+    }
+
+    private interface Scenario {
+        void setUp(StackStatusCheckerJobScenarioTest test);
     }
 
     private record InstanceDefinition(String instanceId, String groupName, InstanceGroupType instanceGroupType, InstanceMetadataType instanceMetadataType) {

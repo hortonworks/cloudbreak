@@ -16,6 +16,9 @@ public class StackStatusCheckerConfig {
     @Value("${cb.statuschecker.salt.statuschange.enabled:false}")
     private boolean saltCheckStatusChangeEnabled;
 
+    @Value("${cb.statuschecker.singlewrite.enabled:true}")
+    private boolean singleWriteEnabled;
+
     public Integer getSkipWindow() {
         return skipWindow;
     }
@@ -26,5 +29,9 @@ public class StackStatusCheckerConfig {
 
     public boolean isSaltCheckStatusChangeEnabled() {
         return saltCheckStatusChangeEnabled;
+    }
+
+    public boolean isSingleWriteEnabled() {
+        return singleWriteEnabled;
     }
 }
