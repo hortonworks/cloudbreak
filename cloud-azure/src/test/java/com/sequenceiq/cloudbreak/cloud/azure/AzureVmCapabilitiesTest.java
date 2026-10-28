@@ -83,6 +83,70 @@ class AzureVmCapabilitiesTest {
         assertThat(caps.isGen2Supported()).isTrue();
     }
 
+    @Test
+    void testScsiSupportedWhenDiskControllerTypesContainsScsi() {
+        AzureVmCapabilities caps = new AzureVmCapabilities("Standard_D4ds_v5", List.of(capability("DiskControllerTypes", "SCSI,NVMe")));
+
+        assertThat(caps.isScsiSupported()).isTrue();
+        assertEquals("SCSI,NVMe", caps.getDiskControllerTypes());
+    }
+
+    @Test
+    void testScsiNotSupportedWhenDiskControllerTypesIsNvmeOnly() {
+        AzureVmCapabilities caps = new AzureVmCapabilities("Standard_D16ds_v6", List.of(capability("DiskControllerTypes", "NVMe")));
+
+        assertThat(caps.isScsiSupported()).isFalse();
+        assertEquals("NVMe", caps.getDiskControllerTypes());
+    }
+
+    @Test
+    void testScsiSupportedWhenDiskControllerTypesCapabilityAbsent() {
+        AzureVmCapabilities caps = new AzureVmCapabilities("Standard_D4s_v5", List.of());
+
+        assertThat(caps.isScsiSupported()).isTrue();
+        assertEquals("SCSI", caps.getDiskControllerTypes());
+    }
+
+    @Test
+    void testScsiDefaultsWhenDiskControllerTypesIsBlank() {
+        AzureVmCapabilities caps = new AzureVmCapabilities("Standard_D4s_v5", List.of(capability("DiskControllerTypes", "  ")));
+
+        assertThat(caps.isScsiSupported()).isTrue();
+        assertEquals("SCSI", caps.getDiskControllerTypes());
+    }
+
+    @Test
+    void testScsiDefaultsWhenCapabilitiesNull() {
+        AzureVmCapabilities caps = new AzureVmCapabilities("Standard_D4s_v5", null);
+
+        assertThat(caps.isScsiSupported()).isTrue();
+        assertEquals("SCSI", caps.getDiskControllerTypes());
+    }
+
+    @Test
+    void testNvmeCapabilitiesParsed() {
+        AzureVmCapabilities caps = new AzureVmCapabilities("Standard_D8ds_v6",
+                List.of(capability("NvmeDiskSizeInMiB", "901120"), capability("NvmeSizePerDiskInMiB", "450560")));
+
+        assertEquals(901120L, caps.getNvmeDiskSizeInMiB());
+        assertEquals(450560L, caps.getNvmeSizePerDiskInMiB());
+    }
+
+    @Test
+    void testNvmeCapabilitiesDefaultToZeroWhenAbsentOrNull() {
+        assertEquals(0L, new AzureVmCapabilities("Standard_D8_v5", List.of()).getNvmeDiskSizeInMiB());
+        assertEquals(0L, new AzureVmCapabilities("Standard_D8_v5", null).getNvmeSizePerDiskInMiB());
+    }
+
+    @Test
+    void testNvmeCapabilitiesNonNumericFallBackToZero() {
+        AzureVmCapabilities caps = new AzureVmCapabilities("Standard_D8ds_v6",
+                List.of(capability("NvmeDiskSizeInMiB", "lots"), capability("NvmeSizePerDiskInMiB", null)));
+
+        assertEquals(0L, caps.getNvmeDiskSizeInMiB());
+        assertEquals(0L, caps.getNvmeSizePerDiskInMiB());
+    }
+
     private ResourceSkuCapabilities capability(String name, String value) {
         ResourceSkuCapabilities cap = mock(ResourceSkuCapabilities.class);
         when(cap.name()).thenReturn(name);

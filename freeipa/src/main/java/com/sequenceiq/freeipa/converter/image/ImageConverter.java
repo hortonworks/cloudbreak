@@ -11,6 +11,7 @@ import org.springframework.core.convert.converter.Converter;
 import org.springframework.stereotype.Component;
 
 import com.google.common.base.Strings;
+import com.google.common.collect.ImmutableMap;
 import com.sequenceiq.cloudbreak.cloud.model.Image;
 import com.sequenceiq.cloudbreak.cloud.model.catalog.ImagePackageVersion;
 import com.sequenceiq.cloudbreak.constant.AzureConstants;
@@ -38,12 +39,7 @@ public class ImageConverter implements Converter<ImageEntity, Image> {
                 source.getImageCatalogUrl(),
                 source.getImageCatalogName(),
                 source.getImageId(),
-                StringUtils.isNotBlank(source.getSourceImage()) ?
-                        Map.of(ImagePackageVersion.SOURCE_IMAGE.getKey(), source.getSourceImage(),
-                                ImagePackageVersion.IMDS_VERSION.getKey(), Strings.nullToEmpty(source.getImdsVersion()),
-                                ImagePackageVersion.SALT.getKey(), Strings.nullToEmpty(source.getSaltVersion())) :
-                        Map.of(ImagePackageVersion.IMDS_VERSION.getKey(), Strings.nullToEmpty(source.getImdsVersion()),
-                                ImagePackageVersion.SALT.getKey(), Strings.nullToEmpty(source.getSaltVersion())),
+                packageVersions(source.getSourceImage(), source.getImdsVersion(), source.getSaltVersion(), source.getAzureVmUtilsVersion()),
                 source.getDate(),
                 null,
                 source.getHyperVGenerationTag() == null ? null : Map.of(AzureConstants.HYPER_V_GENERATION_TAG, source.getHyperVGenerationTag()));
@@ -66,14 +62,23 @@ public class ImageConverter implements Converter<ImageEntity, Image> {
                 imageWrapper.getCatalogUrl(),
                 imageWrapper.getCatalogName(),
                 image.getUuid(),
-                StringUtils.isNotBlank(image.getSourceImageId()) ?
-                        Map.of(ImagePackageVersion.SOURCE_IMAGE.getKey(), image.getSourceImageId(),
-                                ImagePackageVersion.IMDS_VERSION.getKey(), Strings.nullToEmpty(imageToImageEntityConverter.extractImdsVersion(image)),
-                                ImagePackageVersion.SALT.getKey(), Strings.nullToEmpty(imageToImageEntityConverter.extractSaltVersion(image))) :
-                        Map.of(ImagePackageVersion.IMDS_VERSION.getKey(), Strings.nullToEmpty(imageToImageEntityConverter.extractImdsVersion(image)),
-                                ImagePackageVersion.SALT.getKey(), Strings.nullToEmpty(imageToImageEntityConverter.extractSaltVersion(image))),
+                packageVersions(image.getSourceImageId(), imageToImageEntityConverter.extractImdsVersion(image),
+                        imageToImageEntityConverter.extractSaltVersion(image), imageToImageEntityConverter.extractAzureVmUtilsVersion(image)),
                 image.getDate(),
                 image.getCreated(),
                 image.getTags());
+    }
+
+    private Map<String, String> packageVersions(String sourceImage, String imdsVersion, String saltVersion, String azureVmUtilsVersion) {
+        ImmutableMap.Builder<String, String> packageVersions = ImmutableMap.builder();
+        if (StringUtils.isNotBlank(sourceImage)) {
+            packageVersions.put(ImagePackageVersion.SOURCE_IMAGE.getKey(), sourceImage);
+        }
+        packageVersions.put(ImagePackageVersion.IMDS_VERSION.getKey(), Strings.nullToEmpty(imdsVersion));
+        packageVersions.put(ImagePackageVersion.SALT.getKey(), Strings.nullToEmpty(saltVersion));
+        if (StringUtils.isNotBlank(azureVmUtilsVersion)) {
+            packageVersions.put(ImagePackageVersion.AZURE_VM_UTILS.getKey(), azureVmUtilsVersion);
+        }
+        return packageVersions.build();
     }
 }

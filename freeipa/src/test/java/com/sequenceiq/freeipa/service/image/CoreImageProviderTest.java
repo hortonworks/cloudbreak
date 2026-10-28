@@ -42,6 +42,8 @@ class CoreImageProviderTest {
 
     private static final String REGION = "region";
 
+    private static final String ACCOUNT_ID = "accountId";
+
     private static final String PLATFORM = "AWS";
 
     private static final String DATE = "2021-04-09";
@@ -210,7 +212,8 @@ class CoreImageProviderTest {
     void testGetImagesReturnsEmptyListWhenFilterThrowsImageNotFoundException() throws Exception {
         when(imageCatalogV4Endpoint.getImagesByName(WORKSPACE_ID_DEFAULT, CATALOG_NAME, null, PLATFORM, null, null, false, false, null))
                 .thenReturn(anImagesResponse());
-        FreeIpaImageFilterSettings settings = new FreeIpaImageFilterSettings(null, CATALOG_NAME, null, null, REGION, PLATFORM, false, Architecture.X86_64);
+        FreeIpaImageFilterSettings settings = new FreeIpaImageFilterSettings(null, CATALOG_NAME, null, null, REGION, PLATFORM, false,
+                Architecture.X86_64, ACCOUNT_ID);
         when(freeIpaImageFilter.filterImages(any(), any())).thenThrow(new ImageNotFoundException("No matching FreeIPA image"));
 
         assertTrue(victim.getImages(settings).isEmpty());
@@ -248,7 +251,7 @@ class CoreImageProviderTest {
     }
 
     private FreeIpaImageFilterSettings createImageFilterSettings() {
-        return new FreeIpaImageFilterSettings(IMAGE_ID, CATALOG_NAME, null, null, REGION, PLATFORM, false, Architecture.X86_64);
+        return new FreeIpaImageFilterSettings(IMAGE_ID, CATALOG_NAME, null, null, REGION, PLATFORM, false, Architecture.X86_64, ACCOUNT_ID);
     }
 
     private ImageV4Response anImageResponse() {

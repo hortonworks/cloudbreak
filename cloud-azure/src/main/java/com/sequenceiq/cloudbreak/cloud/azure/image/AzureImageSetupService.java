@@ -23,6 +23,7 @@ import com.sequenceiq.cloudbreak.cloud.azure.client.AzureClient;
 import com.sequenceiq.cloudbreak.cloud.azure.client.CopyState;
 import com.sequenceiq.cloudbreak.cloud.azure.util.CustomVMImageNameProvider;
 import com.sequenceiq.cloudbreak.cloud.azure.validator.AzureImageFormatValidator;
+import com.sequenceiq.cloudbreak.cloud.azure.validator.AzureImageVmTypeCompatibilityValidator;
 import com.sequenceiq.cloudbreak.cloud.azure.view.AzureCredentialView;
 import com.sequenceiq.cloudbreak.cloud.context.AuthenticatedContext;
 import com.sequenceiq.cloudbreak.cloud.context.CloudContext;
@@ -70,10 +71,17 @@ public class AzureImageSetupService {
     @Inject
     private AzureMarketplaceValidatorService azureMarketplaceValidatorService;
 
+    @Inject
+    private AzureImageVmTypeCompatibilityValidator azureImageVmTypeCompatibilityValidator;
+
     public ImageStatusResult checkImageStatus(AuthenticatedContext ac, CloudStack stack, Image image) {
 
         if (azureImageFormatValidator.isMarketplaceImageFormat(image)) {
             LOGGER.info("Skipping image copy check as target image ({}) is an Azure Marketplace image!", image.getImageName());
+            return new ImageStatusResult(ImageStatus.CREATE_FINISHED, ImageStatusResult.COMPLETED);
+        }
+        if (azureImageFormatValidator.isGalleryImageFormat(image)) {
+            LOGGER.info("Skipping image copy check as target image ({}) is an Azure Compute Gallery image version!", image.getImageName());
             return new ImageStatusResult(ImageStatus.CREATE_FINISHED, ImageStatusResult.COMPLETED);
         }
         CloudContext cloudContext = ac.getCloudContext();
@@ -130,6 +138,10 @@ public class AzureImageSetupService {
 
     public void copyVhdImageIfNecessary(AuthenticatedContext ac, CloudStack stack, Image image, String region, AzureClient client,
             PrepareImageType prepareType, String imageFallbackTarget) {
+        if (azureImageFormatValidator.isGalleryImageFormat(image)) {
+            LOGGER.info("Skipping VHD copy as target image ({}) is an Azure Compute Gallery image version!", image.getImageName());
+            return;
+        }
         CloudContext cloudContext = ac.getCloudContext();
         String resourceGroupName = azureResourceGroupMetadataProvider.getResourceGroupName(cloudContext, stack);
         MarketplaceValidationResult validationResult = azureMarketplaceValidatorService.validateMarketplaceImage(
@@ -139,6 +151,7 @@ public class AzureImageSetupService {
         boolean hasFallbackImage = StringUtils.isNotBlank(imageFallbackTarget);
         if (fallbackRequired) {
             if (hasFallbackImage) {
+                failWhenFallbackImageCannotRunNvmeOnlyInstanceTypes(ac, stack, image);
                 image.setImageName(imageFallbackTarget);
             } else {
                 LOGGER.warn("Fallback would be required but there is no fallback image available for image {}", image.getImageName());
@@ -175,6 +188,17 @@ public class AzureImageSetupService {
         }
     }
 
+    private void failWhenFallbackImageCannotRunNvmeOnlyInstanceTypes(AuthenticatedContext ac, CloudStack stack, Image image) {
+        List<String> nvmeOnlyInstanceTypes = azureImageVmTypeCompatibilityValidator.collectNvmeOnlyInstanceTypes(ac, stack);
+        if (!nvmeOnlyInstanceTypes.isEmpty()) {
+            String errorMessage = String.format("The Terms and Conditions of the Azure Marketplace image %s are not accepted, and the VHD fallback image "
+                    + "cannot run on NVMe-only instance types: %s. Accept the terms or enable automatic consent, then retry.",
+                    image.getImageName(), String.join(", ", nvmeOnlyInstanceTypes));
+            LOGGER.warn(errorMessage);
+            throw new CloudConnectorException(errorMessage);
+        }
+    }
+
     private void createRequiredCloudObjects(AuthenticatedContext ac, CloudStack stack, String region, AzureClient client, String resourceGroupName,
             String imageResourceGroupName, String imageStorageName) {
         createResourceGroupIfNotExists(client, resourceGroupName, region, stack);
@@ -208,6 +232,10 @@ public class AzureImageSetupService {
         try {
             if (azureImageFormatValidator.isMarketplaceImageFormat(image)) {
                 LOGGER.info("Skipping gathering image copy details as target image ({}) is an Azure Marketplace image!", image.getImageName());
+                return Optional.empty();
+            }
+            if (azureImageFormatValidator.isGalleryImageFormat(image)) {
+                LOGGER.info("Skipping gathering image copy details as target image ({}) is an Azure Compute Gallery image version!", image.getImageName());
                 return Optional.empty();
             }
 

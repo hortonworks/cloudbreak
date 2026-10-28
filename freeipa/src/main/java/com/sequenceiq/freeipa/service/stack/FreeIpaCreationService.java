@@ -202,7 +202,8 @@ public class FreeIpaCreationService {
         Optional<Set<VmType>> availableVmTypes = measure(() -> freeIpaRecommendationService.validateCustomInstanceType(stack, credential), LOGGER,
                 "Validating custom instance type took {} ms for {}", stack.getName());
         validateSeLinux(stack, imageWrapperStringPair.getLeft().getImage());
-        freeIpaHyperVGenerationValidator.validate(stack, credential, imageWrapperStringPair.getLeft().getImage(), availableVmTypes.orElse(Set.of()));
+        freeIpaHyperVGenerationValidator.validate(stack, credential, imageWrapperStringPair.getLeft().getImage(), imageWrapperStringPair.getRight(),
+                availableVmTypes.orElse(Set.of()));
         sshPublicKeyValidationService.validateForCreation(stack, OsType.getByOsTypeString(imageWrapperStringPair.getLeft().getImage().getOsType()));
         try {
             Triple<Stack, ImageEntity, FreeIpa> stackImageFreeIpaTuple = transactionService.required(() -> {

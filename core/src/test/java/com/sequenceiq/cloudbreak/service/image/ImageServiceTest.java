@@ -3,6 +3,8 @@ package com.sequenceiq.cloudbreak.service.image;
 import static com.sequenceiq.cloudbreak.common.type.ComponentType.CM_REPO_DETAILS;
 import static com.sequenceiq.cloudbreak.common.type.ComponentType.IMAGE;
 import static com.sequenceiq.cloudbreak.common.type.ComponentType.cdhProductDetails;
+import static com.sequenceiq.cloudbreak.constant.AzureConstants.HYPER_V_GENERATION_TAG;
+import static com.sequenceiq.cloudbreak.constant.AzureConstants.IMAGE_CATALOG_GALLERY_KEY;
 import static com.sequenceiq.cloudbreak.service.image.ImageTestUtil.DEFAULT_REGION;
 import static com.sequenceiq.cloudbreak.service.image.ImageTestUtil.INVALID_PLATFORM;
 import static com.sequenceiq.cloudbreak.service.image.ImageTestUtil.OTHER_REGION;
@@ -18,6 +20,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -116,6 +119,11 @@ public class ImageServiceTest {
     private static final String SMART_ROUTER_VERSION = "1.0.0-b12";
 
     private static final String OS_TYPE = "redhat8";
+
+    private static final String GALLERY_IMAGE_ID = "/subscriptions/sub-id/resourceGroups/image-rg/providers/Microsoft.Compute/galleries/cdp_images"
+            + "/images/cb-cdh-726-g2/versions/1.0.0";
+
+    private static final Map<String, String> GEN2_TAGS = Map.of(HYPER_V_GENERATION_TAG, "2");
 
     @Mock
     private ImageCatalogService imageCatalogService;
@@ -678,6 +686,116 @@ public class ImageServiceTest {
         String exceptionMessage = "The selected image: 'Image' "
                 + "doesn't contain virtual machine image for the selected platform: 'ImageCatalogPlatform{platform='azure'}'.";
         MatcherAssert.assertThat(exception.getMessage(), CoreMatchers.containsString(exceptionMessage));
+    }
+
+    @Test
+    public void testDetermineImageNameGen2ImageWithGalleryEntitlementSelectsGallery() {
+        Image image = azureImage(Map.of(REGION, EXISTING_ID, IMAGE_CATALOG_GALLERY_KEY, GALLERY_IMAGE_ID), GEN2_TAGS);
+        when(entitlementService.azureMarketplaceImagesEnabled(any())).thenReturn(true);
+        when(entitlementService.isAzureImageGalleryEnabled(any())).thenReturn(true);
+
+        assertEquals(GALLERY_IMAGE_ID, determineImageNameAsUser(image, REGION));
+    }
+
+    @Test
+    public void testDetermineImageNameGen2ImageWithoutGalleryEntitlementSelectsRegion() {
+        Image image = azureImage(Map.of(REGION, EXISTING_ID, IMAGE_CATALOG_GALLERY_KEY, GALLERY_IMAGE_ID), GEN2_TAGS);
+        when(entitlementService.azureMarketplaceImagesEnabled(any())).thenReturn(true);
+        when(entitlementService.isAzureImageGalleryEnabled(any())).thenReturn(false);
+
+        assertEquals(EXISTING_ID, determineImageNameAsUser(image, REGION));
+    }
+
+    @ParameterizedTest
+    @MethodSource("nonGen2Tags")
+    public void testDetermineImageNameNonGen2ImageSelectsRegionWithoutCheckingGalleryEntitlement(Map<String, String> tags) {
+        Image image = azureImage(Map.of(REGION, EXISTING_ID, IMAGE_CATALOG_GALLERY_KEY, GALLERY_IMAGE_ID), tags);
+        when(entitlementService.azureMarketplaceImagesEnabled(any())).thenReturn(true);
+
+        assertEquals(EXISTING_ID, determineImageNameAsUser(image, REGION));
+        verify(entitlementService, never()).isAzureImageGalleryEnabled(any());
+    }
+
+    @Test
+    public void testDetermineImageNameGen2ImageMissingRegionSelectsGallery() {
+        Image image = azureImage(Map.of(OTHER_REGION, EXISTING_ID, IMAGE_CATALOG_GALLERY_KEY, GALLERY_IMAGE_ID), GEN2_TAGS);
+        when(entitlementService.azureMarketplaceImagesEnabled(any())).thenReturn(true);
+        when(entitlementService.isAzureImageGalleryEnabled(any())).thenReturn(true);
+
+        assertEquals(GALLERY_IMAGE_ID, determineImageNameAsUser(image, REGION));
+    }
+
+    @Test
+    public void testDetermineImageNameMarketplaceEnabledPrefersDefaultOverGallery() {
+        Image image = azureImage(Map.of(REGION, EXISTING_ID, DEFAULT_REGION, DEFAULT_REGION_EXISTING_ID, IMAGE_CATALOG_GALLERY_KEY, GALLERY_IMAGE_ID),
+                GEN2_TAGS);
+        when(entitlementService.azureMarketplaceImagesEnabled(any())).thenReturn(true);
+        when(entitlementService.isAzureImageGalleryEnabled(any())).thenReturn(true);
+
+        assertEquals(DEFAULT_REGION_EXISTING_ID, determineImageNameAsUser(image, REGION));
+        verify(entitlementService, never()).isAzureImageGalleryEnabled(any());
+    }
+
+    @Test
+    public void testDetermineImageNameMarketplaceEnabledWithoutDefaultSelectsGallery() {
+        Image image = azureImage(Map.of(REGION, EXISTING_ID, IMAGE_CATALOG_GALLERY_KEY, GALLERY_IMAGE_ID), GEN2_TAGS);
+        when(entitlementService.azureMarketplaceImagesEnabled(any())).thenReturn(true);
+        when(entitlementService.isAzureImageGalleryEnabled(any())).thenReturn(true);
+
+        assertEquals(GALLERY_IMAGE_ID, determineImageNameAsUser(image, REGION));
+    }
+
+    @Test
+    public void testDetermineImageNameMarketplaceOnlyWithoutDefaultIgnoresGallery() {
+        Image image = azureImage(Map.of(REGION, EXISTING_ID, IMAGE_CATALOG_GALLERY_KEY, GALLERY_IMAGE_ID), GEN2_TAGS);
+        when(entitlementService.azureMarketplaceImagesEnabled(any())).thenReturn(true);
+        when(entitlementService.azureOnlyMarketplaceImagesEnabled(any())).thenReturn(true);
+        when(entitlementService.isAzureImageGalleryEnabled(any())).thenReturn(true);
+
+        RuntimeException exception = assertThrows(RuntimeException.class, () -> determineImageNameAsUser(image, REGION));
+
+        assertTrue(exception.getCause() instanceof CloudbreakImageNotFoundException);
+        verify(entitlementService, never()).isAzureImageGalleryEnabled(any());
+    }
+
+    @Test
+    public void testDetermineImageNameByRegionGen2ImageIgnoresGalleryAndSelectsRegion() {
+        Image image = azureImage(Map.of(REGION, EXISTING_ID, DEFAULT_REGION, DEFAULT_REGION_EXISTING_ID, IMAGE_CATALOG_GALLERY_KEY, GALLERY_IMAGE_ID),
+                GEN2_TAGS);
+
+        assertEquals(EXISTING_ID, determineImageNameByRegionAsUser(image));
+        verify(entitlementService, never()).isAzureImageGalleryEnabled(any());
+    }
+
+    static Stream<Map<String, String>> nonGen2Tags() {
+        return Stream.of(Map.of(), Map.of(HYPER_V_GENERATION_TAG, "1"));
+    }
+
+    private Image azureImage(Map<String, String> imagesByRegion, Map<String, String> tags) {
+        Image image = mock(Image.class);
+        when(image.getImageSetsByProvider()).thenReturn(Collections.singletonMap(PLATFORM, imagesByRegion));
+        when(image.getTags()).thenReturn(tags);
+        return image;
+    }
+
+    private String determineImageNameAsUser(Image image, String region) {
+        return ThreadBasedUserCrnProvider.doAs(USER_CRN, () -> {
+            try {
+                return underTest.determineImageName(PLATFORM, IMAGE_CATALOG_PLATFORM, region, image);
+            } catch (CloudbreakImageNotFoundException e) {
+                throw new RuntimeException(e);
+            }
+        });
+    }
+
+    private String determineImageNameByRegionAsUser(Image image) {
+        return ThreadBasedUserCrnProvider.doAs(USER_CRN, () -> {
+            try {
+                return underTest.determineImageNameByRegion(PLATFORM, IMAGE_CATALOG_PLATFORM, REGION, image);
+            } catch (CloudbreakImageNotFoundException e) {
+                throw new RuntimeException(e);
+            }
+        });
     }
 
     @Test

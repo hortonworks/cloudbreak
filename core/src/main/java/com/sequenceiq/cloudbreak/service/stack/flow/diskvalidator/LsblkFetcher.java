@@ -27,7 +27,12 @@ public class LsblkFetcher {
 
     static final String LSBLK_COMMAND = "lsblk -b -P -o NAME,SIZE,SERIAL,UUID,MOUNTPOINT,TYPE,HCTL,FSTYPE; ";
 
+    static final String AZURE_DATA_DISK_LUN_COMMAND = "for l in /dev/disk/azure/data/by-lun/*; do "
+            + "[ -e \"$l\" ] && echo \"$(basename \"$l\") $(basename \"$(readlink -f \"$l\")\")\"; done; true";
+
     private static final Pattern PAIR_PATTERN = Pattern.compile("(\\w+)=\"([^\"]*)\"");
+
+    private static final Pattern LUN_DEVICE_PATTERN = Pattern.compile("^(\\d+)\\s+(\\S+)$");
 
     private static final Long BYTES_IN_GB = 1024L * 1024L * 1024L;
 
@@ -41,6 +46,24 @@ public class LsblkFetcher {
         Map<String, String> lsblkResults = hostOrchestrator.runCommandOnHosts(allGatewayConfigs, targetFqdns, LSBLK_COMMAND);
         LOGGER.info("lsblk command results: {}", lsblkResults);
         return extractSyncLsblkLines(lsblkResults);
+    }
+
+    public Map<String, Map<String, String>> getAzureDataDiskLuns(List<GatewayConfig> allGatewayConfigs, Set<String> targetFqdns)
+        throws CloudbreakOrchestratorFailedException {
+        Map<String, String> lunResults = hostOrchestrator.runCommandOnHosts(allGatewayConfigs, targetFqdns, AZURE_DATA_DISK_LUN_COMMAND);
+        LOGGER.info("Azure data disk by-lun results: {}", lunResults);
+        Map<String, Map<String, String>> deviceToLunByHost = new HashMap<>();
+        for (Map.Entry<String, String> entry : lunResults.entrySet()) {
+            Map<String, String> deviceToLun = new HashMap<>();
+            entry.getValue().lines().map(String::trim).forEach(line -> {
+                Matcher matcher = LUN_DEVICE_PATTERN.matcher(line);
+                if (matcher.matches()) {
+                    deviceToLun.put(matcher.group(2), matcher.group(1));
+                }
+            });
+            deviceToLunByHost.put(entry.getKey(), deviceToLun);
+        }
+        return deviceToLunByHost;
     }
 
     private MultiValuedMap<String, InstanceResourceDto.VolumeDto> extractSyncLsblkLines(Map<String, String> lsblkResults) {

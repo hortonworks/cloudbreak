@@ -844,4 +844,109 @@ public class VerticalScaleInstanceProviderTest {
                         CloudPlatform.GCP.name(), List.of(current), List.of(requested), null, Map.of()));
     }
 
+    @Test
+    public void testAzureScalingFromScsiToNvmeOnlyInstanceTypeShouldDropBadRequest() {
+        Optional<VmType> current = vmTypeWithDiskControllerTypes("Standard_D8ds_v5", "SCSI");
+        Optional<VmType> requested = vmTypeWithDiskControllerTypes("Standard_D8ds_v6", "NVMe");
+
+        when(minimalHardwareFilter.suitableAsMinimumHardwareForCpu(any(), any())).thenReturn(true);
+        when(minimalHardwareFilter.suitableAsMinimumHardwareForMemory(any(), any())).thenReturn(true);
+
+        BadRequestException badRequestException = assertThrows(BadRequestException.class, () ->
+                underTest.validateInstanceTypeForVerticalScaling(
+                        CloudPlatform.AZURE.name(), List.of(current), List.of(requested), null, Map.of()));
+
+        assertEquals("Unable to resize since changing between an instance type that supports the SCSI disk controller and an NVMe-only instance type "
+                + "is not supported. Current instance type Standard_D8ds_v5 supports SCSI, requested instance type Standard_D8ds_v6 supports NVMe.",
+                badRequestException.getMessage());
+    }
+
+    @Test
+    public void testAzureScalingFromNvmeOnlyToScsiInstanceTypeShouldDropBadRequest() {
+        Optional<VmType> current = vmTypeWithDiskControllerTypes("Standard_D8ds_v6", "NVMe");
+        Optional<VmType> requested = vmTypeWithDiskControllerTypes("Standard_D8ds_v5", "SCSI");
+
+        when(minimalHardwareFilter.suitableAsMinimumHardwareForCpu(any(), any())).thenReturn(true);
+        when(minimalHardwareFilter.suitableAsMinimumHardwareForMemory(any(), any())).thenReturn(true);
+
+        assertThrows(BadRequestException.class, () ->
+                underTest.validateInstanceTypeForVerticalScaling(
+                        CloudPlatform.AZURE.name(), List.of(current), List.of(requested), null, Map.of()));
+    }
+
+    @Test
+    public void testAzureScalingBetweenNvmeOnlyInstanceTypes() {
+        Optional<VmType> current = vmTypeWithDiskControllerTypes("Standard_D8ds_v6", "NVMe");
+        Optional<VmType> requested = vmTypeWithDiskControllerTypes("Standard_D16ds_v6", "NVMe");
+
+        when(minimalHardwareFilter.suitableAsMinimumHardwareForCpu(any(), any())).thenReturn(true);
+        when(minimalHardwareFilter.suitableAsMinimumHardwareForMemory(any(), any())).thenReturn(true);
+
+        assertDoesNotThrow(() ->
+                underTest.validateInstanceTypeForVerticalScaling(
+                        CloudPlatform.AZURE.name(), List.of(current), List.of(requested), null, Map.of()));
+    }
+
+    @Test
+    public void testAzureScalingFromScsiToScsiAndNvmeInstanceType() {
+        Optional<VmType> current = vmTypeWithDiskControllerTypes("Standard_D8ds_v5", "SCSI");
+        Optional<VmType> requested = vmTypeWithDiskControllerTypes("Standard_E8ds_v5", "SCSI,NVMe");
+
+        when(minimalHardwareFilter.suitableAsMinimumHardwareForCpu(any(), any())).thenReturn(true);
+        when(minimalHardwareFilter.suitableAsMinimumHardwareForMemory(any(), any())).thenReturn(true);
+
+        assertDoesNotThrow(() ->
+                underTest.validateInstanceTypeForVerticalScaling(
+                        CloudPlatform.AZURE.name(), List.of(current), List.of(requested), null, Map.of()));
+    }
+
+    @Test
+    public void testAzureScalingWhenDiskControllerTypesUnknown() {
+        Optional<VmType> current = vmTypeWithDiskControllerTypes("Standard_D8ds_v5", null);
+        Optional<VmType> requested = vmTypeWithDiskControllerTypes("Standard_D8ds_v6", "NVMe");
+
+        when(minimalHardwareFilter.suitableAsMinimumHardwareForCpu(any(), any())).thenReturn(true);
+        when(minimalHardwareFilter.suitableAsMinimumHardwareForMemory(any(), any())).thenReturn(true);
+
+        assertDoesNotThrow(() ->
+                underTest.validateInstanceTypeForVerticalScaling(
+                        CloudPlatform.AZURE.name(), List.of(current), List.of(requested), null, Map.of()));
+    }
+
+    @Test
+    public void testAzureScalingFromBlankDiskControllerTypesToNvmeOnlyInstanceTypeShouldDropBadRequest() {
+        Optional<VmType> current = vmTypeWithDiskControllerTypes("Standard_D8ds_v5", " ");
+        Optional<VmType> requested = vmTypeWithDiskControllerTypes("Standard_D8ds_v6", "NVMe");
+
+        when(minimalHardwareFilter.suitableAsMinimumHardwareForCpu(any(), any())).thenReturn(true);
+        when(minimalHardwareFilter.suitableAsMinimumHardwareForMemory(any(), any())).thenReturn(true);
+
+        assertThrows(BadRequestException.class, () ->
+                underTest.validateInstanceTypeForVerticalScaling(
+                        CloudPlatform.AZURE.name(), List.of(current), List.of(requested), null, Map.of()));
+    }
+
+    @Test
+    public void testAzureScalingFromBlankToScsiDiskControllerTypesShouldNotThrow() {
+        Optional<VmType> current = vmTypeWithDiskControllerTypes("Standard_D8ds_v5", " ");
+        Optional<VmType> requested = vmTypeWithDiskControllerTypes("Standard_E8ds_v5", "SCSI");
+
+        when(minimalHardwareFilter.suitableAsMinimumHardwareForCpu(any(), any())).thenReturn(true);
+        when(minimalHardwareFilter.suitableAsMinimumHardwareForMemory(any(), any())).thenReturn(true);
+
+        assertDoesNotThrow(() ->
+                underTest.validateInstanceTypeForVerticalScaling(
+                        CloudPlatform.AZURE.name(), List.of(current), List.of(requested), null, Map.of()));
+    }
+
+    private Optional<VmType> vmTypeWithDiskControllerTypes(String name, String diskControllerTypes) {
+        return Optional.of(vmTypeWithMeta(name,
+                VmTypeMeta.VmTypeMetaBuilder.builder()
+                        .withCpuAndMemory(8, 32)
+                        .withArchitecture(Architecture.X86_64)
+                        .withDiskControllerTypes(diskControllerTypes)
+                        .create(),
+                false));
+    }
+
 }

@@ -38,6 +38,7 @@ import com.sequenceiq.cloudbreak.cloud.azure.image.AzureImageService;
 import com.sequenceiq.cloudbreak.cloud.azure.service.AzureClientCachedOperations;
 import com.sequenceiq.cloudbreak.cloud.azure.storage.SkuTypeResolver;
 import com.sequenceiq.cloudbreak.cloud.azure.util.RegionUtil;
+import com.sequenceiq.cloudbreak.cloud.azure.validator.AzureImageFormatValidator;
 import com.sequenceiq.cloudbreak.cloud.azure.view.AzureCredentialView;
 import com.sequenceiq.cloudbreak.cloud.context.AuthenticatedContext;
 import com.sequenceiq.cloudbreak.cloud.context.CloudContext;
@@ -86,6 +87,9 @@ public class AzureStorage {
     @Inject
     private AzureClientCachedOperations azureClientCachedOperations;
 
+    @Inject
+    private AzureImageFormatValidator azureImageFormatValidator;
+
     public ArmAttachedStorageOption getArmAttachedStorageOption(Map<String, String> parameters) {
         String attachedStorageOption = parameters.get("attachedStorageOption");
         if (Strings.isNullOrEmpty(attachedStorageOption)) {
@@ -100,6 +104,10 @@ public class AzureStorage {
 
     public AzureImage getCustomImage(AzureClient client, AuthenticatedContext ac, CloudStack stack, String imageName,
             HyperVGenerationTypes hyperVGeneration) {
+        if (azureImageFormatValidator.isGalleryImageFormat(imageName)) {
+            LOGGER.info("Image {} is an Azure Compute Gallery image version, using it directly.", imageName);
+            return new AzureImage(imageName, imageName, true);
+        }
         String imageResourceGroupName = azureResourceGroupMetadataProvider.getImageResourceGroupName(ac.getCloudContext(), stack);
         AzureCredentialView acv = new AzureCredentialView(ac.getCloudCredential());
         String imageStorageName = getImageStorageName(acv, ac.getCloudContext(), stack);

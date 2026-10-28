@@ -11,7 +11,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -20,6 +22,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
 
+import org.apache.commons.lang3.tuple.Pair;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -48,6 +51,7 @@ import com.sequenceiq.freeipa.api.v1.freeipa.upgrade.model.FreeIpaUpgradeRequest
 import com.sequenceiq.freeipa.api.v1.freeipa.upgrade.model.FreeIpaUpgradeResponse;
 import com.sequenceiq.freeipa.api.v1.freeipa.upgrade.model.ImageInfoResponse;
 import com.sequenceiq.freeipa.api.v1.operation.model.OperationState;
+import com.sequenceiq.freeipa.dto.ImageWrapper;
 import com.sequenceiq.freeipa.entity.InstanceGroup;
 import com.sequenceiq.freeipa.entity.InstanceMetaData;
 import com.sequenceiq.freeipa.entity.Operation;
@@ -64,6 +68,7 @@ import com.sequenceiq.freeipa.service.image.FreeipaPlatformStringTransformer;
 import com.sequenceiq.freeipa.service.operation.OperationService;
 import com.sequenceiq.freeipa.service.stack.StackService;
 import com.sequenceiq.freeipa.service.stack.instance.InstanceMetaDataService;
+import com.sequenceiq.freeipa.service.validation.FreeIpaHyperVGenerationValidator;
 
 @ExtendWith(MockitoExtension.class)
 class UpgradeServiceTest {
@@ -109,8 +114,17 @@ class UpgradeServiceTest {
     @Mock
     private FreeipaPlatformStringTransformer platformStringTransformer;
 
+    @Mock
+    private FreeIpaHyperVGenerationValidator freeIpaHyperVGenerationValidator;
+
     @InjectMocks
     private UpgradeService underTest;
+
+    private final com.sequenceiq.freeipa.api.v1.freeipa.stack.model.image.Image selectedFreeIpaImage =
+            mock(com.sequenceiq.freeipa.api.v1.freeipa.stack.model.image.Image.class);
+
+    private final Pair<ImageWrapper, String> selectedImageWrapperAndName =
+            Pair.of(ImageWrapper.ofFreeipaImage(selectedFreeIpaImage, "mockcatalog"), "selectedImageName");
 
     @ValueSource(booleans = {true, false})
     @ParameterizedTest
@@ -167,8 +181,9 @@ class UpgradeServiceTest {
         verify(validationService).validateStackForUpgrade(allInstances, stack);
         verify(validationService).validateSshPublicKeyForSelectedImage(stack, selectedImage);
         verify(validationService).validateSelectedImageDifferentFromCurrent(eq(currentImage), eq(selectedImage), anySet());
+        verify(freeIpaHyperVGenerationValidator).validate(stack, selectedFreeIpaImage, "selectedImageName");
         ArgumentCaptor<FreeIpaImageFilterSettings> imageFilterSettingsArgumentCaptor = ArgumentCaptor.forClass(FreeIpaImageFilterSettings.class);
-        verify(imageService).selectImage(imageFilterSettingsArgumentCaptor.capture());
+        verify(imageService).selectImageWrapperAndName(imageFilterSettingsArgumentCaptor.capture());
         FreeIpaImageFilterSettings freeIpaImageFilterSettings = imageFilterSettingsArgumentCaptor.getValue();
         assertEquals("requestCatalog", freeIpaImageFilterSettings.catalog());
         if (selinuxEnforcing) {
@@ -290,7 +305,7 @@ class UpgradeServiceTest {
         verify(validationService).validateStackForUpgrade(allInstances, stack);
         verify(validationService).validateSelectedImageDifferentFromCurrent(eq(selectedImage), eq(selectedImage), anySet());
         ArgumentCaptor<FreeIpaImageFilterSettings> imageFilterSettingsArgumentCaptor = ArgumentCaptor.forClass(FreeIpaImageFilterSettings.class);
-        verify(imageService).selectImage(imageFilterSettingsArgumentCaptor.capture());
+        verify(imageService).selectImageWrapperAndName(imageFilterSettingsArgumentCaptor.capture());
         assertEquals("mockcatalog", imageFilterSettingsArgumentCaptor.getValue().catalog());
     }
 
@@ -350,7 +365,7 @@ class UpgradeServiceTest {
         verify(validationService).validateStackForUpgrade(allInstances, stack);
         verify(validationService).validateSelectedImageDifferentFromCurrent(eq(currentImage), eq(selectedImage), anySet());
         ArgumentCaptor<FreeIpaImageFilterSettings> imageFilterSettingsArgumentCaptor = ArgumentCaptor.forClass(FreeIpaImageFilterSettings.class);
-        verify(imageService).selectImage(imageFilterSettingsArgumentCaptor.capture());
+        verify(imageService).selectImageWrapperAndName(imageFilterSettingsArgumentCaptor.capture());
         assertEquals("catalogurl", imageFilterSettingsArgumentCaptor.getValue().catalog());
     }
 
@@ -398,7 +413,7 @@ class UpgradeServiceTest {
         verify(validationService).validateStackForUpgrade(allInstances, stack);
         verify(validationService).validateSelectedImageDifferentFromCurrent(eq(currentImage), eq(selectedImage), anySet());
         ArgumentCaptor<FreeIpaImageFilterSettings> imageFilterSettingsArgumentCaptor = ArgumentCaptor.forClass(FreeIpaImageFilterSettings.class);
-        verify(imageService).selectImage(imageFilterSettingsArgumentCaptor.capture());
+        verify(imageService).selectImageWrapperAndName(imageFilterSettingsArgumentCaptor.capture());
         assertEquals("catalogname", imageFilterSettingsArgumentCaptor.getValue().catalog());
     }
 
@@ -467,7 +482,8 @@ class UpgradeServiceTest {
         selectedImage.setId("333-444");
         selectedImage.setOs(os);
         selectedImage.setCatalog("mockcatalog");
-        when(imageService.selectImage(any(FreeIpaImageFilterSettings.class))).thenReturn(selectedImage);
+        when(imageService.selectImageWrapperAndName(any(FreeIpaImageFilterSettings.class))).thenReturn(selectedImageWrapperAndName);
+        when(imageService.convertImageWrapperAndNameToImageInfoResponse(selectedImageWrapperAndName)).thenReturn(selectedImage);
         return selectedImage;
     }
 
@@ -522,10 +538,30 @@ class UpgradeServiceTest {
         Set<InstanceMetaData> allInstances = Set.of();
         when(stack.getNotDeletedInstanceMetaDataSet()).thenReturn(allInstances);
         when(instanceMetaDataService.getPrimaryGwInstance(allInstances)).thenThrow(new BadRequestException("No primary Gateway found"));
+        when(imageService.selectImageWrapperAndName(any(FreeIpaImageFilterSettings.class))).thenReturn(selectedImageWrapperAndName);
 
         assertThrows(BadRequestException.class, () -> underTest.upgradeFreeIpa(ACCOUNT_ID, request));
 
         verify(validationService).validateStackForUpgrade(allInstances, stack);
+    }
+
+    @Test
+    void testUpgradeRejectedWhenHyperVGenerationValidationFails() {
+        FreeIpaUpgradeRequest request = new FreeIpaUpgradeRequest();
+        request.setImage(new ImageSettingsRequest());
+        request.setEnvironmentCrn(ENVIRONMENT_CRN);
+        Stack stack = mock(Stack.class);
+        when(stackService.getByEnvironmentCrnAndAccountIdWithListsAndMdcContext(ENVIRONMENT_CRN, ACCOUNT_ID)).thenReturn(stack);
+        when(stack.getNotDeletedInstanceMetaDataSet()).thenReturn(createValidImSet());
+        mockCurrentImage(stack, REDHAT_8);
+        when(imageService.selectImageWrapperAndName(any(FreeIpaImageFilterSettings.class))).thenReturn(selectedImageWrapperAndName);
+        doThrow(new BadRequestException("generation mismatch")).when(freeIpaHyperVGenerationValidator)
+                .validate(stack, selectedFreeIpaImage, "selectedImageName");
+
+        assertThrows(BadRequestException.class, () -> underTest.upgradeFreeIpa(ACCOUNT_ID, request));
+
+        verify(operationService, never()).startOperation(any(), any(), any(), any());
+        verify(flowManager, never()).notify(any(String.class), any());
     }
 
     @Test
@@ -790,7 +826,7 @@ class UpgradeServiceTest {
         underTest.upgradeFreeIpa(ACCOUNT_ID, request);
 
         ArgumentCaptor<FreeIpaImageFilterSettings> captor = ArgumentCaptor.forClass(FreeIpaImageFilterSettings.class);
-        verify(imageService).selectImage(captor.capture());
+        verify(imageService).selectImageWrapperAndName(captor.capture());
         return captor.getValue().allowMajorOsUpgrade();
     }
 

@@ -24,6 +24,7 @@ public class ImageToImageEntityConverter {
         imageEntity.setSaltVersion(extractSaltVersion(source));
         imageEntity.setSourceImage(extractSourceImage(source));
         imageEntity.setHyperVGenerationTag(extractHyperVGenerationTag(source));
+        imageEntity.setAzureVmUtilsVersion(extractAzureVmUtilsVersion(source));
         return imageEntity;
     }
 
@@ -33,6 +34,14 @@ public class ImageToImageEntityConverter {
 
     private String extractHyperVGenerationTag(Map<String, String> tags) {
         return tags == null ? null : tags.get(AzureConstants.HYPER_V_GENERATION_TAG);
+    }
+
+    public String extractAzureVmUtilsVersion(Image image) {
+        return extractAzureVmUtilsVersion(image.getPackageVersions());
+    }
+
+    private String extractAzureVmUtilsVersion(Map<String, String> packageVersions) {
+        return packageVersions == null ? null : packageVersions.get(ImagePackageVersion.AZURE_VM_UTILS.getKey());
     }
 
     public String extractImdsVersion(Image image) {

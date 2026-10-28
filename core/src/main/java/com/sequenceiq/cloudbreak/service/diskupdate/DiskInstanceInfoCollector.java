@@ -1,6 +1,7 @@
 package com.sequenceiq.cloudbreak.service.diskupdate;
 
 import static com.sequenceiq.cloudbreak.constant.AzureConstants.LUN_DEVICE_PATH_PREFIX;
+import static com.sequenceiq.cloudbreak.constant.AzureConstants.LUN_DEVICE_PATH_PREFIX_NVME;
 import static java.util.stream.Collectors.toMap;
 
 import java.util.ArrayList;
@@ -68,6 +69,9 @@ public class DiskInstanceInfoCollector {
         Set<String> allNodes = stackUtil.collectNodes(stackDto).stream().map(Node::getHostname).collect(Collectors.toSet());
         MultiValuedMap<String, InstanceResourceDto.VolumeDto> saltLsblkInfo = lsblkFetcher.getLsblkResults(allGatewayConfigs, allNodes);
         LOGGER.info("Collected lsblk for stack: {}, fstab - {}", stackDto.getId(), saltLsblkInfo);
+        Map<String, Map<String, String>> azureDataDiskLuns = CloudPlatform.AZURE.toString().equals(cloudPlatform)
+                ? getAzureNvmeDataDiskLuns(allGatewayConfigs, saltLsblkInfo)
+                : Collections.emptyMap();
         return saltFstabInfo.keySet().stream().map(key -> {
             Collection<InstanceResourceDto.VolumeDto> lsblkLines = saltLsblkInfo.get(key);
             String fstabFromInstance = saltFstabInfo.get(key).trim();
@@ -75,7 +79,8 @@ public class DiskInstanceInfoCollector {
             if (instanceId == null) {
                 return null;
             }
-            InstanceResourceDto instanceResourceDto = getInstanceResourceDto(lsblkLines, cloudMetadata, instanceId, cloudPlatform);
+            InstanceResourceDto instanceResourceDto = getInstanceResourceDto(lsblkLines, cloudMetadata, instanceId, cloudPlatform,
+                    azureDataDiskLuns.getOrDefault(key, Collections.emptyMap()));
             instanceResourceDto.setFstab(fstabFromInstance);
             return instanceResourceDto;
         })
@@ -83,14 +88,31 @@ public class DiskInstanceInfoCollector {
         .collect(toMap(InstanceResourceDto::getInstanceId, d -> d));
     }
 
+    private Map<String, Map<String, String>> getAzureNvmeDataDiskLuns(List<GatewayConfig> allGatewayConfigs,
+            MultiValuedMap<String, InstanceResourceDto.VolumeDto> saltLsblkInfo) {
+        Set<String> nvmeHosts = saltLsblkInfo.asMap().entrySet().stream()
+                .filter(entry -> entry.getValue().stream().anyMatch(volume -> volume.deviceName() != null && volume.deviceName().startsWith("nvme")))
+                .map(Map.Entry::getKey)
+                .collect(Collectors.toSet());
+        if (nvmeHosts.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        try {
+            return lsblkFetcher.getAzureDataDiskLuns(allGatewayConfigs, nvmeHosts);
+        } catch (Exception e) {
+            LOGGER.warn("Failed to collect the Azure data disk LUNs of the NVMe hosts {}, NVMe disks will not be mapped to cloud volumes", nvmeHosts, e);
+            return Collections.emptyMap();
+        }
+    }
+
     @VisibleForTesting
     InstanceResourceDto getInstanceResourceDto(Collection<InstanceResourceDto.VolumeDto> lsblkLines,
-        Map<String, List<VolumeRecord>> cloudMetadata, String instanceId, String cloudPlatform) {
+        Map<String, List<VolumeRecord>> cloudMetadata, String instanceId, String cloudPlatform, Map<String, String> deviceToLun) {
         InstanceResourceDto instanceResourceDto = new InstanceResourceDto();
-        List<InstanceResourceDto.VolumeDto> volumesFromLsblk = filter(lsblkLines);
+        List<InstanceResourceDto.VolumeDto> volumesFromLsblk = filter(lsblkLines, deviceToLun);
 
         Map<String, InstanceResourceDto.VolumeDto> diskMap = volumesFromLsblk.stream()
-                .flatMap(volume -> resolveDiskKey(volume, cloudPlatform, instanceId).map(key -> Map.entry(key, volume)).stream())
+                .flatMap(volume -> resolveDiskKey(volume, cloudPlatform, instanceId, deviceToLun).map(key -> Map.entry(key, volume)).stream())
                 .collect(toMap(Map.Entry::getKey, Map.Entry::getValue, (first, second) -> first));
 
         instanceResourceDto.setInstanceId(instanceId);
@@ -110,16 +132,10 @@ public class DiskInstanceInfoCollector {
         return instanceResourceDto;
     }
 
-    private Optional<String> resolveDiskKey(InstanceResourceDto.VolumeDto volume, String cloudPlatform, String instanceId) {
+    private Optional<String> resolveDiskKey(InstanceResourceDto.VolumeDto volume, String cloudPlatform, String instanceId,
+            Map<String, String> deviceToLun) {
         if (cloudPlatform.equals(CloudPlatform.AZURE.toString())) {
-            String hctl = volume.hctl();
-            String[] hctlParts = hctl == null ? null : hctl.split(":");
-            if (!hasScsiLun(hctlParts)) {
-                LOGGER.debug("Skipping disk on instance {}: no SCSI HCTL (likely local ephemeral disk) (hctl='{}', device='{}')",
-                        instanceId, hctl, volume.deviceName());
-                return Optional.empty();
-            }
-            return Optional.of(LUN_DEVICE_PATH_PREFIX + hctlParts[LUN_INDEX]);
+            return resolveAzureDiskKey(volume, instanceId, deviceToLun);
         }
         if (cloudPlatform.equals(CloudPlatform.AWS.toString()) && volume.serial() != null) {
             return Optional.of(volume.serial().replaceFirst("^vol", "vol-"));
@@ -127,16 +143,31 @@ public class DiskInstanceInfoCollector {
         return Optional.ofNullable(volume.deviceName());
     }
 
+    private Optional<String> resolveAzureDiskKey(InstanceResourceDto.VolumeDto volume, String instanceId, Map<String, String> deviceToLun) {
+        String hctl = volume.hctl();
+        String[] hctlParts = hctl == null ? null : hctl.split(":");
+        if (hasScsiLun(hctlParts)) {
+            return Optional.of(LUN_DEVICE_PATH_PREFIX + hctlParts[LUN_INDEX]);
+        }
+        String lun = deviceToLun.get(volume.deviceName());
+        if (lun != null) {
+            return Optional.of(LUN_DEVICE_PATH_PREFIX_NVME + lun);
+        }
+        LOGGER.debug("Skipping disk on instance {}: no SCSI HCTL and not an Azure data disk by-lun target (likely local ephemeral disk) "
+                + "(hctl='{}', device='{}')", instanceId, hctl, volume.deviceName());
+        return Optional.empty();
+    }
+
     private boolean hasScsiLun(String[] hctlParts) {
         return hctlParts != null && hctlParts.length > LUN_INDEX;
     }
 
-    private List<InstanceResourceDto.VolumeDto> filter(Collection<InstanceResourceDto.VolumeDto> lsblkLines) {
+    private List<InstanceResourceDto.VolumeDto> filter(Collection<InstanceResourceDto.VolumeDto> lsblkLines, Map<String, String> deviceToLun) {
         return lsblkLines.stream()
             .filter(line -> line.uuid() != null && !"".equals(line.uuid()))
             .filter(line -> line.mountPoint().contains("/hadoopfs/") || line.mountPoint().contains("/dbfs"))
             .filter(line -> "disk".equalsIgnoreCase(line.volumeType()))
-            .filter(line -> line.hctl() != null || line.serial() != null)
+            .filter(line -> line.hctl() != null || line.serial() != null || deviceToLun.containsKey(line.deviceName()))
             .collect(Collectors.toList());
     }
 

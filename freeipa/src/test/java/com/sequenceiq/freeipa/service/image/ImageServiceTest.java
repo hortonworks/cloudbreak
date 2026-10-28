@@ -1,5 +1,7 @@
 package com.sequenceiq.freeipa.service.image;
 
+import static com.sequenceiq.cloudbreak.constant.AzureConstants.HYPER_V_GENERATION_TAG;
+import static com.sequenceiq.cloudbreak.constant.AzureConstants.IMAGE_CATALOG_GALLERY_KEY;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -15,17 +17,22 @@ import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import org.apache.commons.lang3.tuple.Pair;
 import org.hamcrest.CoreMatchers;
 import org.hamcrest.MatcherAssert;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import com.sequenceiq.cloudbreak.auth.ThreadBasedUserCrnProvider;
 import com.sequenceiq.cloudbreak.auth.altus.EntitlementService;
@@ -42,6 +49,7 @@ import com.sequenceiq.freeipa.entity.ImageEntity;
 import com.sequenceiq.freeipa.entity.Stack;
 import com.sequenceiq.freeipa.flow.stack.image.change.action.ImageRevisionReaderService;
 import com.sequenceiq.freeipa.repository.ImageRepository;
+import com.sequenceiq.freeipa.service.validation.FreeIpaHyperVGenerationValidator;
 import com.sequenceiq.freeipa.service.validation.SshPublicKeyValidationService;
 
 @ExtendWith(MockitoExtension.class)
@@ -83,7 +91,18 @@ class ImageServiceTest {
 
     private static final String HYPER_V_GENERATION_TAG_VALUE = "2";
 
+    private static final String AZURE_VM_UTILS_VERSION = "0.6.0-1.el9";
+
     private static final String GATEWAY_USERDATA = "gateway userdata";
+
+    private static final String AZURE_PLATFORM = "azure";
+
+    private static final String OTHER_REGION = "eu-west-2";
+
+    private static final String GALLERY_IMAGE_ID = "/subscriptions/sub-id/resourceGroups/image-rg/providers/Microsoft.Compute/galleries/cdp_images"
+            + "/images/freeipa-g2/versions/1.0.0";
+
+    private static final Map<String, String> GEN2_TAGS = Map.of(HYPER_V_GENERATION_TAG, "2");
 
     @Mock
     private ImageProviderFactory imageProviderFactory;
@@ -121,14 +140,24 @@ class ImageServiceTest {
     @Mock
     private SshPublicKeyValidationService sshPublicKeyValidationService;
 
+    @Mock
+    private FreeIpaHyperVGenerationValidator freeIpaHyperVGenerationValidator;
+
     @Captor
     private ArgumentCaptor<FreeIpaImageFilterSettings> imageFilterSettingsCaptor;
+
+    @BeforeEach
+    void setUp() {
+        AzureGalleryImageResolver azureGalleryImageResolver = new AzureGalleryImageResolver();
+        ReflectionTestUtils.setField(azureGalleryImageResolver, "entitlementService", entitlementService);
+        ReflectionTestUtils.setField(underTest, "azureGalleryImageResolver", azureGalleryImageResolver);
+    }
 
     @Test
     void testDetermineImageNameFound() {
         when(image.getImageSetsByProvider()).thenReturn(Collections.singletonMap(DEFAULT_PLATFORM, Collections.singletonMap(REGION, EXISTING_ID)));
 
-        String imageName = ThreadBasedUserCrnProvider.doAs(USER_CRN, () -> underTest.determineImageName(DEFAULT_PLATFORM, REGION, image));
+        String imageName = underTest.determineImageName(DEFAULT_PLATFORM, REGION, image, ACCOUNT_ID);
         assertEquals("ami-09fea90f257c85513", imageName);
     }
 
@@ -140,7 +169,7 @@ class ImageServiceTest {
                         REGION, EXISTING_ID,
                         DEFAULT_REGION, DEFAULT_REGION_EXISTING_ID)));
 
-        String imageName = ThreadBasedUserCrnProvider.doAs(USER_CRN, () -> underTest.determineImageName("azure", REGION, image));
+        String imageName = underTest.determineImageName("azure", REGION, image, ACCOUNT_ID);
         assertEquals("ami-09fea90f257c85514", imageName);
     }
 
@@ -149,7 +178,7 @@ class ImageServiceTest {
         when(image.getImageSetsByProvider()).thenReturn(Collections.singletonMap("mock",
                 Map.of(DEFAULT_REGION, "mockimage")));
 
-        String imageName = ThreadBasedUserCrnProvider.doAs(USER_CRN, () -> underTest.determineImageName("mock", "London", image));
+        String imageName = underTest.determineImageName("mock", "London", image, ACCOUNT_ID);
         assertEquals("mockimage", imageName);
     }
 
@@ -161,7 +190,7 @@ class ImageServiceTest {
                         REGION, EXISTING_ID,
                         DEFAULT_REGION, DEFAULT_REGION_EXISTING_ID)));
 
-        String imageName = ThreadBasedUserCrnProvider.doAs(USER_CRN, () -> underTest.determineImageName("azure", REGION, image));
+        String imageName = underTest.determineImageName("azure", REGION, image, ACCOUNT_ID);
         assertEquals("ami-09fea90f257c85513", imageName);
     }
 
@@ -170,15 +199,123 @@ class ImageServiceTest {
         when(image.getImageSetsByProvider()).thenReturn(Collections.singletonMap(DEFAULT_PLATFORM, Collections.singletonMap(REGION, EXISTING_ID)));
 
         Exception exception = assertThrows(RuntimeException.class, () ->
-                ThreadBasedUserCrnProvider.doAs(USER_CRN, () -> underTest.determineImageName(DEFAULT_PLATFORM, "fake-region", image)));
+                underTest.determineImageName(DEFAULT_PLATFORM, "fake-region", image, ACCOUNT_ID));
         String exceptionMessage = "Virtual machine image couldn't be found in image";
         MatcherAssert.assertThat(exception.getMessage(), CoreMatchers.containsString(exceptionMessage));
     }
 
     @Test
+    void testDetermineImageNameGen2ImageWithGalleryEntitlementSelectsGallery() {
+        setUpAzureImage(Map.of(REGION, EXISTING_ID, IMAGE_CATALOG_GALLERY_KEY, GALLERY_IMAGE_ID), GEN2_TAGS);
+        when(entitlementService.azureMarketplaceImagesEnabled(any())).thenReturn(true);
+        when(entitlementService.isAzureImageGalleryEnabled(any())).thenReturn(true);
+
+        String imageName = underTest.determineImageName(AZURE_PLATFORM, REGION, image, ACCOUNT_ID);
+
+        assertEquals(GALLERY_IMAGE_ID, imageName);
+    }
+
+    @Test
+    void testDetermineImageNameGen2ImageWithoutGalleryEntitlementSelectsRegion() {
+        setUpAzureImage(Map.of(REGION, EXISTING_ID, IMAGE_CATALOG_GALLERY_KEY, GALLERY_IMAGE_ID), GEN2_TAGS);
+        when(entitlementService.azureMarketplaceImagesEnabled(any())).thenReturn(true);
+        when(entitlementService.isAzureImageGalleryEnabled(any())).thenReturn(false);
+
+        String imageName = underTest.determineImageName(AZURE_PLATFORM, REGION, image, ACCOUNT_ID);
+
+        assertEquals(EXISTING_ID, imageName);
+    }
+
+    @ParameterizedTest
+    @MethodSource("nonGen2Tags")
+    void testDetermineImageNameNonGen2ImageSelectsRegionWithoutCheckingGalleryEntitlement(Map<String, String> tags) {
+        setUpAzureImage(Map.of(REGION, EXISTING_ID, IMAGE_CATALOG_GALLERY_KEY, GALLERY_IMAGE_ID), tags);
+        when(entitlementService.azureMarketplaceImagesEnabled(any())).thenReturn(true);
+
+        String imageName = underTest.determineImageName(AZURE_PLATFORM, REGION, image, ACCOUNT_ID);
+
+        assertEquals(EXISTING_ID, imageName);
+        verify(entitlementService, never()).isAzureImageGalleryEnabled(any());
+    }
+
+    @Test
+    void testDetermineImageNameGen2ImageMissingRegionSelectsGallery() {
+        setUpAzureImage(Map.of(OTHER_REGION, EXISTING_ID, IMAGE_CATALOG_GALLERY_KEY, GALLERY_IMAGE_ID), GEN2_TAGS);
+        when(entitlementService.azureMarketplaceImagesEnabled(any())).thenReturn(true);
+        when(entitlementService.isAzureImageGalleryEnabled(any())).thenReturn(true);
+
+        String imageName = underTest.determineImageName(AZURE_PLATFORM, REGION, image, ACCOUNT_ID);
+
+        assertEquals(GALLERY_IMAGE_ID, imageName);
+    }
+
+    @Test
+    void testDetermineImageNameMarketplaceEnabledPrefersDefaultOverGallery() {
+        when(image.getImageSetsByProvider()).thenReturn(Collections.singletonMap(AZURE_PLATFORM,
+                Map.of(REGION, EXISTING_ID, DEFAULT_REGION, DEFAULT_REGION_EXISTING_ID, IMAGE_CATALOG_GALLERY_KEY, GALLERY_IMAGE_ID)));
+        when(entitlementService.azureMarketplaceImagesEnabled(any())).thenReturn(true);
+
+        String imageName = underTest.determineImageName(AZURE_PLATFORM, REGION, image, ACCOUNT_ID);
+
+        assertEquals(DEFAULT_REGION_EXISTING_ID, imageName);
+        verify(entitlementService, never()).isAzureImageGalleryEnabled(any());
+    }
+
+    @Test
+    void testDetermineImageNameMarketplaceEnabledWithoutDefaultSelectsGallery() {
+        setUpAzureImage(Map.of(REGION, EXISTING_ID, IMAGE_CATALOG_GALLERY_KEY, GALLERY_IMAGE_ID), GEN2_TAGS);
+        when(entitlementService.azureMarketplaceImagesEnabled(any())).thenReturn(true);
+        when(entitlementService.isAzureImageGalleryEnabled(any())).thenReturn(true);
+
+        String imageName = underTest.determineImageName(AZURE_PLATFORM, REGION, image, ACCOUNT_ID);
+
+        assertEquals(GALLERY_IMAGE_ID, imageName);
+    }
+
+    @Test
+    void testDetermineImageNameMarketplaceOnlyWithoutDefaultIgnoresGallery() {
+        when(image.getImageSetsByProvider()).thenReturn(Collections.singletonMap(AZURE_PLATFORM,
+                Map.of(REGION, EXISTING_ID, IMAGE_CATALOG_GALLERY_KEY, GALLERY_IMAGE_ID)));
+        when(entitlementService.azureMarketplaceImagesEnabled(any())).thenReturn(true);
+        when(entitlementService.azureOnlyMarketplaceImagesEnabled(any())).thenReturn(true);
+
+        assertThrows(ImageNotFoundException.class,
+                () -> underTest.determineImageName(AZURE_PLATFORM, REGION, image, ACCOUNT_ID));
+        verify(entitlementService, never()).isAzureImageGalleryEnabled(any());
+    }
+
+    @Test
+    void testDetermineImageNameByRegionGen2ImageSelectsRegionalVhdEvenWithGalleryEntitlement() {
+        when(image.getImageSetsByProvider()).thenReturn(Collections.singletonMap(AZURE_PLATFORM,
+                Map.of(REGION, EXISTING_ID, DEFAULT_REGION, DEFAULT_REGION_EXISTING_ID, IMAGE_CATALOG_GALLERY_KEY, GALLERY_IMAGE_ID)));
+
+        String imageName = underTest.determineImageNameByRegion(AZURE_PLATFORM, REGION, image);
+
+        assertEquals(EXISTING_ID, imageName);
+        verify(entitlementService, never()).isAzureImageGalleryEnabled(any());
+    }
+
+    @Test
+    void testDetermineImageNameByRegionWithoutRegionalImageIsNotFound() {
+        when(image.getImageSetsByProvider()).thenReturn(Collections.singletonMap(AZURE_PLATFORM,
+                Map.of(OTHER_REGION, EXISTING_ID, DEFAULT_REGION, DEFAULT_REGION_EXISTING_ID, IMAGE_CATALOG_GALLERY_KEY, GALLERY_IMAGE_ID)));
+
+        assertThrows(ImageNotFoundException.class, () -> underTest.determineImageNameByRegion(AZURE_PLATFORM, REGION, image));
+    }
+
+    static Stream<Map<String, String>> nonGen2Tags() {
+        return Stream.of(Map.of(), Map.of(HYPER_V_GENERATION_TAG, "1"));
+    }
+
+    private void setUpAzureImage(Map<String, String> imagesByRegion, Map<String, String> tags) {
+        when(image.getImageSetsByProvider()).thenReturn(Collections.singletonMap(AZURE_PLATFORM, imagesByRegion));
+        when(image.getTags()).thenReturn(tags);
+    }
+
+    @Test
     void testGetImageGivenIdInputNotFound() {
         FreeIpaImageFilterSettings imageSettings = new FreeIpaImageFilterSettings(FAKE_ID, IMAGE_CATALOG, DEFAULT_OS, DEFAULT_OS, REGION, DEFAULT_PLATFORM,
-                false, Architecture.X86_64);
+                false, Architecture.X86_64, ACCOUNT_ID);
 
         when(imageProviderFactory.getImageProvider(IMAGE_CATALOG)).thenReturn(imageProvider);
         when(imageProvider.getImage(imageSettings)).thenReturn(Optional.empty());
@@ -192,7 +329,7 @@ class ImageServiceTest {
     @Test
     void testGetImageGivenMajorOsUpgradeWithoutAllowMajorOsUpgradeNotFoundShouldContainHint() {
         FreeIpaImageFilterSettings imageSettings = new FreeIpaImageFilterSettings(FAKE_ID, IMAGE_CATALOG, OsType.RHEL8.getOs(), OsType.RHEL9.getOs(),
-                REGION, DEFAULT_PLATFORM, false, Architecture.X86_64);
+                REGION, DEFAULT_PLATFORM, false, Architecture.X86_64, ACCOUNT_ID);
 
         when(imageProviderFactory.getImageProvider(IMAGE_CATALOG)).thenReturn(imageProvider);
         when(imageProvider.getImage(imageSettings)).thenReturn(Optional.empty());
@@ -208,7 +345,7 @@ class ImageServiceTest {
     @Test
     void testGetImageGivenMajorOsUpgradeWithAllowMajorOsUpgradeNotFoundShouldNotContainHint() {
         FreeIpaImageFilterSettings imageSettings = new FreeIpaImageFilterSettings(FAKE_ID, IMAGE_CATALOG, OsType.RHEL8.getOs(), OsType.RHEL9.getOs(),
-                REGION, DEFAULT_PLATFORM, true, Architecture.X86_64);
+                REGION, DEFAULT_PLATFORM, true, Architecture.X86_64, ACCOUNT_ID);
 
         when(imageProviderFactory.getImageProvider(IMAGE_CATALOG)).thenReturn(imageProvider);
         when(imageProvider.getImage(imageSettings)).thenReturn(Optional.empty());
@@ -240,6 +377,7 @@ class ImageServiceTest {
         when(imageConverter.extractImdsVersion(image)).thenReturn(IMDS_VERSION);
         when(imageConverter.extractSaltVersion(image)).thenReturn(SALT_VERSION);
         when(imageConverter.extractHyperVGenerationTag(image)).thenReturn(HYPER_V_GENERATION_TAG_VALUE);
+        when(imageConverter.extractAzureVmUtilsVersion(image)).thenReturn(AZURE_VM_UTILS_VERSION);
         when(platformStringTransformer.getPlatformString(stack)).thenReturn("aws");
 
         ImageEntity imageEntity = ThreadBasedUserCrnProvider.doAs(USER_CRN, () -> underTest.changeImage(stack, imageRequest));
@@ -255,7 +393,61 @@ class ImageServiceTest {
         assertEquals(IMDS_VERSION, imageEntity.getImdsVersion());
         assertEquals(SALT_VERSION, imageEntity.getSaltVersion());
         assertEquals(HYPER_V_GENERATION_TAG_VALUE, imageEntity.getHyperVGenerationTag());
+        assertEquals(AZURE_VM_UTILS_VERSION, imageEntity.getAzureVmUtilsVersion());
         verify(sshPublicKeyValidationService).validateForTargetOs(stack, null);
+        verify(freeIpaHyperVGenerationValidator).validate(stack, image, EXISTING_ID);
+    }
+
+    @Test
+    void testImageChangeByFilterSettingsValidatesTheResolvedImage() {
+        Stack stack = new Stack();
+        stack.setAccountId(ACCOUNT_ID);
+        FreeIpaImageFilterSettings imageSettings = new FreeIpaImageFilterSettings(IMAGE_UUID, IMAGE_CATALOG, DEFAULT_OS, DEFAULT_OS, REGION, DEFAULT_PLATFORM,
+                false, Architecture.X86_64, ACCOUNT_ID);
+        when(imageProviderFactory.getImageProvider(any())).thenReturn(imageProvider);
+        when(imageProvider.getImage(any())).thenReturn(Optional.of(ImageWrapper.ofFreeipaImage(image, IMAGE_CATALOG_URL)));
+        when(image.getImageSetsByProvider()).thenReturn(Collections.singletonMap(DEFAULT_PLATFORM, Collections.singletonMap(REGION, EXISTING_ID)));
+        when(imageRepository.getByStack(stack)).thenReturn(new ImageEntity());
+        when(imageRepository.save(any(ImageEntity.class))).thenAnswer(invocation -> invocation.getArgument(0, ImageEntity.class));
+
+        ImageEntity imageEntity = underTest.changeImage(stack, imageSettings);
+
+        assertEquals(EXISTING_ID, imageEntity.getImageName());
+        verify(freeIpaHyperVGenerationValidator).validate(stack, image, EXISTING_ID);
+    }
+
+    @Test
+    void testImageChangeByFilterSettingsShouldNotSaveImageWhenHyperVGenerationValidationFails() {
+        Stack stack = new Stack();
+        stack.setAccountId(ACCOUNT_ID);
+        FreeIpaImageFilterSettings imageSettings = new FreeIpaImageFilterSettings(IMAGE_UUID, IMAGE_CATALOG, DEFAULT_OS, DEFAULT_OS, REGION, DEFAULT_PLATFORM,
+                false, Architecture.X86_64, ACCOUNT_ID);
+        when(imageProviderFactory.getImageProvider(any())).thenReturn(imageProvider);
+        when(imageProvider.getImage(any())).thenReturn(Optional.of(ImageWrapper.ofFreeipaImage(image, IMAGE_CATALOG_URL)));
+        when(image.getImageSetsByProvider()).thenReturn(Collections.singletonMap(DEFAULT_PLATFORM, Collections.singletonMap(REGION, EXISTING_ID)));
+        doThrow(new BadRequestException("generation mismatch")).when(freeIpaHyperVGenerationValidator).validate(stack, image, EXISTING_ID);
+
+        assertThrows(BadRequestException.class, () -> underTest.changeImage(stack, imageSettings));
+
+        verify(imageRepository, never()).save(any(ImageEntity.class));
+    }
+
+    @Test
+    void testImageChangeShouldNotSaveImageWhenHyperVGenerationValidationFails() {
+        Stack stack = new Stack();
+        stack.setCloudPlatform(DEFAULT_PLATFORM);
+        stack.setRegion(REGION);
+        stack.setAccountId(ACCOUNT_ID);
+        ImageSettingsRequest imageRequest = new ImageSettingsRequest();
+        when(imageProviderFactory.getImageProvider(any())).thenReturn(imageProvider);
+        when(imageProvider.getImage(any())).thenReturn(Optional.of(ImageWrapper.ofFreeipaImage(image, IMAGE_CATALOG_URL)));
+        when(image.getImageSetsByProvider()).thenReturn(Collections.singletonMap(DEFAULT_PLATFORM, Collections.singletonMap(REGION, EXISTING_ID)));
+        when(platformStringTransformer.getPlatformString(stack)).thenReturn("aws");
+        doThrow(new BadRequestException("generation mismatch")).when(freeIpaHyperVGenerationValidator).validate(stack, image, EXISTING_ID);
+
+        assertThrows(BadRequestException.class, () -> ThreadBasedUserCrnProvider.doAs(USER_CRN, () -> underTest.changeImage(stack, imageRequest)));
+
+        verify(imageRepository, never()).save(any(ImageEntity.class));
     }
 
     @Test
@@ -329,6 +521,7 @@ class ImageServiceTest {
         originalImage.setImdsVersion(IMDS_VERSION);
         originalImage.setSaltVersion(SALT_VERSION);
         originalImage.setHyperVGenerationTag(HYPER_V_GENERATION_TAG_VALUE);
+        originalImage.setAzureVmUtilsVersion(AZURE_VM_UTILS_VERSION);
         originalImage.setGatewayUserdata(GATEWAY_USERDATA);
 
         when(imageRevisionReaderService.find(2L, 3L)).thenReturn(originalImage);
@@ -353,6 +546,7 @@ class ImageServiceTest {
         assertEquals(IMDS_VERSION, revertedImage.getImdsVersion());
         assertEquals(SALT_VERSION, revertedImage.getSaltVersion());
         assertEquals(HYPER_V_GENERATION_TAG_VALUE, revertedImage.getHyperVGenerationTag());
+        assertEquals(AZURE_VM_UTILS_VERSION, revertedImage.getAzureVmUtilsVersion());
         assertEquals(GATEWAY_USERDATA, revertedImage.getGatewayUserdata());
     }
 

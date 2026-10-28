@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import com.sequenceiq.cloudbreak.util.AzureDiskControllerTypeUtil;
 import com.sequenceiq.common.model.Architecture;
 
 public class VmTypeMeta {
@@ -30,6 +31,8 @@ public class VmTypeMeta {
     public static final String ARCHITECTURE = "Architecture";
 
     public static final String HYPER_V_GENERATIONS = "HyperVGenerations";
+
+    public static final String DISK_CONTROLLER_TYPES = "DiskControllerTypes";
 
     public static final String DEFAULT_DISK_TYPE = "DefaultDiskType";
 
@@ -197,6 +200,14 @@ public class VmTypeMeta {
         return getHyperVGenerations()
                 .map(hyperVGenerations -> hyperVGenerations.contains(generation))
                 .orElse(true);
+    }
+
+    public Optional<String> getDiskControllerTypes() {
+        return Optional.ofNullable(properties.get(DISK_CONTROLLER_TYPES)).map(Object::toString);
+    }
+
+    public boolean isNvmeOnly() {
+        return AzureDiskControllerTypeUtil.isNvmeOnly(getDiskControllerTypes().orElse(null));
     }
 
     public Optional<VolumeParameterType> getDefaultVolumeType() {
@@ -441,6 +452,13 @@ public class VmTypeMeta {
         public VmTypeMetaBuilder withHyperVGenerations(String hyperVGenerations) {
             if (hyperVGenerations != null) {
                 properties.put(HYPER_V_GENERATIONS, hyperVGenerations);
+            }
+            return this;
+        }
+
+        public VmTypeMetaBuilder withDiskControllerTypes(String diskControllerTypes) {
+            if (diskControllerTypes != null) {
+                properties.put(DISK_CONTROLLER_TYPES, diskControllerTypes);
             }
             return this;
         }

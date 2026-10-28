@@ -1,6 +1,7 @@
 package com.sequenceiq.cloudbreak.cloud.azure;
 
 import static com.sequenceiq.cloudbreak.cloud.azure.subnetstrategy.AzureSubnetStrategy.SubnetStratgyType.FILL;
+import static com.sequenceiq.cloudbreak.constant.AzureConstants.HYPER_V_GENERATION_TAG;
 import static java.util.Collections.emptyList;
 import static java.util.Collections.emptyMap;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -27,6 +28,7 @@ import java.util.stream.StreamSupport;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -40,8 +42,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Lists;
 import com.google.gson.Gson;
+import com.sequenceiq.cloudbreak.cloud.azure.image.AzureImageHyperVGenerationResolver;
 import com.sequenceiq.cloudbreak.cloud.azure.image.marketplace.AzureMarketplaceImage;
 import com.sequenceiq.cloudbreak.cloud.azure.subnetstrategy.AzureSubnetStrategy;
+import com.sequenceiq.cloudbreak.cloud.azure.util.AzureDiskControllerTypeResolver;
+import com.sequenceiq.cloudbreak.cloud.azure.util.AzureVirtualMachineTypeProvider;
 import com.sequenceiq.cloudbreak.cloud.azure.util.CustomVMImageNameProvider;
 import com.sequenceiq.cloudbreak.cloud.azure.validator.AzureAcceleratedNetworkValidator;
 import com.sequenceiq.cloudbreak.cloud.azure.view.AzureCredentialView;
@@ -71,6 +76,8 @@ import com.sequenceiq.cloudbreak.cloud.model.Security;
 import com.sequenceiq.cloudbreak.cloud.model.SecurityRule;
 import com.sequenceiq.cloudbreak.cloud.model.Subnet;
 import com.sequenceiq.cloudbreak.cloud.model.TargetGroupPortPair;
+import com.sequenceiq.cloudbreak.cloud.model.VmType;
+import com.sequenceiq.cloudbreak.cloud.model.VmTypeMeta;
 import com.sequenceiq.cloudbreak.cloud.model.Volume;
 import com.sequenceiq.cloudbreak.common.network.NetworkConstants;
 import com.sequenceiq.cloudbreak.common.type.TemporaryStorage;
@@ -161,6 +168,15 @@ public class AzureTemplateBuilderFreeIpaTest {
     @Mock
     private AzurePlatformResources platformResources;
 
+    @Spy
+    private AzureVirtualMachineTypeProvider azureVirtualMachineTypeProvider;
+
+    @Spy
+    private AzureImageHyperVGenerationResolver azureImageHyperVGenerationResolver;
+
+    @Spy
+    private AzureDiskControllerTypeResolver azureDiskControllerTypeResolver;
+
     private String stackName;
 
     private AzureCredentialView azureCredentialView;
@@ -222,7 +238,7 @@ public class AzureTemplateBuilderFreeIpaTest {
                 new PortDefinition[]{new PortDefinition("22", "22"), new PortDefinition("443", "443")}, "tcp"));
         security = new Security(rules, emptyList());
         image = new Image("cb-centos66-amb200-2015-05-25", userData, "redhat6", "redhat6", "", "", "default", "default-id", new HashMap<>(), "2019-10-24",
-                1571884856L, null);
+                1571884856L, new HashMap<>());
         cloudContext = CloudContext.Builder.builder()
                 .withId(7899L)
                 .withName("thisisaverylongazureresourcenamewhichneedstobeshortened")
@@ -580,6 +596,60 @@ public class AzureTemplateBuilderFreeIpaTest {
         assertFalse(strippedTemplateString.contains("\"zones\":[\"2\"],\"sku\":{\"name\":\"Standard\",\"tier\":\"Regional\"}"));
         assertFalse(strippedTemplateString.contains("\"zones\":[\"1\"],\"properties\""));
         assertFalse(strippedTemplateString.contains("\"zones\":[\"2\"],\"properties\""));
+    }
+
+    @ParameterizedTest(name = "diskControllerTypes={0}, hyperVGeneration={1}, expected={2}")
+    @CsvSource(value = {
+            "NVMe,2,NVMe",
+            "'SCSI,NVMe',2,SCSI",
+            "SCSI,2,",
+            "NVMe,1,",
+            "'SCSI,NVMe',1,",
+            "NVMe,,"
+    })
+    public void testDiskControllerTypeInFreeIPATemplate(String diskControllerTypes, String hyperVGeneration, String expectedDiskControllerType) {
+        ReflectionTestUtils.setField(azureTemplateBuilder, FIELD_ARM_TEMPLATE_PATH, LATEST_TEMPLATE_PATH_FREEIPA);
+        ReflectionTestUtils.setField(azureTemplateBuilder, "armTemplateParametersPath", "templates/parameters-freeipa.ftl");
+        Map<String, String> imageTags = new HashMap<>();
+        if (hyperVGeneration != null) {
+            imageTags.put(HYPER_V_GENERATION_TAG, hyperVGeneration);
+        }
+        image.getTags().putAll(imageTags);
+        VmType vmType = VmType.vmTypeWithMeta("m1.medium", VmTypeMeta.VmTypeMetaBuilder.builder().withDiskControllerTypes(diskControllerTypes).create(), false);
+        when(platformResources.virtualMachinesNonExtended(azureCredentialView.getCloudCredential(), cloudContext.getLocation().getRegion(), null))
+                .thenReturn(new CloudVmTypes(Map.of("westus2", Set.of(vmType)), Map.of()));
+
+        Group gatewayGroup = getGatewayGroup(Collections.singletonList(instance));
+        gatewayGroup.putParameter("availabilitySet", Map.of("name", "gateway-as", "faultDomainCount", 2, "updateDomainCount", 20));
+        groups.add(gatewayGroup);
+        Map<String, String> parameters = new HashMap<>();
+        parameters.put("persistentStorage", "persistentStorageTest");
+        parameters.put("attachedStorageOption", "attachedStorageOptionTest");
+        cloudStack = CloudStack.builder()
+                .groups(groups)
+                .network(new Network(new Subnet(SUBNET_CIDR)))
+                .image(image)
+                .parameters(parameters)
+                .tags(tags)
+                .instanceAuthentication(instanceAuthentication)
+                .template(azureTemplateBuilder.getTemplateString())
+                .gatewayUserData(GATEWAY_CUSTOM_DATA)
+                .coreUserData(CORE_CUSTOM_DATA)
+                .build();
+        azureStackView = new AzureStackView("mystack", 3, groups, azureStorageView, azureSubnetStrategy, emptyMap(), null);
+        when(azureAcceleratedNetworkValidator.validate(any(), any())).thenReturn(ACCELERATED_NETWORK_SUPPORT);
+        when(azureStorage.getImageStorageName(any(AzureCredentialView.class), any(CloudContext.class), any(CloudStack.class))).thenReturn("test");
+        when(azureStorage.getDiskContainerName(any(CloudContext.class))).thenReturn("testStorageContainer");
+
+        String templateString = azureTemplateBuilder.build(stackName, CUSTOM_IMAGE_NAME, azureCredentialView, azureStackView, cloudContext, cloudStack,
+                AzureInstanceTemplateOperation.PROVISION, azureMarketplaceImage);
+
+        gson.fromJson(templateString, Map.class);
+        if (expectedDiskControllerType == null) {
+            assertFalse(templateString.contains("diskControllerType"));
+        } else {
+            assertTrue(templateString.contains("\"diskControllerType\": \"" + expectedDiskControllerType + "\""));
+        }
     }
 
     private Group getGatewayGroup(List<CloudInstance> instances) {

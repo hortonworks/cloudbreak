@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.stream.Collectors;
@@ -38,11 +39,13 @@ import com.google.common.collect.Multimap;
 import com.sequenceiq.cloudbreak.cloud.PlatformParametersConsts;
 import com.sequenceiq.cloudbreak.cloud.azure.AzureDisk;
 import com.sequenceiq.cloudbreak.cloud.azure.AzureDiskType;
+import com.sequenceiq.cloudbreak.cloud.azure.AzurePlatformResources;
 import com.sequenceiq.cloudbreak.cloud.azure.AzureResourceGroupMetadataProvider;
 import com.sequenceiq.cloudbreak.cloud.azure.AzureUtils;
 import com.sequenceiq.cloudbreak.cloud.azure.client.AzureClient;
 import com.sequenceiq.cloudbreak.cloud.azure.context.AzureContext;
 import com.sequenceiq.cloudbreak.cloud.azure.service.AzureResourceNameService;
+import com.sequenceiq.cloudbreak.cloud.azure.util.AzureDiskControllerTypeResolver;
 import com.sequenceiq.cloudbreak.cloud.azure.view.AzureInstanceView;
 import com.sequenceiq.cloudbreak.cloud.context.AuthenticatedContext;
 import com.sequenceiq.cloudbreak.cloud.context.CloudContext;
@@ -50,10 +53,13 @@ import com.sequenceiq.cloudbreak.cloud.model.CloudInstance;
 import com.sequenceiq.cloudbreak.cloud.model.CloudResource;
 import com.sequenceiq.cloudbreak.cloud.model.CloudResourceStatus;
 import com.sequenceiq.cloudbreak.cloud.model.CloudStack;
+import com.sequenceiq.cloudbreak.cloud.model.CloudVmTypes;
 import com.sequenceiq.cloudbreak.cloud.model.Group;
 import com.sequenceiq.cloudbreak.cloud.model.Image;
 import com.sequenceiq.cloudbreak.cloud.model.InstanceTemplate;
+import com.sequenceiq.cloudbreak.cloud.model.Region;
 import com.sequenceiq.cloudbreak.cloud.model.ResourceStatus;
+import com.sequenceiq.cloudbreak.cloud.model.VmType;
 import com.sequenceiq.cloudbreak.cloud.model.VolumeSetAttributes;
 import com.sequenceiq.cloudbreak.cloud.model.VolumeSetAttributes.Volume;
 import com.sequenceiq.cloudbreak.cloud.notification.PersistenceNotifier;
@@ -87,6 +93,12 @@ public class AzureVolumeResourceBuilder extends AbstractAzureComputeBuilder {
 
     @Inject
     private AzureInstanceFinder azureInstanceFinder;
+
+    @Inject
+    private AzureDiskControllerTypeResolver azureDiskControllerTypeResolver;
+
+    @Inject
+    private AzurePlatformResources azurePlatformResources;
 
     @Override
     public List<CloudResource> create(AzureContext context, CloudInstance instance, long privateId, AuthenticatedContext auth, Group group, Image image) {
@@ -220,6 +232,7 @@ public class AzureVolumeResourceBuilder extends AbstractAzureComputeBuilder {
 
         Map<String, List<Volume>> volumeSetMap = Collections.synchronizedMap(new HashMap<>());
         List<Future<?>> futures = new ArrayList<>();
+        String lunDeviceNameTemplate = resolveLunDeviceNameTemplate(auth, group);
 
         for (CloudResource resource : requestedResources) {
             VolumeSetAttributes volumeSetAttributes = getVolumeSetAttributes(resource);
@@ -228,7 +241,7 @@ public class AzureVolumeResourceBuilder extends AbstractAzureComputeBuilder {
             List<Volume> orderedVolumes = createOrderedVolumeList(originalVolumes.size());
             volumeSetMap.put(resource.getName(), orderedVolumes);
 
-            List<String> deviceNames = generateDeviceNames(originalVolumes, deviceOffset);
+            List<String> deviceNames = generateDeviceNames(originalVolumes, deviceOffset, lunDeviceNameTemplate);
             AzureDisk diskTemplate = new AzureDisk(null, 0, null, region, resourceGroupName, mergedTags, diskEncryptionSetId, null);
             submitVolumeCreationTasks(futures, resource, originalVolumes, deviceNames, orderedVolumes, diskTemplate, client);
         }
@@ -241,13 +254,40 @@ public class AzureVolumeResourceBuilder extends AbstractAzureComputeBuilder {
         return Collections.synchronizedList(new ArrayList<>(Collections.nCopies(size, null)));
     }
 
-    private List<String> generateDeviceNames(List<Volume> volumes, int deviceOffset) {
-        IndexingDeviceNameGenerator generator = new IndexingDeviceNameGenerator(AzureConstants.LUN_DEVICE_NAME_TEMPLATE, deviceOffset);
+    private List<String> generateDeviceNames(List<Volume> volumes, int deviceOffset, String lunDeviceNameTemplate) {
+        IndexingDeviceNameGenerator generator = new IndexingDeviceNameGenerator(lunDeviceNameTemplate, deviceOffset);
         List<String> deviceNames = new ArrayList<>(volumes.size());
         for (Volume volume : volumes) {
             deviceNames.add(volume.getDevice() != null ? volume.getDevice() : generator.next());
         }
         return deviceNames;
+    }
+
+    private String resolveLunDeviceNameTemplate(AuthenticatedContext auth, Group group) {
+        String flavor = Optional.ofNullable(group)
+                .map(Group::getReferenceInstanceTemplate)
+                .map(InstanceTemplate::getFlavor)
+                .orElse(null);
+        try {
+            if (flavor != null && isNvmeOnlyFlavor(auth, flavor)) {
+                LOGGER.debug("NVMe-only instance type '{}', using {} device paths", flavor, AzureConstants.LUN_DEVICE_PATH_PREFIX_NVME);
+                return AzureConstants.LUN_DEVICE_NAME_TEMPLATE_NVME;
+            }
+        } catch (Exception e) {
+            LOGGER.warn("Could not determine the disk controller types of instance type '{}', using SCSI device paths.", flavor, e);
+        }
+        return AzureConstants.LUN_DEVICE_NAME_TEMPLATE;
+    }
+
+    private boolean isNvmeOnlyFlavor(AuthenticatedContext auth, String flavor) {
+        Region region = auth.getCloudContext().getLocation().getRegion();
+        CloudVmTypes cloudVmTypes = azurePlatformResources.virtualMachinesNonExtended(auth.getCloudCredential(), region, null);
+        return cloudVmTypes.getCloudVmResponses().getOrDefault(region.value(), Set.of()).stream()
+                .filter(vmType -> flavor.equalsIgnoreCase(vmType.value()))
+                .findFirst()
+                .map(VmType::getMetaData)
+                .map(meta -> azureDiskControllerTypeResolver.isNvmeOnly(meta.getDiskControllerTypes()))
+                .orElse(false);
     }
 
     private void submitVolumeCreationTasks(List<Future<?>> futures, CloudResource resource, List<Volume> originalVolumes,

@@ -157,6 +157,7 @@ public class VerticalScaleInstanceProvider {
                             currentInstanceTypeMetaData, requestedInstanceTypeMetaData);
                     validateHyperDisk(cloudPlatform, currentInstanceType, requestedInstanceType);
                     validateResourceDisk(currentInstanceTypeMetaData, requestedInstanceTypeMetaData);
+                    validateDiskControllerTypes(currentInstanceType, requestedInstanceType);
                     validateHostEncryption(currentInstanceType, requestedInstanceType, additionalProperties);
                     validateEnhancedNetwork(currentInstanceType, requestedInstanceType);
                     if (instanceGroupAvailabilityZones != null) {
@@ -234,6 +235,17 @@ public class VerticalScaleInstanceProvider {
                         "disk VM size and vice-versa is not allowed. " +
                         "Please refer to https://aka.ms/AAah4sj for more details.");
             }
+        }
+    }
+
+    private void validateDiskControllerTypes(VmType currentVmType, VmType requestedVmType) {
+        Optional<String> currentDiskControllerTypes = currentVmType.getMetaData().getDiskControllerTypes();
+        Optional<String> requestedDiskControllerTypes = requestedVmType.getMetaData().getDiskControllerTypes();
+        if (currentDiskControllerTypes.isPresent() && requestedDiskControllerTypes.isPresent()
+                && currentVmType.getMetaData().isNvmeOnly() != requestedVmType.getMetaData().isNvmeOnly()) {
+            throw new BadRequestException(String.format("Unable to resize since changing between an instance type that supports the SCSI disk controller "
+                            + "and an NVMe-only instance type is not supported. Current instance type %s supports %s, requested instance type %s supports %s.",
+                    currentVmType.getValue(), currentDiskControllerTypes.get(), requestedVmType.getValue(), requestedDiskControllerTypes.get()));
         }
     }
 

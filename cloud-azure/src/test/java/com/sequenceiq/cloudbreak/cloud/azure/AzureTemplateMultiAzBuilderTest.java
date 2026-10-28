@@ -41,8 +41,11 @@ import org.springframework.ui.freemarker.FreeMarkerConfigurationFactoryBean;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Lists;
 import com.google.gson.Gson;
+import com.sequenceiq.cloudbreak.cloud.azure.image.AzureImageHyperVGenerationResolver;
 import com.sequenceiq.cloudbreak.cloud.azure.image.marketplace.AzureMarketplaceImage;
 import com.sequenceiq.cloudbreak.cloud.azure.subnetstrategy.AzureSubnetStrategy;
+import com.sequenceiq.cloudbreak.cloud.azure.util.AzureDiskControllerTypeResolver;
+import com.sequenceiq.cloudbreak.cloud.azure.util.AzureVirtualMachineTypeProvider;
 import com.sequenceiq.cloudbreak.cloud.azure.util.CustomVMImageNameProvider;
 import com.sequenceiq.cloudbreak.cloud.azure.validator.AzureAcceleratedNetworkValidator;
 import com.sequenceiq.cloudbreak.cloud.azure.view.AzureCredentialView;
@@ -163,6 +166,15 @@ public class AzureTemplateMultiAzBuilderTest {
 
     @Mock
     private AzurePlatformResources platformResources;
+
+    @Mock
+    private AzureVirtualMachineTypeProvider azureVirtualMachineTypeProvider;
+
+    @Mock
+    private AzureImageHyperVGenerationResolver azureImageHyperVGenerationResolver;
+
+    @Mock
+    private AzureDiskControllerTypeResolver azureDiskControllerTypeResolver;
 
     private String stackName;
 

@@ -177,8 +177,17 @@ get_unmounted_disks() {
     if [[ -z $(lsblk -I 8,259 -no NAME,MOUNTPOINT,PKNAME) ]]; then
         lsblk -dn | grep -v part | grep ^[a-z] | cut -f1 -d' '
     else
-        lsblk -I 8,259 -dno NAME | grep -v -E $(lsblk -I 8,259 -no NAME,MOUNTPOINT,PKNAME | awk '$2 != "" {print $1; if($3!="") print $3}' | grep -oE '[a-zA-Z0-9\-_]+' | sort -u | tr '\n' '|' | sed 's/|$//')
+        lsblk -I 8,259 -dno NAME | grep -vxE $(lsblk -I 8,259 -no NAME,MOUNTPOINT,PKNAME | awk '$2 != "" {print $1; if($3!="") print $3}' | grep -oE '[a-zA-Z0-9\-_]+' | sort -u | tr '\n' '|' | sed 's/|$//')
     fi
+}
+
+is_azure_nvme_data_disk() {
+    local device="/dev/$1"
+    for link in /dev/disk/azure/data/by-lun/*; do
+        [[ -e "$link" ]] || continue
+        [[ "$(readlink -f "$link")" == "$device" ]] && return 0
+    done
+    return 1
 }
 
 mount_all_attached_disks_azure() {
@@ -197,7 +206,13 @@ mount_all_attached_disks_azure() {
           local uuid=$(get_disk_uuid "/dev/$volume")
           local current_mount=$(awk -v u="UUID=$uuid" '$1==u {print $2}' /etc/fstab)
           [[ "$current_mount" =~ ^/(dbfs|boot)$ ]] && continue
-          if [[ "/dev/$volume" > "$non_ebs_device_id" ]]; then
+          if [[ "$volume" == nvme* ]]; then
+              if is_azure_nvme_data_disk "$volume"; then
+                  hadoop_fs_dir_counter=$(unmount_and_mount_store "$hadoop_fs_dir_counter" "$volume")
+              else
+                  log $LOG_FILE volume $volume is not an Azure data disk, skipping it
+              fi
+          elif [[ "/dev/$volume" > "$non_ebs_device_id" ]]; then
               hadoop_fs_dir_counter=$(unmount_and_mount_store "$hadoop_fs_dir_counter" "$volume")
           else
               log $LOG_FILE volume $volume is not EBS, skipping it

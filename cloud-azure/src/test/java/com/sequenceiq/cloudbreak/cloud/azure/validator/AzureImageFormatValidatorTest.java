@@ -19,6 +19,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -55,6 +56,9 @@ public class AzureImageFormatValidatorTest {
     private static final String INVALID_IMAGE_NAME = "cldrwestus2.blob.core.windows.net/images/cb-cdh-726-210326090153.vhd\"";
 
     private static final String MARKETPLACE_IMAGE_NAME = "cloudera:cdp-7_2:freeipa:1.0.2103081333";
+
+    private static final String GALLERY_IMAGE_NAME = "/subscriptions/sub-id/resourceGroups/image-rg/providers/Microsoft.Compute/galleries/cdp_images"
+            + "/images/cb-cdh-726-g2/versions/1.0.0";
 
     private static final String AZURE_SUBSCRIPTION_ID = "azure-subscription-id";
 
@@ -126,6 +130,57 @@ public class AzureImageFormatValidatorTest {
         assertEquals(expected, exception.getMessage());
         verify(entitlementService, times(0)).azureMarketplaceImagesEnabled(any());
         verify(azureImageTermsSignerService, never()).getImageTermStatus(eq(AZURE_SUBSCRIPTION_ID), any(), any());
+    }
+
+    @Test
+    void testImageHasValidGalleryFormat() {
+        Image image = Image.builder().withImageName(GALLERY_IMAGE_NAME).build();
+        cloudStack = CloudStack.builder()
+                .image(image)
+                .build();
+        when(entitlementService.azureOnlyMarketplaceImagesEnabled(TEST_ACCOUNT_ID)).thenReturn(false);
+        when(entitlementService.isAzureImageGalleryEnabled(TEST_ACCOUNT_ID)).thenReturn(true);
+
+        ThreadBasedUserCrnProvider.doAs(TEST_USER_CRN, () -> underTest.validate(authenticatedContext, cloudStack));
+
+        verify(entitlementService, never()).azureMarketplaceImagesEnabled(any());
+        verify(azureMarketplaceImageProviderService, never()).get(any());
+        verify(azureImageTermsSignerService, never()).getImageTermStatus(anyString(), any(), any());
+    }
+
+    @Test
+    void testGalleryImageWithoutGalleryEntitlementRejected() {
+        Image image = Image.builder().withImageName(GALLERY_IMAGE_NAME).build();
+        cloudStack = CloudStack.builder()
+                .image(image)
+                .build();
+        when(entitlementService.azureOnlyMarketplaceImagesEnabled(TEST_ACCOUNT_ID)).thenReturn(false);
+        when(entitlementService.isAzureImageGalleryEnabled(TEST_ACCOUNT_ID)).thenReturn(false);
+
+        CloudConnectorException exception = assertThrows(CloudConnectorException.class,
+                () -> ThreadBasedUserCrnProvider.doAs(TEST_USER_CRN, () -> underTest.validate(authenticatedContext, cloudStack)));
+
+        assertTrue(exception.getMessage().startsWith("Azure Compute Gallery image " + GALLERY_IMAGE_NAME
+                + " requires the CDP_AZURE_IMAGE_GALLERY entitlement."), exception.getMessage());
+        verify(entitlementService, never()).azureMarketplaceImagesEnabled(any());
+    }
+
+    @Test
+    void testGalleryImageOnlyAzureMarketplaceImageAllowed() {
+        Image image = Image.builder().withImageName(GALLERY_IMAGE_NAME).build();
+        cloudStack = CloudStack.builder()
+                .image(image)
+                .build();
+        when(entitlementService.azureOnlyMarketplaceImagesEnabled(TEST_ACCOUNT_ID)).thenReturn(true);
+
+        CloudConnectorException exception = assertThrows(CloudConnectorException.class,
+                () -> ThreadBasedUserCrnProvider.doAs(TEST_USER_CRN, () -> underTest.validate(authenticatedContext, cloudStack)));
+
+        String expected = "Your image " + GALLERY_IMAGE_NAME + " seems to be an Azure Compute Gallery image, " +
+                "but only Azure Marketplace images allowed in your account! " +
+                "If you would like to use it please open Cloudera support ticket to enable this capability!";
+        assertEquals(expected, exception.getMessage());
+        verify(entitlementService, never()).azureMarketplaceImagesEnabled(any());
     }
 
     @Test
@@ -290,6 +345,30 @@ public class AzureImageFormatValidatorTest {
         Image image = Image.builder().withImageName(INVALID_IMAGE_NAME).build();
         boolean actualResult = underTest.isVhdImageFormat(image);
         assertFalse(actualResult);
+    }
+
+    @Test
+    void testGalleryImageFormatWhenImageNameIsNull() {
+        assertFalse(underTest.isGalleryImageFormat((String) null));
+    }
+
+    @ParameterizedTest
+    @MethodSource("galleryImageDataProvider")
+    void testGalleryImageFormat(String imageName, boolean expected) {
+        assertEquals(expected, underTest.isGalleryImageFormat(imageName));
+        assertEquals(expected, underTest.isGalleryImageFormat(Image.builder().withImageName(imageName).build()));
+    }
+
+    static Object[][] galleryImageDataProvider() {
+        return new Object[][]{
+                {GALLERY_IMAGE_NAME, true},
+                {GALLERY_IMAGE_NAME.toLowerCase(Locale.ROOT), true},
+                {"/subscriptions/sub-id/resourceGroups/image-rg/providers/Microsoft.Compute/galleries/cdp_images/images/cb-cdh-726-g2", false},
+                {"/subscriptions/sub-id/resourceGroups/image-rg/providers/Microsoft.Compute/images/cb-cdh-726-g2", false},
+                {GALLERY_IMAGE_NAME + "/", false},
+                {MARKETPLACE_IMAGE_NAME, false},
+                {VALID_IMAGE_NAME, false},
+        };
     }
 
     @ParameterizedTest

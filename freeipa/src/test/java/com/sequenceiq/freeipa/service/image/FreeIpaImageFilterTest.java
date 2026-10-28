@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -37,6 +38,15 @@ class FreeIpaImageFilterTest {
 
     private static final String AWS = "AWS";
 
+    private static final String AZURE = "azure";
+
+    private static final String WEST_US_2 = "West US 2";
+
+    private static final String ACCOUNT_ID = "accountId";
+
+    private static final String GALLERY_IMAGE_ID = "/subscriptions/sub-id/resourceGroups/image-rg/providers/Microsoft.Compute/galleries/cdp_images"
+            + "/images/freeipa-g2/versions/1.0.0";
+
     @InjectMocks
     private FreeIpaImageFilter underTest;
 
@@ -48,6 +58,9 @@ class FreeIpaImageFilterTest {
 
     @Mock
     private PreferredOsService preferredOsService;
+
+    @Mock
+    private AzureGalleryImageResolver azureGalleryImageResolver;
 
     @BeforeEach
     void setUp() {
@@ -221,7 +234,8 @@ class FreeIpaImageFilterTest {
 
     private FreeIpaImageFilterSettings createImageFilterSettings(String currentOs, String targetOs, String region, String platform,
             boolean allowMajorOsUpgrade, Map<String, String> tagFilters) {
-        return new FreeIpaImageFilterSettings(null, null, currentOs,  targetOs, region, platform, allowMajorOsUpgrade, Architecture.X86_64, tagFilters);
+        return new FreeIpaImageFilterSettings(null, null, currentOs,  targetOs, region, platform, allowMajorOsUpgrade, Architecture.X86_64, tagFilters,
+                ACCOUNT_ID);
     }
 
     @Test
@@ -232,7 +246,7 @@ class FreeIpaImageFilterTest {
         Image unrelatedImage = createImage("other-image", REDHAT_8, AWS, REGION_1);
         List<Image> candidateImages = List.of(customImage, unrelatedImage);
         FreeIpaImageFilterSettings imageFilterSettings = new FreeIpaImageFilterSettings(currentImageId, null, REDHAT_8, REDHAT_8, REGION_1, AWS, false,
-                Architecture.X86_64, Map.of(), true);
+                Architecture.X86_64, Map.of(), true, ACCOUNT_ID);
 
         List<Image> result = underTest.filterImages(candidateImages, imageFilterSettings);
 
@@ -246,11 +260,113 @@ class FreeIpaImageFilterTest {
         Image customImage = createImageWithSourceImageId(customImageId, REDHAT_8, AWS, REGION_1, currentImageId);
         List<Image> candidateImages = List.of(customImage);
         FreeIpaImageFilterSettings imageFilterSettings = new FreeIpaImageFilterSettings(currentImageId, null, REDHAT_8, REDHAT_8, REGION_1, AWS, false,
-                Architecture.X86_64);
+                Architecture.X86_64, ACCOUNT_ID);
 
         List<Image> result = underTest.filterImages(candidateImages, imageFilterSettings);
 
         assertThat(result).isEmpty();
+    }
+
+    @Test
+    void filterImagesShouldKeepAzureImageWithoutRegionWhenGalleryImageIsUsable() {
+        Map<String, String> imagesByRegion = Map.of("West US", "imageName", "gallery", GALLERY_IMAGE_ID);
+        Image image = new Image(null, null, null, REDHAT_9, "image-1", Map.of(AZURE, imagesByRegion), null, null, true, "x86_64", Map.of());
+        when(azureGalleryImageResolver.resolve(AZURE, imagesByRegion, image, ACCOUNT_ID)).thenReturn(Optional.of(GALLERY_IMAGE_ID));
+
+        List<Image> actual = underTest.filterImages(List.of(image), createImageFilterSettings(null, REDHAT_9, WEST_US_2, AZURE, false));
+
+        assertThat(actual).containsExactly(image);
+    }
+
+    @Test
+    void filterImagesShouldDropAzureImageWithoutRegionWhenGalleryImageIsNotUsable() {
+        Map<String, String> imagesByRegion = Map.of("West US", "imageName", "gallery", GALLERY_IMAGE_ID);
+        Image image = new Image(null, null, null, REDHAT_9, "image-1", Map.of(AZURE, imagesByRegion), null, null, true, "x86_64", Map.of());
+        when(azureGalleryImageResolver.resolve(AZURE, imagesByRegion, image, ACCOUNT_ID)).thenReturn(Optional.empty());
+
+        Assertions.assertThatThrownBy(() -> underTest.filterImages(List.of(image), createImageFilterSettings(null, REDHAT_9, WEST_US_2, AZURE, false)))
+                .isInstanceOf(ImageNotFoundException.class);
+    }
+
+    @Test
+    void filterImagesShouldNotResolveGalleryImageWhenRegionIsPresent() {
+        Image image = createImage("image-1", REDHAT_9, AZURE, WEST_US_2);
+
+        List<Image> actual = underTest.filterImages(List.of(image), createImageFilterSettings(null, REDHAT_9, WEST_US_2, AZURE, false));
+
+        assertThat(actual).containsExactly(image);
+        verify(azureGalleryImageResolver, never()).resolve(any(), any(), any(), any());
+    }
+
+    @Test
+    void filterImagesShouldMatchCurrentImageIdByGalleryImageWhenRegionIsPresent() {
+        Map<String, String> imagesByRegion = Map.of(WEST_US_2, "imageName", "gallery", GALLERY_IMAGE_ID);
+        Image image = new Image(null, null, null, REDHAT_9, "image-1", Map.of(AZURE, imagesByRegion), null, null, true, "x86_64", Map.of());
+        when(azureGalleryImageResolver.findGalleryImage(AZURE, imagesByRegion)).thenReturn(Optional.of(GALLERY_IMAGE_ID));
+
+        List<Image> actual = underTest.filterImages(List.of(image), createCurrentImageFilterSettings(GALLERY_IMAGE_ID.toUpperCase(), WEST_US_2));
+
+        assertThat(actual).containsExactly(image);
+    }
+
+    @Test
+    void filterImagesShouldMatchCurrentImageIdByGalleryImageWhenRegionIsMissing() {
+        Map<String, String> imagesByRegion = Map.of("West US", "imageName", "gallery", GALLERY_IMAGE_ID);
+        Image image = new Image(null, null, null, REDHAT_9, "image-1", Map.of(AZURE, imagesByRegion), null, null, true, "x86_64", Map.of());
+        when(azureGalleryImageResolver.findGalleryImage(AZURE, imagesByRegion)).thenReturn(Optional.of(GALLERY_IMAGE_ID));
+
+        List<Image> actual = underTest.filterImages(List.of(image), createCurrentImageFilterSettings(GALLERY_IMAGE_ID, WEST_US_2));
+
+        assertThat(actual).containsExactly(image);
+    }
+
+    @Test
+    void filterImagesShouldMatchCurrentGalleryOnlyImageWhenGalleryEntitlementIsOff() {
+        Map<String, String> imagesByRegion = Map.of("West US", "imageName", "gallery", GALLERY_IMAGE_ID);
+        Image image = new Image(null, null, null, REDHAT_9, "image-1", Map.of(AZURE, imagesByRegion), null, null, true, "x86_64", Map.of());
+        when(azureGalleryImageResolver.findGalleryImage(AZURE, imagesByRegion)).thenReturn(Optional.of(GALLERY_IMAGE_ID));
+
+        List<Image> actual = underTest.filterImages(List.of(image), createCurrentImageFilterSettings(GALLERY_IMAGE_ID, WEST_US_2));
+
+        assertThat(actual).containsExactly(image);
+        verify(azureGalleryImageResolver, never()).resolve(any(), any(), any(), any());
+    }
+
+    @Test
+    void filterImagesShouldNotSelectNewGalleryOnlyImageWhenGalleryEntitlementIsOff() {
+        Map<String, String> imagesByRegion = Map.of("West US", "imageName", "gallery", GALLERY_IMAGE_ID);
+        Image image = new Image(null, null, null, REDHAT_9, "image-1", Map.of(AZURE, imagesByRegion), null, null, true, "x86_64", Map.of());
+        when(azureGalleryImageResolver.resolve(AZURE, imagesByRegion, image, ACCOUNT_ID)).thenReturn(Optional.empty());
+
+        Assertions.assertThatThrownBy(() -> underTest.filterImages(List.of(image), createImageFilterSettings(null, REDHAT_9, WEST_US_2, AZURE, false)))
+                .isInstanceOf(ImageNotFoundException.class);
+        verify(azureGalleryImageResolver, never()).findGalleryImage(any(), any());
+    }
+
+    @Test
+    void filterImagesShouldMatchCurrentImageIdByRegionImageWhenGalleryImageIsPresent() {
+        Map<String, String> imagesByRegion = Map.of(WEST_US_2, "imageName", "gallery", GALLERY_IMAGE_ID);
+        Image image = new Image(null, null, null, REDHAT_9, "image-1", Map.of(AZURE, imagesByRegion), null, null, true, "x86_64", Map.of());
+        when(azureGalleryImageResolver.findGalleryImage(AZURE, imagesByRegion)).thenReturn(Optional.of(GALLERY_IMAGE_ID));
+
+        List<Image> actual = underTest.filterImages(List.of(image), createCurrentImageFilterSettings("imageName", WEST_US_2));
+
+        assertThat(actual).containsExactly(image);
+    }
+
+    @Test
+    void filterImagesShouldNotMatchCurrentImageIdWhenNeitherRegionNorGalleryImageMatches() {
+        Map<String, String> imagesByRegion = Map.of(WEST_US_2, "imageName", "gallery", GALLERY_IMAGE_ID);
+        Image image = new Image(null, null, null, REDHAT_9, "image-1", Map.of(AZURE, imagesByRegion), null, null, true, "x86_64", Map.of());
+        when(azureGalleryImageResolver.findGalleryImage(AZURE, imagesByRegion)).thenReturn(Optional.of(GALLERY_IMAGE_ID));
+
+        List<Image> actual = underTest.filterImages(List.of(image), createCurrentImageFilterSettings("other-image", WEST_US_2));
+
+        assertThat(actual).isEmpty();
+    }
+
+    private FreeIpaImageFilterSettings createCurrentImageFilterSettings(String currentImageId, String region) {
+        return new FreeIpaImageFilterSettings(currentImageId, null, REDHAT_9, REDHAT_9, region, AZURE, false, Architecture.X86_64, ACCOUNT_ID);
     }
 
     private Image createImage(String imageId, String os, String platform, String region) {

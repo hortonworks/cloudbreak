@@ -13,6 +13,8 @@ import static org.mockito.AdditionalAnswers.returnsSecondArg;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.io.IOException;
@@ -22,6 +24,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -57,6 +60,8 @@ class FreeIpaImageProviderTest {
 
     private static final String DEFAULT_REGION = "eu-west-1";
 
+    private static final String ACCOUNT_ID = "accountId";
+
     private static final String LATEST_DATE = "2019-05-06";
 
     private static final String LATEST_DATE_NO_INPUT = "2019-05-07";
@@ -84,6 +89,9 @@ class FreeIpaImageProviderTest {
 
     @Mock
     private SupportedOsService supportedOsService;
+
+    @Spy
+    private AzureGalleryImageResolver azureGalleryImageResolver;
 
     @InjectMocks
     private FreeIpaImageFilter freeIpaImageFilter;
@@ -215,6 +223,21 @@ class FreeIpaImageProviderTest {
     }
 
     @Test
+    void testGetImagesPassesMatchBySourceImageIdAndAccountIdToFilter() {
+        FreeIpaImageFilter filterSpy = spy(freeIpaImageFilter);
+        ReflectionTestUtils.setField(underTest, "freeIpaImageFilter", filterSpy);
+        FreeIpaImageFilterSettings imageFilterSettings = createImageFilterSettings(EXISTING_ID, null, null, null, false).withMatchBySourceImageId(true);
+
+        underTest.getImages(imageFilterSettings);
+
+        ArgumentCaptor<FreeIpaImageFilterSettings> captor = ArgumentCaptor.forClass(FreeIpaImageFilterSettings.class);
+        verify(filterSpy).filterImages(anyList(), captor.capture());
+        assertTrue(captor.getValue().matchBySourceImageId());
+        assertEquals(ACCOUNT_ID, captor.getValue().accountId());
+        assertEquals(DEFAULT_CATALOG_URL, captor.getValue().catalog());
+    }
+
+    @Test
     void testGetImageGivenIdInputFound() {
         FreeIpaImageFilterSettings imageFilterSettings = createImageFilterSettings(EXISTING_ID, null, null, null, false);
 
@@ -337,6 +360,7 @@ class FreeIpaImageProviderTest {
     }
 
     private FreeIpaImageFilterSettings createImageFilterSettings(String id, String catalog, String currentOs, String targetOs, boolean allowMajorOsUpgrade) {
-        return new FreeIpaImageFilterSettings(id, catalog, currentOs, targetOs, DEFAULT_REGION, DEFAULT_PLATFORM, allowMajorOsUpgrade, Architecture.X86_64);
+        return new FreeIpaImageFilterSettings(id, catalog, currentOs, targetOs, DEFAULT_REGION, DEFAULT_PLATFORM, allowMajorOsUpgrade, Architecture.X86_64,
+                ACCOUNT_ID);
     }
 }

@@ -308,6 +308,7 @@
                            "customData": "${gatewaycustomData}"
                        },
                        "storageProfile": {
+                           <#if diskControllerTypes[instance.flavor]??>"diskControllerType": "${diskControllerTypes[instance.flavor]}",</#if>
                            "osDisk" : {
                                <#if instance.managedDisk == false>
                                "image" : {

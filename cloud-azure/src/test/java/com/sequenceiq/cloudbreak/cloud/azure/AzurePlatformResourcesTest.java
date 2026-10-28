@@ -16,7 +16,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -344,6 +347,147 @@ class AzurePlatformResourcesTest {
         assertEquals(0, instanceStoreMetadata.mapInstanceTypeToInstanceStoreCountNullHandled("Standard_D8_v5"));
     }
 
+    @Test
+    void collectInstanceStorageCountKeepsResourceDiskBehaviourWhenNvmeCapabilitiesPresent() {
+        AuthenticatedContext ac = instanceStorageContext(Set.of(createVirtualMachineSize("Standard_D8_v5", 20480)),
+                Map.of("Standard_D8_v5", nvmeCapabilities("Standard_D8_v5", "450560", "450560")));
+
+        InstanceStoreMetadata metadata = underTest.collectInstanceStorageCount(ac, List.of("Standard_D8_v5"));
+
+        assertEquals(1, metadata.mapInstanceTypeToInstanceStoreCount("Standard_D8_v5"));
+        assertEquals(20, metadata.mapInstanceTypeToInstanceSizeNullHandled("Standard_D8_v5"));
+    }
+
+    @Test
+    void collectInstanceStorageCountReportsSingleNvmeDisk() {
+        AuthenticatedContext ac = instanceStorageContext(Set.of(createVirtualMachineSize("Standard_D8ds_v6", 0)),
+                Map.of("Standard_D8ds_v6", nvmeCapabilities("Standard_D8ds_v6", "450560", "450560")));
+
+        InstanceStoreMetadata metadata = underTest.collectInstanceStorageCount(ac, List.of("Standard_D8ds_v6"));
+
+        assertEquals(1, metadata.mapInstanceTypeToInstanceStoreCount("Standard_D8ds_v6"));
+        assertEquals(440, metadata.mapInstanceTypeToInstanceSizeNullHandled("Standard_D8ds_v6"));
+    }
+
+    @Test
+    void collectInstanceStorageCountReportsMultipleNvmeDisks() {
+        AuthenticatedContext ac = instanceStorageContext(Set.of(createVirtualMachineSize("Standard_D64ds_v6", 0)),
+                Map.of("Standard_D64ds_v6", nvmeCapabilities("Standard_D64ds_v6", "1802240", "901120")));
+
+        InstanceStoreMetadata metadata = underTest.collectInstanceStorageCount(ac, List.of("Standard_D64ds_v6"));
+
+        assertEquals(2, metadata.mapInstanceTypeToInstanceStoreCount("Standard_D64ds_v6"));
+        assertEquals(880, metadata.mapInstanceTypeToInstanceSizeNullHandled("Standard_D64ds_v6"));
+    }
+
+    @Test
+    void collectInstanceStorageCountTreatsMissingPerDiskSizeAsSingleDisk() {
+        AuthenticatedContext ac = instanceStorageContext(Set.of(createVirtualMachineSize("Standard_D8ds_v6", 0)),
+                Map.of("Standard_D8ds_v6", nvmeCapabilities("Standard_D8ds_v6", "450560", null)));
+
+        InstanceStoreMetadata metadata = underTest.collectInstanceStorageCount(ac, List.of("Standard_D8ds_v6"));
+
+        assertEquals(1, metadata.mapInstanceTypeToInstanceStoreCount("Standard_D8ds_v6"));
+        assertEquals(440, metadata.mapInstanceTypeToInstanceSizeNullHandled("Standard_D8ds_v6"));
+    }
+
+    @Test
+    void collectInstanceStorageCountOmitsSkuWithoutResourceDiskAndNvme() {
+        AuthenticatedContext ac = instanceStorageContext(Set.of(createVirtualMachineSize("Standard_D8s_v6", 0)),
+                Map.of("Standard_D8s_v6", new AzureVmCapabilities("Standard_D8s_v6", List.of())));
+
+        InstanceStoreMetadata metadata = underTest.collectInstanceStorageCount(ac, List.of("Standard_D8s_v6"));
+
+        assertNull(metadata.mapInstanceTypeToInstanceStoreCount("Standard_D8s_v6"));
+        assertEquals(0, metadata.mapInstanceTypeToInstanceStoreCountNullHandled("Standard_D8s_v6"));
+    }
+
+    @Test
+    void collectInstanceStorageCountKeepsResourceDisksWhenCapabilitiesLookupFails() {
+        Region region = region("us-west-1");
+        AuthenticatedContext ac = authenticatedContext(region);
+        when(azureClient.getVmTypes(region.value())).thenReturn(Optional.of(Set.of(
+                createVirtualMachineSize("Standard_D8_v5", 20480), createVirtualMachineSize("Standard_D8ds_v6", 0))));
+        when(azureClientService.getClient(cloudCredential)).thenReturn(azureClient);
+        when(azureClient.getHostCapabilities(region.value())).thenThrow(new RuntimeException("boom"));
+
+        InstanceStoreMetadata metadata = underTest.collectInstanceStorageCount(ac, List.of("Standard_D8_v5", "Standard_D8ds_v6"));
+
+        assertEquals(1, metadata.mapInstanceTypeToInstanceStoreCount("Standard_D8_v5"));
+        assertNull(metadata.mapInstanceTypeToInstanceStoreCount("Standard_D8ds_v6"));
+    }
+
+    @Test
+    void collectInstanceStorageCountKeepsResourceDisksWhenCapabilitiesAreNull() {
+        Region region = region("us-west-1");
+        AuthenticatedContext ac = authenticatedContext(region);
+        when(azureClient.getVmTypes(region.value())).thenReturn(Optional.of(Set.of(
+                createVirtualMachineSize("Standard_D8_v5", 20480), createVirtualMachineSize("Standard_D8ds_v6", 0))));
+        when(azureClientService.getClient(cloudCredential)).thenReturn(azureClient);
+        when(azureClient.getHostCapabilities(region.value())).thenReturn(null);
+
+        InstanceStoreMetadata metadata = underTest.collectInstanceStorageCount(ac, List.of("Standard_D8_v5", "Standard_D8ds_v6"));
+
+        assertEquals(1, metadata.mapInstanceTypeToInstanceStoreCount("Standard_D8_v5"));
+        assertNull(metadata.mapInstanceTypeToInstanceStoreCount("Standard_D8ds_v6"));
+    }
+
+    @Test
+    void collectInstanceStorageCountDoesNotFetchHostCapabilitiesWhenAllRequestedTypesHaveResourceDisk() {
+        AuthenticatedContext ac = instanceStorageContext(
+                Set.of(createVirtualMachineSize("Standard_D8_v5", 20480), createVirtualMachineSize("Standard_D8ds_v6", 0)), Map.of());
+
+        InstanceStoreMetadata metadata = underTest.collectInstanceStorageCount(ac, List.of("Standard_D8_v5"));
+
+        assertEquals(1, metadata.mapInstanceTypeToInstanceStoreCount("Standard_D8_v5"));
+        verify(azureClient, never()).getHostCapabilities(anyString());
+    }
+
+    @Test
+    void collectInstanceStorageCountFetchesHostCapabilitiesOnceWhenARequestedTypeHasNoResourceDisk() {
+        AuthenticatedContext ac = instanceStorageContext(
+                Set.of(createVirtualMachineSize("Standard_D8_v5", 20480), createVirtualMachineSize("Standard_D8ds_v6", 0)),
+                Map.of("Standard_D8ds_v6", nvmeCapabilities("Standard_D8ds_v6", "450560", "450560")));
+
+        InstanceStoreMetadata metadata = underTest.collectInstanceStorageCount(ac, List.of("Standard_D8_v5", "Standard_D8ds_v6"));
+
+        assertEquals(1, metadata.mapInstanceTypeToInstanceStoreCount("Standard_D8_v5"));
+        assertEquals(1, metadata.mapInstanceTypeToInstanceStoreCount("Standard_D8ds_v6"));
+        verify(azureClient, times(1)).getHostCapabilities("us-west-1");
+    }
+
+    private AuthenticatedContext instanceStorageContext(Set<VirtualMachineSize> vmSizes, Map<String, AzureVmCapabilities> capabilities) {
+        Region region = region("us-west-1");
+        AuthenticatedContext ac = authenticatedContext(region);
+        when(azureClient.getVmTypes(region.value())).thenReturn(Optional.of(vmSizes));
+        when(azureClientService.getClient(cloudCredential)).thenReturn(azureClient);
+        lenient().when(azureClient.getHostCapabilities(region.value())).thenReturn(capabilities);
+        return ac;
+    }
+
+    private AuthenticatedContext authenticatedContext(Region region) {
+        CloudContext cloudContext = new CloudContext.Builder()
+                .withLocation(Location.location(region, availabilityZone("us-west-1")))
+                .build();
+        return new AuthenticatedContext(cloudContext, cloudCredential);
+    }
+
+    private AzureVmCapabilities nvmeCapabilities(String name, String totalMiB, String perDiskMiB) {
+        List<ResourceSkuCapabilities> capabilities = new ArrayList<>();
+        capabilities.add(skuCapability("NvmeDiskSizeInMiB", totalMiB));
+        if (perDiskMiB != null) {
+            capabilities.add(skuCapability("NvmeSizePerDiskInMiB", perDiskMiB));
+        }
+        return new AzureVmCapabilities(name, capabilities);
+    }
+
+    private ResourceSkuCapabilities skuCapability(String name, String value) {
+        ResourceSkuCapabilities capability = mock(ResourceSkuCapabilities.class);
+        when(capability.name()).thenReturn(name);
+        when(capability.value()).thenReturn(value);
+        return capability;
+    }
+
     private VirtualMachineSize createVirtualMachineSize(String name, int resourceDiskSizeInMB) {
         return new VirtualMachineSize() {
             @Override
@@ -451,15 +595,15 @@ class AzurePlatformResourcesTest {
     }
 
     @Test
-    void testGetCloudVmTypesKeepsDeprecatedAndGen2OnlyFilteringStillApplies() {
+    void testGetCloudVmTypesKeepsDeprecatedAndGen2OnlyVms() {
         ReflectionTestUtils.setField(underTest, "armVmDefault", ARM_VM_DEFAULT);
 
         when(azureClientService.getClient(any())).thenReturn(azureClient);
 
         // ARM_VM_DEFAULT = Standard_D4s_v5 — not deprecated, not gen2-only → kept, becomes default
         // Standard_D2_v2 — deprecated (Dsv2 family), kept in cloudVmResponses and tracked in deprecatedCloudVmResponses
-        // Standard_D2_v6 — not deprecated, but gen2-only → removed
-        // Standard_D4s_v7 — not deprecated, but gen2-only → removed
+        // Standard_D2_v6 — not deprecated, gen2-only → kept
+        // Standard_D4s_v7 — not deprecated, gen2-only → kept
         // Basic_A0 — no version suffix, not deprecated → kept
         // Standard_D1 — deprecated (D family without version), kept in cloudVmResponses and tracked in deprecatedCloudVmResponses
         // Standard_E16s_v5 — not deprecated, not gen2-only → kept
@@ -500,7 +644,8 @@ class AzurePlatformResourcesTest {
         VmType defaultType = result.getDefaultCloudVmResponses().get(REGION);
         assertThat(returnedTypes)
                 .extracting(VmType::value)
-                .containsExactlyInAnyOrder(ARM_VM_DEFAULT, "Basic_A0", "Standard_E16s_v5", "Standard_D2_v2", "Standard_D1");
+                .containsExactlyInAnyOrder(ARM_VM_DEFAULT, "Basic_A0", "Standard_E16s_v5", "Standard_D2_v2", "Standard_D1",
+                        "Standard_D2_v6", "Standard_D4s_v7");
         assertThat(deprecatedTypes)
                 .extracting(VmType::value)
                 .containsExactlyInAnyOrder("Standard_D2_v2", "Standard_D1");
@@ -541,6 +686,56 @@ class AzurePlatformResourcesTest {
     }
 
     @Test
+    void testVirtualMachinesNonExtendedKeepsGen2OnlyVmsAndPopulatesDiskControllerTypes() {
+        ReflectionTestUtils.setField(underTest, "armVmDefault", ARM_VM_DEFAULT);
+        when(azureClientService.getClient(any())).thenReturn(azureClient);
+
+        VirtualMachineSize dualGenerationVm = mockVmSize(ARM_VM_DEFAULT);
+        VirtualMachineSize nvmeOnlyVm = mockVmSize("Standard_D16ds_v6");
+        when(azureClient.getVmTypes(REGION)).thenReturn(Optional.of(new HashSet<>(Arrays.asList(dualGenerationVm, nvmeOnlyVm))));
+        when(azureClient.getAvailabilityZones(REGION)).thenReturn(Map.of());
+
+        Map<String, AzureVmCapabilities> capabilities = new HashMap<>();
+        capabilities.put(ARM_VM_DEFAULT, capabilitiesWithGenerations("V1,V2"));
+        capabilities.put("Standard_D16ds_v6", capabilities(Map.of("HyperVGenerations", "V2", "DiskControllerTypes", "NVMe")));
+        when(azureClient.getHostCapabilities(REGION)).thenReturn(capabilities);
+        when(azureHostEncryptionValidator.isVmSupported(anyString(), anyMap())).thenReturn(true);
+        when(azureAcceleratedNetworkValidator.isSupportedForVm(anyString(), anyMap())).thenReturn(true);
+
+        CloudVmTypes result = underTest.virtualMachinesNonExtended(cloudCredential, region(REGION), Map.of());
+
+        Map<String, VmType> vmTypesByName = result.getCloudVmResponses().get(REGION).stream()
+                .collect(Collectors.toMap(VmType::value, vmType -> vmType));
+        assertThat(vmTypesByName).containsOnlyKeys(ARM_VM_DEFAULT, "Standard_D16ds_v6");
+        assertEquals(Optional.of("NVMe"), vmTypesByName.get("Standard_D16ds_v6").getMetaData().getDiskControllerTypes());
+        assertEquals(Optional.of("SCSI"), vmTypesByName.get(ARM_VM_DEFAULT).getMetaData().getDiskControllerTypes());
+    }
+
+    @Test
+    void testVirtualMachinesNonExtendedDefaultsKnownSkuWithoutDiskControllerTypesToScsiAndLeavesUnknownSizeUnset() {
+        ReflectionTestUtils.setField(underTest, "armVmDefault", ARM_VM_DEFAULT);
+        when(azureClientService.getClient(any())).thenReturn(azureClient);
+
+        VirtualMachineSize knownVm = mockVmSize(ARM_VM_DEFAULT);
+        VirtualMachineSize unknownVm = mockVmSize("Standard_E16s_v5");
+        when(azureClient.getVmTypes(REGION)).thenReturn(Optional.of(new HashSet<>(Arrays.asList(knownVm, unknownVm))));
+        when(azureClient.getAvailabilityZones(REGION)).thenReturn(Map.of());
+
+        Map<String, AzureVmCapabilities> capabilities = new HashMap<>();
+        capabilities.put(ARM_VM_DEFAULT, capabilities(Map.of("HyperVGenerations", "V1,V2")));
+        when(azureClient.getHostCapabilities(REGION)).thenReturn(capabilities);
+        when(azureHostEncryptionValidator.isVmSupported(anyString(), anyMap())).thenReturn(true);
+        when(azureAcceleratedNetworkValidator.isSupportedForVm(anyString(), anyMap())).thenReturn(true);
+
+        CloudVmTypes result = underTest.virtualMachinesNonExtended(cloudCredential, region(REGION), Map.of());
+
+        Map<String, VmType> vmTypesByName = result.getCloudVmResponses().get(REGION).stream()
+                .collect(Collectors.toMap(VmType::value, vmType -> vmType));
+        assertEquals(Optional.of("SCSI"), vmTypesByName.get(ARM_VM_DEFAULT).getMetaData().getDiskControllerTypes());
+        assertTrue(vmTypesByName.get("Standard_E16s_v5").getMetaData().getDiskControllerTypes().isEmpty());
+    }
+
+    @Test
     void testVirtualMachinesNonExtendedPopulatesArchitectureFromCapabilities() {
         ReflectionTestUtils.setField(underTest, "armVmDefault", "Standard_E4pds_v5");
 
@@ -560,10 +755,8 @@ class AzurePlatformResourcesTest {
 
         AzureVmCapabilities armCapability = mock(AzureVmCapabilities.class);
         when(armCapability.getArchitecture()).thenReturn(Architecture.ARM64);
-        when(armCapability.isGen1Supported()).thenReturn(true);
         AzureVmCapabilities x64Capability = mock(AzureVmCapabilities.class);
         when(x64Capability.getArchitecture()).thenReturn(Architecture.X86_64);
-        when(x64Capability.isGen1Supported()).thenReturn(true);
         Map<String, AzureVmCapabilities> capabilities = new HashMap<>();
         capabilities.put("Standard_E4pds_v5", armCapability);
         capabilities.put("Standard_D8s_v5", x64Capability);
@@ -693,6 +886,16 @@ class AzurePlatformResourcesTest {
         when(skuCapability.name()).thenReturn("HyperVGenerations");
         when(skuCapability.value()).thenReturn(hyperVGenerations);
         return new AzureVmCapabilities(null, List.of(skuCapability));
+    }
+
+    private AzureVmCapabilities capabilities(Map<String, String> values) {
+        List<ResourceSkuCapabilities> skuCapabilities = values.entrySet().stream().map(entry -> {
+            ResourceSkuCapabilities skuCapability = mock(ResourceSkuCapabilities.class);
+            when(skuCapability.name()).thenReturn(entry.getKey());
+            when(skuCapability.value()).thenReturn(entry.getValue());
+            return skuCapability;
+        }).toList();
+        return new AzureVmCapabilities(null, skuCapabilities);
     }
 
     private VirtualMachineSize mockVmSize(String name) {

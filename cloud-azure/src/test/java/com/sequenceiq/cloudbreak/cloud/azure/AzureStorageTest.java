@@ -6,6 +6,7 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
@@ -23,15 +24,20 @@ import org.mockito.MockitoAnnotations;
 import org.mockito.Spy;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.azure.resourcemanager.compute.models.HyperVGenerationTypes;
 import com.azure.resourcemanager.resources.models.Subscription;
 import com.azure.resourcemanager.storage.fluent.models.StorageAccountInner;
 import com.azure.resourcemanager.storage.models.Kind;
 import com.azure.resourcemanager.storage.models.StorageAccount;
 import com.sequenceiq.cloudbreak.cloud.azure.client.AzureClient;
 import com.sequenceiq.cloudbreak.cloud.azure.client.AzureListResult;
+import com.sequenceiq.cloudbreak.cloud.azure.image.AzureImageInfoService;
+import com.sequenceiq.cloudbreak.cloud.azure.image.AzureImageService;
 import com.sequenceiq.cloudbreak.cloud.azure.service.AzureClientCachedOperations;
 import com.sequenceiq.cloudbreak.cloud.azure.storage.SkuTypeResolver;
+import com.sequenceiq.cloudbreak.cloud.azure.validator.AzureImageFormatValidator;
 import com.sequenceiq.cloudbreak.cloud.azure.view.AzureCredentialView;
+import com.sequenceiq.cloudbreak.cloud.context.AuthenticatedContext;
 import com.sequenceiq.cloudbreak.cloud.context.CloudContext;
 import com.sequenceiq.cloudbreak.cloud.model.AvailabilityZone;
 import com.sequenceiq.cloudbreak.cloud.model.CloudCredential;
@@ -66,6 +72,15 @@ public class AzureStorageTest {
 
     @Mock
     private AzureResourceGroupMetadataProvider azureResourceGroupMetadataProvider;
+
+    @Mock
+    private AzureImageFormatValidator azureImageFormatValidator;
+
+    @Mock
+    private AzureImageService azureImageService;
+
+    @Mock
+    private AzureImageInfoService azureImageInfoService;
 
     @Spy
     private AzureClientCachedOperations azureClientCachedOperations;
@@ -114,6 +129,21 @@ public class AzureStorageTest {
         assertEquals(STORAGE_ACCOUNT_IN_ANOTHER_SUBSCRIPTION, storageAccountId.get());
         verify(client).getStorageAccount(STORAGE_ACCOUNT_IN_ANOTHER_SUBSCRIPTION, Set.of(Kind.STORAGE_V2, Kind.BLOCK_BLOB_STORAGE));
         verify(client).listSubscriptions();
+    }
+
+    @Test
+    public void testGetCustomImageWhenGalleryImageVersionThenUsedDirectly() {
+        String galleryImageVersionId = "/subscriptions/sub/resourceGroups/rg/providers/Microsoft.Compute/galleries/g/images/def/versions/1.0.0";
+        AzureClient client = mock(AzureClient.class);
+        AuthenticatedContext ac = mock(AuthenticatedContext.class);
+        when(azureImageFormatValidator.isGalleryImageFormat(galleryImageVersionId)).thenReturn(true);
+
+        AzureImage azureImage = underTest.getCustomImage(client, ac, cloudStack, galleryImageVersionId, HyperVGenerationTypes.V2);
+
+        assertEquals(galleryImageVersionId, azureImage.getId());
+        assertEquals(galleryImageVersionId, azureImage.getName());
+        assertTrue(azureImage.getAlreadyExists());
+        verifyNoInteractions(client, ac, azureResourceGroupMetadataProvider, azureImageInfoService, azureImageService);
     }
 
     @Test

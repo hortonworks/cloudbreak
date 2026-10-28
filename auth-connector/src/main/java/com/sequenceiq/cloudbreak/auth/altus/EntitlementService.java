@@ -8,6 +8,7 @@ import static com.sequenceiq.cloudbreak.auth.altus.model.Entitlement.CDP_AWS_RES
 import static com.sequenceiq.cloudbreak.auth.altus.model.Entitlement.CDP_AZURE_CERTIFICATE_AUTH;
 import static com.sequenceiq.cloudbreak.auth.altus.model.Entitlement.CDP_AZURE_DATABASE_FLEXIBLE_SERVER_UPGRADE_LONG_POLLING;
 import static com.sequenceiq.cloudbreak.auth.altus.model.Entitlement.CDP_AZURE_DATABASE_SINGLE_SERVER_REJECT;
+import static com.sequenceiq.cloudbreak.auth.altus.model.Entitlement.CDP_AZURE_IMAGE_GALLERY;
 import static com.sequenceiq.cloudbreak.auth.altus.model.Entitlement.CDP_AZURE_IMAGE_MARKETPLACE_ONLY;
 import static com.sequenceiq.cloudbreak.auth.altus.model.Entitlement.CDP_AZURE_MULTIPLE_RESOURCE_GROUP_REJECT;
 import static com.sequenceiq.cloudbreak.auth.altus.model.Entitlement.CDP_AZURE_SINGLE_RESOURCE_GROUP_DEDICATED_STORAGE_ACCOUNT;
@@ -605,6 +606,10 @@ public class EntitlementService {
 
     public boolean isMultipleResourceGroupRejectEnabled(String accountId) {
         return isEntitlementRegistered(accountId, CDP_AZURE_MULTIPLE_RESOURCE_GROUP_REJECT);
+    }
+
+    public boolean isAzureImageGalleryEnabled(String accountId) {
+        return isEntitlementRegistered(accountId, CDP_AZURE_IMAGE_GALLERY);
     }
 
     public boolean isGcpRazWithCabEnabled(String accountId) {

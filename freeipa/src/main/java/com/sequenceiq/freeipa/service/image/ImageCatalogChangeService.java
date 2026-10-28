@@ -42,7 +42,7 @@ public class ImageCatalogChangeService {
 
     public void changeImageCatalog(String environmentCrn, String accountId, String imageCatalog) {
         try {
-            final Stack stack = stackService.getByEnvironmentCrnAndAccountId(environmentCrn, accountId);
+            final Stack stack = stackService.getByEnvironmentCrnAndAccountIdWithLists(environmentCrn, accountId);
             MDCBuilder.buildMdcContext(stack);
             if (flowLogService.isOtherFlowRunning(stack.getId())) {
                 throw new CloudbreakServiceException(String.format("Operation is running for stack '%s'. Please try again later.", stack.getName()));
@@ -89,7 +89,8 @@ public class ImageCatalogChangeService {
                 stack.getRegion(),
                 platformStringTransformer.getPlatformString(stack),
                 false,
-                stack.getArchitecture()
+                stack.getArchitecture(),
+                stack.getAccountId()
         ).withMatchBySourceImageId(true);
     }
 

@@ -332,7 +332,6 @@ public class AzurePlatformResources implements PlatformResources {
         Set<VirtualMachineSize> vmTypes = client.getVmTypes(region.value())
                 .orElseThrow(() -> new CloudbreakServiceException("Could not fetch VM types using region"))
                 .stream()
-                .filter(filterOutGen1UnsupportedVms(azureVmCapabilities))
                 .collect(Collectors.toSet());
         Map<String, List<String>> availabilityZones = client.getAvailabilityZones(region.value());
 
@@ -344,26 +343,7 @@ public class AzurePlatformResources implements PlatformResources {
             List<String> availabilityZonesForVm = availabilityZones.getOrDefault(virtualMachineSize.name(), new ArrayList<>());
             LOGGER.trace("Availability Zones for VM type {} are {}", virtualMachineSize.name(), availabilityZonesForVm);
             if (matchAvailabilityZones(filters, availabilityZonesForVm)) {
-                float memoryInGB = virtualMachineSize.memoryInMB() / NO_MB_PER_GB;
-                VmTypeMetaBuilder builder = VmTypeMetaBuilder.builder()
-                        .withCpuAndMemory(virtualMachineSize.numberOfCores(), memoryInGB);
-                for (VolumeParameterType volumeParameterType : VolumeParameterType.values()) {
-                    if (volumeParameterType.in(MAGNETIC, SSD)) {
-                        volumeParameterType.buildForVmTypeMetaBuilder(builder, virtualMachineSize.maxDataDiskCount(), maxDiskSize);
-                    }
-                }
-                if (virtualMachineSize.resourceDiskSizeInMB() != NO_RESOURCE_DISK_ATTACHED_TO_INSTANCE) {
-                    builder.withResourceDiskAttached(true);
-                } else {
-                    builder.withResourceDiskAttached(false);
-                }
-                builder.withHostEncryptionSupport(azureHostEncryptionValidator.isVmSupported(virtualMachineSize.name(), azureVmCapabilities));
-                builder.withEnhancedNetwork(azureAcceleratedNetworkValidator.isSupportedForVm(virtualMachineSize.name(), azureVmCapabilities));
-                builder.withAvailabilityZones(availabilityZonesForVm);
-                AzureVmCapabilities capability = azureVmCapabilities.get(virtualMachineSize.name());
-                builder.withArchitecture(capability == null ? Architecture.X86_64 : capability.getArchitecture());
-                builder.withHyperVGenerations(capability == null ? null : capability.getHyperVGenerations());
-                VmType vmType = VmType.vmTypeWithMeta(virtualMachineSize.name(), builder.create(), true);
+                VmType vmType = toVmType(virtualMachineSize, availabilityZonesForVm, azureVmCapabilities);
                 types.add(vmType);
                 if (isDeprecatedVmType(virtualMachineSize)) {
                     deprecatedTypes.add(vmType);
@@ -384,6 +364,27 @@ public class AzurePlatformResources implements PlatformResources {
         deprecatedCloudVmResponses.put(region.value(), deprecatedTypes);
         defaultCloudVmResponses.put(region.value(), defaultVmType);
         return new CloudVmTypes(cloudVmResponses, deprecatedCloudVmResponses, defaultCloudVmResponses);
+    }
+
+    private VmType toVmType(VirtualMachineSize virtualMachineSize, List<String> availabilityZonesForVm,
+            Map<String, AzureVmCapabilities> azureVmCapabilities) {
+        float memoryInGB = virtualMachineSize.memoryInMB() / NO_MB_PER_GB;
+        VmTypeMetaBuilder builder = VmTypeMetaBuilder.builder()
+                .withCpuAndMemory(virtualMachineSize.numberOfCores(), memoryInGB);
+        for (VolumeParameterType volumeParameterType : VolumeParameterType.values()) {
+            if (volumeParameterType.in(MAGNETIC, SSD)) {
+                volumeParameterType.buildForVmTypeMetaBuilder(builder, virtualMachineSize.maxDataDiskCount(), maxDiskSize);
+            }
+        }
+        builder.withResourceDiskAttached(virtualMachineSize.resourceDiskSizeInMB() != NO_RESOURCE_DISK_ATTACHED_TO_INSTANCE);
+        builder.withHostEncryptionSupport(azureHostEncryptionValidator.isVmSupported(virtualMachineSize.name(), azureVmCapabilities));
+        builder.withEnhancedNetwork(azureAcceleratedNetworkValidator.isSupportedForVm(virtualMachineSize.name(), azureVmCapabilities));
+        builder.withAvailabilityZones(availabilityZonesForVm);
+        AzureVmCapabilities capability = azureVmCapabilities.get(virtualMachineSize.name());
+        builder.withArchitecture(capability == null ? Architecture.X86_64 : capability.getArchitecture());
+        builder.withHyperVGenerations(capability == null ? null : capability.getHyperVGenerations());
+        builder.withDiskControllerTypes(capability == null ? null : capability.getDiskControllerTypes());
+        return VmType.vmTypeWithMeta(virtualMachineSize.name(), builder.create(), true);
     }
 
     @Override
@@ -498,22 +499,56 @@ public class AzurePlatformResources implements PlatformResources {
     public InstanceStoreMetadata collectInstanceStorageCount(AuthenticatedContext ac, List<String> instanceTypes) {
         try {
             AzureClient client = azureClientService.getClient(ac.getCloudCredential());
-            Set<VirtualMachineSize> vmTypes = client.getVmTypes(ac.getCloudContext().getLocation().getRegion().value())
+            String region = ac.getCloudContext().getLocation().getRegion().value();
+            Set<VirtualMachineSize> vmTypes = client.getVmTypes(region)
                     .orElseThrow(() -> new CloudbreakServiceException("Could not fetch VM types using Region"));
 
-            Map<String, VolumeParameterConfig> instanceTypeToInstanceStorageMap = vmTypes.stream()
+            List<VirtualMachineSize> requestedVmTypes = vmTypes.stream()
                     .filter(vmType -> instanceTypes.contains(vmType.name()))
-                    .filter(vmType -> vmType.resourceDiskSizeInMB() != NO_RESOURCE_DISK_ATTACHED_TO_INSTANCE)
-                    .collect(Collectors.toMap(VirtualMachineSize::name, vmType -> new VolumeParameterConfig(EPHEMERAL,
-                            (int) (vmType.resourceDiskSizeInMB() / NO_MB_PER_GB),
-                            (int) (vmType.resourceDiskSizeInMB() / NO_MB_PER_GB),
-                            1,
-                            1)));
+                    .toList();
+            Map<String, AzureVmCapabilities> vmCapabilities = requestedVmTypes.stream()
+                    .anyMatch(vmType -> vmType.resourceDiskSizeInMB() == NO_RESOURCE_DISK_ATTACHED_TO_INSTANCE)
+                    ? fetchHostCapabilities(client, region)
+                    : Map.of();
+
+            Map<String, VolumeParameterConfig> instanceTypeToInstanceStorageMap = new HashMap<>();
+            requestedVmTypes
+                    .forEach(vmType -> toInstanceStorageConfig(vmType, vmCapabilities.get(vmType.name()))
+                            .ifPresent(config -> instanceTypeToInstanceStorageMap.put(vmType.name(), config)));
             return new InstanceStoreMetadata(instanceTypeToInstanceStorageMap);
         } catch (Exception e) {
             LOGGER.warn("Failed to get vm type data: {}", instanceTypes, e);
             throw new CloudConnectorException(e.getMessage(), e);
         }
+    }
+
+    private Map<String, AzureVmCapabilities> fetchHostCapabilities(AzureClient client, String region) {
+        try {
+            Map<String, AzureVmCapabilities> capabilities = client.getHostCapabilities(region);
+            if (capabilities == null) {
+                LOGGER.warn("No host capabilities returned for region {}, NVMe instance storage will not be reported", region);
+                return Map.of();
+            }
+            return capabilities;
+        } catch (Exception e) {
+            LOGGER.warn("Failed to fetch host capabilities for region {}, NVMe instance storage will not be reported", region, e);
+            return Map.of();
+        }
+    }
+
+    private Optional<VolumeParameterConfig> toInstanceStorageConfig(VirtualMachineSize vmType, AzureVmCapabilities capabilities) {
+        if (vmType.resourceDiskSizeInMB() != NO_RESOURCE_DISK_ATTACHED_TO_INSTANCE) {
+            int sizeInGb = (int) (vmType.resourceDiskSizeInMB() / NO_MB_PER_GB);
+            return Optional.of(new VolumeParameterConfig(EPHEMERAL, sizeInGb, sizeInGb, 1, 1));
+        }
+        if (capabilities == null || capabilities.getNvmeDiskSizeInMiB() <= 0) {
+            return Optional.empty();
+        }
+        long totalMiB = capabilities.getNvmeDiskSizeInMiB();
+        long perDiskMiB = capabilities.getNvmeSizePerDiskInMiB() > 0 ? capabilities.getNvmeSizePerDiskInMiB() : totalMiB;
+        int count = (int) Math.max(1, totalMiB / perDiskMiB);
+        int sizeInGb = (int) (perDiskMiB / NO_MB_PER_GB);
+        return Optional.of(new VolumeParameterConfig(EPHEMERAL, sizeInGb, sizeInGb, count, count));
     }
 
     private boolean matchAvailabilityZones(Map<String, String> filters, List<String> availabilityZones) {
@@ -526,13 +561,6 @@ public class AzurePlatformResources implements PlatformResources {
     private static boolean isDeprecatedVmType(VirtualMachineSize vmType) {
         return AZURE_DEPRECATED_FAMILY_PATTERNS.stream()
                 .anyMatch(pattern -> pattern.matcher(vmType.name()).matches());
-    }
-
-    private static Predicate<VirtualMachineSize> filterOutGen1UnsupportedVms(Map<String, AzureVmCapabilities> azureVmCapabilities) {
-        return e -> {
-            AzureVmCapabilities capabilities = azureVmCapabilities.get(e.name());
-            return capabilities == null || capabilities.isGen1Supported();
-        };
     }
 
 }

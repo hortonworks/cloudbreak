@@ -36,6 +36,7 @@ import com.sequenceiq.cloudbreak.cloud.azure.AzureStorageAccountService;
 import com.sequenceiq.cloudbreak.cloud.azure.client.AzureClient;
 import com.sequenceiq.cloudbreak.cloud.azure.util.CustomVMImageNameProvider;
 import com.sequenceiq.cloudbreak.cloud.azure.validator.AzureImageFormatValidator;
+import com.sequenceiq.cloudbreak.cloud.azure.validator.AzureImageVmTypeCompatibilityValidator;
 import com.sequenceiq.cloudbreak.cloud.context.AuthenticatedContext;
 import com.sequenceiq.cloudbreak.cloud.exception.CloudConnectorException;
 import com.sequenceiq.cloudbreak.cloud.exception.CloudImageFallbackException;
@@ -44,6 +45,8 @@ import com.sequenceiq.cloudbreak.cloud.model.CloudStack;
 import com.sequenceiq.cloudbreak.cloud.model.Image;
 import com.sequenceiq.cloudbreak.cloud.model.catalog.PrepareImageType;
 import com.sequenceiq.cloudbreak.validation.ValidationResult;
+import com.sequenceiq.common.api.type.ImageStatus;
+import com.sequenceiq.common.api.type.ImageStatusResult;
 
 @ExtendWith(MockitoExtension.class)
 public class AzureImageSetupServiceTest {
@@ -91,6 +94,9 @@ public class AzureImageSetupServiceTest {
 
     @Mock
     private AzureImageHyperVGenerationResolver azureImageHyperVGenerationResolver;
+
+    @Mock
+    private AzureImageVmTypeCompatibilityValidator azureImageVmTypeCompatibilityValidator;
 
     @BeforeEach
     public void setUp() {
@@ -237,6 +243,80 @@ public class AzureImageSetupServiceTest {
 
         underTest.copyVhdImageIfNecessary(ac, stack, image, REGION, client, PrepareImageType.EXECUTED_DURING_PROVISIONING, "imageFallbackTarget");
         verify(client, never()).copyImageBlobInStorageContainer(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void testCopyVhdImageIfNecessaryWhenFallbackRequiredAndNvmeOnlyInstanceTypesThenFailsBeforeFallbackAndCopy() {
+        when(image.getImageName()).thenReturn("marketplaceImage");
+        when(azureMarketplaceValidatorService.validateMarketplaceImage(image, PrepareImageType.EXECUTED_DURING_PROVISIONING, "imageFallbackTarget",
+                client, stack, ac)).thenReturn(new MarketplaceValidationResult(true, false));
+        when(azureImageVmTypeCompatibilityValidator.collectNvmeOnlyInstanceTypes(ac, stack))
+                .thenReturn(List.of("master (Standard_D16ds_v6)", "worker (Standard_E8ds_v6)"));
+
+        CloudConnectorException exception = assertThrows(CloudConnectorException.class, () ->
+                underTest.copyVhdImageIfNecessary(ac, stack, image, REGION, client, PrepareImageType.EXECUTED_DURING_PROVISIONING, "imageFallbackTarget"));
+
+        assertEquals("The Terms and Conditions of the Azure Marketplace image marketplaceImage are not accepted, and the VHD fallback image cannot run "
+                + "on NVMe-only instance types: master (Standard_D16ds_v6), worker (Standard_E8ds_v6). "
+                + "Accept the terms or enable automatic consent, then retry.", exception.getMessage());
+        verify(image, never()).setImageName(any());
+        verifyNoInteractions(armStorage, azureImageInfoService, azureImageService, azureStorageAccountService, client);
+    }
+
+    @Test
+    void testCopyVhdImageIfNecessaryWhenFallbackRequiredAndOnlyScsiInstanceTypesThenFallbackIsTriggered() {
+        when(azureMarketplaceValidatorService.validateMarketplaceImage(image, PrepareImageType.EXECUTED_DURING_PROVISIONING, "imageFallbackTarget",
+                client, stack, ac)).thenReturn(new MarketplaceValidationResult(true, false));
+        when(azureImageVmTypeCompatibilityValidator.collectNvmeOnlyInstanceTypes(ac, stack)).thenReturn(List.of());
+        when(armStorage.getImageStorageName(any(), any(), any())).thenReturn("imageStorageName");
+        when(azureImageService.findImage(any(), any(), any())).thenReturn(Optional.empty());
+
+        assertThrows(CloudImageFallbackException.class, () ->
+                underTest.copyVhdImageIfNecessary(ac, stack, image, REGION, client, PrepareImageType.EXECUTED_DURING_PROVISIONING, "imageFallbackTarget"));
+
+        verify(image).setImageName("imageFallbackTarget");
+        verify(client).copyImageBlobInStorageContainer(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void testCopyVhdImageIfNecessaryWhenFallbackNotRequiredThenNvmeOnlyInstanceTypesAreNotCollected() {
+        when(armStorage.getImageStorageName(any(), any(), any())).thenReturn("imageStorageName");
+        when(azureImageService.findImage(any(), any(), any())).thenReturn(Optional.empty());
+
+        underTest.copyVhdImageIfNecessary(ac, stack, image, REGION, client, PrepareImageType.EXECUTED_DURING_PROVISIONING, "imageFallbackTarget");
+
+        verifyNoInteractions(azureImageVmTypeCompatibilityValidator);
+    }
+
+    @Test
+    void testCopyVhdImageIfNecessaryWhenGalleryImageThenSkipped() {
+        when(azureImageFormatValidator.isGalleryImageFormat(image)).thenReturn(true);
+
+        underTest.copyVhdImageIfNecessary(ac, stack, image, REGION, client, PrepareImageType.EXECUTED_DURING_PROVISIONING, "imageFallbackTarget");
+
+        verify(image, never()).setImageName(any());
+        verifyNoInteractions(azureMarketplaceValidatorService, armStorage, azureImageInfoService, azureImageService, azureStorageAccountService, client);
+    }
+
+    @Test
+    void testCheckImageStatusWhenGalleryImageThenFinished() {
+        when(azureImageFormatValidator.isGalleryImageFormat(image)).thenReturn(true);
+
+        ImageStatusResult result = underTest.checkImageStatus(ac, stack, image);
+
+        assertEquals(ImageStatus.CREATE_FINISHED, result.getImageStatus());
+        assertEquals(ImageStatusResult.COMPLETED, result.getStatusProgressValue());
+        verifyNoInteractions(armStorage, azureImageInfoService, azureImageService, client);
+    }
+
+    @Test
+    void testGetImageCopyDetailsWhenGalleryImageThenEmpty() {
+        when(azureImageFormatValidator.isGalleryImageFormat(image)).thenReturn(true);
+
+        Optional<AzureImageCopyDetails> result = underTest.getImageCopyDetails(ac, stack, image);
+
+        assertTrue(result.isEmpty());
+        verifyNoInteractions(armStorage);
     }
 
     private AzureImageInfo getAzureImageInfo() {

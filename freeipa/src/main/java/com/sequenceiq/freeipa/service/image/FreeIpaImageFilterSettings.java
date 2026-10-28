@@ -14,7 +14,8 @@ public record FreeIpaImageFilterSettings(
         boolean allowMajorOsUpgrade,
         Architecture architecture,
         Map<String, String> tagFilters,
-        boolean matchBySourceImageId) {
+        boolean matchBySourceImageId,
+        String accountId) {
 
     public FreeIpaImageFilterSettings(
             String currentImageId,
@@ -25,8 +26,9 @@ public record FreeIpaImageFilterSettings(
             String platform,
             boolean allowMajorOsUpgrade,
             Architecture architecture,
-            Map<String, String> tagFilters) {
-        this(currentImageId, catalog, currentOs, targetOs, region, platform, allowMajorOsUpgrade, architecture, tagFilters, false);
+            Map<String, String> tagFilters,
+            String accountId) {
+        this(currentImageId, catalog, currentOs, targetOs, region, platform, allowMajorOsUpgrade, architecture, tagFilters, false, accountId);
     }
 
     public FreeIpaImageFilterSettings(
@@ -37,8 +39,9 @@ public record FreeIpaImageFilterSettings(
             String region,
             String platform,
             boolean allowMajorOsUpgrade,
-            Architecture architecture) {
-        this(currentImageId, catalog, currentOs, targetOs, region, platform, allowMajorOsUpgrade, architecture, Map.of(), false);
+            Architecture architecture,
+            String accountId) {
+        this(currentImageId, catalog, currentOs, targetOs, region, platform, allowMajorOsUpgrade, architecture, Map.of(), false, accountId);
     }
 
     public FreeIpaImageFilterSettings withImageId(String imageId) {
@@ -52,7 +55,8 @@ public record FreeIpaImageFilterSettings(
                 this.allowMajorOsUpgrade,
                 this.architecture,
                 this.tagFilters,
-                this.matchBySourceImageId
+                this.matchBySourceImageId,
+                this.accountId
         );
     }
 
@@ -67,7 +71,8 @@ public record FreeIpaImageFilterSettings(
                 this.allowMajorOsUpgrade,
                 this.architecture,
                 this.tagFilters,
-                matchBySourceImageId
+                matchBySourceImageId,
+                this.accountId
         );
     }
 }

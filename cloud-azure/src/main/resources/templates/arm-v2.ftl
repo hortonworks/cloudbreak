@@ -415,6 +415,7 @@
                            </#if>
                        },
                        "storageProfile": {
+                           <#if diskControllerTypes[instance.flavor]??>"diskControllerType": "${diskControllerTypes[instance.flavor]}",</#if>
                            "osDisk" : {
                                "diskSizeGB": "${instance.rootVolumeSize}",
                                "managedDisk": {

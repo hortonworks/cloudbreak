@@ -127,7 +127,7 @@ find_format_and_mount_tempstorage_azure() {
       declare -a device_uuids_arr
 
       log $LOG_FILE "collecting NVMe temporary disks"
-      readarray -t inst_storage_devices_arr < <(sudo nvme list -o json | jq -r  '.Devices[] | select(.ModelNumber == "Microsoft NVMe Direct Disk") | .DevicePath')
+      readarray -t inst_storage_devices_arr < <(sudo nvme list -o json | jq -r  '.Devices[] | select(.ModelNumber == "Microsoft NVMe Direct Disk" or .ModelNumber == "Microsoft NVMe Direct Disk v2") | .DevicePath')
 
       format_disks_if_unformatted "${inst_storage_devices_arr[@]}"
       return_code=$?
@@ -149,14 +149,19 @@ find_format_and_mount_tempstorage_azure() {
       else
         for uuid in "${device_uuids_arr[@]}"; do
           mount_one $uuid "/hadoopfs/ephfs${hadoop_ephfs_dir_counter}" $hadoop_ephfs_dir_counter
-          ((hadoop_ephfs_dir_counter++))
           return_code=$?
           if [ ! $return_code -eq 0 ]; then
             log $LOG_FILE "Error mounting NVMe temporary disk"
             return $((return_code))
           fi
+          ((hadoop_ephfs_dir_counter++))
         done
         log $LOG_FILE "result of mounting NVMe temporary disks: $return_value"
+      fi
+
+      if [ ! -e /dev/disk/azure/resource-part1 ]; then
+        log $LOG_FILE "No regular temporary disk found at /dev/disk/azure/resource-part1, skipping its mount"
+        return $((return_value))
       fi
 
       local path="/hadoopfs/ephfs${hadoop_ephfs_dir_counter}"

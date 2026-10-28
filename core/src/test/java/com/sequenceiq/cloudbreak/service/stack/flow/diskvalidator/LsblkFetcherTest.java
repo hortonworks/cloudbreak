@@ -112,4 +112,55 @@ class LsblkFetcherTest {
 
         assertThrows(CloudbreakOrchestratorFailedException.class, () -> underTest.getLsblkResults(gatewayConfigs, targetFqdns));
     }
+
+    @Test
+    void testGetAzureDataDiskLunsParsesValidLines() throws CloudbreakOrchestratorFailedException {
+        List<GatewayConfig> gatewayConfigs = List.of();
+        Set<String> targetFqdns = Set.of("host1");
+        when(hostOrchestrator.runCommandOnHosts(gatewayConfigs, targetFqdns, LsblkFetcher.AZURE_DATA_DISK_LUN_COMMAND))
+                .thenReturn(Map.of("host1", "0 nvme1n1\n1 nvme0n2\n10   sdc\n"));
+
+        Map<String, Map<String, String>> result = underTest.getAzureDataDiskLuns(gatewayConfigs, targetFqdns);
+
+        assertThat(result.get("host1")).containsExactlyInAnyOrderEntriesOf(Map.of("nvme1n1", "0", "nvme0n2", "1", "sdc", "10"));
+    }
+
+    @Test
+    void testGetAzureDataDiskLunsIgnoresGarbageLines() throws CloudbreakOrchestratorFailedException {
+        List<GatewayConfig> gatewayConfigs = List.of();
+        Set<String> targetFqdns = Set.of("host1");
+        String output = """
+                ls: cannot access '/dev/disk/azure/data/by-lun/*': No such file or directory
+                abc nvme0n2
+                2
+                3 nvme0n4 extra
+
+                2 nvme0n3
+                """;
+        when(hostOrchestrator.runCommandOnHosts(any(), any(), anyString())).thenReturn(Map.of("host1", output));
+
+        Map<String, Map<String, String>> result = underTest.getAzureDataDiskLuns(gatewayConfigs, targetFqdns);
+
+        assertThat(result.get("host1")).containsExactlyEntriesOf(Map.of("nvme0n3", "2"));
+    }
+
+    @Test
+    void testGetAzureDataDiskLunsWithEmptyOutput() throws CloudbreakOrchestratorFailedException {
+        List<GatewayConfig> gatewayConfigs = List.of();
+        Set<String> targetFqdns = Set.of("host1");
+        when(hostOrchestrator.runCommandOnHosts(any(), any(), anyString())).thenReturn(Map.of("host1", ""));
+
+        Map<String, Map<String, String>> result = underTest.getAzureDataDiskLuns(gatewayConfigs, targetFqdns);
+
+        assertThat(result.get("host1")).isEmpty();
+    }
+
+    @Test
+    void testGetAzureDataDiskLunsWhenOrchestratorFails() throws CloudbreakOrchestratorFailedException {
+        List<GatewayConfig> gatewayConfigs = List.of();
+        Set<String> targetFqdns = Set.of("host1");
+        when(hostOrchestrator.runCommandOnHosts(any(), any(), any())).thenThrow(new CloudbreakOrchestratorFailedException("error"));
+
+        assertThrows(CloudbreakOrchestratorFailedException.class, () -> underTest.getAzureDataDiskLuns(gatewayConfigs, targetFqdns));
+    }
 }

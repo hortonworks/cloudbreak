@@ -108,14 +108,14 @@ class ImageCatalogChangeServiceTest {
     void setUp() {
         STACK.getImage().setImageCatalogUrl(OLD_IMAGE_CATALOG_URL);
         STACK.getImage().setImageCatalogName(OLD_IMAGE_CATALOG_NAME);
-        lenient().when(stackService.getByEnvironmentCrnAndAccountId(ENVIRONMENT_CRN, ACCOUNT_ID)).thenReturn(STACK);
+        lenient().when(stackService.getByEnvironmentCrnAndAccountIdWithLists(ENVIRONMENT_CRN, ACCOUNT_ID)).thenReturn(STACK);
         lenient().when(platformStringTransformer.getPlatformString(STACK)).thenReturn(PLATFORM);
         lenient().when(imageService.changeImage(eq(STACK), any(FreeIpaImageFilterSettings.class))).thenAnswer(invocation -> STACK.getImage());
     }
 
     @Test
     void shouldFailWhenStackNotFound() {
-        when(stackService.getByEnvironmentCrnAndAccountId(ENVIRONMENT_CRN, ACCOUNT_ID)).thenThrow(NotFoundException.class);
+        when(stackService.getByEnvironmentCrnAndAccountIdWithLists(ENVIRONMENT_CRN, ACCOUNT_ID)).thenThrow(NotFoundException.class);
 
         assertThatThrownBy(() -> underTest.changeImageCatalog(ENVIRONMENT_CRN, ACCOUNT_ID, IMAGE_CATALOG))
                 .isInstanceOf(NotFoundException.class);

@@ -53,9 +53,12 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.google.common.collect.ImmutableMap;
 import com.sequenceiq.cloudbreak.auth.altus.EntitlementService;
 import com.sequenceiq.cloudbreak.cloud.azure.client.AzureClient;
+import com.sequenceiq.cloudbreak.cloud.azure.image.AzureImageHyperVGenerationResolver;
 import com.sequenceiq.cloudbreak.cloud.azure.loadbalancer.AzureLoadBalancerResourceNames;
 import com.sequenceiq.cloudbreak.cloud.azure.subnetstrategy.AzureSubnetStrategy;
 import com.sequenceiq.cloudbreak.cloud.azure.template.AzureUpscaleLoadBalancerTemplateFilter;
+import com.sequenceiq.cloudbreak.cloud.azure.util.AzureDiskControllerTypeResolver;
+import com.sequenceiq.cloudbreak.cloud.azure.util.AzureVirtualMachineTypeProvider;
 import com.sequenceiq.cloudbreak.cloud.azure.util.CustomVMImageNameProvider;
 import com.sequenceiq.cloudbreak.cloud.azure.validator.AzureAcceleratedNetworkValidator;
 import com.sequenceiq.cloudbreak.cloud.azure.view.AzureCredentialView;
@@ -159,6 +162,15 @@ public class AzureUpscaleLoadBalancerTemplateFilterRenderTest {
 
     @Mock
     private AzurePlatformResources platformResources;
+
+    @Mock
+    private AzureVirtualMachineTypeProvider azureVirtualMachineTypeProvider;
+
+    @Mock
+    private AzureImageHyperVGenerationResolver azureImageHyperVGenerationResolver;
+
+    @Mock
+    private AzureDiskControllerTypeResolver azureDiskControllerTypeResolver;
 
     @Mock
     private AzureClient azureClient;

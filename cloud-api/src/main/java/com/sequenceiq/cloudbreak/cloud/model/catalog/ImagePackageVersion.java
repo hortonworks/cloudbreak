@@ -4,6 +4,8 @@ import java.util.Arrays;
 import java.util.Optional;
 import java.util.Set;
 
+import com.sequenceiq.cloudbreak.constant.AzureConstants;
+
 public enum ImagePackageVersion {
 
     CDH_BUILD_NUMBER("cdh-build-number"),
@@ -28,7 +30,8 @@ public enum ImagePackageVersion {
     PSQL10("psql10", "PostgreSQL 10"),
     PSQL11("psql11", "PostgreSQL 11"),
     PSQL14("psql14", "PostgreSQL 14"),
-    RELEASE_VERSION_TAG("release-version", "Release version tag");
+    RELEASE_VERSION_TAG("release-version", "Release version tag"),
+    AZURE_VM_UTILS(AzureConstants.AZURE_VM_UTILS_PACKAGE);
 
     public static final Set<ImagePackageVersion> PSQL_VERSIONS = Set.of(PSQL10, PSQL11, PSQL14);
 

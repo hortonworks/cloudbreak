@@ -5,6 +5,8 @@ import static com.sequenceiq.cloudbreak.common.type.ComponentType.CDH_PRODUCT_DE
 import static com.sequenceiq.cloudbreak.common.type.ComponentType.CM_REPO_DETAILS;
 import static com.sequenceiq.cloudbreak.common.type.ComponentType.IMAGE;
 import static com.sequenceiq.cloudbreak.common.type.ComponentType.cdhProductDetails;
+import static com.sequenceiq.cloudbreak.constant.AzureConstants.HYPER_V_GENERATION_V2;
+import static com.sequenceiq.cloudbreak.constant.AzureConstants.IMAGE_CATALOG_GALLERY_KEY;
 import static com.sequenceiq.cloudbreak.constant.ImdsConstants.AWS_IMDS_VERSION_V1;
 import static com.sequenceiq.cloudbreak.constant.ImdsConstants.AWS_IMDS_VERSION_V2;
 import static com.sequenceiq.cloudbreak.service.image.ImageCatalogService.CDP_DEFAULT_CATALOG_NAME;
@@ -65,6 +67,7 @@ import com.sequenceiq.cloudbreak.service.StackTypeResolver;
 import com.sequenceiq.cloudbreak.service.parcel.ClouderaManagerProductTransformer;
 import com.sequenceiq.cloudbreak.service.parcel.SmartRouterParcelService;
 import com.sequenceiq.cloudbreak.service.stack.CentralCDHVersionCoordinator;
+import com.sequenceiq.cloudbreak.util.AzureHyperVGenerationUtil;
 import com.sequenceiq.cloudbreak.workspace.model.User;
 import com.sequenceiq.common.model.Architecture;
 import com.sequenceiq.common.model.ImageCatalogPlatform;
@@ -288,7 +291,7 @@ public class ImageService {
         String translatedRegion = cloudPlatformConnectors.getDefault(platform(cloudPlatform.toUpperCase(Locale.ROOT))).regionToDisplayName(region);
         if (imagesForPlatform.isPresent()) {
             Map<String, String> imagesByRegion = imagesForPlatform.get();
-            return selectImageByRegionPreferDefault(translatedRegion, imagesByRegion, platformString.nameToLowerCase());
+            return selectImageByRegionPreferDefault(translatedRegion, imagesByRegion, platformString.nameToLowerCase(), imgFromCatalog);
         }
         String msg = String.format("The selected image: '%s' doesn't contain virtual machine image for the selected platform: '%s'.",
                 imgFromCatalog, platformString);
@@ -322,14 +325,15 @@ public class ImageService {
         }
     }
 
-    private String selectImageByRegionPreferDefault(String translatedRegion, Map<String, String> imagesByRegion, String platform)
-            throws CloudbreakImageNotFoundException {
+    private String selectImageByRegionPreferDefault(String translatedRegion, Map<String, String> imagesByRegion, String platform,
+            com.sequenceiq.cloudbreak.cloud.model.catalog.Image imgFromCatalog) throws CloudbreakImageNotFoundException {
         String accountId = ThreadBasedUserCrnProvider.getAccountId();
         if (CloudPlatform.AZURE.name().equalsIgnoreCase(platform) && entitlementService.azureMarketplaceImagesEnabled(accountId)) {
-            return selectAzureMarketplaceImage(translatedRegion, imagesByRegion, platform, accountId);
+            return selectAzureMarketplaceImage(translatedRegion, imagesByRegion, platform, accountId, imgFromCatalog);
         } else {
             LOGGER.debug("Preferred region is translated region: {}. Platform: {}", translatedRegion, platform);
-            return findStringKeyWithEqualsIgnoreCase(translatedRegion, imagesByRegion)
+            return findAzureGalleryImage(platform, imagesByRegion, imgFromCatalog)
+                    .or(() -> findStringKeyWithEqualsIgnoreCase(translatedRegion, imagesByRegion))
                     .or(() -> {
                         LOGGER.debug("Not found image with translated region: {}. Attempt to find with 'default' region. Platform: {}",
                                 translatedRegion, platform);
@@ -341,24 +345,26 @@ public class ImageService {
         }
     }
 
-    private String selectAzureMarketplaceImage(String translatedRegion, Map<String, String> imagesByRegion, String platform, String accountId)
-            throws CloudbreakImageNotFoundException {
+    private String selectAzureMarketplaceImage(String translatedRegion, Map<String, String> imagesByRegion, String platform, String accountId,
+            com.sequenceiq.cloudbreak.cloud.model.catalog.Image imgFromCatalog) throws CloudbreakImageNotFoundException {
         LOGGER.debug("Preferred region is 'default'. Platform: {}, Azure Marketplace images enabled.", platform);
         return findStringKeyWithEqualsIgnoreCase(DEFAULT_REGION, imagesByRegion)
-                .or(() -> supplyAlternativeImageWhenEntitlementAllows(translatedRegion, imagesByRegion, accountId))
+                .or(() -> supplyAlternativeImageWhenEntitlementAllows(translatedRegion, imagesByRegion, platform, accountId, imgFromCatalog))
                 .orElseThrow(() -> new CloudbreakImageNotFoundException(
                         String.format("The preferred Azure Marketplace image is not present and virtual machine image could not be found in the %s region. " +
                                         "Available images are as follows: %s.",
                                 translatedRegion, imagesByRegion)));
     }
 
-    private Optional<String> supplyAlternativeImageWhenEntitlementAllows(String translatedRegion, Map<String, String> imagesByRegion, String accountId) {
+    private Optional<String> supplyAlternativeImageWhenEntitlementAllows(String translatedRegion, Map<String, String> imagesByRegion, String platform,
+            String accountId, com.sequenceiq.cloudbreak.cloud.model.catalog.Image imgFromCatalog) {
         if (entitlementService.azureOnlyMarketplaceImagesEnabled(accountId)) {
             LOGGER.debug("No Azure Marketplace images found. Only Azure Marketplace images are allowed, skipping search for alternative images.");
             return Optional.empty();
         } else {
             LOGGER.debug("Searching for alternative Azure images in translated region: {}", translatedRegion);
-            return findStringKeyWithEqualsIgnoreCase(translatedRegion, imagesByRegion);
+            return findAzureGalleryImage(platform, imagesByRegion, imgFromCatalog)
+                    .or(() -> findStringKeyWithEqualsIgnoreCase(translatedRegion, imagesByRegion));
         }
     }
 
@@ -367,6 +373,23 @@ public class ImageService {
                 .orElseThrow(() -> new CloudbreakImageNotFoundException(
                         String.format("The virtual machine image couldn't be found for %s in the %s region. Available images are as follows: %s.",
                                 platform, translatedRegion, imagesByRegion)));
+    }
+
+    private Optional<String> findAzureGalleryImage(String platform, Map<String, String> imagesByRegion,
+            com.sequenceiq.cloudbreak.cloud.model.catalog.Image imgFromCatalog) {
+        if (!CloudPlatform.AZURE.name().equalsIgnoreCase(platform)) {
+            return Optional.empty();
+        }
+        Optional<String> galleryImage = findStringKeyWithEqualsIgnoreCase(IMAGE_CATALOG_GALLERY_KEY, imagesByRegion)
+                .filter(gallery -> isGen2Image(imgFromCatalog))
+                .filter(gallery -> entitlementService.isAzureImageGalleryEnabled(ThreadBasedUserCrnProvider.getAccountId()));
+        galleryImage.ifPresent(gallery -> LOGGER.debug("Selected Azure Compute Gallery image version {} for Generation 2 image {}",
+                gallery, imgFromCatalog.getUuid()));
+        return galleryImage;
+    }
+
+    private boolean isGen2Image(com.sequenceiq.cloudbreak.cloud.model.catalog.Image imgFromCatalog) {
+        return AzureHyperVGenerationUtil.toGeneration(imgFromCatalog.getTags()).filter(HYPER_V_GENERATION_V2::equals).isPresent();
     }
 
     private <T> Optional<T> findStringKeyWithEqualsIgnoreCase(String key, Map<String, T> map) {

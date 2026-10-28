@@ -9,6 +9,7 @@ import static com.sequenceiq.cloudbreak.auth.altus.model.Entitlement.CDP_ALLOW_I
 import static com.sequenceiq.cloudbreak.auth.altus.model.Entitlement.CDP_AZURE_CERTIFICATE_AUTH;
 import static com.sequenceiq.cloudbreak.auth.altus.model.Entitlement.CDP_AZURE_DATABASE_FLEXIBLE_SERVER_UPGRADE_LONG_POLLING;
 import static com.sequenceiq.cloudbreak.auth.altus.model.Entitlement.CDP_AZURE_DATABASE_SINGLE_SERVER_REJECT;
+import static com.sequenceiq.cloudbreak.auth.altus.model.Entitlement.CDP_AZURE_IMAGE_GALLERY;
 import static com.sequenceiq.cloudbreak.auth.altus.model.Entitlement.CDP_AZURE_IMAGE_MARKETPLACE;
 import static com.sequenceiq.cloudbreak.auth.altus.model.Entitlement.CDP_AZURE_IMAGE_MARKETPLACE_ONLY;
 import static com.sequenceiq.cloudbreak.auth.altus.model.Entitlement.CDP_AZURE_MULTIPLE_RESOURCE_GROUP_REJECT;
@@ -587,6 +588,9 @@ public class MockUserManagementService extends UserManagementImplBase {
     @Value("${auth.mock.azure.multipleresourcegroup.reject.enabled}")
     private boolean azureMultipleResourceGroupRejectEnabled;
 
+    @Value("${auth.mock.azure.image.gallery.enabled}")
+    private boolean azureImageGalleryEnabled;
+
     @Value("${auth.mock.gcp.secureboot.enabled}")
     private boolean gcpSecureBootEnabled;
 
@@ -1005,6 +1009,7 @@ public class MockUserManagementService extends UserManagementImplBase {
         addEntitlement(builder, accountId, azureFlexibleUpgradeLongPollingEnabled, CDP_AZURE_DATABASE_FLEXIBLE_SERVER_UPGRADE_LONG_POLLING);
         addEntitlement(builder, accountId, azureSingleServerRejectEnabled, CDP_AZURE_DATABASE_SINGLE_SERVER_REJECT);
         addEntitlement(builder, accountId, azureMultipleResourceGroupRejectEnabled, CDP_AZURE_MULTIPLE_RESOURCE_GROUP_REJECT);
+        addEntitlement(builder, accountId, azureImageGalleryEnabled, CDP_AZURE_IMAGE_GALLERY);
         addEntitlement(builder, accountId, gcpSecureBootEnabled, CDP_CB_GCP_SECURE_BOOT);
         addEntitlement(builder, accountId, datahubForceOsUpgradeEnabled, CDP_DATAHUB_FORCE_OS_UPGRADE);
         addEntitlement(builder, accountId, extendedRepairBatchSizeEnabled, CDP_CB_EXTENDED_REPAIR_BATCH_SIZE);

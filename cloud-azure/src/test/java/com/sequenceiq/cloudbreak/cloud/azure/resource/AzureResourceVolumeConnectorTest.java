@@ -26,13 +26,16 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.mockito.stubbing.OngoingStubbing;
 
 import com.azure.resourcemanager.compute.models.Disk;
+import com.azure.resourcemanager.compute.models.DiskControllerTypes;
 import com.azure.resourcemanager.compute.models.StorageAccountTypes;
+import com.azure.resourcemanager.compute.models.StorageProfile;
 import com.azure.resourcemanager.compute.models.VirtualMachine;
 import com.azure.resourcemanager.compute.models.VirtualMachineDataDisk;
 import com.sequenceiq.cloudbreak.cloud.PlatformParametersConsts;
@@ -41,6 +44,7 @@ import com.sequenceiq.cloudbreak.cloud.azure.AzureResourceGroupMetadataProvider;
 import com.sequenceiq.cloudbreak.cloud.azure.AzureVirtualMachineService;
 import com.sequenceiq.cloudbreak.cloud.azure.client.AzureClient;
 import com.sequenceiq.cloudbreak.cloud.azure.service.AzureResourceNameService;
+import com.sequenceiq.cloudbreak.cloud.azure.util.AzureDiskControllerTypeResolver;
 import com.sequenceiq.cloudbreak.cloud.context.AuthenticatedContext;
 import com.sequenceiq.cloudbreak.cloud.context.CloudContext;
 import com.sequenceiq.cloudbreak.cloud.model.CloudInstance;
@@ -95,6 +99,9 @@ class AzureResourceVolumeConnectorTest {
 
     @Mock
     private AzureVirtualMachineService azureVirtualMachineService;
+
+    @Spy
+    private AzureDiskControllerTypeResolver azureDiskControllerTypeResolver;
 
     @Test
     void testUpdateDiskVolumes() {
@@ -451,6 +458,61 @@ class AzureResourceVolumeConnectorTest {
         assertEquals("/dev/disk/azure/scsi[1-9]/lun0", result.get("instance2").get(0).device());
         assertEquals(300, result.get("instance2").get(0).size());
         assertEquals("StandardSSD_LRS", result.get("instance2").get(0).type());
+    }
+
+    @Test
+    void testGetVolumeDeviceMappingByInstanceWithNvmeVm() {
+        CloudStack cloudStack = mock(CloudStack.class);
+        Group group = getGroup("group");
+        CloudInstance instance1 = getCloudInstance("instance1");
+        CloudInstance instance2 = getCloudInstance("instance2");
+        when(group.getInstances()).thenReturn(List.of(instance1, instance2));
+        when(cloudStack.getGroups()).thenReturn(List.of(group));
+        CloudContext cloudContext = mock(CloudContext.class);
+        AzureClient azureClient = mock(AzureClient.class);
+        VirtualMachine nvmeVm = getVirtualMachine(DiskControllerTypes.NVME);
+        Map<Integer, VirtualMachineDataDisk> nvmeVmDisks = Map.of(0, getDataDisk("i1v0"), 1, getDataDisk("i1v1"));
+        when(nvmeVm.dataDisks()).thenReturn(nvmeVmDisks);
+        VirtualMachine scsiVm = getVirtualMachine(DiskControllerTypes.SCSI);
+        Map<Integer, VirtualMachineDataDisk> scsiVmDisks = Map.of(0, getDataDisk("i2v0"));
+        when(scsiVm.dataDisks()).thenReturn(scsiVmDisks);
+        when(authenticatedContext.getParameter(AzureClient.class)).thenReturn(azureClient);
+        when(authenticatedContext.getCloudContext()).thenReturn(cloudContext);
+        when(azureResourceGroupMetadataProvider.getResourceGroupName(cloudContext, cloudStack)).thenReturn(RESOURCE_GROUP_NAME);
+        when(azureVirtualMachineService.getVirtualMachinesByName(azureClient, RESOURCE_GROUP_NAME, List.of("instance1", "instance2")))
+                .thenReturn(Map.of("instance1", nvmeVm, "instance2", scsiVm));
+
+        Map<String, Map<String, String>> result = underTest.getVolumeDeviceMappingByInstance(authenticatedContext, cloudStack, List.of());
+
+        assertEquals(Map.of("i1v0", "/dev/disk/azure/data/by-lun/0", "i1v1", "/dev/disk/azure/data/by-lun/1"), result.get("instance1"));
+        assertEquals(Map.of("i2v0", "/dev/disk/azure/scsi[1-9]/lun0"), result.get("instance2"));
+    }
+
+    @Test
+    void testDescribeAttachedVolumesWithNvmeVm() {
+        CloudStack cloudStack = mock(CloudStack.class);
+        CloudContext cloudContext = mock(CloudContext.class);
+        AzureClient azureClient = mock(AzureClient.class);
+        VirtualMachine vm = getVirtualMachine(DiskControllerTypes.NVME);
+        Map<Integer, VirtualMachineDataDisk> disks = Map.of(3, getDataDisk("i1v3", 100, "StandardSSD_LRS", 3));
+        when(vm.dataDisks()).thenReturn(disks);
+        when(authenticatedContext.getParameter(AzureClient.class)).thenReturn(azureClient);
+        when(authenticatedContext.getCloudContext()).thenReturn(cloudContext);
+        when(azureResourceGroupMetadataProvider.getResourceGroupName(cloudContext, cloudStack)).thenReturn(RESOURCE_GROUP_NAME);
+        when(azureVirtualMachineService.getVirtualMachinesByName(azureClient, RESOURCE_GROUP_NAME, List.of("instance1")))
+                .thenReturn(Map.of("instance1", vm));
+
+        Map<String, List<VolumeRecord>> result = underTest.describeAttachedVolumes(authenticatedContext, cloudStack, List.of("instance1"));
+
+        assertEquals(1, result.get("instance1").size());
+        assertEquals("i1v3", result.get("instance1").get(0).id());
+        assertEquals("/dev/disk/azure/data/by-lun/3", result.get("instance1").get(0).device());
+    }
+
+    private VirtualMachine getVirtualMachine(DiskControllerTypes diskControllerType) {
+        VirtualMachine vm = mock(VirtualMachine.class);
+        when(vm.storageProfile()).thenReturn(new StorageProfile().withDiskControllerType(diskControllerType));
+        return vm;
     }
 
     private VirtualMachineDataDisk getDataDisk(String diskId, int size, String type, int lun) {

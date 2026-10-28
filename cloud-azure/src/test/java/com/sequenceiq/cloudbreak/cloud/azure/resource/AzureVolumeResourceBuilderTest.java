@@ -11,6 +11,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -24,6 +26,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 
@@ -49,23 +52,28 @@ import com.azure.resourcemanager.compute.models.VirtualMachine;
 import com.sequenceiq.cloudbreak.cloud.PlatformParametersConsts;
 import com.sequenceiq.cloudbreak.cloud.azure.AzureDisk;
 import com.sequenceiq.cloudbreak.cloud.azure.AzureDiskType;
+import com.sequenceiq.cloudbreak.cloud.azure.AzurePlatformResources;
 import com.sequenceiq.cloudbreak.cloud.azure.AzureResourceGroupMetadataProvider;
 import com.sequenceiq.cloudbreak.cloud.azure.AzureUtils;
 import com.sequenceiq.cloudbreak.cloud.azure.client.AzureClient;
 import com.sequenceiq.cloudbreak.cloud.azure.client.AzureListResult;
 import com.sequenceiq.cloudbreak.cloud.azure.context.AzureContext;
 import com.sequenceiq.cloudbreak.cloud.azure.service.AzureResourceNameService;
+import com.sequenceiq.cloudbreak.cloud.azure.util.AzureDiskControllerTypeResolver;
 import com.sequenceiq.cloudbreak.cloud.context.AuthenticatedContext;
 import com.sequenceiq.cloudbreak.cloud.context.CloudContext;
 import com.sequenceiq.cloudbreak.cloud.model.CloudInstance;
 import com.sequenceiq.cloudbreak.cloud.model.CloudResource;
 import com.sequenceiq.cloudbreak.cloud.model.CloudStack;
+import com.sequenceiq.cloudbreak.cloud.model.CloudVmTypes;
 import com.sequenceiq.cloudbreak.cloud.model.CloudVolumeUsageType;
 import com.sequenceiq.cloudbreak.cloud.model.Group;
 import com.sequenceiq.cloudbreak.cloud.model.Image;
 import com.sequenceiq.cloudbreak.cloud.model.InstanceTemplate;
 import com.sequenceiq.cloudbreak.cloud.model.Location;
 import com.sequenceiq.cloudbreak.cloud.model.Region;
+import com.sequenceiq.cloudbreak.cloud.model.VmType;
+import com.sequenceiq.cloudbreak.cloud.model.VmTypeMeta;
 import com.sequenceiq.cloudbreak.cloud.model.Volume;
 import com.sequenceiq.cloudbreak.cloud.model.VolumeSetAttributes;
 import com.sequenceiq.cloudbreak.cloud.model.instance.AzureInstanceTemplate;
@@ -151,6 +159,12 @@ public class AzureVolumeResourceBuilderTest {
     @Spy
     private AzureInstanceFinder azureInstanceFinder;
 
+    @Spy
+    private AzureDiskControllerTypeResolver azureDiskControllerTypeResolver;
+
+    @Mock
+    private AzurePlatformResources azurePlatformResources;
+
     @Mock
     private ResourceRetriever resourceRetriever;
 
@@ -200,6 +214,8 @@ public class AzureVolumeResourceBuilderTest {
         when(azureResourceGroupMetadataProvider.getResourceGroupName(cloudContext, cloudStack)).thenReturn(RESOURCE_GROUP);
 
         when(disk.id()).thenReturn(DISK_ID_ON_AZURE);
+
+        lenient().when(azurePlatformResources.virtualMachinesNonExtended(any(), eq(region), isNull())).thenReturn(new CloudVmTypes());
     }
 
     @Test
@@ -469,6 +485,71 @@ public class AzureVolumeResourceBuilderTest {
 
 
         verifyVolumeSetResource(result.get(0), DISK_ID_ON_AZURE, "/dev/disk/azure/scsi[1-9]/lun5");
+    }
+
+    @Test
+    void buildTestWhenNvmeOnlyFlavorThenNvmeLunDevicePathIsGenerated() throws Exception {
+        assertEquals("/dev/disk/azure/data/by-lun/2", buildSingleVolumeDevice(Optional.of("NVMe")));
+    }
+
+    @Test
+    void buildTestWhenFlavorSupportsBothControllersThenScsiLunDevicePathIsGenerated() throws Exception {
+        assertEquals("/dev/disk/azure/scsi[1-9]/lun2", buildSingleVolumeDevice(Optional.of("SCSI,NVMe")));
+    }
+
+    @Test
+    void buildTestWhenFlavorHasNoDiskControllerTypesThenScsiLunDevicePathIsGenerated() throws Exception {
+        assertEquals("/dev/disk/azure/scsi[1-9]/lun2", buildSingleVolumeDevice(Optional.empty()));
+    }
+
+    @Test
+    void buildTestWhenFlavorIsUnknownThenScsiLunDevicePathIsGenerated() throws Exception {
+        initAsyncTaskExecutor();
+        when(instanceTemplate.getFlavor()).thenReturn("Standard_Unknown");
+        when(azureClient.createManagedDisk(any(AzureDisk.class))).thenReturn(disk);
+
+        List<CloudResource> result = underTest.build(auth, group, List.of(requestedVolumeSetResource()), cloudStack, 2, Map.of());
+
+        assertThat(result).hasSize(1);
+        verifyVolumeSetResource(result.get(0), DISK_ID_ON_AZURE, "/dev/disk/azure/scsi[1-9]/lun2");
+    }
+
+    @Test
+    void buildTestWhenVmTypeLookupFailsThenScsiLunDevicePathIsGenerated() throws Exception {
+        initAsyncTaskExecutor();
+        when(azurePlatformResources.virtualMachinesNonExtended(any(), eq(Region.region(REGION)), isNull()))
+                .thenThrow(new RuntimeException("Azure is having a bad day"));
+        when(instanceTemplate.getFlavor()).thenReturn("Standard_D16ds_v6");
+        when(azureClient.createManagedDisk(any(AzureDisk.class))).thenReturn(disk);
+
+        List<CloudResource> result = underTest.build(auth, group, List.of(requestedVolumeSetResource()), cloudStack, 2, Map.of());
+
+        assertThat(result).hasSize(1);
+        verifyVolumeSetResource(result.get(0), DISK_ID_ON_AZURE, "/dev/disk/azure/scsi[1-9]/lun2");
+    }
+
+    private String buildSingleVolumeDevice(Optional<String> diskControllerTypes) throws Exception {
+        initAsyncTaskExecutor();
+        VmTypeMeta.VmTypeMetaBuilder metaBuilder = VmTypeMeta.VmTypeMetaBuilder.builder();
+        diskControllerTypes.ifPresent(metaBuilder::withDiskControllerTypes);
+        VmType vmType = VmType.vmTypeWithMeta("Standard_D16ds_v6", metaBuilder.create(), false);
+        when(azurePlatformResources.virtualMachinesNonExtended(any(), eq(Region.region(REGION)), isNull()))
+                .thenReturn(new CloudVmTypes(Map.of(REGION, Set.of(vmType)), Map.of()));
+        when(instanceTemplate.getFlavor()).thenReturn("Standard_D16ds_v6");
+        when(azureClient.createManagedDisk(any(AzureDisk.class))).thenReturn(disk);
+
+        List<CloudResource> result = underTest.build(auth, group, List.of(requestedVolumeSetResource()), cloudStack, 2, Map.of());
+
+        assertThat(result).hasSize(1);
+        return result.get(0).getParameter(CloudResource.ATTRIBUTES, VolumeSetAttributes.class).getVolumes().get(0).getDevice();
+    }
+
+    private CloudResource requestedVolumeSetResource() {
+        ArrayList<VolumeSetAttributes.Volume> volumes = new ArrayList<>();
+        volumes.add(new VolumeSetAttributes.Volume(VOLUME_ID, null, VOLUME_SIZE, VOLUME_TYPE, CloudVolumeUsageType.GENERAL));
+        return CloudResource.builder().withType(ResourceType.AZURE_VOLUMESET).withStatus(CommonStatus.REQUESTED)
+                .withParameters(Map.of(CloudResource.ATTRIBUTES, new VolumeSetAttributes(AVAILABILITY_ZONE, true, FSTAB, volumes, VOLUME_SIZE, VOLUME_TYPE)))
+                .withName(VOLUME_NAME).withAvailabilityZone(AVAILABILITY_ZONE).build();
     }
 
     @Test

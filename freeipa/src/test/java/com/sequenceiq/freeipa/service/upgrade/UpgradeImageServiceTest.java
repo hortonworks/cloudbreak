@@ -42,6 +42,8 @@ class UpgradeImageServiceTest {
 
     private static final String DEFAULT_OS = "redhat8";
 
+    private static final String ACCOUNT_ID = "accountId";
+
     @Mock
     private FreeIpaImageFilterSettings imageFilterSettings;
 
@@ -70,6 +72,27 @@ class UpgradeImageServiceTest {
         assertEquals(image.getDate(), imageInfoResponse.getDate());
         assertEquals(image.getUuid(), imageInfoResponse.getId());
         assertEquals(image.getOs(), imageInfoResponse.getOs());
+    }
+
+    @Test
+    void testSelectImageWrapperAndName() {
+        Image image = createImage("now", "centos7");
+        Pair<ImageWrapper, String> imageWrapperAndName = Pair.of(ImageWrapper.ofFreeipaImage(image, CATALOG_URL), "imageName");
+        when(imageService.fetchImageWrapperAndName(imageFilterSettings)).thenReturn(imageWrapperAndName);
+
+        Pair<ImageWrapper, String> actual = underTest.selectImageWrapperAndName(imageFilterSettings);
+
+        assertEquals(imageWrapperAndName, actual);
+    }
+
+    @Test
+    void testSelectImageReturnsTheConvertedSelectedImageWrapperAndName() {
+        Image image = createImage("now", "centos7");
+        when(imageService.fetchImageWrapperAndName(imageFilterSettings)).thenReturn(Pair.of(ImageWrapper.ofFreeipaImage(image, CATALOG_URL), "imageName"));
+
+        ImageInfoResponse imageInfoResponse = underTest.selectImage(imageFilterSettings);
+
+        assertEquals("imageName", imageInfoResponse.getImageName());
     }
 
     @Test
@@ -271,6 +294,7 @@ class UpgradeImageServiceTest {
     @Test
     void testFindTargetImagesRhel8Added() {
         Stack stack = new Stack();
+        stack.setAccountId(ACCOUNT_ID);
         stack.setRegion("region");
         stack.setArchitecture(Architecture.X86_64);
         Image image = createImage("2021-09-01", "centos7");
@@ -279,7 +303,7 @@ class UpgradeImageServiceTest {
         setDefaultOsToRhel8();
         when(platformStringTransformer.getPlatformString(stack)).thenReturn("aws");
         FreeIpaImageFilterSettings imageFilterSettings = new FreeIpaImageFilterSettings(null, CATALOG_URL, DEFAULT_OS, DEFAULT_OS,
-                stack.getRegion(), "aws", false, Architecture.X86_64);
+                stack.getRegion(), "aws", false, Architecture.X86_64, ACCOUNT_ID);
         Image rhel8 = createImage("2012-09-01", DEFAULT_OS);
         when(imageService.fetchImageWrapperAndName(imageFilterSettings)).thenReturn(Pair.of(ImageWrapper.ofFreeipaImage(rhel8, CATALOG_URL), "rhel8Image"));
 

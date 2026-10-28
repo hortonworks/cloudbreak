@@ -15,6 +15,7 @@ import java.util.stream.Collectors;
 import jakarta.inject.Inject;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.tuple.Pair;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -33,6 +34,7 @@ import com.sequenceiq.freeipa.api.v1.freeipa.upgrade.model.FreeIpaUpgradeRequest
 import com.sequenceiq.freeipa.api.v1.freeipa.upgrade.model.FreeIpaUpgradeResponse;
 import com.sequenceiq.freeipa.api.v1.freeipa.upgrade.model.ImageInfoResponse;
 import com.sequenceiq.freeipa.api.v1.operation.model.OperationType;
+import com.sequenceiq.freeipa.dto.ImageWrapper;
 import com.sequenceiq.freeipa.entity.InstanceMetaData;
 import com.sequenceiq.freeipa.entity.Operation;
 import com.sequenceiq.freeipa.entity.SecurityConfig;
@@ -47,6 +49,7 @@ import com.sequenceiq.freeipa.service.image.FreeipaPlatformStringTransformer;
 import com.sequenceiq.freeipa.service.operation.OperationService;
 import com.sequenceiq.freeipa.service.stack.StackService;
 import com.sequenceiq.freeipa.service.stack.instance.InstanceMetaDataService;
+import com.sequenceiq.freeipa.service.validation.FreeIpaHyperVGenerationValidator;
 
 @Service
 public class UpgradeService {
@@ -80,6 +83,9 @@ public class UpgradeService {
     @Inject
     private FreeipaPlatformStringTransformer platformStringTransformer;
 
+    @Inject
+    private FreeIpaHyperVGenerationValidator freeIpaHyperVGenerationValidator;
+
     public FreeIpaUpgradeResponse upgradeFreeIpa(String accountId, FreeIpaUpgradeRequest request) {
         FreeIpaUpgradeValidationResult result = validateFreeIpaForUpgrade(accountId, request);
         return triggerUpgrade(request, result.stack(), result.allInstances(), result.selectedImage(), result.currentImage(), accountId);
@@ -94,7 +100,9 @@ public class UpgradeService {
         ImageInfoResponse currentImage = imageService.fetchCurrentImage(stack);
         ImageSettingsRequest imageSettingsRequest = assembleImageSettingsRequest(request, currentImage);
         FreeIpaImageFilterSettings freeIpaImageFilterSettings = createFreeIpaImageFilterSettings(stack, request, imageSettingsRequest, currentImage);
-        ImageInfoResponse selectedImage = imageService.selectImage(freeIpaImageFilterSettings);
+        Pair<ImageWrapper, String> selectedImageWrapperAndName = imageService.selectImageWrapperAndName(freeIpaImageFilterSettings);
+        freeIpaHyperVGenerationValidator.validate(stack, selectedImageWrapperAndName.getLeft().getImage(), selectedImageWrapperAndName.getRight());
+        ImageInfoResponse selectedImage = imageService.convertImageWrapperAndNameToImageInfoResponse(selectedImageWrapperAndName);
         HashSet<String> instancesOnOldImage = selectInstanceIdsWithOldImage(allInstances, selectedImage);
         validationService.validateSelectedImageDifferentFromCurrent(currentImage, selectedImage, instancesOnOldImage);
         validationService.validateSelectedImageEntitledFor(accountId, selectedImage);
@@ -111,12 +119,12 @@ public class UpgradeService {
             return new FreeIpaImageFilterSettings(imageSettingsRequest.getId(), imageSettingsRequest.getCatalog(), currentImage.getOs(),
                     imageSettingsRequest.getOs(), stack.getRegion(), platformStringTransformer.getPlatformString(stack),
                     Boolean.TRUE.equals(overriddenMajorOsUpgradeAllowed),
-                    stack.getArchitecture(), Map.of(SELINUX_SUPPORTED_TAG, Boolean.TRUE.toString()));
+                    stack.getArchitecture(), Map.of(SELINUX_SUPPORTED_TAG, Boolean.TRUE.toString()), stack.getAccountId());
         } else {
             return new FreeIpaImageFilterSettings(imageSettingsRequest.getId(), imageSettingsRequest.getCatalog(), currentImage.getOs(),
                     imageSettingsRequest.getOs(), stack.getRegion(), platformStringTransformer.getPlatformString(stack),
                     Boolean.TRUE.equals(overriddenMajorOsUpgradeAllowed),
-                    stack.getArchitecture());
+                    stack.getArchitecture(), stack.getAccountId());
         }
     }
 

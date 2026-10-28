@@ -77,6 +77,8 @@ public class ImageEntity implements AccountIdAwareResource {
 
     private String hyperVGenerationTag;
 
+    private String azureVmUtilsVersion;
+
     public String getImageName() {
         return imageName;
     }
@@ -248,6 +250,14 @@ public class ImageEntity implements AccountIdAwareResource {
         this.hyperVGenerationTag = hyperVGenerationTag;
     }
 
+    public String getAzureVmUtilsVersion() {
+        return azureVmUtilsVersion;
+    }
+
+    public void setAzureVmUtilsVersion(String azureVmUtilsVersion) {
+        this.azureVmUtilsVersion = azureVmUtilsVersion;
+    }
+
     @Override
     public String toString() {
         return "ImageEntity{" +
@@ -267,6 +277,7 @@ public class ImageEntity implements AccountIdAwareResource {
                 ", saltVersion='" + saltVersion + '\'' +
                 ", architecture='" + architecture + '\'' +
                 ", hyperVGenerationTag='" + hyperVGenerationTag + '\'' +
+                ", azureVmUtilsVersion='" + azureVmUtilsVersion + '\'' +
                 '}';
     }
 
@@ -297,12 +308,14 @@ public class ImageEntity implements AccountIdAwareResource {
                 && Objects.equals(sourceImage, that.sourceImage)
                 && Objects.equals(date, that.date)
                 && Objects.equals(architecture, that.architecture)
-                && Objects.equals(hyperVGenerationTag, that.hyperVGenerationTag);
+                && Objects.equals(hyperVGenerationTag, that.hyperVGenerationTag)
+                && Objects.equals(azureVmUtilsVersion, that.azureVmUtilsVersion);
     }
 
     @Override
     public int hashCode() {
         return Objects.hash(id, imageName, userdata, os, osType, imageCatalogUrl, imageId,
-                imageCatalogName, date, ldapAgentVersion, accountId, sourceImage, architecture, hyperVGenerationTag);
+                imageCatalogName, date, ldapAgentVersion, accountId, sourceImage, architecture, hyperVGenerationTag,
+                azureVmUtilsVersion);
     }
 }

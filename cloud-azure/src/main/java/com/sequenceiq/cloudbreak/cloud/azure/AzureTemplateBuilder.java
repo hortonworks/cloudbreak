@@ -21,7 +21,11 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
+import com.azure.resourcemanager.compute.models.HyperVGenerationTypes;
+import com.sequenceiq.cloudbreak.cloud.azure.image.AzureImageHyperVGenerationResolver;
 import com.sequenceiq.cloudbreak.cloud.azure.image.marketplace.AzureMarketplaceImage;
+import com.sequenceiq.cloudbreak.cloud.azure.util.AzureDiskControllerTypeResolver;
+import com.sequenceiq.cloudbreak.cloud.azure.util.AzureVirtualMachineTypeProvider;
 import com.sequenceiq.cloudbreak.cloud.azure.util.CustomVMImageNameProvider;
 import com.sequenceiq.cloudbreak.cloud.azure.validator.AzureAcceleratedNetworkValidator;
 import com.sequenceiq.cloudbreak.cloud.azure.view.AzureCredentialView;
@@ -34,6 +38,7 @@ import com.sequenceiq.cloudbreak.cloud.model.CloudStack;
 import com.sequenceiq.cloudbreak.cloud.model.CloudVmTypes;
 import com.sequenceiq.cloudbreak.cloud.model.Network;
 import com.sequenceiq.cloudbreak.cloud.model.Region;
+import com.sequenceiq.cloudbreak.cloud.model.VmType;
 import com.sequenceiq.cloudbreak.util.FreeMarkerTemplateUtils;
 
 import freemarker.template.Configuration;
@@ -80,6 +85,15 @@ public class AzureTemplateBuilder {
 
     @Inject
     private AzurePlatformResources platformResources;
+
+    @Inject
+    private AzureVirtualMachineTypeProvider azureVirtualMachineTypeProvider;
+
+    @Inject
+    private AzureImageHyperVGenerationResolver azureImageHyperVGenerationResolver;
+
+    @Inject
+    private AzureDiskControllerTypeResolver azureDiskControllerTypeResolver;
 
     //CHECKSTYLE:OFF
     /**
@@ -147,8 +161,9 @@ public class AzureTemplateBuilder {
             model.put("noPublicIp", azureUtils.isPrivateIp(network));
             model.put("noFirewallRules", false);
             model.put("userDefinedTags", cloudStack.getTags());
-            model.put("acceleratedNetworkEnabled", azureAcceleratedNetworkValidator
-                    .validate(armStack, cloudVmTypes.getCloudVmResponses().getOrDefault(region.value(), Set.of())));
+            Set<VmType> regionVmTypes = cloudVmTypes.getCloudVmResponses().getOrDefault(region.value(), Set.of());
+            model.put("acceleratedNetworkEnabled", azureAcceleratedNetworkValidator.validate(armStack, regionVmTypes));
+            model.put("diskControllerTypes", buildDiskControllerTypes(armStack, regionVmTypes, cloudStack));
             model.put("isUpscale", UPSCALE.equals(azureInstanceTemplateOperation));
             model.putAll(loadBalancerModelBuilder.buildModel());
             model.put("multiAz", cloudStack.isMultiAz());
@@ -252,6 +267,19 @@ public class AzureTemplateBuilder {
         model.put("multiAz", cloudStack.isMultiAz());
         model.put("noPublicIp", azureUtils.isPrivateIp(network));
         return model;
+    }
+
+    private Map<String, String> buildDiskControllerTypes(AzureStackView armStack, Set<VmType> regionVmTypes, CloudStack cloudStack) {
+        boolean gen2Image = azureImageHyperVGenerationResolver.resolve(cloudStack.getImage()).filter(HyperVGenerationTypes.V2::equals).isPresent();
+        Map<String, String> diskControllerTypes = new HashMap<>();
+        for (String flavor : azureVirtualMachineTypeProvider.getVmTypes(armStack)) {
+            regionVmTypes.stream()
+                    .filter(vmType -> flavor.equalsIgnoreCase(vmType.value()))
+                    .findFirst()
+                    .flatMap(vmType -> azureDiskControllerTypeResolver.resolveForTemplate(vmType.getMetaData().getDiskControllerTypes(), gen2Image))
+                    .ifPresent(diskControllerType -> diskControllerTypes.put(flavor, diskControllerType));
+        }
+        return diskControllerTypes;
     }
 
     private boolean isRedHatByos(AzureMarketplaceImage azureMarketplaceImage) {

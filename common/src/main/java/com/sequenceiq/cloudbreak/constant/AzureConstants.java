@@ -19,15 +19,25 @@ public class AzureConstants {
 
     public static final String LUN_DEVICE_PATH_PREFIX = "/dev/disk/azure/scsi[1-9]/lun";
 
-    public static final Pattern LUN_DEVICE_REGEX_PATTERN = Pattern.compile("/dev/disk/azure/scsi\\[1-9]/lun(\\d+)$");
+    public static final Pattern LUN_DEVICE_REGEX_PATTERN = Pattern.compile("/dev/disk/azure/(?:scsi\\[1-9]/lun|data/by-lun/)(\\d+)$");
 
     public static final String LUN_DEVICE_NAME_TEMPLATE = LUN_DEVICE_PATH_PREFIX + "%d";
+
+    public static final String LUN_DEVICE_PATH_PREFIX_NVME = "/dev/disk/azure/data/by-lun/";
+
+    public static final String LUN_DEVICE_NAME_TEMPLATE_NVME = LUN_DEVICE_PATH_PREFIX_NVME + "%d";
 
     public static final String HYPER_V_GENERATION_TAG = "azure-hyper-v-generation";
 
     public static final String HYPER_V_GENERATION_V1 = "V1";
 
     public static final String HYPER_V_GENERATION_V2 = "V2";
+
+    public static final String IMAGE_CATALOG_GALLERY_KEY = "gallery";
+
+    public static final String AZURE_VM_UTILS_PACKAGE = "azure-vm-utils";
+
+    public static final String DISK_CONTROLLER_TYPE_SCSI = "SCSI";
 
     private AzureConstants() {
     }

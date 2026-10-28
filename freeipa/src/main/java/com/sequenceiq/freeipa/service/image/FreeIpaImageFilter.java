@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import jakarta.inject.Inject;
 
@@ -39,11 +40,14 @@ public class FreeIpaImageFilter {
     @Inject
     private PreferredOsService preferredOsService;
 
+    @Inject
+    private AzureGalleryImageResolver azureGalleryImageResolver;
+
     public List<Image> filterImages(List<Image> candidateImages, FreeIpaImageFilterSettings imageFilterSettings) {
         LOGGER.debug("Filtering images with the following parameters: {}", imageFilterSettings);
         if (StringUtils.isNotBlank(imageFilterSettings.currentImageId())) {
             return candidateImages.stream()
-                    .filter(img -> filterPlatformAndRegion(imageFilterSettings, img))
+                    .filter(img -> filterPlatformAndRegionOrGallery(imageFilterSettings, img))
                     .filter(img -> filterOs(imageFilterSettings, img))
                     .filter(img -> filterTags(imageFilterSettings, img))
                     //It's not clear why we check the provider image reference (eg. the AMI in case of AWS) as imageId here.
@@ -83,9 +87,17 @@ public class FreeIpaImageFilter {
     }
 
     private boolean filterPlatformAndRegion(FreeIpaImageFilterSettings imageFilterSettings, Image image) {
-        Map<String, Map<String, String>> imageSetsByProvider = image.getImageSetsByProvider();
-        return imageSetsByProvider.containsKey(imageFilterSettings.platform())
-                && CollectionUtils.containsAny(imageSetsByProvider.get(imageFilterSettings.platform()).keySet(), imageFilterSettings.region(), DEFAULT_REGION);
+        Map<String, String> imagesByRegion = image.getImageSetsByProvider().get(imageFilterSettings.platform());
+        return imagesByRegion != null
+                && (CollectionUtils.containsAny(imagesByRegion.keySet(), imageFilterSettings.region(), DEFAULT_REGION)
+                || azureGalleryImageResolver.resolve(imageFilterSettings.platform(), imagesByRegion, image, imageFilterSettings.accountId()).isPresent());
+    }
+
+    private boolean filterPlatformAndRegionOrGallery(FreeIpaImageFilterSettings imageFilterSettings, Image image) {
+        Map<String, String> imagesByRegion = image.getImageSetsByProvider().get(imageFilterSettings.platform());
+        return imagesByRegion != null
+                && (CollectionUtils.containsAny(imagesByRegion.keySet(), imageFilterSettings.region(), DEFAULT_REGION)
+                || azureGalleryImageResolver.findGalleryImage(imageFilterSettings.platform(), imagesByRegion).isPresent());
     }
 
     private boolean filterOs(FreeIpaImageFilterSettings imageFilterSettings, Image image) {
@@ -130,10 +142,14 @@ public class FreeIpaImageFilter {
                 && (currentOsType.isPresent() && targetOsOptional.isPresent() && currentOsType.get().getMajorOsTargets().contains(targetOsOptional.get()));
     }
 
-    private Boolean isMatchingImageIdInRegion(FreeIpaImageFilterSettings imageFilterSettings, Image img) {
-        return Optional.ofNullable(img.getImageSetsByProvider().get(imageFilterSettings.platform()).get(imageFilterSettings.region()))
-                .map(reg -> reg.equalsIgnoreCase(imageFilterSettings.currentImageId()))
-                .orElse(false);
+    private boolean isMatchingImageIdInRegion(FreeIpaImageFilterSettings imageFilterSettings, Image img) {
+        Map<String, String> imagesByRegion = img.getImageSetsByProvider().get(imageFilterSettings.platform());
+        if (imagesByRegion == null) {
+            return false;
+        }
+        return Stream.concat(Stream.ofNullable(imagesByRegion.get(imageFilterSettings.region())),
+                        azureGalleryImageResolver.findGalleryImage(imageFilterSettings.platform(), imagesByRegion).stream())
+                .anyMatch(imageName -> imageName.equalsIgnoreCase(imageFilterSettings.currentImageId()));
     }
 
     private boolean hasSameUuid(String imageId, Image img) {

@@ -37,6 +37,10 @@ public class AzureImageFormatValidator implements Validator {
 
     private static final Pattern VHD_PATTERN = Pattern.compile("^(http).*(\\.vhd)$");
 
+    private static final Pattern GALLERY_IMAGE_VERSION_PATTERN = Pattern.compile(
+            "^/subscriptions/[^/]+/resourceGroups/[^/]+/providers/Microsoft\\.Compute/galleries/[^/]+/images/[^/]+/versions/[^/]+$",
+            Pattern.CASE_INSENSITIVE);
+
     private static final String VHD_AVAILABLE = "vhdAvailable";
 
     @Inject
@@ -58,6 +62,8 @@ public class AzureImageFormatValidator implements Validator {
         boolean vhdAvailable = Boolean.parseBoolean(cloudStack.getParameters().get(VHD_AVAILABLE));
         if (isVhdImageFormat(image)) {
             validateVhdPermitted(imageUri, onlyMarketplaceImagesEnabled);
+        } else if (isGalleryImageFormat(image)) {
+            validateGalleryPermitted(imageUri, onlyMarketplaceImagesEnabled, entitlementService.isAzureImageGalleryEnabled(accountId));
         } else if (isMarketplaceImageFormat(image)) {
             boolean marketplaceImagesEnabled = entitlementService.azureMarketplaceImagesEnabled(accountId);
             validateMarketplacePermitted(imageUri, marketplaceImagesEnabled);
@@ -130,6 +136,18 @@ public class AzureImageFormatValidator implements Validator {
         LOGGER.debug("Image {} seems to be a valid VHD image", imageUri);
     }
 
+    private void validateGalleryPermitted(String imageUri, boolean azureOnlyMarketplaceImagesEnabled, boolean azureImageGalleryEnabled) {
+        checkEntitlement("Checking presence of 'Only Azure Marketplace Images Enabled' entitlement for Azure Compute Gallery image {}",
+                imageUri,
+                azureOnlyMarketplaceImagesEnabled,
+                "Your image %s seems to be an Azure Compute Gallery image, but only Azure Marketplace images allowed in your account! ");
+        checkEntitlement("Checking presence of 'Azure Image Gallery' entitlement for Azure Compute Gallery image {}",
+                imageUri,
+                !azureImageGalleryEnabled,
+                "Azure Compute Gallery image %s requires the CDP_AZURE_IMAGE_GALLERY entitlement. ");
+        LOGGER.debug("Image {} seems to be a valid Azure Compute Gallery image", imageUri);
+    }
+
     private void checkEntitlement(String logMessage, String imageUri, boolean entitlement, String error) {
         LOGGER.debug(logMessage, imageUri);
         if (entitlement) {
@@ -182,6 +200,24 @@ public class AzureImageFormatValidator implements Validator {
             return true;
         } else {
             LOGGER.debug("Image with name {} is not a valid VHD based image", imageUri);
+            return false;
+        }
+    }
+
+    public boolean isGalleryImageFormat(Image image) {
+        return isGalleryImageFormat(image.getImageName());
+    }
+
+    public boolean isGalleryImageFormat(String imageUri) {
+        if (imageUri == null) {
+            return false;
+        }
+        Matcher matcher = GALLERY_IMAGE_VERSION_PATTERN.matcher(imageUri);
+        if (matcher.matches()) {
+            LOGGER.debug("Image with name {} is a valid Azure Compute Gallery image version", imageUri);
+            return true;
+        } else {
+            LOGGER.debug("Image with name {} is not a valid Azure Compute Gallery image version", imageUri);
             return false;
         }
     }

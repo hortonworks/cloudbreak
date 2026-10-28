@@ -53,12 +53,16 @@ public class UpgradeImageService {
     private PreferredOsService preferredOsService;
 
     public ImageInfoResponse selectImage(FreeIpaImageFilterSettings imageFilterParams) {
-        Pair<ImageWrapper, String> imageWrapperAndName = imageService.fetchImageWrapperAndName(imageFilterParams);
-        LOGGER.info("Selected image {} from request {}", imageWrapperAndName, imageFilterParams);
-        return convertImageWrapperAndNameToImageInfoResponse(imageWrapperAndName);
+        return convertImageWrapperAndNameToImageInfoResponse(selectImageWrapperAndName(imageFilterParams));
     }
 
-    private ImageInfoResponse convertImageWrapperAndNameToImageInfoResponse(Pair<ImageWrapper, String> imageWrapperAndName) {
+    public Pair<ImageWrapper, String> selectImageWrapperAndName(FreeIpaImageFilterSettings imageFilterParams) {
+        Pair<ImageWrapper, String> imageWrapperAndName = imageService.fetchImageWrapperAndName(imageFilterParams);
+        LOGGER.info("Selected image {} from request {}", imageWrapperAndName, imageFilterParams);
+        return imageWrapperAndName;
+    }
+
+    public ImageInfoResponse convertImageWrapperAndNameToImageInfoResponse(Pair<ImageWrapper, String> imageWrapperAndName) {
         ImageInfoResponse imageInfoResponse = new ImageInfoResponse();
         imageInfoResponse.setImageName(imageWrapperAndName.getRight());
         imageInfoResponse.setDate(imageWrapperAndName.getLeft().getImage().getDate());
@@ -145,7 +149,7 @@ public class UpgradeImageService {
                     && targetImages.stream().noneMatch(img -> defaultOs.equalsIgnoreCase(img.getOs()))) {
                 String platformString = platformStringTransformer.getPlatformString(stack);
                 FreeIpaImageFilterSettings imageFilterSettings = new FreeIpaImageFilterSettings(null, catalog, defaultOs, defaultOs,
-                        stack.getRegion(), platformString, false, stack.getArchitecture());
+                        stack.getRegion(), platformString, false, stack.getArchitecture(), stack.getAccountId());
                 Pair<ImageWrapper, String> rhel8ImageWrapper = imageService.fetchImageWrapperAndName(imageFilterSettings);
                 return Optional.of(convertImageWrapperAndNameToImageInfoResponse(rhel8ImageWrapper));
             } else {
@@ -222,7 +226,8 @@ public class UpgradeImageService {
                 stack.getCloudPlatform().toLowerCase(Locale.ROOT),
                 false,
                 stack.getArchitecture(),
-                Map.of()
+                Map.of(),
+                stack.getAccountId()
         );
     }
 }

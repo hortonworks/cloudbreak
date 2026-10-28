@@ -24,7 +24,8 @@ class ImageToImageEntityConverterTest {
                 Map.of("freeipa-ldap-agent", "1.2.3",
                         "source-image", SOURCE_IMAGE,
                         "imds", "v2",
-                        ImagePackageVersion.SALT.getKey(), "3001.8"),
+                        ImagePackageVersion.SALT.getKey(), "3001.8",
+                        ImagePackageVersion.AZURE_VM_UTILS.getKey(), "0.6.0-1.el9"),
                 false, "x86_64");
 
         ImageEntity result = underTest.convert("accountId", source);
@@ -38,6 +39,14 @@ class ImageToImageEntityConverterTest {
         assertEquals("v2", result.getImdsVersion());
         assertEquals("3001.8", result.getSaltVersion());
         assertNull(result.getHyperVGenerationTag());
+        assertEquals("0.6.0-1.el9", result.getAzureVmUtilsVersion());
+    }
+
+    @Test
+    void testExtractAzureVmUtilsVersionWhenNotInstalled() {
+        Image source = new Image(1L, "date", "", "arch", "1-2-a-b", Map.of(), "manjaro", Map.of("imds", "v2"), false, "x86_64");
+
+        assertNull(underTest.extractAzureVmUtilsVersion(source));
     }
 
     @Test

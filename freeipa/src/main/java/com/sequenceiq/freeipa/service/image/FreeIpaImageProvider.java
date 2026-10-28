@@ -77,7 +77,7 @@ public class FreeIpaImageProvider implements ImageProvider {
                 StringUtils.isNotBlank(imageFilterSettings.catalog()) ? imageFilterSettings.catalog() : defaultCatalogUrl,
                 imageFilterSettings.currentOs(), imageFilterSettings.targetOs(),
                 imageFilterSettings.region(), imageFilterSettings.platform(), imageFilterSettings.allowMajorOsUpgrade(), imageFilterSettings.architecture(),
-                imageFilterSettings.tagFilters());
+                imageFilterSettings.tagFilters(), imageFilterSettings.matchBySourceImageId(), imageFilterSettings.accountId());
     }
 
     private Optional<Image> findImageForAppVersion(FreeIpaImageFilterSettings freeIpaImageFilterSettings, ImageCatalog catalog) {

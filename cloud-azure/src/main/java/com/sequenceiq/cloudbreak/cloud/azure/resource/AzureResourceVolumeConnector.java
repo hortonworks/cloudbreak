@@ -29,6 +29,7 @@ import com.sequenceiq.cloudbreak.cloud.azure.AzureResourceGroupMetadataProvider;
 import com.sequenceiq.cloudbreak.cloud.azure.AzureVirtualMachineService;
 import com.sequenceiq.cloudbreak.cloud.azure.client.AzureClient;
 import com.sequenceiq.cloudbreak.cloud.azure.service.AzureResourceNameService;
+import com.sequenceiq.cloudbreak.cloud.azure.util.AzureDiskControllerTypeResolver;
 import com.sequenceiq.cloudbreak.cloud.context.AuthenticatedContext;
 import com.sequenceiq.cloudbreak.cloud.model.CloudInstance;
 import com.sequenceiq.cloudbreak.cloud.model.CloudResource;
@@ -40,7 +41,6 @@ import com.sequenceiq.cloudbreak.cloud.model.VolumeRecord;
 import com.sequenceiq.cloudbreak.cloud.model.VolumeSetAttributes;
 import com.sequenceiq.cloudbreak.cloud.model.VolumeUpdateResult;
 import com.sequenceiq.cloudbreak.common.exception.CloudbreakServiceException;
-import com.sequenceiq.cloudbreak.constant.AzureConstants;
 import com.sequenceiq.common.api.type.CommonStatus;
 
 @Service
@@ -67,6 +67,9 @@ public class AzureResourceVolumeConnector implements ResourceVolumeConnector {
 
     @Inject
     private AzureVirtualMachineService azureVirtualMachineService;
+
+    @Inject
+    private AzureDiskControllerTypeResolver azureDiskControllerTypeResolver;
 
     @Override
     public void detachVolumes(AuthenticatedContext authenticatedContext, List<CloudResource> cloudResources) throws Exception {
@@ -238,10 +241,12 @@ public class AzureResourceVolumeConnector implements ResourceVolumeConnector {
                 .toList();
         Map<String, VirtualMachine> vmMap = azureVirtualMachineService.getVirtualMachinesByName(client, resourceGroupName, instanceIds);
         return vmMap.entrySet().stream()
-                .collect(Collectors.toMap(Map.Entry::getKey,
-                        vmEntry -> vmEntry.getValue().dataDisks().entrySet().stream()
-                                .collect(Collectors.toMap(diskEntry -> diskEntry.getValue().id(),
-                                        diskEntry -> AzureConstants.LUN_DEVICE_PATH_PREFIX + diskEntry.getKey()))));
+                .collect(Collectors.toMap(Map.Entry::getKey, vmEntry -> {
+                    String lunDevicePathPrefix = azureDiskControllerTypeResolver.getLunDevicePathPrefix(vmEntry.getValue());
+                    return vmEntry.getValue().dataDisks().entrySet().stream()
+                            .collect(Collectors.toMap(diskEntry -> diskEntry.getValue().id(),
+                                    diskEntry -> lunDevicePathPrefix + diskEntry.getKey()));
+                }));
     }
 
     @Override
@@ -256,10 +261,11 @@ public class AzureResourceVolumeConnector implements ResourceVolumeConnector {
                 List<VolumeRecord> attachedVolumes = new ArrayList<>();
                 VirtualMachine vm = vms.get(id);
                 if (vm != null && vm.dataDisks() != null) {
+                    String lunDevicePathPrefix = azureDiskControllerTypeResolver.getLunDevicePathPrefix(vm);
                     vm.dataDisks().forEach((key, disk) ->
                         attachedVolumes.add(new VolumeRecord(
                             disk.id(),
-                            AzureConstants.LUN_DEVICE_PATH_PREFIX + disk.lun(),
+                            lunDevicePathPrefix + disk.lun(),
                             disk.size(),
                             disk.storageAccountType().toString()))
                     );

@@ -17,7 +17,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import com.sequenceiq.cloudbreak.auth.ThreadBasedUserCrnProvider;
 import com.sequenceiq.cloudbreak.auth.altus.EntitlementService;
 import com.sequenceiq.cloudbreak.common.mappable.CloudPlatform;
 import com.sequenceiq.cloudbreak.common.service.Clock;
@@ -33,6 +32,7 @@ import com.sequenceiq.freeipa.entity.ImageEntity;
 import com.sequenceiq.freeipa.entity.Stack;
 import com.sequenceiq.freeipa.flow.stack.image.change.action.ImageRevisionReaderService;
 import com.sequenceiq.freeipa.repository.ImageRepository;
+import com.sequenceiq.freeipa.service.validation.FreeIpaHyperVGenerationValidator;
 import com.sequenceiq.freeipa.service.validation.SshPublicKeyValidationService;
 
 @Service
@@ -77,6 +77,12 @@ public class ImageService {
     @Inject
     private SshPublicKeyValidationService sshPublicKeyValidationService;
 
+    @Inject
+    private AzureGalleryImageResolver azureGalleryImageResolver;
+
+    @Inject
+    private FreeIpaHyperVGenerationValidator freeIpaHyperVGenerationValidator;
+
     public ImageEntity create(Stack stack, Pair<ImageWrapper, String> imageWrapperAndNamePair) {
         ImageEntity imageEntity = createImageEntity(stack, imageWrapperAndNamePair);
         return imageRepository.save(imageEntity);
@@ -99,6 +105,7 @@ public class ImageService {
         Pair<ImageWrapper, String> imageWrapperAndNamePair = fetchImageWrapperAndName(stack, imageRequest);
         // new and repaired instances are created from the stack image, so changing it to RHEL 9 must not leave them unreachable over SSH
         sshPublicKeyValidationService.validateForTargetOs(stack, OsType.getByOsTypeString(imageWrapperAndNamePair.getLeft().getImage().getOsType()));
+        freeIpaHyperVGenerationValidator.validate(stack, imageWrapperAndNamePair.getLeft().getImage(), imageWrapperAndNamePair.getRight());
         ImageEntity imageEntity = updateImageWithNewValues(stack, imageWrapperAndNamePair.getLeft(), imageWrapperAndNamePair.getRight());
         LOGGER.info("New image entity: {}", imageEntity);
         return imageRepository.save(imageEntity);
@@ -107,6 +114,7 @@ public class ImageService {
     public ImageEntity changeImage(Stack stack, FreeIpaImageFilterSettings imageFilterSettings) {
         LOGGER.info("Change image using filter settings: {}", imageFilterSettings);
         Pair<ImageWrapper, String> imageWrapperAndNamePair = fetchImageWrapperAndName(imageFilterSettings);
+        freeIpaHyperVGenerationValidator.validate(stack, imageWrapperAndNamePair.getLeft().getImage(), imageWrapperAndNamePair.getRight());
         ImageEntity imageEntity = updateImageWithNewValues(stack, imageWrapperAndNamePair.getLeft(), imageWrapperAndNamePair.getRight());
         LOGGER.info("New image entity: {}", imageEntity);
         return imageRepository.save(imageEntity);
@@ -116,7 +124,7 @@ public class ImageService {
         String region = imageFilterSettings.region();
         String platformString = imageFilterSettings.platform();
         ImageWrapper imageWrapper = getImage(imageFilterSettings);
-        String imageName = determineImageName(platformString, region, imageWrapper.getImage());
+        String imageName = determineImageName(platformString, region, imageWrapper.getImage(), imageFilterSettings.accountId());
         LOGGER.info("Selected VM image for CloudPlatform '{}' and region '{}' is: {} from: {} image catalog with '{}' catalog name",
                 platformString, region, imageName, imageWrapper.getCatalogUrl(), imageWrapper.getCatalogName());
         return Pair.of(imageWrapper, imageName);
@@ -126,9 +134,11 @@ public class ImageService {
         String region = stack.getRegion();
         String platformString = platformStringTransformer.getPlatformString(stack);
         List<ImageWrapper> imageWrappers = getImages(new FreeIpaImageFilterSettings(null, catalog, currentImageOs, null, stack.getRegion(), platformString,
-                Boolean.TRUE.equals(allowMajorOsUpgrade), stack.getArchitecture()));
+                Boolean.TRUE.equals(allowMajorOsUpgrade), stack.getArchitecture(), stack.getAccountId()));
         LOGGER.debug("Images found: {}", imageWrappers);
-        return imageWrappers.stream().map(imgw -> Pair.of(imgw, determineImageName(platformString, region, imgw.getImage()))).collect(Collectors.toList());
+        return imageWrappers.stream()
+                .map(imgw -> Pair.of(imgw, determineImageName(platformString, region, imgw.getImage(), stack.getAccountId())))
+                .collect(Collectors.toList());
     }
 
     public Pair<ImageWrapper, String> fetchImageWrapperAndName(Stack stack, ImageSettingsRequest imageRequest) {
@@ -141,7 +151,8 @@ public class ImageService {
                 stack.getRegion(),
                 platformStringTransformer.getPlatformString(stack),
                 false,
-                stack.getArchitecture());
+                stack.getArchitecture(),
+                stack.getAccountId());
         return fetchImageWrapperAndName(imageFilterSettings);
     }
 
@@ -159,6 +170,7 @@ public class ImageService {
         imageEntity.setImdsVersion(imageConverter.extractImdsVersion(image));
         imageEntity.setSaltVersion(imageConverter.extractSaltVersion(image));
         imageEntity.setHyperVGenerationTag(imageConverter.extractHyperVGenerationTag(image));
+        imageEntity.setAzureVmUtilsVersion(imageConverter.extractAzureVmUtilsVersion(image));
         imageEntity.setOs(imageWrapper.getImage().getOs());
         imageEntity.setOsType(imageWrapper.getImage().getOsType());
         return imageEntity;
@@ -181,6 +193,7 @@ public class ImageService {
         imageEntity.setImdsVersion(originalImageEntity.getImdsVersion());
         imageEntity.setSaltVersion(originalImageEntity.getSaltVersion());
         imageEntity.setHyperVGenerationTag(originalImageEntity.getHyperVGenerationTag());
+        imageEntity.setAzureVmUtilsVersion(originalImageEntity.getAzureVmUtilsVersion());
         imageEntity.setGatewayUserdata(originalImageEntity.getGatewayUserdata());
         imageRepository.save(imageEntity);
         LOGGER.info("Image reverted");
@@ -208,11 +221,11 @@ public class ImageService {
         return imageProviderFactory.getImageProvider(imageFilterParams.catalog()).getImages(imageFilterParams);
     }
 
-    public String determineImageName(String platformString, String region, Image imgFromCatalog) {
+    public String determineImageName(String platformString, String region, Image imgFromCatalog, String accountId) {
         Optional<Map<String, String>> imagesForPlatform = findStringKeyWithEqualsIgnoreCase(platformString, imgFromCatalog.getImageSetsByProvider());
         if (imagesForPlatform.isPresent()) {
             Map<String, String> imagesByRegion = imagesForPlatform.get();
-            return selectImageByRegionPreferDefault(platformString, region, imgFromCatalog, imagesByRegion);
+            return selectImageByRegionPreferDefault(platformString, region, imgFromCatalog, imagesByRegion, accountId);
         } else {
             String msg = String.format("The selected image: '%s' doesn't contain virtual machine image for the selected platform: '%s'.",
                     imgFromCatalog, platformString);
@@ -232,13 +245,14 @@ public class ImageService {
         }
     }
 
-    private String selectImageByRegionPreferDefault(String platform, String region, Image imgFromCatalog, Map<String, String> imagesByRegion) {
-        String accountId = ThreadBasedUserCrnProvider.getAccountId();
+    private String selectImageByRegionPreferDefault(String platform, String region, Image imgFromCatalog, Map<String, String> imagesByRegion,
+            String accountId) {
         if (CloudPlatform.AZURE.name().equalsIgnoreCase(platform) && entitlementService.azureMarketplaceImagesEnabled(accountId)) {
-            return selectAzureMarketplaceImage(region, imagesByRegion, platform, accountId);
+            return selectAzureMarketplaceImage(region, imagesByRegion, platform, accountId, imgFromCatalog);
         } else {
             LOGGER.debug("Preferred region is region: {}. Platform: {}", region, platform);
-            return findStringKeyWithEqualsIgnoreCase(region, imagesByRegion)
+            return findAzureGalleryImage(platform, imagesByRegion, imgFromCatalog, accountId)
+                    .or(() -> findStringKeyWithEqualsIgnoreCase(region, imagesByRegion))
                     .or(() -> {
                         LOGGER.debug("Not found image with region: {}. Attempt to find with 'default' region. Platform: {}",
                                 region, platform);
@@ -250,23 +264,25 @@ public class ImageService {
         }
     }
 
-    private String selectAzureMarketplaceImage(String region, Map<String, String> imagesByRegion, String platform, String accountId)
-            throws ImageNotFoundException {
+    private String selectAzureMarketplaceImage(String region, Map<String, String> imagesByRegion, String platform, String accountId,
+            Image imgFromCatalog) throws ImageNotFoundException {
         LOGGER.debug("Preferred region is 'default'. Platform: {}, Azure Marketplace images enabled.", platform);
         return findStringKeyWithEqualsIgnoreCase(DEFAULT_REGION, imagesByRegion)
-                .or(() -> supplyAlternativeImageWhenEntitlementAllows(region, imagesByRegion, accountId))
+                .or(() -> supplyAlternativeImageWhenEntitlementAllows(region, imagesByRegion, platform, accountId, imgFromCatalog))
                 .orElseThrow(() -> new ImageNotFoundException(
                         String.format("Virtual machine image couldn't be found in image: '%s' for the selected platform: '%s' and region: '%s'.",
                                 imagesByRegion, platform, region)));
     }
 
-    private Optional<String> supplyAlternativeImageWhenEntitlementAllows(String region, Map<String, String> imagesByRegion, String accountId) {
+    private Optional<String> supplyAlternativeImageWhenEntitlementAllows(String region, Map<String, String> imagesByRegion, String platform,
+            String accountId, Image imgFromCatalog) {
         if (entitlementService.azureOnlyMarketplaceImagesEnabled(accountId)) {
             LOGGER.debug("No Azure Marketplace images found. Only Azure Marketplace images are allowed, skipping search for alternative images.");
             return Optional.empty();
         } else {
             LOGGER.debug("Searching for alternative Azure images in region: {}", region);
-            return findStringKeyWithEqualsIgnoreCase(region, imagesByRegion);
+            return findAzureGalleryImage(platform, imagesByRegion, imgFromCatalog, accountId)
+                    .or(() -> findStringKeyWithEqualsIgnoreCase(region, imagesByRegion));
         }
     }
 
@@ -275,6 +291,13 @@ public class ImageService {
                 .orElseThrow(() -> new ImageNotFoundException(
                         String.format("Virtual machine image couldn't be found in image: '%s' for the selected platform: '%s' and region: '%s'.",
                                 imgFromCatalog, platformString, region)));
+    }
+
+    private Optional<String> findAzureGalleryImage(String platform, Map<String, String> imagesByRegion, Image imgFromCatalog, String accountId) {
+        Optional<String> galleryImage = azureGalleryImageResolver.resolve(platform, imagesByRegion, imgFromCatalog, accountId);
+        galleryImage.ifPresent(gallery -> LOGGER.debug("Selected Azure Compute Gallery image version {} for Generation 2 image {}",
+                gallery, imgFromCatalog.getUuid()));
+        return galleryImage;
     }
 
     private <T> Optional<T> findStringKeyWithEqualsIgnoreCase(String key, Map<String, T> map) {
@@ -327,7 +350,8 @@ public class ImageService {
         ImageEntity imageEntity = getByStack(stack);
         return new FreeIpaImageFilterSettings(imageEntity.getImageId(),
                 Objects.requireNonNullElse(imageEntity.getImageCatalogName(), imageEntity.getImageCatalogUrl()), imageEntity.getOs(), imageEntity.getOs(),
-                stack.getRegion(), platformStringTransformer.getPlatformString(stack), false, stack.getArchitecture());
+                stack.getRegion(), platformStringTransformer.getPlatformString(stack), false, stack.getArchitecture(),
+                stack.getAccountId());
     }
 
     private Image copyImageWithAdvertisedFlag(Image source) {
