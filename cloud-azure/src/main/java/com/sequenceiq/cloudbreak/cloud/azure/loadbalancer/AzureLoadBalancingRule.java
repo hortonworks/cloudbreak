@@ -38,7 +38,7 @@ public final class AzureLoadBalancingRule {
         HealthProbeParameters healthProbeParameters = portPair.getHealthProbeParameters();
         this.probe = new AzureLoadBalancerProbe(
                 portPair.getHealthCheckPort(),
-                null,
+                healthProbeParameters.getName(),
                 healthProbeParameters.getPath(),
                 healthCheckProtocol,
                 healthProbeParameters.getInterval(),

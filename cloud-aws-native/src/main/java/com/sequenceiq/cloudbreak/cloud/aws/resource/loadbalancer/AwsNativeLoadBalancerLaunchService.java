@@ -102,6 +102,9 @@ public class AwsNativeLoadBalancerLaunchService {
     @Inject
     private AwsNativeLoadBalancerSecurityGroupProvider awsNativeLoadBalancerSecurityGroupProvider;
 
+    @Inject
+    private AwsNativeTargetGroupHealthCheckPathUpdater targetGroupHealthCheckPathUpdater;
+
     public List<CloudResourceStatus> launchLoadBalancerResources(AuthenticatedContext authenticatedContext, CloudStack stack,
             PersistenceNotifier persistenceNotifier, AmazonElasticLoadBalancingClient loadBalancingClient, boolean registerTargetGroups) {
         LOGGER.debug("Creating AWS load balancer and it's resources for cloud stack: '{}'", authenticatedContext.getCloudContext().getCrn());
@@ -239,6 +242,7 @@ public class AwsNativeLoadBalancerLaunchService {
             targetGroupArn = targetGroupResource.getReference();
             targetGroup.setArn(targetGroupArn);
             context.setTargetGroupName(targetGroupResource.getName());
+            targetGroupHealthCheckPathUpdater.updateIfNeeded(context.getLoadBalancingClient(), targetGroup, targetGroupArn);
             LOGGER.info("Elastic load balancer target group resource has already been created for stack, proceeding forward with existing resource '{}'",
                     targetGroupArn);
         } else {

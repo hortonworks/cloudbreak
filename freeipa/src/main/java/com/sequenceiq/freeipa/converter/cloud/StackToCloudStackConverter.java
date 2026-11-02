@@ -143,7 +143,7 @@ public class StackToCloudStackConverter implements Converter<Stack, CloudStack> 
         parameters.putAll(stackParameterService.findAllByStackId(stack.getId()).stream()
                 .filter(parameter -> !APPLIED_MINIMUM_AUTH_VERSION.equals(parameter.getParamKey()))
                 .collect(Collectors.toMap(StackParameter::getParamKey, StackParameter::getParamValue)));
-        List<CloudLoadBalancer> loadBalancer = loadBalancerToCloudLoadBalancerConverter.convertLoadBalancer(stack.getId(), new HashSet<>(instanceGroups));
+        List<CloudLoadBalancer> loadBalancer = loadBalancerToCloudLoadBalancerConverter.convertLoadBalancer(stack, new HashSet<>(instanceGroups));
 
         return CloudStack.builder()
                 .groups(instanceGroups)

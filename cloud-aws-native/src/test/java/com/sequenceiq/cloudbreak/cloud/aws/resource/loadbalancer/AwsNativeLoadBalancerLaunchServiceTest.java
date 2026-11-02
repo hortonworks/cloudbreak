@@ -164,6 +164,9 @@ class AwsNativeLoadBalancerLaunchServiceTest {
     @Mock
     private AwsNativeLoadBalancerSecurityGroupProvider awsNativeLoadBalancerSecurityGroupProvider;
 
+    @Mock
+    private AwsNativeTargetGroupHealthCheckPathUpdater targetGroupHealthCheckPathUpdater;
+
     @InjectMocks
     private AwsNativeLoadBalancerLaunchService underTest;
 
@@ -1055,6 +1058,7 @@ class AwsNativeLoadBalancerLaunchServiceTest {
 
         verify(persistenceNotifier).notifyDeletion(eq(staleTgResource), any());
         verify(loadBalancingClient).createTargetGroup(any());
+        verify(targetGroupHealthCheckPathUpdater, never()).updateIfNeeded(any(), any(), any());
     }
 
     @Test
@@ -1139,6 +1143,7 @@ class AwsNativeLoadBalancerLaunchServiceTest {
         underTest.launchLoadBalancerResources(authenticatedContext, stack, persistenceNotifier, loadBalancingClient, true);
 
         verify(loadBalancingClient, never()).createTargetGroup(any());
+        verify(targetGroupHealthCheckPathUpdater).updateIfNeeded(eq(loadBalancingClient), any(), eq(EXISTING_TG_ARN));
         ArgumentCaptor<CloudResource> updateCaptor = ArgumentCaptor.forClass(CloudResource.class);
         verify(persistenceNotifier).notifyUpdate(updateCaptor.capture(), any());
         assertEquals(NEW_LB_ARN, updateCaptor.getValue().getInstanceId());

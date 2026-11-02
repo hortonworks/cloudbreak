@@ -55,6 +55,7 @@ public class AwsLoadBalancer {
         ProtocolEnum healthCheckProtocol = Optional.ofNullable(healthProbe.getProtocol()).map(p -> ProtocolEnum.fromValue(p.name())).orElse(null);
         AwsListener listener = new AwsListener(scheme, port, protocol, healthProbe.getPath(), healthProbe.getPort(), healthCheckProtocol,
                 useStickySessionForTargetGroup, healthProbe.getInterval(), healthProbe.getProbeDownThreshold());
+        listener.getTargetGroup().setHealthCheckPathUpdateAllowed(healthProbe.isHealthCheckPathUpdateAllowed());
         listeners.add(listener);
         return listener;
     }

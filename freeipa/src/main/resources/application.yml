@@ -206,6 +206,20 @@ freeipa:
       protocol: HTTPS
       interval: 10
       probeDownThreshold: 2
+      # Each target group probes only the health agent check of its own service (path?scope=<scope>).
+      # Health agents without scope support ignore the query and run the full check.
+      scopes:
+        53: dns
+        88: kdc
+        636: ldap
+      # GCP is not listed: its load balancer shares one health check and backend service between all ports.
+      scoped-variants: AWS_NATIVE,AWS_NATIVE_GOV,AZURE
+      # Scoped paths are used only when the freeipa-health-agent in the stack's image is at least this version. Older images, images
+      # without the version and an empty value keep the shared path above.
+      # 3.1.0.4-b2904 is the first freeipa-health-agent release that supports ?scope= (RELENG-39336).
+      scoped-min-agent-version: 3.1.0.4-b2904
+    # Minimum wait after stopping the health agent before a node is removed; longer health checks extend it
+    drain-wait-seconds: 60
     targets:
       53: TCP_UDP
       88: TCP_UDP

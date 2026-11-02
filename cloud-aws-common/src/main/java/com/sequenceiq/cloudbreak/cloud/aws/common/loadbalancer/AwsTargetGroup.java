@@ -31,6 +31,8 @@ public class AwsTargetGroup {
 
     private final Integer healthCheckThresholdCount;
 
+    private boolean healthCheckPathUpdateAllowed;
+
     public AwsTargetGroup(AwsLoadBalancerScheme scheme, int port, ProtocolEnum protocol, String healthCheckPath, int healthCheckPort,
             ProtocolEnum healthCheckProtocol, boolean stickySessionEnabled, Integer healthCheckIntervalSeconds, Integer healthCheckThresholdCount) {
         this.port = port;
@@ -102,5 +104,17 @@ public class AwsTargetGroup {
 
     public Integer getHealthCheckThresholdCount() {
         return healthCheckThresholdCount;
+    }
+
+    /**
+     * Whether an existing target group may have its health check path changed to {@link #getHealthCheckPath()}, as requested by
+     * {@code HealthProbeParameters#isHealthCheckPathUpdateAllowed()}. Other target groups keep the health check they were created with.
+     */
+    public boolean isHealthCheckPathUpdateAllowed() {
+        return healthCheckPathUpdateAllowed;
+    }
+
+    public void setHealthCheckPathUpdateAllowed(boolean healthCheckPathUpdateAllowed) {
+        this.healthCheckPathUpdateAllowed = healthCheckPathUpdateAllowed;
     }
 }

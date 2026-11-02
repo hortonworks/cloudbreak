@@ -9,6 +9,7 @@ import jakarta.inject.Inject;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import com.sequenceiq.cloudbreak.common.event.Selectable;
@@ -28,7 +29,19 @@ public class StopHealthAgentHandler extends ExceptionCatcherEventHandler<StopHea
 
     private static final Logger LOGGER = LoggerFactory.getLogger(StopHealthAgentHandler.class);
 
-    private static final long WAIT_FOR_LB_DELAY = 60L;
+    // Detection took up to about 1.75 times interval * threshold in tests; double it and add a margin
+    private static final int LB_DETECTION_SAFETY_FACTOR = 2;
+
+    private static final int LB_DETECTION_MARGIN_SECONDS = 10;
+
+    @Value("${freeipa.loadbalancer.drain-wait-seconds:60}")
+    private long minimumWaitForLbSeconds;
+
+    @Value("${freeipa.loadbalancer.health-check.interval:10}")
+    private int healthCheckInterval;
+
+    @Value("${freeipa.loadbalancer.health-check.probeDownThreshold:2}")
+    private int healthCheckProbeDownThreshold;
 
     @Inject
     private HealthAgentService healthAgentService;
@@ -56,13 +69,20 @@ public class StopHealthAgentHandler extends ExceptionCatcherEventHandler<StopHea
             } catch (Exception e) {
                 LOGGER.warn("Failed to stop health agent on {}. Continuing.", request.getFqdns(), e);
             }
+            long waitSeconds = getWaitForLbSeconds();
+            LOGGER.info("Waiting {}s for the load balancer to mark {} unhealthy", waitSeconds, request.getFqdns());
             try {
                 delayedExecutorService.runWithDelay(() -> LOGGER.debug("Waiting for LoadBalancer to realize instance down state is done"),
-                        WAIT_FOR_LB_DELAY, TimeUnit.SECONDS);
+                        waitSeconds, TimeUnit.SECONDS);
             } catch (ExecutionException | InterruptedException e) {
                 throw new RuntimeException(e);
             }
         }
         return new StackEvent(DownscaleFlowEvent.STOP_HEALTH_AGENT_FINISHED.event(), request.getResourceId());
+    }
+
+    long getWaitForLbSeconds() {
+        long detectionSeconds = (long) healthCheckInterval * healthCheckProbeDownThreshold * LB_DETECTION_SAFETY_FACTOR + LB_DETECTION_MARGIN_SECONDS;
+        return Math.max(minimumWaitForLbSeconds, detectionSeconds);
     }
 }

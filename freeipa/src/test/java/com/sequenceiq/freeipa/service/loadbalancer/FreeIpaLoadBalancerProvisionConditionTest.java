@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
-import java.util.Map;
 import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -17,10 +16,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import com.sequenceiq.freeipa.api.v1.freeipa.stack.model.image.Image;
 import com.sequenceiq.freeipa.entity.Stack;
-import com.sequenceiq.freeipa.service.image.ImageService;
 import com.sequenceiq.freeipa.service.stack.StackService;
+import com.sequenceiq.freeipa.util.HealthCheckAvailabilityChecker;
 
 @ExtendWith(MockitoExtension.class)
 class FreeIpaLoadBalancerProvisionConditionTest {
@@ -39,10 +37,7 @@ class FreeIpaLoadBalancerProvisionConditionTest {
     private Stack stack;
 
     @Mock
-    private ImageService imageService;
-
-    @Mock
-    private Image image;
+    private HealthCheckAvailabilityChecker healthCheckAvailabilityChecker;
 
     @BeforeEach
     void before() {
@@ -53,26 +48,15 @@ class FreeIpaLoadBalancerProvisionConditionTest {
     @Test
     void testLoadBalancerProvisionEnabledShouldReturnTrue() {
         when(stack.getPlatformvariant()).thenReturn("AZURE");
-        when(imageService.getImageForStack(stack)).thenReturn(image);
-        when(image.getPackageVersions()).thenReturn(Map.of("freeipa-health-agent", "2.1.0.2-b2228"));
+        when(healthCheckAvailabilityChecker.isLoadBalancerSupported(stack)).thenReturn(true);
 
         assertTrue(underTest.loadBalancerProvisionEnabled(STACK_ID, INTERNAL_NLB));
     }
 
     @Test
-    void testHealthAgentVersionNewerShouldReturnTrue() {
+    void testHealthAgentVersionNotSupportedShouldReturnFalse() {
         when(stack.getPlatformvariant()).thenReturn("AZURE");
-        when(imageService.getImageForStack(stack)).thenReturn(image);
-        when(image.getPackageVersions()).thenReturn(Map.of("freeipa-health-agent", "2.1.0.2-b2228"));
-
-        assertTrue(underTest.loadBalancerProvisionEnabled(STACK_ID, INTERNAL_NLB));
-    }
-
-    @Test
-    void testHealthAgentVersionOlderShouldReturnFalse() {
-        when(stack.getPlatformvariant()).thenReturn("AZURE");
-        when(imageService.getImageForStack(stack)).thenReturn(image);
-        when(image.getPackageVersions()).thenReturn(Map.of("freeipa-health-agent", "0.1-20240222112618git0dd472a"));
+        when(healthCheckAvailabilityChecker.isLoadBalancerSupported(stack)).thenReturn(false);
 
         assertFalse(underTest.loadBalancerProvisionEnabled(STACK_ID, INTERNAL_NLB));
     }

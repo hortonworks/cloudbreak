@@ -1,7 +1,9 @@
 package com.sequenceiq.freeipa.util;
 
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import jakarta.inject.Inject;
@@ -28,6 +30,8 @@ import com.sequenceiq.freeipa.service.stack.instance.InstanceMetaDataService;
 public class AvailabilityChecker {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(AvailabilityChecker.class);
+
+    private static final Pattern OS_SUFFIX = Pattern.compile("\\.el\\d+.*$");
 
     @Inject
     private ImageService imageService;
@@ -101,6 +105,36 @@ public class AvailabilityChecker {
             LOGGER.warn("Image not found");
             return false;
         }
+    }
+
+    /**
+     * Tells whether the image lists {@code packageName} with at least {@code minimumVersion}, comparing the full version including the
+     * build number. Unlike {@link #isPackageAvailable(String, Versioned, Image)}, which only compares the part before the first {@code -},
+     * this can tell apart builds of the same release, for example {@code 3.1.0.4-b656} and {@code 3.1.0.4-b2904}.
+     * <p>
+     * Image catalogs list some packages with the OS they were built for, for example {@code 3.1.0.4-b656.el9}. That suffix is ignored,
+     * because {@link VersionComparator} ranks the longer of two otherwise equal versions as the older one.
+     */
+    protected boolean isPackageVersionAtLeast(String packageName, Versioned minimumVersion, Image image) {
+        String packageVersion = Optional.ofNullable(image)
+                .map(Image::getPackageVersions)
+                .map(packageVersions -> packageVersions.get(packageName))
+                .orElse(null);
+        boolean atLeast;
+        if (StringUtils.isBlank(packageVersion)) {
+            LOGGER.debug("Package {} is not listed in the image", packageName);
+            atLeast = false;
+        } else {
+            Versioned comparableVersion = () -> withoutOsSuffix(packageVersion);
+            Versioned comparableMinimumVersion = () -> withoutOsSuffix(minimumVersion.getVersion());
+            atLeast = new VersionComparator().compare(comparableVersion, comparableMinimumVersion) >= 0;
+            LOGGER.debug("Package {} version {} is at least {}: {}", packageName, packageVersion, minimumVersion.getVersion(), atLeast);
+        }
+        return atLeast;
+    }
+
+    private String withoutOsSuffix(String version) {
+        return OS_SUFFIX.matcher(version.trim()).replaceFirst("");
     }
 
     protected ImageService getImageService() {

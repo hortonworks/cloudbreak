@@ -4,6 +4,7 @@ import static com.sequenceiq.cloudbreak.cloud.azure.subnetstrategy.AzureSubnetSt
 import static java.util.Collections.emptyList;
 import static java.util.Collections.emptyMap;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -20,6 +21,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.StreamSupport;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -32,6 +35,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.ui.freemarker.FreeMarkerConfigurationFactoryBean;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Lists;
@@ -243,16 +247,70 @@ public class AzureTemplateBuilderFreeIpaTest {
     @ParameterizedTest(name = "buildTestAvailabilitySetInTemplate {0}")
     @MethodSource("templatesPathDataProviderFreeIPA")
     public void testLoadBalancer(String templatePath) {
-        reset(customVMImageNameProvider);
-        ReflectionTestUtils.setField(azureTemplateBuilder, FIELD_ARM_TEMPLATE_LB_PATH, LATEST_TEMPLATE_PATH_FREEIPA_LB);
-        ReflectionTestUtils.setField(azureTemplateBuilder, "armTemplateParametersPath", "templates/parameters-freeipa.ftl");
+        Group masterGroup = createLoadBalancerMasterGroup();
+        CloudLoadBalancer loadBalancer = new CloudLoadBalancer(LoadBalancerType.PRIVATE, LoadBalancerSku.STANDARD, false);
+        loadBalancer.addPortToTargetGroupMapping(
+                new TargetGroupPortPair(636, NetworkProtocol.TCP, new HealthProbeParameters("/lb-healthcheck", 5030, NetworkProtocol.HTTPS, 10, 2)),
+                Set.of(masterGroup));
 
-        Network network = new Network(new Subnet(SUBNET_CIDR), Map.of("networkId", "network1", "resourceGroupName", "cdp-rg", "subnetId", "existingSubnet"));
-        Map<String, String> parameters = new HashMap<>();
-        parameters.put("persistentStorage", "persistentStorageTest");
-        parameters.put("attachedStorageOption", "attachedStorageOptionTest");
+        String templateString = buildFreeIpaLoadBalancerTemplate(masterGroup, loadBalancer);
+
+        ObjectMapper objectMapper = new ObjectMapper();
+        assertDoesNotThrow(() -> {
+            objectMapper.readTree(templateString);
+        });
+        assertTrue(templateString.contains("loadBalancers"));
+        assertTrue(templateString.contains("\"name\": \"port-636TCP-rule\","));
+        assertTrue(templateString.contains("\"name\": \"port-5030-probe\","));
+        assertTrue(templateString.contains("{ \"id\": \"[resourceId('Microsoft.Network/loadBalancers/backendAddressPools', " +
+                "'LoadBalancertestStackPRIVATE', 'LoadBalancertestStackPRIVATE-pool')]\" }"));
+        assertTrue(templateString.contains("\"requestPath\": \"/lb-healthcheck\","));
+    }
+
+    @ParameterizedTest(name = "testLoadBalancerWithScopedHealthProbes {0}")
+    @MethodSource("templatesPathDataProviderFreeIPA")
+    public void testLoadBalancerWithScopedHealthProbes(String templatePath) throws Exception {
+        Group masterGroup = createLoadBalancerMasterGroup();
+        CloudLoadBalancer loadBalancer = new CloudLoadBalancer(LoadBalancerType.PRIVATE, LoadBalancerSku.STANDARD, false);
+        loadBalancer.addPortToTargetGroupMapping(new TargetGroupPortPair(53, NetworkProtocol.TCP_UDP, scopedProbe("dns")), Set.of(masterGroup));
+        loadBalancer.addPortToTargetGroupMapping(new TargetGroupPortPair(88, NetworkProtocol.TCP_UDP, scopedProbe("kdc")), Set.of(masterGroup));
+        loadBalancer.addPortToTargetGroupMapping(new TargetGroupPortPair(636, NetworkProtocol.TCP, scopedProbe("ldap")), Set.of(masterGroup));
+
+        String templateString = buildFreeIpaLoadBalancerTemplate(masterGroup, loadBalancer);
+
+        JsonNode loadBalancerProperties = StreamSupport.stream(new ObjectMapper().readTree(templateString).get("resources").spliterator(), false)
+                .filter(resource -> "Microsoft.Network/loadBalancers".equals(resource.get("type").asText()))
+                .findFirst()
+                .orElseThrow()
+                .get("properties");
+        Map<String, String> requestPathByProbe = StreamSupport.stream(loadBalancerProperties.get("probes").spliterator(), false)
+                .collect(Collectors.toMap(probe -> probe.get("name").asText(), probe -> probe.get("properties").get("requestPath").asText()));
+        Map<String, String> probeIdByRule = StreamSupport.stream(loadBalancerProperties.get("loadBalancingRules").spliterator(), false)
+                .collect(Collectors.toMap(rule -> rule.get("name").asText(), rule -> rule.get("properties").get("probe").get("id").asText()));
+
+        assertEquals(Map.of(
+                "port-5080-dns-probe", "/lb-health-check?scope=dns",
+                "port-5080-kdc-probe", "/lb-health-check?scope=kdc",
+                "port-5080-ldap-probe", "/lb-health-check?scope=ldap"), requestPathByProbe);
+        assertEquals(Map.of(
+                "port-53TCP-rule", probeId("port-5080-dns-probe"),
+                "port-53UDP-rule", probeId("port-5080-dns-probe"),
+                "port-88TCP-rule", probeId("port-5080-kdc-probe"),
+                "port-88UDP-rule", probeId("port-5080-kdc-probe"),
+                "port-636TCP-rule", probeId("port-5080-ldap-probe")), probeIdByRule);
+        assertFalse(templateString.contains("port-5080-probe"));
+    }
+
+    private HealthProbeParameters scopedProbe(String scope) {
+        return new HealthProbeParameters("/lb-health-check?scope=" + scope, 5080, NetworkProtocol.HTTPS, 10, 2, "port-5080-" + scope + "-probe", true);
+    }
+
+    private String probeId(String probeName) {
+        return "[resourceId('Microsoft.Network/loadBalancers/probes', 'LoadBalancertestStackPRIVATE', '" + probeName + "')]";
+    }
+
+    private Group createLoadBalancerMasterGroup() {
         InstanceAuthentication instanceAuthentication = new InstanceAuthentication("sshkey", "", "cloudbreak");
-
         Group masterGroup = Group.builder()
                 .withName("MASTER")
                 .withType(InstanceGroupType.GATEWAY)
@@ -270,32 +328,27 @@ public class AzureTemplateBuilderFreeIpaTest {
         asMap.put("faultDomainCount", 2);
         asMap.put("updateDomainCount", 20);
         masterGroup.putParameter("availabilitySet", asMap);
-        groups.add(masterGroup);
+        return masterGroup;
+    }
 
-        CloudLoadBalancer loadBalancer = new CloudLoadBalancer(LoadBalancerType.PRIVATE, LoadBalancerSku.STANDARD, false);
-        loadBalancer.addPortToTargetGroupMapping(
-                new TargetGroupPortPair(636, NetworkProtocol.TCP, new HealthProbeParameters("/lb-healthcheck", 5030, NetworkProtocol.HTTPS, 10, 2)),
-                Set.of(masterGroup));
-        List<CloudLoadBalancer> loadBalancers = List.of(loadBalancer);
+    private String buildFreeIpaLoadBalancerTemplate(Group masterGroup, CloudLoadBalancer loadBalancer) {
+        reset(customVMImageNameProvider);
+        ReflectionTestUtils.setField(azureTemplateBuilder, FIELD_ARM_TEMPLATE_LB_PATH, LATEST_TEMPLATE_PATH_FREEIPA_LB);
+        ReflectionTestUtils.setField(azureTemplateBuilder, "armTemplateParametersPath", "templates/parameters-freeipa.ftl");
+
+        Network network = new Network(new Subnet(SUBNET_CIDR), Map.of("networkId", "network1", "resourceGroupName", "cdp-rg", "subnetId", "existingSubnet"));
+        Map<String, String> parameters = new HashMap<>();
+        parameters.put("persistentStorage", "persistentStorageTest");
+        parameters.put("attachedStorageOption", "attachedStorageOptionTest");
+        groups.add(masterGroup);
         cloudStack = new CloudStack(groups, network, image, parameters, tags, "",
-                instanceAuthentication, instanceAuthentication.getLoginUserName(), instanceAuthentication.getPublicKey(),
-                null, loadBalancers, null, GATEWAY_CUSTOM_DATA, CORE_CUSTOM_DATA, false, null);
+                masterGroup.getInstanceAuthentication(), masterGroup.getLoginUserName(), masterGroup.getPublicKey(),
+                null, List.of(loadBalancer), null, GATEWAY_CUSTOM_DATA, CORE_CUSTOM_DATA, false, null);
         azureStackView = new AzureStackView("mystack", 3, groups, azureStorageView, azureSubnetStrategy, emptyMap(), null);
 
-        //WHEN
         when(azureAcceleratedNetworkValidator.validate(azureStackView, Set.of())).thenReturn(ACCELERATED_NETWORK_SUPPORT);
-        String templateString = azureTemplateBuilder.buildLoadBalancer(stackName, azureCredentialView, azureStackView, cloudContext, cloudStack,
+        return azureTemplateBuilder.buildLoadBalancer(stackName, azureCredentialView, azureStackView, cloudContext, cloudStack,
                 AzureInstanceTemplateOperation.PROVISION);
-        ObjectMapper objectMapper = new ObjectMapper();
-        assertDoesNotThrow(() -> {
-            objectMapper.readTree(templateString);
-        });
-        assertTrue(templateString.contains("loadBalancers"));
-        assertTrue(templateString.contains("\"name\": \"port-636TCP-rule\","));
-        assertTrue(templateString.contains("\"name\": \"port-5030-probe\","));
-        assertTrue(templateString.contains("{ \"id\": \"[resourceId('Microsoft.Network/loadBalancers/backendAddressPools', " +
-                "'LoadBalancertestStackPRIVATE', 'LoadBalancertestStackPRIVATE-pool')]\" }"));
-        assertTrue(templateString.contains("\"requestPath\": \"/lb-healthcheck\","));
     }
 
     @ParameterizedTest(name = "buildTestAvailabilitySetInTemplate {0}")

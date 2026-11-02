@@ -15,11 +15,13 @@ import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import com.sequenceiq.cloudbreak.common.event.Selectable;
 import com.sequenceiq.cloudbreak.eventbus.Event;
@@ -43,6 +45,43 @@ class StopHealthAgentHandlerTest {
 
     @InjectMocks
     private StopHealthAgentHandler underTest;
+
+    @BeforeEach
+    void setUp() {
+        ReflectionTestUtils.setField(underTest, "minimumWaitForLbSeconds", 60L);
+        ReflectionTestUtils.setField(underTest, "healthCheckInterval", 10);
+        ReflectionTestUtils.setField(underTest, "healthCheckProbeDownThreshold", 2);
+    }
+
+    @Test
+    void testWaitIsTheMinimumForTheDefaultHealthCheck() {
+        assertEquals(60L, underTest.getWaitForLbSeconds());
+    }
+
+    @Test
+    void testWaitFollowsALongerHealthCheckInterval() {
+        ReflectionTestUtils.setField(underTest, "healthCheckInterval", 30);
+
+        assertEquals(130L, underTest.getWaitForLbSeconds());
+    }
+
+    @Test
+    void testConfiguredMinimumWinsOverAShortHealthCheck() {
+        ReflectionTestUtils.setField(underTest, "minimumWaitForLbSeconds", 90L);
+
+        assertEquals(90L, underTest.getWaitForLbSeconds());
+    }
+
+    @Test
+    void testDoAcceptWaitsForTheDerivedTime() throws ExecutionException, InterruptedException {
+        ReflectionTestUtils.setField(underTest, "healthCheckInterval", 30);
+        HandlerEvent<StopHealthAgentRequest> event = mock(HandlerEvent.class);
+        when(event.getData()).thenReturn(new StopHealthAgentRequest(1L, List.of("host1.example.com")));
+
+        underTest.doAccept(event);
+
+        verify(delayedExecutorService).runWithDelay(any(Runnable.class), eq(130L), eq(TimeUnit.SECONDS));
+    }
 
     @Test
     void testDoAccept() throws ExecutionException, InterruptedException {
@@ -71,7 +110,7 @@ class StopHealthAgentHandlerTest {
 
         when(event.getData()).thenReturn(request);
         doThrow(new ExecutionException("Error", new Exception())).when(delayedExecutorService)
-                .runWithDelay(any(Runnable.class), eq(30L), eq(TimeUnit.SECONDS));
+                .runWithDelay(any(Runnable.class), eq(60L), eq(TimeUnit.SECONDS));
 
         assertThrows(RuntimeException.class, () -> underTest.doAccept(event));
     }
