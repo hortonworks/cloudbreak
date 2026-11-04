@@ -8,6 +8,11 @@ public final class ModelDescriptions {
     public static final String ROTATE_DATABASE_SERVER_SECRETS_REQUEST = "Request for rotating database server secrets";
     public static final String CLEANUP_SECRET_ROTATION_PROGRESS_REQUEST = "Request for cleaning up secret rotation progress";
     public static final String UPGRADE_DATABASE_SERVER_RESPONSE = "Response for upgrading a database server";
+    public static final String CHANGE_INSTANCE_TYPE_REQUEST = "Request for changing the instance type of a database server";
+    public static final String INCREASE_STORAGE_SIZE_REQUEST = "Request for increasing the storage size of a database server";
+    public static final String CHANGE_INSTANCE_TYPE_RESPONSE = "Response for changing the instance type of a database server";
+    public static final String INCREASE_STORAGE_SIZE_RESPONSE = "Response for increasing the storage size of a database server";
+    public static final String VALID_INSTANCE_TYPE_OPTIONS_RESPONSE = "The valid target instance types of a database server";
     public static final String VALIDATE_UPGRADE_DATABASE_SERVER_REQUEST =
             "Request for validating the upgrade of the database server in a provider to a higher major version";
     public static final String VALIDATE_UPGRADE_DATABASE_SERVER_RESPONSE = "Response for validating the upgrade of the database server";
@@ -224,6 +229,16 @@ public final class ModelDescriptions {
         public static final String UPGRADE_REASON_WARNING =
                 "The status reason indicates a warning instead of an error. In case of a warning the upgrade flow could be started";
         public static final String UPGRADED_DATABASE_SETTINGS = "The relevant settings for the upgraded database, present in case migration is required";
+    }
+
+    public static class ChangeInstanceTypeModelDescriptions {
+        public static final String INSTANCE_TYPE = "The provider specific target instance type, e.g. db.m5.xlarge on AWS";
+        public static final String CURRENT_INSTANCE_TYPE = "The current instance type of the database server";
+        public static final String VALID_INSTANCE_TYPES = "The instance types the instance type of the database server can be changed to";
+    }
+
+    public static class IncreaseStorageSizeModelDescriptions {
+        public static final String STORAGE_SIZE_IN_GB = "The target storage size in GB, at least 20 and larger than the current size";
     }
 
     public static class SupportModelDescriptions {

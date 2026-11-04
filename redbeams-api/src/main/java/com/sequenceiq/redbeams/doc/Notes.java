@@ -65,6 +65,12 @@ public final class Notes {
                 "Upgrades a database server to a higher major version.";
         public static final String ROTATE =
                 "Rotates database server secrets";
+        public static final String CHANGE_INSTANCE_TYPE =
+                "Changes the compute class of a database server. The instance type is a provider specific string.";
+        public static final String INCREASE_STORAGE_SIZE =
+                "Increases the storage size of a database server. Storage can not be decreased.";
+        public static final String GET_VALID_INSTANCE_TYPE_OPTIONS =
+                "Lists the instance types the database server can be scaled to.";
         public static final String MODIFY_USER_DEFINED_TAGS =
                 "Updates the user defined tags of a database server";
         public static final String DELETE_USER_DEFINED_TAGS =

@@ -33,6 +33,8 @@ public final class ParamDescriptions {
         public static final String DATABASE_SERVER_CERTIFICATE_REQUEST = ModelDescriptions.DATABASE_SERVER_CERTIFICATE_REQUEST;
         public static final String DATABASE_SERVER_TEST_REQUEST = ModelDescriptions.DATABASE_SERVER_TEST_REQUEST;
         public static final String UPGRADE_DATABASE_SERVER_REQUEST = ModelDescriptions.UPGRADE_DATABASE_SERVER_REQUEST;
+        public static final String CHANGE_INSTANCE_TYPE_REQUEST = ModelDescriptions.CHANGE_INSTANCE_TYPE_REQUEST;
+        public static final String INCREASE_STORAGE_SIZE_REQUEST = ModelDescriptions.INCREASE_STORAGE_SIZE_REQUEST;
         public static final String ROTATE_DATABASE_SERVER_SECRETS_REQUEST = ModelDescriptions.ROTATE_DATABASE_SERVER_SECRETS_REQUEST;
         public static final String VALIDATE_UPGRADE_DATABASE_SERVER_REQUEST = ModelDescriptions.UPGRADE_DATABASE_SERVER_REQUEST;
 

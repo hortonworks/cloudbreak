@@ -48,13 +48,16 @@ import com.sequenceiq.redbeams.api.endpoint.v4.database.request.CreateDatabaseV4
 import com.sequenceiq.redbeams.api.endpoint.v4.database.responses.CreateDatabaseV4Response;
 import com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.DatabaseServerV4Endpoint;
 import com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.requests.AllocateDatabaseServerV4Request;
+import com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.requests.ChangeDatabaseServerInstanceTypeV4Request;
 import com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.requests.ClusterDatabaseServerCertificateStatusV4Request;
 import com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.requests.DatabaseServerCertificateStatusV4Request;
 import com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.requests.DatabaseServerTestV4Request;
 import com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.requests.DatabaseServerV4Request;
+import com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.requests.IncreaseDatabaseServerStorageSizeV4Request;
 import com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.requests.RotateDatabaseServerSecretV4Request;
 import com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.requests.SecretRotationCleanupProgressV4Request;
 import com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.requests.UpgradeDatabaseServerV4Request;
+import com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.responses.ChangeDatabaseServerInstanceTypeV4Response;
 import com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.responses.ClusterDatabaseServerCertificateStatusV4Responses;
 import com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.responses.DatabaseServerCertificateStatusV4Responses;
 import com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.responses.DatabaseServerStatusV4Response;
@@ -62,7 +65,9 @@ import com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.responses.Database
 import com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.responses.DatabaseServerTestV4Response;
 import com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.responses.DatabaseServerV4Response;
 import com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.responses.DatabaseServerV4Responses;
+import com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.responses.IncreaseDatabaseServerStorageSizeV4Response;
 import com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.responses.UpgradeDatabaseServerV4Response;
+import com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.responses.ValidDatabaseServerInstanceTypeOptionsV4Response;
 import com.sequenceiq.redbeams.converter.stack.AllocateDatabaseServerV4RequestToDBStackConverter;
 import com.sequenceiq.redbeams.converter.upgrade.UpgradeDatabaseResponseToUpgradeDatabaseServerV4ResponseConverter;
 import com.sequenceiq.redbeams.converter.upgrade.UpgradeDatabaseServerV4RequestToUpgradeDatabaseServerRequestConverter;
@@ -78,7 +83,9 @@ import com.sequenceiq.redbeams.service.dbserverconfig.DatabaseServerConfigServic
 import com.sequenceiq.redbeams.service.dbserverconfig.DatabaseServerSslCertificateConfigService;
 import com.sequenceiq.redbeams.service.rotation.RedbeamsRotationService;
 import com.sequenceiq.redbeams.service.stack.DBStackService;
+import com.sequenceiq.redbeams.service.stack.RedbeamsChangeInstanceTypeService;
 import com.sequenceiq.redbeams.service.stack.RedbeamsCreationService;
+import com.sequenceiq.redbeams.service.stack.RedbeamsIncreaseStorageSizeService;
 import com.sequenceiq.redbeams.service.stack.RedbeamsRotateSslService;
 import com.sequenceiq.redbeams.service.stack.RedbeamsStartService;
 import com.sequenceiq.redbeams.service.stack.RedbeamsStopService;
@@ -111,6 +118,12 @@ public class DatabaseServerV4Controller implements DatabaseServerV4Endpoint {
 
     @Inject
     private RedbeamsUpgradeService redbeamsUpgradeService;
+
+    @Inject
+    private RedbeamsChangeInstanceTypeService redbeamsChangeInstanceTypeService;
+
+    @Inject
+    private RedbeamsIncreaseStorageSizeService redbeamsIncreaseStorageSizeService;
 
     @Inject
     private RedBeamsTagValidator redBeamsTagValidator;
@@ -374,6 +387,24 @@ public class DatabaseServerV4Controller implements DatabaseServerV4Endpoint {
     public UsedSubnetsByEnvironmentResponse getUsedSubnetsByEnvironment(@ResourceCrn String environmentCrn) {
         LOGGER.info("We don't store the used subnet id so we don't give it back");
         return new UsedSubnetsByEnvironmentResponse(Collections.emptyList());
+    }
+
+    @Override
+    @InternalOnly
+    public ChangeDatabaseServerInstanceTypeV4Response changeInstanceType(@ResourceCrn String crn, ChangeDatabaseServerInstanceTypeV4Request request) {
+        return redbeamsChangeInstanceTypeService.changeInstanceType(crn, request.getInstanceType());
+    }
+
+    @Override
+    @InternalOnly
+    public IncreaseDatabaseServerStorageSizeV4Response increaseStorageSize(@ResourceCrn String crn, IncreaseDatabaseServerStorageSizeV4Request request) {
+        return redbeamsIncreaseStorageSizeService.increaseStorageSize(crn, request.getStorageSizeInGb());
+    }
+
+    @Override
+    @InternalOnly
+    public ValidDatabaseServerInstanceTypeOptionsV4Response getValidInstanceTypeOptions(@ResourceCrn String crn) {
+        return redbeamsChangeInstanceTypeService.getValidInstanceTypeOptions(crn);
     }
 
     @Override

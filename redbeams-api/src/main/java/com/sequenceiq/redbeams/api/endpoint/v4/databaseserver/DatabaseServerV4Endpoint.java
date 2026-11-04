@@ -39,13 +39,16 @@ import com.sequenceiq.redbeams.api.RedbeamsApi;
 import com.sequenceiq.redbeams.api.endpoint.v4.database.request.CreateDatabaseV4Request;
 import com.sequenceiq.redbeams.api.endpoint.v4.database.responses.CreateDatabaseV4Response;
 import com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.requests.AllocateDatabaseServerV4Request;
+import com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.requests.ChangeDatabaseServerInstanceTypeV4Request;
 import com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.requests.ClusterDatabaseServerCertificateStatusV4Request;
 import com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.requests.DatabaseServerCertificateStatusV4Request;
 import com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.requests.DatabaseServerTestV4Request;
 import com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.requests.DatabaseServerV4Request;
+import com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.requests.IncreaseDatabaseServerStorageSizeV4Request;
 import com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.requests.RotateDatabaseServerSecretV4Request;
 import com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.requests.SecretRotationCleanupProgressV4Request;
 import com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.requests.UpgradeDatabaseServerV4Request;
+import com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.responses.ChangeDatabaseServerInstanceTypeV4Response;
 import com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.responses.ClusterDatabaseServerCertificateStatusV4Responses;
 import com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.responses.DatabaseServerCertificateStatusV4Responses;
 import com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.responses.DatabaseServerStatusV4Response;
@@ -53,7 +56,9 @@ import com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.responses.Database
 import com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.responses.DatabaseServerTestV4Response;
 import com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.responses.DatabaseServerV4Response;
 import com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.responses.DatabaseServerV4Responses;
+import com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.responses.IncreaseDatabaseServerStorageSizeV4Response;
 import com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.responses.UpgradeDatabaseServerV4Response;
+import com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.responses.ValidDatabaseServerInstanceTypeOptionsV4Response;
 import com.sequenceiq.redbeams.doc.Notes;
 import com.sequenceiq.redbeams.doc.Notes.DatabaseServerNotes;
 import com.sequenceiq.redbeams.doc.OperationDescriptions;
@@ -330,6 +335,46 @@ public interface DatabaseServerV4Endpoint {
             @ValidCrn(resource = DATABASE_SERVER) @NotEmpty @Parameter(description = DatabaseServerParamDescriptions.CRN)
             @PathParam("crn") String crn,
             @Valid @NotNull @Parameter(description = DatabaseServerParamDescriptions.UPGRADE_DATABASE_SERVER_REQUEST) UpgradeDatabaseServerV4Request request);
+
+    @PUT
+    @Path("{crn}/change_instance_type")
+    @Operation(summary = DatabaseServerOpDescription.CHANGE_INSTANCE_TYPE, description = DatabaseServerNotes.CHANGE_INSTANCE_TYPE,
+            operationId = "changeDatabaseServerInstanceType",
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "successful operation", useReturnTypeSchema = true),
+                    @ApiResponse(responseCode = "501", description = "not implemented yet")
+            })
+    ChangeDatabaseServerInstanceTypeV4Response changeInstanceType(
+            @ValidCrn(resource = DATABASE_SERVER) @NotEmpty @Parameter(description = DatabaseServerParamDescriptions.CRN)
+            @PathParam("crn") String crn,
+            @Valid @NotNull @Parameter(description = DatabaseServerParamDescriptions.CHANGE_INSTANCE_TYPE_REQUEST)
+            ChangeDatabaseServerInstanceTypeV4Request request);
+
+    @PUT
+    @Path("{crn}/increase_storage_size")
+    @Operation(summary = DatabaseServerOpDescription.INCREASE_STORAGE_SIZE, description = DatabaseServerNotes.INCREASE_STORAGE_SIZE,
+            operationId = "increaseDatabaseServerStorageSize",
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "successful operation", useReturnTypeSchema = true),
+                    @ApiResponse(responseCode = "501", description = "not implemented yet")
+            })
+    IncreaseDatabaseServerStorageSizeV4Response increaseStorageSize(
+            @ValidCrn(resource = DATABASE_SERVER) @NotEmpty @Parameter(description = DatabaseServerParamDescriptions.CRN)
+            @PathParam("crn") String crn,
+            @Valid @NotNull @Parameter(description = DatabaseServerParamDescriptions.INCREASE_STORAGE_SIZE_REQUEST)
+            IncreaseDatabaseServerStorageSizeV4Request request);
+
+    @GET
+    @Path("{crn}/instance_types")
+    @Operation(summary = DatabaseServerOpDescription.GET_VALID_INSTANCE_TYPE_OPTIONS, description = DatabaseServerNotes.GET_VALID_INSTANCE_TYPE_OPTIONS,
+            operationId = "getValidDatabaseServerInstanceTypeOptions",
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "successful operation", useReturnTypeSchema = true),
+                    @ApiResponse(responseCode = "501", description = "not implemented yet")
+            })
+    ValidDatabaseServerInstanceTypeOptionsV4Response getValidInstanceTypeOptions(
+            @ValidCrn(resource = DATABASE_SERVER) @NotEmpty @Parameter(description = DatabaseServerParamDescriptions.CRN)
+            @PathParam("crn") String crn);
 
     @GET
     @Path("internal/used_subnets")

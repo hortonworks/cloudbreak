@@ -34,6 +34,9 @@ public final class OperationDescriptions {
 
         public static final String UPGRADE = "upgrade a database server in a cloud provider to a higher major version";
         public static final String ROTATE = "rotate database server secrets";
+        public static final String CHANGE_INSTANCE_TYPE = "change the instance type of a database server in a cloud provider";
+        public static final String INCREASE_STORAGE_SIZE = "increase the storage size of a database server in a cloud provider";
+        public static final String GET_VALID_INSTANCE_TYPE_OPTIONS = "get the valid target instance types of a database server";
         public static final String MODIFY_USER_DEFINED_TAGS = "updates the user defined tags of the database server";
         public static final String DELETE_USER_DEFINED_TAGS = "deletes user defined tags from the database server";
         public static final String VALIDATE_UPGRADE = "validate if upgrade is possible on the database server in a cloud provider to a higher major version";
