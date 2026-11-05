@@ -138,6 +138,10 @@ dependencies {
   implementation group: 'software.amazon.awssdk',                 name: 'cloudformation',    version: "$awsSdkVersion"
   implementation group: 'software.amazon.awssdk',                 name: 'resourcegroupstaggingapi',    version: "$awsSdkVersion"
   implementation group: 'software.amazon.awssdk',                 name: 'servicequotas',     version: "$awsSdkVersion"
+  implementation group: 'software.amazon.awssdk',                 name: 'rds',               version: "$awsSdkVersion"
+  implementation group: 'software.amazon.awssdk',                 name: 'elasticloadbalancingv2',    version: "$awsSdkVersion"
+  implementation group: 'software.amazon.awssdk',                 name: 'cloudwatch',        version: "$awsSdkVersion"
+  implementation group: 'software.amazon.awssdk',                 name: 'arns',              version: "$awsSdkVersion"
 
   implementation group: 'com.google.code.gson',          name: 'gson',                           version: "$gsonVersion"
   implementation (group: 'com.google.apis',              name: 'google-api-services-compute',    version: 'v1-rev20261106-2.9.2'){

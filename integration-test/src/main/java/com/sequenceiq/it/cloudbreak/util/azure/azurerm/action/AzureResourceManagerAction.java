@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 import com.azure.core.http.rest.PagedIterable;
 import com.azure.resourcemanager.AzureResourceManager;
 import com.azure.resourcemanager.resources.models.GenericResource;
+import com.azure.resourcemanager.resources.models.ResourceGroup;
 import com.sequenceiq.it.cloudbreak.util.azure.AzureResources;
 
 @Component
@@ -31,6 +32,12 @@ public class AzureResourceManagerAction {
         for (AzureResources resourceType : resourceTypes) {
             LOGGER.info("Fetching resources of type: {} for environment CRN: {}", resourceType.getResourceType(), envCrn);
 
+            if (resourceType == AzureResources.AZURE_RESOURCE_GROUP) {
+                // the resource groups are not generic resources, so they have to be listed on their own
+                resourcesAndTags.putAll(getResourceGroupsAndTagsByEnvironmentCrn(envCrn));
+                continue;
+            }
+
             PagedIterable<GenericResource> resources = azureResourceManager.genericResources().list();
 
             for (GenericResource resource : resources) {
@@ -45,5 +52,17 @@ public class AzureResourceManagerAction {
 
         LOGGER.info("Fetched {} resources for environment CRN: {}", resourcesAndTags.size(), envCrn);
         return resourcesAndTags;
+    }
+
+    private Map<String, Map<String, String>> getResourceGroupsAndTagsByEnvironmentCrn(String envCrn) {
+        Map<String, Map<String, String>> resourceGroupsAndTags = new HashMap<>();
+        for (ResourceGroup resourceGroup : azureResourceManager.resourceGroups().list()) {
+            Map<String, String> tags = resourceGroup.tags();
+            if (tags != null && envCrn.equals(tags.get(CLOUDERA_ENVIRONMENT_RESOURCE_NAME))) {
+                resourceGroupsAndTags.put(resourceGroup.id(), tags);
+            }
+        }
+        LOGGER.info("Fetched {} resource groups for environment CRN: {}", resourceGroupsAndTags.size(), envCrn);
+        return resourceGroupsAndTags;
     }
 }

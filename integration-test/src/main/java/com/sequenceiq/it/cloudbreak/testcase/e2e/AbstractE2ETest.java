@@ -110,6 +110,23 @@ public abstract class AbstractE2ETest extends AbstractIntegrationTest {
         spotUtil.setUseSpotInstances(Boolean.FALSE);
     }
 
+    /**
+     * Runs the enabled SSH based validations (SELinux, SafeLogic and secret encryption) right now, then disables them for the teardown.
+     * Use it when the instances are terminated during the test (e.g. by a cascading delete): call it right before the deletion,
+     * so the validations are run against the live instances and are not repeated in the teardown.
+     * If a validation fails, the exception is recorded by the test chain and the later steps are skipped.
+     *
+     * @param testContext the test context of the running test, should not be null
+     */
+    protected void runSshValidationsAndSkipThemInTeardown(TestContext testContext) {
+        validateSELinux(testContext);
+        validateSafeLogic(testContext);
+        validateSecretEncryption(testContext);
+        testContext.setValidateSelinux(false);
+        testContext.skipSafeLogicValidation();
+        testContext.skipSecretEncryptionValidation();
+    }
+
     private void validateImageIdAndWriteToFile(TestContext testContext) {
         if (this instanceof ImageValidatorE2ETest imageValidatorE2ETest) {
             try {
@@ -155,7 +172,7 @@ public abstract class AbstractE2ETest extends AbstractIntegrationTest {
     }
 
     private void validateSecretEncryption(TestContext testContext) {
-        if (testContext.isSecretEncryptionEnabled()) {
+        if (testContext.getSecretEncryptionValidation() && testContext.isSecretEncryptionEnabled()) {
             LOGGER.info("Validating secret encryption on the created resources...");
             secretEncryptionAssertions.validateAllExisting(testContext);
         }

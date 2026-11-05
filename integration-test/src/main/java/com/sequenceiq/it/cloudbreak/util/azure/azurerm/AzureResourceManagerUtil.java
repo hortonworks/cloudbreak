@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 
 import com.sequenceiq.it.cloudbreak.util.azure.AzureResources;
 import com.sequenceiq.it.cloudbreak.util.azure.azurerm.action.AzureResourceManagerAction;
+import com.sequenceiq.it.cloudbreak.util.azure.azurerm.action.AzureResourceStateAction;
 
 @Component
 public class AzureResourceManagerUtil {
@@ -40,6 +41,11 @@ public class AzureResourceManagerUtil {
     }
 
     private long countResourceIdsMatchingType(Set<String> resourceIds, AzureResources resourceType) {
+        if (resourceType == AzureResources.AZURE_RESOURCE_GROUP) {
+            return resourceIds.stream()
+                    .filter(AzureResourceStateAction::isResourceGroup)
+                    .count();
+        }
         String resourceTypePath = resourceType.getResourceType().toLowerCase();
         return resourceIds.stream()
                 .filter(id -> id.toLowerCase().contains("/providers/" + resourceTypePath + "/"))

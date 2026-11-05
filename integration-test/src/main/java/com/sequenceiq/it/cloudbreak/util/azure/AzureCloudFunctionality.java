@@ -1,5 +1,6 @@
 package com.sequenceiq.it.cloudbreak.util.azure;
 
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -21,6 +22,7 @@ import com.sequenceiq.it.cloudbreak.microservice.CloudbreakClient;
 import com.sequenceiq.it.cloudbreak.util.CloudFunctionality;
 import com.sequenceiq.it.cloudbreak.util.azure.azurecloudblob.AzureCloudBlobUtil;
 import com.sequenceiq.it.cloudbreak.util.azure.azurerm.AzureResourceManagerUtil;
+import com.sequenceiq.it.cloudbreak.util.azure.azurerm.action.AzureResourceStateAction;
 import com.sequenceiq.it.cloudbreak.util.azure.azurevm.action.AzureClientActions;
 import com.sequenceiq.it.cloudbreak.util.ssh.action.SshJClientActions;
 
@@ -42,6 +44,9 @@ public class AzureCloudFunctionality implements CloudFunctionality {
 
     @Inject
     private SshJClientActions sshJClientActions;
+
+    @Inject
+    private AzureResourceStateAction azureResourceStateAction;
 
     @Override
     public List<String> listInstancesVolumeIds(String clusterName, List<String> instanceIds) {
@@ -198,5 +203,10 @@ public class AzureCloudFunctionality implements CloudFunctionality {
     @Override
     public Map<String, Map<String, String>> getAllResourcesAndTagsForEnvironment(String envCrn) {
         return azureResourceManagerUtil.getAllResourcesAndTagsForEnvironment(envCrn);
+    }
+
+    @Override
+    public Map<String, String> getStatesOfExistingResources(Collection<String> resourceIds) {
+        return azureResourceStateAction.getStatesOfExistingResources(resourceIds);
     }
 }

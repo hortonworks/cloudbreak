@@ -1,6 +1,7 @@
 package com.sequenceiq.it.cloudbreak.util;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -12,6 +13,7 @@ import org.springframework.retry.annotation.Retryable;
 
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.response.StackV4Response;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.response.instancegroup.InstanceGroupV4Response;
+import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.response.resource.ResourceV4Response;
 import com.sequenceiq.cloudbreak.auth.crn.Crn;
 import com.sequenceiq.cloudbreak.cloud.model.Volume;
 import com.sequenceiq.cloudbreak.cloud.model.VolumeSetAttributes;
@@ -222,5 +224,39 @@ public interface CloudFunctionality {
 
     default Map<String, Map<String, String>> getAllResourcesAndTagsForEnvironment(String envCrn) {
         throw new TestFailException("Not implemented for Cloud Provider!");
+    }
+
+    /**
+     * Looks up every resource by its id through the provider's own API, so a deleted resource is not reported as existing.
+     *
+     * @param resourceIds provider side resource ids, as returned by {@link #getAllResourcesAndTagsForEnvironment(String)}
+     * @return the provider side state of every resource that still exists by resource id; the deleted resources are not part of the result
+     * @throws TestFailException if the state of a resource cannot be got due to a non-transient error, e.g. unsupported resource type
+     */
+    @Retryable(
+            noRetryFor = TestFailException.class,
+            maxAttempts = ATTEMPTS,
+            backoff = @Backoff(delay = DELAY, multiplier = MULTIPLIER, maxDelay = MAX_DELAY)
+    )
+    default Map<String, String> getStatesOfExistingResources(Collection<String> resourceIds) {
+        throw new TestFailException("Not implemented for Cloud Provider!");
+    }
+
+    /**
+     * Maps the resources recorded by Cloudbreak to the ids used by {@link #getAllResourcesAndTagsForEnvironment(String)} and
+     * {@link #getStatesOfExistingResources(Collection)}, but only the ones which that tag based listing cannot find, because they have no tags.
+     * Nothing is needed by default, because the tag based listing finds everything.
+     *
+     * @param recordedResources the resources of a Data Lake or Data Hub, as recorded by Cloudbreak
+     * @return the provider side ids of the recorded resources which have no tags
+     * @throws TestFailException if the ids cannot be got due to a non-transient error
+     */
+    @Retryable(
+            noRetryFor = TestFailException.class,
+            maxAttempts = ATTEMPTS,
+            backoff = @Backoff(delay = DELAY, multiplier = MULTIPLIER, maxDelay = MAX_DELAY)
+    )
+    default Set<String> getProviderResourceIdsOfUntaggedResources(List<ResourceV4Response> recordedResources) {
+        return Set.of();
     }
 }

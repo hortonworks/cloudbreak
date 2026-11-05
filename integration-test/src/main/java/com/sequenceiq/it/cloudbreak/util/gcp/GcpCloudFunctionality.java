@@ -1,5 +1,6 @@
 package com.sequenceiq.it.cloudbreak.util.gcp;
 
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -13,12 +14,15 @@ import org.springframework.stereotype.Component;
 
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.response.StackV4Response;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.response.instancegroup.InstanceGroupV4Response;
+import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.response.resource.ResourceV4Response;
 import com.sequenceiq.cloudbreak.cloud.gcp.util.GcpLabelUtil;
 import com.sequenceiq.cloudbreak.cloud.model.Volume;
 import com.sequenceiq.it.cloudbreak.context.TestContext;
 import com.sequenceiq.it.cloudbreak.log.Log;
 import com.sequenceiq.it.cloudbreak.microservice.CloudbreakClient;
 import com.sequenceiq.it.cloudbreak.util.CloudFunctionality;
+import com.sequenceiq.it.cloudbreak.util.gcp.action.GcpResourceStateActions;
+import com.sequenceiq.it.cloudbreak.util.gcp.action.GcpUnlabeledResourceActions;
 
 @Component
 public class GcpCloudFunctionality implements CloudFunctionality {
@@ -32,6 +36,12 @@ public class GcpCloudFunctionality implements CloudFunctionality {
 
     @Inject
     private GcpLabelUtil gcpLabelUtil;
+
+    @Inject
+    private GcpResourceStateActions gcpResourceStateActions;
+
+    @Inject
+    private GcpUnlabeledResourceActions gcpUnlabeledResourceActions;
 
     @Override
     public List<String> listInstancesVolumeIds(String clusterName, List<String> instanceIds) {
@@ -187,5 +197,15 @@ public class GcpCloudFunctionality implements CloudFunctionality {
     @Override
     public Map<String, Map<String, String>> getAllResourcesAndTagsForEnvironment(String envCrn) {
         return gcpUtil.getAllResourcesAndTagsForEnvironment(envCrn);
+    }
+
+    @Override
+    public Map<String, String> getStatesOfExistingResources(Collection<String> resourceIds) {
+        return gcpResourceStateActions.getStatesOfExistingResources(resourceIds);
+    }
+
+    @Override
+    public Set<String> getProviderResourceIdsOfUntaggedResources(List<ResourceV4Response> recordedResources) {
+        return gcpUnlabeledResourceActions.getFullResourceNames(recordedResources);
     }
 }

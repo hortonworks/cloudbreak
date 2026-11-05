@@ -341,6 +341,16 @@ public class MeasuredTestContext extends MockedTestContext {
     }
 
     @Override
+    public void skipSecretEncryptionValidation() {
+        wrappedTestContext.skipSecretEncryptionValidation();
+    }
+
+    @Override
+    public boolean getSecretEncryptionValidation() {
+        return wrappedTestContext.getSecretEncryptionValidation();
+    }
+
+    @Override
     public void setValidateSelinux(boolean validateSelinux) {
         wrappedTestContext.setValidateSelinux(validateSelinux);
     }

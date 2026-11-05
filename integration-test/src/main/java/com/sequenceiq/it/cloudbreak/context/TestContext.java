@@ -161,6 +161,8 @@ public abstract class TestContext implements ApplicationContextAware {
 
     private boolean safeLogicValidation = true;
 
+    private boolean secretEncryptionValidation = true;
+
     @Value("${integrationtest.selinux.validate:false}")
     private boolean validateSelinux;
 
@@ -1206,6 +1208,24 @@ public abstract class TestContext implements ApplicationContextAware {
      */
     public boolean getSafeLogicValidation() {
         return safeLogicValidation;
+    }
+
+    /**
+     * The secret encryption is validated on VM instances by default if it is enabled for the environment,
+     * it has been invoked in the E2E tearDown (after the execution of each E2E test method).
+     * <p>
+     * If the FreeIPA, SDX, DistroX have been deleted during test execution,
+     * the secret encryption validation should be disabled for the test tearDown.
+     */
+    public void skipSecretEncryptionValidation() {
+        secretEncryptionValidation = false;
+    }
+
+    /**
+     * @return Secret Encryption Validation value (true or false)
+     */
+    public boolean getSecretEncryptionValidation() {
+        return secretEncryptionValidation;
     }
 
     public void setValidateSelinux(boolean validateSelinux) {

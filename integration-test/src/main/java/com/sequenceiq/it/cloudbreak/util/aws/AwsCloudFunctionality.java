@@ -1,5 +1,6 @@
 package com.sequenceiq.it.cloudbreak.util.aws;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -19,6 +20,7 @@ import com.sequenceiq.it.cloudbreak.util.CloudFunctionality;
 import com.sequenceiq.it.cloudbreak.util.aws.amazonec2.AmazonEC2Util;
 import com.sequenceiq.it.cloudbreak.util.aws.amazonrgt.AmazonResourceGroupTaggingUtil;
 import com.sequenceiq.it.cloudbreak.util.aws.amazons3.AmazonS3Util;
+import com.sequenceiq.it.cloudbreak.util.aws.resourcestate.AwsResourceStateActions;
 import com.sequenceiq.it.cloudbreak.util.ssh.action.SshEnaDriverCheckActions;
 import com.sequenceiq.it.cloudbreak.util.ssh.action.SshJClientActions;
 
@@ -37,6 +39,9 @@ public class AwsCloudFunctionality implements CloudFunctionality {
 
     @Inject
     private AmazonS3Util amazonS3Util;
+
+    @Inject
+    private AwsResourceStateActions awsResourceStateActions;
 
     @Inject
     private SshEnaDriverCheckActions sshEnaDriverCheckActions;
@@ -186,5 +191,10 @@ public class AwsCloudFunctionality implements CloudFunctionality {
     @Override
     public Map<String, Map<String, String>> getAllResourcesAndTagsForEnvironment(String envCrn) {
         return amazonResourceGroupTaggingUtil.getAllResourcesAndTagsForEnvironment(envCrn);
+    }
+
+    @Override
+    public Map<String, String> getStatesOfExistingResources(Collection<String> resourceIds) {
+        return awsResourceStateActions.getStatesOfExistingResources(resourceIds);
     }
 }

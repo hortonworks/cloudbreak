@@ -6,8 +6,13 @@ import static java.lang.String.format;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import jakarta.inject.Inject;
 
@@ -17,9 +22,15 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.testng.annotations.Test;
 
+import com.dyngr.Polling;
+import com.dyngr.core.AttemptResults;
+import com.dyngr.exception.PollerStoppedException;
+import com.dyngr.exception.UserBreakException;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.base.InstanceGroupV4Base;
+import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.response.StackV4Response;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.response.instancegroup.InstanceGroupV4Response;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.response.instancegroup.instancemetadata.InstanceMetaDataV4Response;
+import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.response.resource.ResourceV4Response;
 import com.sequenceiq.distrox.api.v1.distrox.model.database.DistroXDatabaseAvailabilityType;
 import com.sequenceiq.distrox.api.v1.distrox.model.database.DistroXDatabaseRequest;
 import com.sequenceiq.environment.api.v1.environment.model.response.EnvironmentStatus;
@@ -51,6 +62,7 @@ import com.sequenceiq.it.cloudbreak.microservice.EnvironmentClient;
 import com.sequenceiq.it.cloudbreak.microservice.FreeIpaClient;
 import com.sequenceiq.it.cloudbreak.microservice.SdxClient;
 import com.sequenceiq.it.cloudbreak.testcase.e2e.AbstractE2ETest;
+import com.sequenceiq.it.cloudbreak.util.CloudFunctionality;
 import com.sequenceiq.it.cloudbreak.util.DistroxUtil;
 import com.sequenceiq.it.cloudbreak.util.RecipeUtil;
 import com.sequenceiq.it.cloudbreak.util.clouderamanager.ClouderaManagerUtil;
@@ -67,6 +79,10 @@ public class EnvironmentStopStartTests extends AbstractE2ETest {
     private static final Map<String, String> SDX_TAGS = Map.of("sdxTagKey", "sdxTagValue");
 
     private static final Map<String, String> DX1_TAGS = Map.of("distroxTagKey", "distroxTagValue");
+
+    private static final int RESOURCE_LEAK_CHECK_ATTEMPT_NUMBER = 150;
+
+    private static final int RESOURCE_LEAK_CHECK_SLEEP_TIME_IN_SECONDS = 60;
 
     private String telemetryStorageLocation;
 
@@ -121,11 +137,12 @@ public class EnvironmentStopStartTests extends AbstractE2ETest {
         createDefaultUser(testContext);
     }
 
-    @Test(dataProvider = TEST_CONTEXT, timeOut = 10800000)
+    @Test(dataProvider = TEST_CONTEXT)
     @Description(
             given = "there is a running cloudbreak",
             when = "create an attached Data Lake and Datahubs (in case of AWS, create one of the Datahub with external database)",
-            then = "should be stopped first and started after it, and required services should be in running state in CM ")
+            then = "should be stopped first and started after it, and required services should be in running state in CM, "
+                    + "then after the cascading delete of the environment every provider side resource of it should be removed")
     public void testCreateStopStartEnvironment(TestContext testContext) {
         LOGGER.info("Environment stop-start test execution has been started....");
         SdxDatabaseRequest sdxDatabaseRequest = new SdxDatabaseRequest();
@@ -136,6 +153,7 @@ public class EnvironmentStopStartTests extends AbstractE2ETest {
         String recipeName = resourcePropertyProvider().getName();
         String filePath = "/pre-service-deployment";
         String fileName = "pre-service-deployment";
+        AtomicReference<Map<String, String>> savedResourceStates = new AtomicReference<>();
 
         testContext
                 .given(RecipeTestDto.class)
@@ -200,6 +218,18 @@ public class EnvironmentStopStartTests extends AbstractE2ETest {
                 .await(STACK_AVAILABLE, RunningParameter.key("dx1"))
                 .awaitForHealthyInstances()
                 .then(this::verifyCmServicesStartedSuccessfully)
+                .given(SdxInternalTestDto.class)
+                .when(sdxTestClient.describeInternalWithResources())
+                .given("dx1", DistroXTestDto.class)
+                .when(distroXTestClient.getStackWithResources(), RunningParameter.key("dx1"))
+                .given("dx2", DistroXTestDto.class)
+                .when(distroXTestClient.getStackWithResources(), RunningParameter.key("dx2"))
+                .given(EnvironmentTestDto.class)
+                .then((tc, dto, client) -> saveProviderSideResources(tc, dto, savedResourceStates))
+                .then(this::runSshValidationsBeforeDeletion)
+                .when(environmentTestClient.cascadingDelete())
+                .await(EnvironmentStatus.ARCHIVED)
+                .then((tc, dto, client) -> verifyProviderSideResourcesAreRemoved(tc, dto, savedResourceStates))
                 .validate();
 
         LOGGER.info("Environment stop-start test execution has been finished....");
@@ -289,6 +319,110 @@ public class EnvironmentStopStartTests extends AbstractE2ETest {
 
     private EnvironmentTestDto validateClusterBackupsArePresent(TestContext testContext, EnvironmentTestDto testDto, EnvironmentClient client) {
         testContext.getCloudProvider().getCloudFunctionality().cloudStorageListContainer(telemetryStorageLocation, "cluster-backups", true);
+        return testDto;
+    }
+
+    /**
+     * Saves the ids of the provider side resources of the environment (FreeIPA, Data Lake and Data Hubs included), while they are still running.
+     * The ids are listed by the environment CRN tag, then every one of them is looked up by its id, so only the actually existing
+     * resources are saved.
+     * Some resources have no tags (e.g. the GCP firewalls and instance groups), so the ones recorded by Cloudbreak for the Data Lake and the Data Hubs
+     * are added to the listed ones. The FreeIPA has no recorded resources in its API, so its untagged resources are not covered.
+     */
+    private EnvironmentTestDto saveProviderSideResources(TestContext testContext, EnvironmentTestDto testDto,
+            AtomicReference<Map<String, String>> savedResourceStates) {
+        String environmentCrn = testDto.getCrn();
+        CloudFunctionality cloudFunctionality = testContext.getCloudProvider().getCloudFunctionality();
+        Set<String> taggedResourceIds = cloudFunctionality.getAllResourcesAndTagsForEnvironment(environmentCrn).keySet().stream()
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        taggedResourceIds.addAll(cloudFunctionality.getProviderResourceIdsOfUntaggedResources(getRecordedResources(testContext)));
+        Map<String, String> existingResourceStates = cloudFunctionality.getStatesOfExistingResources(taggedResourceIds);
+        taggedResourceIds.stream()
+                .filter(resourceId -> !existingResourceStates.containsKey(resourceId))
+                .forEach(resourceId -> LOGGER.warn("RESOURCE LEAK CHECK: Resource {} is tagged or recorded for environment {}, but it does not exist, "
+                        + "skipping it.", resourceId, environmentCrn));
+        if (existingResourceStates.isEmpty()) {
+            throw new TestFailException(format("No provider side resources were found for environment %s, the leak check is not possible.",
+                    environmentCrn));
+        }
+        LOGGER.info("RESOURCE LEAK CHECK: Saved {} provider side resources for environment {}: {}", existingResourceStates.size(), environmentCrn,
+                existingResourceStates);
+        savedResourceStates.set(Map.copyOf(existingResourceStates));
+        return testDto;
+    }
+
+    private List<ResourceV4Response> getRecordedResources(TestContext testContext) {
+        return Stream.of(testContext.get(SdxInternalTestDto.class).getResponse().getStackV4Response(),
+                        testContext.get("dx1", DistroXTestDto.class).getResponse(),
+                        testContext.get("dx2", DistroXTestDto.class).getResponse())
+                .map(StackV4Response::getResources)
+                .filter(Objects::nonNull)
+                .flatMap(List::stream)
+                .toList();
+    }
+
+    /**
+     * The instances are terminated by the cascading delete of the environment, so the SSH based validations of the teardown
+     * (SafeLogic, secret encryption and SELinux) cannot be run afterwards. They are run here, against the live (post-restart) instances,
+     * and skipped in the teardown.
+     * This must be called right before the deletion; if the test fails earlier, the teardown does not run these validations anyway.
+     */
+    private EnvironmentTestDto runSshValidationsBeforeDeletion(TestContext testContext, EnvironmentTestDto testDto, EnvironmentClient client) {
+        runSshValidationsAndSkipThemInTeardown(testContext);
+        return testDto;
+    }
+
+    private EnvironmentTestDto verifyProviderSideResourcesAreRemoved(TestContext testContext, EnvironmentTestDto testDto,
+            AtomicReference<Map<String, String>> savedResourceStatesReference) {
+        CloudFunctionality cloudFunctionality = testContext.getCloudProvider().getCloudFunctionality();
+        Map<String, String> savedResourceStates = savedResourceStatesReference.get();
+        AtomicReference<Map<String, String>> remainingResourceStates = new AtomicReference<>(savedResourceStates);
+        AtomicReference<Exception> lastError = new AtomicReference<>();
+        try {
+            AtomicInteger attempt = new AtomicInteger(0);
+            Polling.stopAfterAttempt(RESOURCE_LEAK_CHECK_ATTEMPT_NUMBER)
+                    .waitPeriodly(RESOURCE_LEAK_CHECK_SLEEP_TIME_IN_SECONDS, TimeUnit.SECONDS)
+                    .stopIfException(false)
+                    .run(() -> {
+                        int attemptLeft = RESOURCE_LEAK_CHECK_ATTEMPT_NUMBER - attempt.incrementAndGet();
+                        LOGGER.info("RESOURCE LEAK CHECK: {} attempt(s) left", attemptLeft);
+                        Map<String, String> remaining;
+                        try {
+                            remaining = cloudFunctionality.getStatesOfExistingResources(savedResourceStates.keySet());
+                        } catch (TestFailException e) {
+                            LOGGER.error("RESOURCE LEAK CHECK: could not describe the provider side resources of environment {}, not retrying",
+                                    testDto.getName(), e);
+                            return AttemptResults.breakFor(e);
+                        } catch (Exception e) {
+                            lastError.set(e);
+                            LOGGER.warn("RESOURCE LEAK CHECK: could not describe the provider side resources of environment {}, retrying",
+                                    testDto.getName(), e);
+                            return AttemptResults.justContinue();
+                        }
+                        lastError.set(null);
+                        remainingResourceStates.set(remaining);
+                        if (remaining.isEmpty()) {
+                            LOGGER.info("RESOURCE LEAK CHECK: All {} saved resources of environment {} are removed.", savedResourceStates.size(),
+                                    testDto.getName());
+                            return AttemptResults.finishWith(null);
+                        }
+                        LOGGER.info("RESOURCE LEAK CHECK: {} / {} saved resources of environment {} still exist: {}; retrying", remaining.size(),
+                                savedResourceStates.size(), testDto.getName(), remaining);
+                        return AttemptResults.justContinue();
+                    });
+        } catch (PollerStoppedException e) {
+            Exception describeError = lastError.get();
+            if (describeError != null) {
+                throw new TestFailException(format("RESOURCE LEAK CHECK: could not verify the removal of %d provider side resources of environment %s, "
+                        + "last error: %s", savedResourceStates.size(), testDto.getName(), describeError), describeError);
+            }
+            throw new TestFailException(format("RESOURCE LEAK CHECK: %d / %d provider side resources of environment %s still exist after its deletion: %s",
+                    remainingResourceStates.get().size(), savedResourceStates.size(), testDto.getName(), remainingResourceStates.get()), e);
+        } catch (UserBreakException e) {
+            throw new TestFailException(format("RESOURCE LEAK CHECK: could not verify the removal of %d provider side resources of environment %s, "
+                    + "error: %s", savedResourceStates.size(), testDto.getName(), e.getCause()), e.getCause());
+        }
         return testDto;
     }
 }
