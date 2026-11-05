@@ -31,6 +31,7 @@ import com.sequenceiq.periscope.converter.DistroXAutoscaleClusterResponseConvert
 import com.sequenceiq.periscope.converter.LoadAlertRequestConverter;
 import com.sequenceiq.periscope.converter.TimeAlertRequestConverter;
 import com.sequenceiq.periscope.domain.Cluster;
+import com.sequenceiq.periscope.monitor.handler.ClusterDeleteHandler;
 import com.sequenceiq.periscope.service.ClusterService;
 import com.sequenceiq.periscope.service.security.SecurityConfigService;
 
@@ -62,6 +63,9 @@ public class DistroXAutoScaleClusterV1Controller implements DistroXAutoScaleClus
 
     @Inject
     private SecurityConfigService securityConfigService;
+
+    @Inject
+    private ClusterDeleteHandler clusterDeleteHandler;
 
     @Override
     @DisableCheckPermissions
@@ -130,6 +134,14 @@ public class DistroXAutoScaleClusterV1Controller implements DistroXAutoScaleClus
     public void updateServerCertificate(@RequestObject DistroXAutoscaleClusterServerCertUpdateRequest request) {
         Optional<Cluster> optionalCluster = clusterService.findOneByStackCrn(request.getCrn());
         optionalCluster.ifPresent(cluster -> securityConfigService.updateServerCertInSecurityConfig(cluster, request.getNewServerCert()));
+    }
+
+    @InternalOnly
+    @Override
+    public void deleteClusterInternal(@ResourceCrn String clusterCrn) {
+        clusterService.findOneByStackCrn(clusterCrn).ifPresentOrElse(
+                clusterDeleteHandler::deleteCluster,
+                () -> LOGGER.info("Cluster '{}' does not exist in autoscale, nothing to delete", clusterCrn));
     }
 
     private DistroXAutoscaleClusterResponse createClusterJsonResponse(Cluster cluster) {

@@ -106,4 +106,12 @@ public interface DistroXAutoScaleClusterV1Endpoint {
     @Operation(summary = ClusterOpDescription.CLUSTER_SERVER_CERT_UPDATE, description = DistroXClusterNotes.NOTES, operationId = "updateServerCertificate",
             responses = @ApiResponse(responseCode = "200", description = "successful operation", useReturnTypeSchema = true))
     void updateServerCertificate(@Valid DistroXAutoscaleClusterServerCertUpdateRequest request);
+
+    @DELETE
+    @Path("internal/crn/{crn}")
+    @Produces(MediaType.APPLICATION_JSON)
+    @Operation(summary = ClusterOpDescription.CLUSTER_DELETE_INTERNAL, description = DistroXClusterNotes.NOTES,
+            operationId = "deleteClusterInternal",
+            responses = @ApiResponse(responseCode = "200", description = "successful operation", useReturnTypeSchema = true))
+    void deleteClusterInternal(@PathParam("crn") String clusterCrn);
 }

@@ -3,7 +3,9 @@ package com.sequenceiq.cloudbreak.reactor.handler.recipe;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -29,6 +31,7 @@ import com.sequenceiq.cloudbreak.reactor.api.event.recipe.StackPreTerminationReq
 import com.sequenceiq.cloudbreak.reactor.api.event.recipe.StackPreTerminationSuccess;
 import com.sequenceiq.cloudbreak.reactor.api.event.stack.TerminationType;
 import com.sequenceiq.cloudbreak.service.CloudbreakException;
+import com.sequenceiq.cloudbreak.service.autoscale.PeriscopeClientService;
 import com.sequenceiq.cloudbreak.service.cluster.flow.PreTerminationStateExecutor;
 import com.sequenceiq.cloudbreak.service.cluster.flow.recipe.RecipeEngine;
 import com.sequenceiq.cloudbreak.service.cluster.flow.telemetry.TelemetryAgentService;
@@ -40,6 +43,8 @@ import com.sequenceiq.flow.event.EventSelectorUtil;
 
 @ExtendWith(MockitoExtension.class)
 public class StackPreTerminationHandlerTest {
+
+    private static final String STACK_CRN = "crn:cdp:datahub:us-west-1:tenant:cluster:878605d9-f9e9-44c6-9da6-e4bce9570ef5";
 
     @Mock
     private StackDtoService stackDtoService;
@@ -58,6 +63,9 @@ public class StackPreTerminationHandlerTest {
 
     @Mock
     private EventBus eventBus;
+
+    @Mock
+    private PeriscopeClientService periscopeClientService;
 
     @InjectMocks
     private StackPreTerminationHandler underTest;
@@ -105,6 +113,48 @@ public class StackPreTerminationHandlerTest {
         StackPreTerminationSuccess result = successEventCaptor.getValue().getData();
         assertEquals(1L, result.getResourceId());
         assertEquals(terminationType, result.getTerminationType());
+    }
+
+    @Test
+    void testDatahubIsDeletedFromPeriscope() {
+        mockStackDto(true);
+
+        underTest.accept(new Event<>(new StackPreTerminationRequest(1L, false)));
+
+        verify(periscopeClientService).deleteClusterInPeriscope(STACK_CRN);
+        verify(eventBus).notify(eq(EventSelectorUtil.selector(StackPreTerminationSuccess.class)), any());
+    }
+
+    @Test
+    void testNonDatahubIsNotDeletedFromPeriscope() {
+        mockStackDto(false);
+
+        underTest.accept(new Event<>(new StackPreTerminationRequest(1L, false)));
+
+        verify(periscopeClientService, never()).deleteClusterInPeriscope(any());
+        verify(eventBus).notify(eq(EventSelectorUtil.selector(StackPreTerminationSuccess.class)), any());
+    }
+
+    @Test
+    void testTerminationContinuesWhenPeriscopeClusterDeletionFails() {
+        mockStackDto(true);
+        doThrow(new RuntimeException("periscope is unreachable")).when(periscopeClientService).deleteClusterInPeriscope(STACK_CRN);
+
+        underTest.accept(new Event<>(new StackPreTerminationRequest(1L, false)));
+
+        verify(eventBus).notify(eq(EventSelectorUtil.selector(StackPreTerminationSuccess.class)), any());
+    }
+
+    private void mockStackDto(boolean datahub) {
+        StackDto stackDto = mock(StackDto.class);
+        StackView stackView = mock(StackView.class);
+        when(stackView.getId()).thenReturn(1L);
+        when(stackView.isDatahub()).thenReturn(datahub);
+        if (datahub) {
+            when(stackView.getResourceCrn()).thenReturn(STACK_CRN);
+        }
+        when(stackDto.getStack()).thenReturn(stackView);
+        when(stackDtoService.getById(any())).thenReturn(stackDto);
     }
 
     @Test

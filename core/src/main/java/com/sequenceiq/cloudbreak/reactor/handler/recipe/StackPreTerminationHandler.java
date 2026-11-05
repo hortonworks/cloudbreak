@@ -16,12 +16,14 @@ import com.sequenceiq.cloudbreak.eventbus.EventBus;
 import com.sequenceiq.cloudbreak.reactor.api.event.recipe.StackPreTerminationRequest;
 import com.sequenceiq.cloudbreak.reactor.api.event.recipe.StackPreTerminationSuccess;
 import com.sequenceiq.cloudbreak.reactor.api.event.stack.TerminationType;
+import com.sequenceiq.cloudbreak.service.autoscale.PeriscopeClientService;
 import com.sequenceiq.cloudbreak.service.cluster.flow.PreTerminationStateExecutor;
 import com.sequenceiq.cloudbreak.service.cluster.flow.recipe.RecipeEngine;
 import com.sequenceiq.cloudbreak.service.cluster.flow.telemetry.TelemetryAgentService;
 import com.sequenceiq.cloudbreak.service.hostgroup.HostGroupService;
 import com.sequenceiq.cloudbreak.service.stack.StackDtoService;
 import com.sequenceiq.cloudbreak.view.ClusterView;
+import com.sequenceiq.cloudbreak.view.StackView;
 import com.sequenceiq.flow.event.EventSelectorUtil;
 import com.sequenceiq.flow.reactor.api.handler.EventHandler;
 
@@ -48,6 +50,9 @@ public class StackPreTerminationHandler implements EventHandler<StackPreTerminat
     @Inject
     private PreTerminationStateExecutor preTerminationStateExecutor;
 
+    @Inject
+    private PeriscopeClientService periscopeClientService;
+
     @Override
     public void accept(Event<StackPreTerminationRequest> requestEvent) {
         StackPreTerminationRequest request = requestEvent.getData();
@@ -63,6 +68,7 @@ public class StackPreTerminationHandler implements EventHandler<StackPreTerminat
         } catch (Exception ex) {
             LOGGER.info("Pre-termination failed: {}", ex.getMessage(), ex);
         }
+        deleteClusterFromPeriscope(stackDto.getStack());
 
         Selectable result = new StackPreTerminationSuccess(stackDto.getStack().getId(), request.isForced() ? TerminationType.FORCED : TerminationType.REGULAR);
         eventBus.notify(result.selector(), new Event<>(requestEvent.getHeaders(), result));
@@ -71,5 +77,15 @@ public class StackPreTerminationHandler implements EventHandler<StackPreTerminat
     @Override
     public String selector() {
         return EventSelectorUtil.selector(StackPreTerminationRequest.class);
+    }
+
+    private void deleteClusterFromPeriscope(StackView stack) {
+        if (stack.isDatahub()) {
+            try {
+                periscopeClientService.deleteClusterInPeriscope(stack.getResourceCrn());
+            } catch (Exception e) {
+                LOGGER.warn("Failed to delete cluster from periscope, the periscope delete monitor will clean it up after the termination", e);
+            }
+        }
     }
 }

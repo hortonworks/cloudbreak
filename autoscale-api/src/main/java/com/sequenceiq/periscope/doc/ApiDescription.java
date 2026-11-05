@@ -106,6 +106,7 @@ public class ApiDescription {
         public static final String CLUSTER_UPDATE_AUTOSCALE_CONFIG = "update cluster's autoscale config";
         public static final String CLUSTER_DELETE_ALERTS = "delete a cluster's alerts";
         public static final String CLUSTER_SERVER_CERT_UPDATE = "update server certificate in autoscale for the given cluster";
+        public static final String CLUSTER_DELETE_INTERNAL = "delete the given cluster and its autoscale related data from autoscale";
     }
 
     public static class ClusterNotes {
