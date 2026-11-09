@@ -6,12 +6,14 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -29,12 +31,15 @@ import com.sequenceiq.cloudbreak.eventbus.ErrorHandlerAwareReactorEventFactory;
 import com.sequenceiq.cloudbreak.eventbus.Event;
 import com.sequenceiq.cloudbreak.eventbus.EventBus;
 import com.sequenceiq.cloudbreak.quartz.statuschecker.service.StatusCheckerJobService;
+import com.sequenceiq.datalake.entity.SdxCluster;
 import com.sequenceiq.datalake.events.EventSenderService;
 import com.sequenceiq.datalake.flow.SdxContext;
 import com.sequenceiq.datalake.flow.SdxEvent;
+import com.sequenceiq.datalake.flow.delete.event.RdsDeletionSuccessEvent;
 import com.sequenceiq.datalake.flow.delete.event.RdsDeletionWaitRequest;
 import com.sequenceiq.datalake.flow.delete.event.SdxDeletionFailedEvent;
 import com.sequenceiq.datalake.flow.delete.event.StorageConsumptionCollectionUnschedulingSuccessEvent;
+import com.sequenceiq.datalake.maintenancewindow.DatalakeMaintenanceWindowScheduleService;
 import com.sequenceiq.datalake.metric.SdxMetricService;
 import com.sequenceiq.datalake.service.AbstractSdxAction;
 import com.sequenceiq.datalake.service.sdx.ProvisionerService;
@@ -89,6 +94,9 @@ class SdxDeleteActionsTest {
     @Mock
     private WebApplicationExceptionMessageExtractor webApplicationExceptionMessageExtractor;
 
+    @Mock
+    private DatalakeMaintenanceWindowScheduleService datalakeMaintenanceWindowScheduleBean;
+
     @InjectMocks
     private SdxDeleteActions underTest;
 
@@ -118,6 +126,7 @@ class SdxDeleteActionsTest {
 
         lenient().when(runningFlows.getFlowChainId(FLOW_ID)).thenReturn(FLOW_CHAIN_ID);
         lenient().when(reactorEventFactory.createEvent(anyMap(), any())).thenReturn((Event<Object>) event);
+        ReflectionTestUtils.setField(underTest, "datalakeMaintenanceWindowScheduleService", Optional.of(datalakeMaintenanceWindowScheduleBean));
     }
 
     private <P extends SdxEvent> AbstractSdxAction<P> initAction(Supplier<Action<?, ?>> actionSupplier) {
@@ -204,6 +213,25 @@ class SdxDeleteActionsTest {
         Object result = testSupport.getFailurePayload(payload, Optional.empty(), ex);
 
         verifyFailurePayload(result, ex, forced);
+    }
+
+    @Test
+    void deletionFinishedActionClearsMaintenanceSchedule() throws Exception {
+        String crn = "crn:cdp:datalake:us-west-1:acc:datalake:dl-1";
+        SdxContext context = new SdxContext(flowParameters, SDX_ID, USER_ID);
+        RdsDeletionSuccessEvent payload = new RdsDeletionSuccessEvent(SDX_ID, USER_ID);
+        SdxCluster sdxCluster = new SdxCluster();
+        sdxCluster.setCrn(crn);
+        when(sdxService.getById(SDX_ID)).thenReturn(sdxCluster);
+        when(flowChainLogService.isFlowTriggeredByFlowChain(any(), any())).thenReturn(true);
+        ArgumentCaptor<RdsDeletionSuccessEvent> payloadCaptor = ArgumentCaptor.forClass(RdsDeletionSuccessEvent.class);
+        AbstractActionTestSupport<FlowState, FlowEvent, SdxContext, RdsDeletionSuccessEvent> testSupport =
+                new AbstractActionTestSupport<>(initAction(underTest::finishedAction));
+
+        testSupport.doExecute(context, payload, Map.of());
+
+        verify(datalakeMaintenanceWindowScheduleBean).clearScheduleOnDelete(sdxCluster);
+        verifyEvent(payloadCaptor, "SDX_DELETE_FINALIZED_EVENT");
     }
 
 }

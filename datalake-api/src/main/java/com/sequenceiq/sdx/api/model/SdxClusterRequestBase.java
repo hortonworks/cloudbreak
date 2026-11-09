@@ -83,6 +83,10 @@ public class SdxClusterRequestBase implements TaggableRequest {
     @Schema(description = ModelDescriptions.NOTIFICATION_STATE)
     private NotificationState notificationState;
 
+    @Valid
+    @Schema(description = "Optional maintenance window schedule for this Data Lake")
+    private SdxMaintenanceWindowScheduleRequest maintenanceWindowSchedule;
+
     public String getEnvironment() {
         return environment;
     }
@@ -235,6 +239,14 @@ public class SdxClusterRequestBase implements TaggableRequest {
         this.notificationState = notificationState;
     }
 
+    public SdxMaintenanceWindowScheduleRequest getMaintenanceWindowSchedule() {
+        return maintenanceWindowSchedule;
+    }
+
+    public void setMaintenanceWindowSchedule(SdxMaintenanceWindowScheduleRequest maintenanceWindowSchedule) {
+        this.maintenanceWindowSchedule = maintenanceWindowSchedule;
+    }
+
     public SecurityV4Request getSecurity() {
         return security;
     }
@@ -269,6 +281,7 @@ public class SdxClusterRequestBase implements TaggableRequest {
         toInstance.setSecurity(security);
         toInstance.setEncryptionProfileNameOrCrn(encryptionProfileNameOrCrn);
         toInstance.setNotificationState(notificationState);
+        toInstance.setMaintenanceWindowSchedule(maintenanceWindowSchedule);
     }
 
     @Override
@@ -289,6 +302,7 @@ public class SdxClusterRequestBase implements TaggableRequest {
                 ", disableDbSslEnforcement=" + disableDbSslEnforcement +
                 ", encryptionProfileNameOrCrn=" + encryptionProfileNameOrCrn +
                 ", notificationState=" + notificationState +
+                ", maintenanceWindowSchedule=" + maintenanceWindowSchedule +
                 '}';
     }
 }

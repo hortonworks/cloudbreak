@@ -1,5 +1,7 @@
 package com.sequenceiq.freeipa.flow.stack.termination.action;
 
+import java.util.Optional;
+
 import jakarta.inject.Inject;
 
 import org.slf4j.Logger;
@@ -11,6 +13,7 @@ import com.sequenceiq.freeipa.api.v1.freeipa.stack.model.common.DetailedStackSta
 import com.sequenceiq.freeipa.entity.Stack;
 import com.sequenceiq.freeipa.flow.stack.StackFailureEvent;
 import com.sequenceiq.freeipa.flow.stack.termination.StackTerminationContext;
+import com.sequenceiq.freeipa.maintenancewindow.FreeIpaMaintenanceWindowScheduleService;
 import com.sequenceiq.freeipa.service.stack.StackUpdater;
 
 @Service
@@ -23,9 +26,13 @@ public class StackTerminationService {
     @Inject
     private StackUpdater stackUpdater;
 
+    @Inject
+    private Optional<FreeIpaMaintenanceWindowScheduleService> freeIpaMaintenanceWindowScheduleService;
+
     public void finishStackTermination(StackTerminationContext context, TerminateStackResult payload) {
         LOGGER.debug("Terminate stack result: {}", payload);
         Stack stack = context.getStack();
+        clearMaintenanceScheduleQuietly(stack.getResourceCrn());
         terminationService.finalizeTermination(stack.getId());
     }
 
@@ -36,7 +43,12 @@ public class StackTerminationService {
             stackUpdater.updateStackStatus(stack, DetailedStackStatus.DELETE_FAILED, stackUpdateMessage);
             LOGGER.debug("Error during stack termination flow: ", errorDetails);
         } else {
+            clearMaintenanceScheduleQuietly(stack.getResourceCrn());
             terminationService.finalizeTermination(stack.getId());
         }
+    }
+
+    private void clearMaintenanceScheduleQuietly(String resourceCrn) {
+        freeIpaMaintenanceWindowScheduleService.ifPresent(service -> service.clearScheduleQuietly(resourceCrn));
     }
 }

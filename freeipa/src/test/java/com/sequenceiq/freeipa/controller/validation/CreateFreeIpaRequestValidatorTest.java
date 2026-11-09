@@ -2,9 +2,11 @@ package com.sequenceiq.freeipa.controller.validation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -15,14 +17,19 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
+import com.sequenceiq.cloudbreak.auth.altus.EntitlementService;
 import com.sequenceiq.cloudbreak.validation.ValidationResult;
 import com.sequenceiq.freeipa.api.v1.freeipa.stack.model.common.image.ImageSettingsRequest;
 import com.sequenceiq.freeipa.api.v1.freeipa.stack.model.common.instance.InstanceGroupRequest;
 import com.sequenceiq.freeipa.api.v1.freeipa.stack.model.create.CreateFreeIpaRequest;
+import com.sequenceiq.freeipa.api.v1.freeipa.stack.model.create.FreeIpaMaintenanceWindowScheduleRequest;
+import com.sequenceiq.freeipa.maintenancewindow.FreeIpaMaintenanceWindowScheduleService;
 import com.sequenceiq.freeipa.service.image.SupportedOsService;
 import com.sequenceiq.freeipa.service.stack.StackService;
 import com.sequenceiq.freeipa.util.CrnService;
+import com.sequenceiq.maintenance.api.v1.schedule.validation.MaintenanceWindowValidationMessages;
 
 @SpringBootTest
 @ExtendWith(SpringExtension.class)
@@ -47,10 +54,15 @@ class CreateFreeIpaRequestValidatorTest {
     @MockitoBean
     private SupportedOsService supportedOsService;
 
+    @MockitoBean
+    private EntitlementService entitlementService;
+
     @BeforeEach
     void setUp() {
         when(crnService.getCurrentAccountId()).thenReturn(ACCOUNT_ID);
         when(supportedOsService.isSupported(any())).thenReturn(true);
+        // Default: maintenance service not wired in (empty Optional). Individual tests override as needed.
+        ReflectionTestUtils.setField(underTest, "maintenanceScheduleService", Optional.empty());
     }
 
     @Test
@@ -75,6 +87,37 @@ class CreateFreeIpaRequestValidatorTest {
         ValidationResult result = underTest.validate(request);
 
         assertThat(result.hasError()).isFalse();
+    }
+
+    @Test
+    void validateShouldContainErrorWhenMaintenanceScheduleRequestedButServiceNotConfigured() {
+        CreateFreeIpaRequest request = new CreateFreeIpaRequest();
+        InstanceGroupRequest instanceGroupRequest = new InstanceGroupRequest();
+        instanceGroupRequest.setNodeCount(1);
+        request.setInstanceGroups(List.of(instanceGroupRequest));
+        request.setMaintenanceWindowSchedule(new FreeIpaMaintenanceWindowScheduleRequest());
+
+        ValidationResult result = underTest.validate(request);
+
+        assertThat(result.hasError()).isTrue();
+        assertThat(result.getErrors()).contains(MaintenanceWindowValidationMessages.NOT_CONFIGURED_VALIDATION_ERROR);
+    }
+
+    @Test
+    void validateShouldContainErrorWhenMaintenanceScheduleRequestedButAccountNotEntitled() {
+        ReflectionTestUtils.setField(underTest, "maintenanceScheduleService",
+                Optional.of(mock(FreeIpaMaintenanceWindowScheduleService.class)));
+        when(entitlementService.isMaintenanceWindowEnabled(ACCOUNT_ID)).thenReturn(false);
+        CreateFreeIpaRequest request = new CreateFreeIpaRequest();
+        InstanceGroupRequest instanceGroupRequest = new InstanceGroupRequest();
+        instanceGroupRequest.setNodeCount(1);
+        request.setInstanceGroups(List.of(instanceGroupRequest));
+        request.setMaintenanceWindowSchedule(new FreeIpaMaintenanceWindowScheduleRequest());
+
+        ValidationResult result = underTest.validate(request);
+
+        assertThat(result.hasError()).isTrue();
+        assertThat(result.getErrors()).contains(MaintenanceWindowValidationMessages.NOT_ENTITLED_VALIDATION_ERROR);
     }
 
     @Test

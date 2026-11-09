@@ -36,6 +36,7 @@ import com.sequenceiq.datalake.flow.delete.event.StackDeletionSuccessEvent;
 import com.sequenceiq.datalake.flow.delete.event.StackDeletionWaitRequest;
 import com.sequenceiq.datalake.flow.delete.event.StorageConsumptionCollectionUnschedulingRequest;
 import com.sequenceiq.datalake.flow.delete.event.StorageConsumptionCollectionUnschedulingSuccessEvent;
+import com.sequenceiq.datalake.maintenancewindow.DatalakeMaintenanceWindowScheduleService;
 import com.sequenceiq.datalake.metric.MetricType;
 import com.sequenceiq.datalake.metric.SdxMetricService;
 import com.sequenceiq.datalake.service.AbstractSdxAction;
@@ -87,6 +88,9 @@ public class SdxDeleteActions {
 
     @Inject
     private PeriodicRotationJobService periodicRotationJobService;
+
+    @Inject
+    private Optional<DatalakeMaintenanceWindowScheduleService> datalakeMaintenanceWindowScheduleService;
 
     @Bean(name = "SDX_DELETION_START_STATE")
     public Action<?, ?> sdxDeletion() {
@@ -195,6 +199,7 @@ public class SdxDeleteActions {
                 SdxCluster sdxCluster = sdxService.getById(datalakeId);
                 if (sdxCluster != null) {
                     metricService.incrementMetricCounter(MetricType.SDX_DELETION_FINISHED, sdxCluster);
+                    datalakeMaintenanceWindowScheduleService.ifPresent(service -> service.clearScheduleOnDelete(sdxCluster));
                 }
                 eventSenderService.notifyEvent(context, ResourceEvent.SDX_CLUSTER_DELETION_FINISHED);
                 Optional<FlowLogWithoutPayload> lastFlowLog = flowLogService.getLastFlowLog(context.getFlowParameters().getFlowId());

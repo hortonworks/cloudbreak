@@ -1,5 +1,6 @@
 package com.sequenceiq.freeipa.flow.freeipa.provision.action;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -19,12 +20,15 @@ import com.sequenceiq.cloudbreak.logger.MDCBuilder;
 import com.sequenceiq.cloudbreak.rotation.job.PeriodicRotationJobAdapter;
 import com.sequenceiq.cloudbreak.rotation.job.PeriodicRotationJobService;
 import com.sequenceiq.cloudbreak.wiam.client.GrpcWiamClient;
+import com.sequenceiq.flow.core.PayloadConverter;
 import com.sequenceiq.freeipa.api.v1.freeipa.stack.model.common.DetailedStackStatus;
 import com.sequenceiq.freeipa.entity.Stack;
 import com.sequenceiq.freeipa.events.sync.StructuredSynchronizerJobAdapter;
 import com.sequenceiq.freeipa.events.sync.StructuredSynchronizerJobService;
 import com.sequenceiq.freeipa.flow.freeipa.provision.FreeIpaProvisionEvent;
 import com.sequenceiq.freeipa.flow.freeipa.provision.FreeIpaProvisionState;
+import com.sequenceiq.freeipa.flow.freeipa.provision.StackEventToProvisionTriggerEventConverter;
+import com.sequenceiq.freeipa.flow.freeipa.provision.event.ProvisionTriggerEvent;
 import com.sequenceiq.freeipa.flow.freeipa.provision.event.bootstrap.BootstrapMachinesRequest;
 import com.sequenceiq.freeipa.flow.freeipa.provision.event.bootstrap.BootstrapMachinesSuccess;
 import com.sequenceiq.freeipa.flow.freeipa.provision.event.cloudstorage.ValidateCloudStorageRequest;
@@ -32,6 +36,8 @@ import com.sequenceiq.freeipa.flow.freeipa.provision.event.cloudstorage.Validate
 import com.sequenceiq.freeipa.flow.freeipa.provision.event.clusterproxy.ClusterProxyUpdateRegistrationRequest;
 import com.sequenceiq.freeipa.flow.freeipa.provision.event.clusterproxy.ClusterProxyUpdateRegistrationSuccess;
 import com.sequenceiq.freeipa.flow.freeipa.provision.event.hostmetadatasetup.HostMetadataSetupSuccess;
+import com.sequenceiq.freeipa.flow.freeipa.provision.event.maintenancewindow.CreateMaintenanceScheduleRequest;
+import com.sequenceiq.freeipa.flow.freeipa.provision.event.maintenancewindow.CreateMaintenanceScheduleSuccess;
 import com.sequenceiq.freeipa.flow.freeipa.provision.event.orchestrator.OrchestratorConfigRequest;
 import com.sequenceiq.freeipa.flow.freeipa.provision.event.orchestrator.OrchestratorConfigSuccess;
 import com.sequenceiq.freeipa.flow.freeipa.provision.event.postinstall.PostInstallFreeIpaRequest;
@@ -58,6 +64,8 @@ public class FreeIpaProvisionActions {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(FreeIpaProvisionActions.class);
 
+    private static final String MAINTENANCE_WINDOW_SCHEDULE = "MAINTENANCE_WINDOW_SCHEDULE";
+
     @Inject
     private StackUpdater stackUpdater;
 
@@ -75,11 +83,19 @@ public class FreeIpaProvisionActions {
 
     @Bean(name = "BOOTSTRAPPING_MACHINES_STATE")
     public Action<?, ?> bootstrappingMachinesAction() {
-        return new AbstractStackProvisionAction<>(StackEvent.class) {
+        return new AbstractStackProvisionAction<>(ProvisionTriggerEvent.class) {
             @Override
-            protected void doExecute(StackContext context, StackEvent payload, Map<Object, Object> variables) {
+            protected void doExecute(StackContext context, ProvisionTriggerEvent payload, Map<Object, Object> variables) {
+                if (payload.getMaintenanceWindowSchedule() != null) {
+                    variables.put(MAINTENANCE_WINDOW_SCHEDULE, payload.getMaintenanceWindowSchedule());
+                }
                 stackUpdater.updateStackStatus(context.getStack(), DetailedStackStatus.BOOTSTRAPPING_MACHINES, "Bootstrapping machines");
                 sendEvent(context);
+            }
+
+            @Override
+            protected void initPayloadConverterMap(List<PayloadConverter<ProvisionTriggerEvent>> payloadConverters) {
+                payloadConverters.add(new StackEventToProvisionTriggerEventConverter());
             }
 
             @Override
@@ -191,9 +207,22 @@ public class FreeIpaProvisionActions {
         };
     }
 
+    @Bean(name = "CREATE_MAINTENANCE_SCHEDULE_STATE")
+    public Action<?, ?> createMaintenanceSchedule() {
+        return new AbstractStackProvisionAction<>(PostInstallFreeIpaSuccess.class) {
+
+            @Override
+            protected void doExecute(StackContext context, PostInstallFreeIpaSuccess payload, Map<Object, Object> variables) {
+                String scheduleJson = (String) variables.get(MAINTENANCE_WINDOW_SCHEDULE);
+                sendEvent(context, new CreateMaintenanceScheduleRequest(
+                        context.getStack().getId(), context.getFlowTriggerUserCrn(), scheduleJson));
+            }
+        };
+    }
+
     @Bean(name = "FREEIPA_PROVISION_FINISHED_STATE")
     public Action<?, ?> provisionFinished() {
-        return new AbstractStackProvisionAction<>(PostInstallFreeIpaSuccess.class) {
+        return new AbstractStackProvisionAction<>(CreateMaintenanceScheduleSuccess.class) {
 
             @Inject
             private Set<AbstractConfigRegister> configRegisters;
@@ -211,7 +240,7 @@ public class FreeIpaProvisionActions {
             private EntitlementService entitlementService;
 
             @Override
-            protected void doExecute(StackContext context, PostInstallFreeIpaSuccess payload, Map<Object, Object> variables) {
+            protected void doExecute(StackContext context, CreateMaintenanceScheduleSuccess payload, Map<Object, Object> variables) {
                 Stack stack = context.getStack();
                 Long stackId = stack.getId();
                 configRegisters.forEach(configProvider -> configProvider.register(stackId));

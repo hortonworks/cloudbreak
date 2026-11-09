@@ -55,11 +55,23 @@ public class MaintenanceWindowScheduleProvisioner {
                             accountId, initiatorUserCrn, MaintenanceWindowScheduleCreateMapper.toCreateRequest(scheduleRequest, scopeType, scopeId)),
                     accountId);
         } catch (WebApplicationException e) {
+            if (isConflict(e)) {
+                // A schedule already exists for this scope, so the desired end state is already met - e.g. a
+                // provision-flow retry re-running the create step. Treat it as an idempotent no-op rather than failing
+                // the caller (mirrors clearIfPresent tolerating a 404).
+                LOGGER.info("{} maintenance window schedule already exists for {}; treating create as a no-op", scopeType, scopeId);
+                return;
+            }
             // The internal client reports a rejected schedule as a bare "HTTP 400 Bad Request", hiding the real reason
             // (e.g. "Schedule must have at least one occurrence within the next 90 days"). Read the maintenance service's
             // response body and re-raise it as a BadRequestException so the caller fails with a 400 carrying that message.
             throw asBadRequestIfClientError(scopeId, e);
         }
+    }
+
+    private static boolean isConflict(WebApplicationException e) {
+        Response response = e.getResponse();
+        return response != null && response.getStatus() == Response.Status.CONFLICT.getStatusCode();
     }
 
     private RuntimeException asBadRequestIfClientError(String scopeId, WebApplicationException e) {

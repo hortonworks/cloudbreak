@@ -46,7 +46,8 @@ public class ProvisionFlowEventChainFactory implements FlowEventChainFactory<Pro
         Queue<Selectable> flowEventChain = new ConcurrentLinkedQueue<>();
         flowEventChain.add(new StackEvent(StackProvisionEvent.START_CREATION_EVENT.event(), event.getResourceId(), event.accepted()));
         createLoadBalancerCreationFlowIfNecessary(event).ifPresent(flowEventChain::add);
-        flowEventChain.add(new StackEvent(FreeIpaProvisionEvent.FREEIPA_PROVISION_EVENT.event(), event.getResourceId()));
+        flowEventChain.add(new ProvisionTriggerEvent(FreeIpaProvisionEvent.FREEIPA_PROVISION_EVENT.event(), event.getResourceId(),
+                event.getLoadBalancer(), event.getMaintenanceWindowSchedule()));
         return new FlowTriggerEventQueue(getName(), event, flowEventChain);
     }
 

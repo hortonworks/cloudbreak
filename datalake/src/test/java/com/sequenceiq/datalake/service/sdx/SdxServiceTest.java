@@ -35,8 +35,10 @@ import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.io.IOException;
@@ -65,6 +67,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import com.google.common.base.Strings;
 import com.sequenceiq.authorization.service.OwnerAssignmentService;
@@ -95,6 +98,7 @@ import com.sequenceiq.cloudbreak.common.service.Clock;
 import com.sequenceiq.cloudbreak.common.service.PlatformStringTransformer;
 import com.sequenceiq.cloudbreak.common.service.TransactionService;
 import com.sequenceiq.cloudbreak.common.service.TransactionService.TransactionExecutionException;
+import com.sequenceiq.cloudbreak.common.service.TransactionService.TransactionRuntimeExecutionException;
 import com.sequenceiq.cloudbreak.javaversion.JavaVersionPolicy;
 import com.sequenceiq.cloudbreak.sdx.TargetPlatform;
 import com.sequenceiq.cloudbreak.sdx.common.PlatformAwareSdxConnector;
@@ -114,6 +118,7 @@ import com.sequenceiq.datalake.entity.SdxCluster;
 import com.sequenceiq.datalake.entity.SdxDatabase;
 import com.sequenceiq.datalake.entity.SdxStatusEntity;
 import com.sequenceiq.datalake.flow.SdxReactorFlowManager;
+import com.sequenceiq.datalake.maintenancewindow.DatalakeMaintenanceWindowScheduleService;
 import com.sequenceiq.datalake.repository.SdxClusterRepository;
 import com.sequenceiq.datalake.repository.SdxDatabaseRepository;
 import com.sequenceiq.datalake.service.imagecatalog.ImageCatalogService;
@@ -123,6 +128,7 @@ import com.sequenceiq.environment.api.v1.environment.model.response.DetailedEnvi
 import com.sequenceiq.environment.api.v1.environment.model.response.EnvironmentStatus;
 import com.sequenceiq.flow.api.model.FlowIdentifier;
 import com.sequenceiq.flow.api.model.FlowType;
+import com.sequenceiq.maintenance.api.v1.schedule.validation.MaintenanceWindowValidationMessages;
 import com.sequenceiq.sdx.api.model.SdxAwsRequest;
 import com.sequenceiq.sdx.api.model.SdxAwsSpotParameters;
 import com.sequenceiq.sdx.api.model.SdxAzureRequest;
@@ -131,6 +137,7 @@ import com.sequenceiq.sdx.api.model.SdxClusterRequest;
 import com.sequenceiq.sdx.api.model.SdxClusterShape;
 import com.sequenceiq.sdx.api.model.SdxDatabaseRequest;
 import com.sequenceiq.sdx.api.model.SdxInstanceGroupRequest;
+import com.sequenceiq.sdx.api.model.SdxMaintenanceWindowScheduleRequest;
 import com.sequenceiq.sdx.api.model.SdxRecipe;
 import com.sequenceiq.sdx.api.model.VmTypeResponse;
 
@@ -247,6 +254,9 @@ class SdxServiceTest {
     @Mock
     private SdxHyperVGenerationValidator sdxHyperVGenerationValidator;
 
+    @Mock
+    private DatalakeMaintenanceWindowScheduleService datalakeMaintenanceWindowScheduleBean;
+
     @InjectMocks
     private SdxService underTest;
 
@@ -264,6 +274,7 @@ class SdxServiceTest {
     void initMocks() {
         lenient().doNothing().when(platformAwareSdxConnector).validateIfOtherPlatformsHasSdx(any(), any());
         lenient().when(entitlementService.isEntitledToUseOS(any(), eq(OsType.CENTOS7))).thenReturn(true);
+        ReflectionTestUtils.setField(underTest, "maintenanceScheduleService", Optional.empty());
     }
 
     @Test
@@ -570,6 +581,106 @@ class SdxServiceTest {
         verify(sdxReactorFlowManager, times(1)).triggerSdxCreation(any());
         verify(transactionService, times(1)).required(any(Supplier.class));
         verify(ownerAssignmentService, times(1)).assignResourceOwnerRoleIfEntitled(anyString(), any());
+    }
+
+    @Test
+    void createSdxRollsBackMaintenanceScheduleWhenTransactionFails() throws IOException, TransactionExecutionException {
+        prepareCreateSdxMocks();
+        SdxClusterRequest sdxClusterRequest = getSdxClusterRequest();
+        sdxClusterRequest.setMaintenanceWindowSchedule(new SdxMaintenanceWindowScheduleRequest());
+        ReflectionTestUtils.setField(underTest, "maintenanceScheduleService", Optional.of(datalakeMaintenanceWindowScheduleBean));
+        when(entitlementService.isMaintenanceWindowEnabled(any())).thenReturn(true);
+        when(transactionService.required(any(Supplier.class)))
+                .thenThrow(new TransactionExecutionException("boom", new RuntimeException("db down")));
+
+        assertThrows(TransactionRuntimeExecutionException.class,
+                () -> ThreadBasedUserCrnProvider.doAs(USER_CRN, () -> underTest.createSdx(USER_CRN, "name", sdxClusterRequest, null)));
+
+        verify(datalakeMaintenanceWindowScheduleBean, times(1)).createScheduleIfPresent(any(), any());
+        verify(datalakeMaintenanceWindowScheduleBean, times(1)).clearScheduleQuietly(any());
+        verify(ownerAssignmentService).notifyResourceDeleted(any());
+        verify(sdxReactorFlowManager, never()).triggerSdxCreation(any());
+    }
+
+    @Test
+    void createSdxReleasesOwnerRoleWhenMaintenanceScheduleCreationFails() throws IOException, TransactionExecutionException {
+        prepareCreateSdxMocks();
+        SdxClusterRequest sdxClusterRequest = getSdxClusterRequest();
+        sdxClusterRequest.setMaintenanceWindowSchedule(new SdxMaintenanceWindowScheduleRequest());
+        ReflectionTestUtils.setField(underTest, "maintenanceScheduleService", Optional.of(datalakeMaintenanceWindowScheduleBean));
+        when(entitlementService.isMaintenanceWindowEnabled(any())).thenReturn(true);
+        doThrow(new RuntimeException("maintenance service down"))
+                .when(datalakeMaintenanceWindowScheduleBean).createScheduleIfPresent(any(), any());
+
+        assertThrows(RuntimeException.class,
+                () -> ThreadBasedUserCrnProvider.doAs(USER_CRN, () -> underTest.createSdx(USER_CRN, "name", sdxClusterRequest, null)));
+
+        verify(ownerAssignmentService).notifyResourceDeleted(any());
+        verify(transactionService, never()).required(any(Supplier.class));
+        verify(sdxReactorFlowManager, never()).triggerSdxCreation(any());
+        // Defensive rollback: createScheduleIfPresent may have committed server-side before the response was lost, so
+        // the schedule is cleared best-effort (clearScheduleQuietly tolerates a 404 when nothing was actually created).
+        verify(datalakeMaintenanceWindowScheduleBean).clearScheduleQuietly(any());
+    }
+
+    @Test
+    void createSdxDoesNotRollBackMaintenanceScheduleWhenTriggerFailsAfterCommit() throws IOException, TransactionExecutionException {
+        prepareCreateSdxMocks();
+        SdxClusterRequest sdxClusterRequest = getSdxClusterRequest();
+        sdxClusterRequest.setMaintenanceWindowSchedule(new SdxMaintenanceWindowScheduleRequest());
+        ReflectionTestUtils.setField(underTest, "maintenanceScheduleService", Optional.of(datalakeMaintenanceWindowScheduleBean));
+        when(entitlementService.isMaintenanceWindowEnabled(any())).thenReturn(true);
+        when(transactionService.required(any(Supplier.class))).thenReturn(new SdxCluster());
+        when(sdxReactorFlowManager.triggerSdxCreation(any())).thenThrow(new RuntimeException("flow trigger down"));
+
+        assertThrows(RuntimeException.class,
+                () -> ThreadBasedUserCrnProvider.doAs(USER_CRN, () -> underTest.createSdx(USER_CRN, "name", sdxClusterRequest, null)));
+
+        verify(datalakeMaintenanceWindowScheduleBean, times(1)).createScheduleIfPresent(any(), any());
+        verify(datalakeMaintenanceWindowScheduleBean, never()).clearScheduleQuietly(any());
+    }
+
+    @Test
+    void createSdxRejectsMaintenanceScheduleWhenAccountNotEntitled() {
+        SdxClusterRequest sdxClusterRequest = getSdxClusterRequest();
+        sdxClusterRequest.setMaintenanceWindowSchedule(new SdxMaintenanceWindowScheduleRequest());
+        ReflectionTestUtils.setField(underTest, "maintenanceScheduleService", Optional.of(datalakeMaintenanceWindowScheduleBean));
+        when(entitlementService.isMaintenanceWindowEnabled(any())).thenReturn(false);
+
+        BadRequestException ex = assertThrows(BadRequestException.class,
+                () -> ThreadBasedUserCrnProvider.doAs(USER_CRN, () -> underTest.createSdx(USER_CRN, "name", sdxClusterRequest, null)));
+
+        assertThat(ex.getMessage()).isEqualTo(MaintenanceWindowValidationMessages.NOT_ENTITLED_VALIDATION_ERROR);
+        verifyNoInteractions(datalakeMaintenanceWindowScheduleBean);
+        verify(sdxReactorFlowManager, never()).triggerSdxCreation(any());
+    }
+
+    @Test
+    void createSdxRejectsMaintenanceScheduleWhenServiceNotConfigured() {
+        SdxClusterRequest sdxClusterRequest = getSdxClusterRequest();
+        sdxClusterRequest.setMaintenanceWindowSchedule(new SdxMaintenanceWindowScheduleRequest());
+        ReflectionTestUtils.setField(underTest, "maintenanceScheduleService", Optional.empty());
+
+        BadRequestException ex = assertThrows(BadRequestException.class,
+                () -> ThreadBasedUserCrnProvider.doAs(USER_CRN, () -> underTest.createSdx(USER_CRN, "name", sdxClusterRequest, null)));
+
+        assertThat(ex.getMessage()).isEqualTo(MaintenanceWindowValidationMessages.NOT_CONFIGURED_VALIDATION_ERROR);
+        verify(sdxReactorFlowManager, never()).triggerSdxCreation(any());
+    }
+
+    private void prepareCreateSdxMocks() throws IOException {
+        DetailedEnvironmentResponse environmentResponse = getDetailedEnvironmentResponse();
+        doNothing().when(javaVersionPolicy).validateSupported(any(), anyInt());
+        when(environmentService.validateAndGetEnvironment(anyString())).thenReturn(environmentResponse);
+        when(platformStringTransformer.getPlatformStringForImageCatalog(anyString(), anyBoolean())).thenReturn(imageCatalogPlatform);
+        BaseStackDetailsV4Response baseStackDetailsV4Response = new BaseStackDetailsV4Response();
+        baseStackDetailsV4Response.setVersion("7.2.18");
+        ImageV4Response imageV4Response = new ImageV4Response();
+        imageV4Response.setStackDetails(baseStackDetailsV4Response);
+        when(imageCatalogService.getImageResponseFromImageRequest(any(), any())).thenReturn(imageV4Response);
+        String enterpriseJson = FileReaderUtils.readFileFromClasspath("/duties/7.2.18/aws/enterprise.json");
+        StackV4Request stackV4Request = JsonUtil.readValue(enterpriseJson, StackV4Request.class);
+        when(stackRequestHandler.getStackRequest(any(), any(), any(), any(), any(), any(), any())).thenReturn(stackV4Request);
     }
 
     @Test
@@ -1433,4 +1544,5 @@ class SdxServiceTest {
         when(imageCatalogService.isPrewarmedImage(imageSettings)).thenThrow(new RuntimeException("image catalog unreachable"));
         assertFalse(underTest.isPrewarmedImage(sdxCluster));
     }
+
 }

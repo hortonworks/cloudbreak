@@ -112,6 +112,10 @@ public class CreateFreeIpaRequest implements TaggableRequest {
     @Schema(description = FreeIpaModelDescriptions.FreeIpaImageSecurityModelDescriptions.IMAGE_SECURITY)
     private SecurityRequest security;
 
+    @Valid
+    @Schema(description = "Optional maintenance window schedule for this FreeIPA")
+    private FreeIpaMaintenanceWindowScheduleRequest maintenanceWindowSchedule;
+
     public String getEnvironmentCrn() {
         return environmentCrn;
     }
@@ -269,6 +273,14 @@ public class CreateFreeIpaRequest implements TaggableRequest {
         this.security = security;
     }
 
+    public FreeIpaMaintenanceWindowScheduleRequest getMaintenanceWindowSchedule() {
+        return maintenanceWindowSchedule;
+    }
+
+    public void setMaintenanceWindowSchedule(FreeIpaMaintenanceWindowScheduleRequest maintenanceWindowSchedule) {
+        this.maintenanceWindowSchedule = maintenanceWindowSchedule;
+    }
+
     public String getLoadBalancerType() {
         return loadBalancerType;
     }
@@ -299,6 +311,7 @@ public class CreateFreeIpaRequest implements TaggableRequest {
                 ", enableMultiAz=" + enableMultiAz +
                 ", variant='" + variant + '\'' +
                 ", security='" + security + '\'' +
+                ", maintenanceWindowSchedule=" + maintenanceWindowSchedule +
                 '}';
     }
 

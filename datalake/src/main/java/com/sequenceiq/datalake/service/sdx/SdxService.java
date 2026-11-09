@@ -99,6 +99,7 @@ import com.sequenceiq.datalake.entity.SdxCluster;
 import com.sequenceiq.datalake.entity.SdxDatabase;
 import com.sequenceiq.datalake.entity.SdxStatusEntity;
 import com.sequenceiq.datalake.flow.SdxReactorFlowManager;
+import com.sequenceiq.datalake.maintenancewindow.DatalakeMaintenanceWindowScheduleService;
 import com.sequenceiq.datalake.repository.SdxClusterRepository;
 import com.sequenceiq.datalake.repository.SdxDatabaseRepository;
 import com.sequenceiq.datalake.service.imagecatalog.ImageCatalogService;
@@ -110,6 +111,7 @@ import com.sequenceiq.environment.api.v1.environment.model.response.DetailedEnvi
 import com.sequenceiq.flow.api.model.FlowIdentifier;
 import com.sequenceiq.flow.core.PayloadContextProvider;
 import com.sequenceiq.flow.core.ResourceIdProvider;
+import com.sequenceiq.maintenance.api.v1.schedule.validation.MaintenanceWindowValidationMessages;
 import com.sequenceiq.sdx.api.model.SdxAwsBase;
 import com.sequenceiq.sdx.api.model.SdxAwsSpotParameters;
 import com.sequenceiq.sdx.api.model.SdxAzureBase;
@@ -229,6 +231,9 @@ public class SdxService implements ResourceIdProvider, PayloadContextProvider, H
 
     @Inject
     private EncryptionProfileService encryptionProfileService;
+
+    @Inject
+    private Optional<DatalakeMaintenanceWindowScheduleService> maintenanceScheduleService;
 
     public List<ResourceWithId> findAsAuthorizationResorces(String accountId) {
         return sdxClusterRepository.findAuthorizationResourcesByAccountId(accountId);
@@ -403,6 +408,7 @@ public class SdxService implements ResourceIdProvider, PayloadContextProvider, H
         LOGGER.info("Creating Data Lake cluster with name {}", name);
         String accountId = accountIdService.getAccountIdFromResourceCrn(userCrn);
         validateSdxRequest(name, sdxClusterRequest.getEnvironment(), accountId);
+        validateMaintenanceWindowScheduleForCreation(sdxClusterRequest, accountId);
         DetailedEnvironmentResponse environment = environmentService.validateAndGetEnvironment(sdxClusterRequest.getEnvironment());
         platformAwareSdxConnector.validateIfOtherPlatformsHasSdx(environment.getCrn(), TargetPlatform.PAAS);
         ImageCatalogPlatform imageCatalogPlatform = platformStringTransformer
@@ -486,17 +492,33 @@ public class SdxService implements ResourceIdProvider, PayloadContextProvider, H
 
         ownerAssignmentService.assignResourceOwnerRoleIfEntitled(userCrn, resourceCrn);
 
-        SdxCluster savedSdxCluster;
+        return persistAndTriggerSdxCreation(sdxClusterRequest, sdxCluster, resourceCrn);
+    }
+
+    private Pair<SdxCluster, FlowIdentifier> persistAndTriggerSdxCreation(
+            SdxClusterRequest sdxClusterRequest, SdxCluster sdxCluster, String resourceCrn) {
         environmentService.validateAndGetEnvironment(sdxClusterRequest.getEnvironment());
+        boolean maintenanceScheduleCreated = false;
+        SdxCluster savedSdxCluster;
         try {
+            if (sdxClusterRequest.getMaintenanceWindowSchedule() != null && maintenanceScheduleService.isPresent()) {
+                maintenanceScheduleService.get().createScheduleIfPresent(resourceCrn, sdxClusterRequest.getMaintenanceWindowSchedule());
+                maintenanceScheduleCreated = true;
+            }
             savedSdxCluster = transactionService.required(() -> {
                 SdxCluster created = save(sdxCluster);
                 sdxStatusService.setStatusForDatalakeAndNotify(DatalakeStatusEnum.REQUESTED, "Data Lake requested", created);
                 return created;
             });
         } catch (TransactionExecutionException e) {
+            rollbackMaintenanceScheduleQuietly(resourceCrn, maintenanceScheduleCreated);
             ownerAssignmentService.notifyResourceDeleted(resourceCrn);
             throw new TransactionRuntimeExecutionException(e);
+        } catch (RuntimeException e) {
+            // createScheduleIfPresent failed; roll back any server-side create defensively and release the owner role.
+            rollbackMaintenanceScheduleQuietly(resourceCrn, sdxClusterRequest.getMaintenanceWindowSchedule() != null);
+            ownerAssignmentService.notifyResourceDeleted(resourceCrn);
+            throw e;
         }
         FlowIdentifier flowIdentifier = sdxReactorFlowManager.triggerSdxCreation(savedSdxCluster);
         return Pair.of(savedSdxCluster, flowIdentifier);
@@ -780,6 +802,24 @@ public class SdxService implements ResourceIdProvider, PayloadContextProvider, H
                 .ifPresent(existedSdx -> {
                     throw new BadRequestException("Data Lake cluster exists for environment name: " + existedSdx.getEnvName());
                 });
+    }
+
+    private void validateMaintenanceWindowScheduleForCreation(SdxClusterRequest sdxClusterRequest, String accountId) {
+        if (sdxClusterRequest.getMaintenanceWindowSchedule() == null) {
+            return;
+        }
+        if (maintenanceScheduleService.isEmpty()) {
+            throw new BadRequestException(MaintenanceWindowValidationMessages.NOT_CONFIGURED_VALIDATION_ERROR);
+        }
+        if (!entitlementService.isMaintenanceWindowEnabled(accountId)) {
+            throw new BadRequestException(MaintenanceWindowValidationMessages.NOT_ENTITLED_VALIDATION_ERROR);
+        }
+    }
+
+    private void rollbackMaintenanceScheduleQuietly(String resourceCrn, boolean maintenanceScheduleCreated) {
+        if (maintenanceScheduleCreated) {
+            maintenanceScheduleService.ifPresent(service -> service.clearScheduleQuietly(resourceCrn));
+        }
     }
 
     @VisibleForTesting

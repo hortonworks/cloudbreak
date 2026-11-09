@@ -94,6 +94,17 @@ class MaintenanceWindowScheduleProvisionerTest {
     }
 
     @Test
+    void createIfPresentTreatsConflictAsIdempotentNoOp() {
+        MaintenanceWindowScheduleRequest source = new MaintenanceWindowScheduleRequest();
+        WebApplicationException conflict = new WebApplicationException(Response.status(Response.Status.CONFLICT).build());
+        when(scheduleInternalEndpoint.create(eq(ACCOUNT_ID), eq(USER_CRN), any())).thenThrow(conflict);
+
+        assertThatCode(() -> ThreadBasedUserCrnProvider.doAs(USER_CRN, () -> underTest.createIfPresent(SCOPE_ID, source)))
+                .doesNotThrowAnyException();
+        verifyNoInteractions(exceptionMessageExtractor);
+    }
+
+    @Test
     void createIfPresentRethrowsServerErrorWebApplicationExceptionUntranslated() {
         MaintenanceWindowScheduleRequest source = new MaintenanceWindowScheduleRequest();
         WebApplicationException serverError = new WebApplicationException(Response.status(Response.Status.INTERNAL_SERVER_ERROR).build());

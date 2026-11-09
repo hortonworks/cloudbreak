@@ -228,7 +228,8 @@ public class FreeIpaCreationService {
             FlowIdentifier flowIdentifier = flowManager.notify(FlowChainTriggers.PROVISION_TRIGGER_EVENT,
                     new ProvisionTriggerEvent(FlowChainTriggers.PROVISION_TRIGGER_EVENT,
                             stackImageFreeIpaTuple.getLeft().getId(),
-                            getFreeIpaLoadBalancerType(request)));
+                            getFreeIpaLoadBalancerType(request),
+                            toScheduleJson(request)));
             InMemoryStateStore.putStack(stack.getId(), PollGroup.POLLABLE);
             return stackToDescribeFreeIpaResponseConverter.convertToCreate(
                     stackImageFreeIpaTuple.getLeft(),
@@ -252,6 +253,10 @@ public class FreeIpaCreationService {
         } catch (CloudbreakServiceException e) {
             throw new BadRequestException(e);
         }
+    }
+
+    private static String toScheduleJson(CreateFreeIpaRequest request) {
+        return request.getMaintenanceWindowSchedule() == null ? null : new Json(request.getMaintenanceWindowSchedule()).getValue();
     }
 
     private FreeIpaLoadBalancerType getFreeIpaLoadBalancerType(CreateFreeIpaRequest request) {

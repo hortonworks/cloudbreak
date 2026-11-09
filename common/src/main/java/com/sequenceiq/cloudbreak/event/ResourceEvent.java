@@ -967,6 +967,7 @@ public enum ResourceEvent {
     FREEIPA_CREATION_STARTED("freeipa.creation.started"),
     FREEIPA_CREATION_FINISHED("freeipa.creation.finished"),
     FREEIPA_CREATION_FAILED("freeipa.creation.failed"),
+    FREEIPA_MAINTENANCE_SCHEDULE_CREATION_FAILED("freeipa.maintenance.schedule.creation.failed"),
     FREEIPA_START_STARTED("freeipa.start.started"),
     FREEIPA_START_FINISHED("freeipa.start.finished"),
     FREEIPA_START_FAILED("freeipa.start.failed"),
