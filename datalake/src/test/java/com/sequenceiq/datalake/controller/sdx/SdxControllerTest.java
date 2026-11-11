@@ -35,6 +35,7 @@ import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.DiskType;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.DiskUpdateRequest;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.StackAddVolumesRequest;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.StackV4Request;
+import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.UpdateFallbackInstanceTypesV4Request;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.response.StackV4Response;
 import com.sequenceiq.cloudbreak.auth.ThreadBasedUserCrnProvider;
 import com.sequenceiq.cloudbreak.auth.altus.EntitlementService;
@@ -421,6 +422,28 @@ class SdxControllerTest {
         verify(verticalScaleService, times(1)).updateDisksDatalake(sdxCluster, diskUpdateRequest, USER_CRN);
         assertEquals(FlowType.FLOW, flowIdentifier.getType());
         assertEquals("FLOW_ID", flowIdentifier.getPollableId());
+    }
+
+    @Test
+    void testUpdateFallbackInstanceTypesByName() {
+        UpdateFallbackInstanceTypesV4Request request = new UpdateFallbackInstanceTypesV4Request();
+        SdxCluster sdxCluster = getValidSdxCluster();
+        when(sdxService.getByNameInAccount(USER_CRN, SDX_CLUSTER_NAME)).thenReturn(sdxCluster);
+
+        ThreadBasedUserCrnProvider.doAs(USER_CRN, () -> sdxController.updateFallbackInstanceTypesByName(SDX_CLUSTER_NAME, request));
+
+        verify(verticalScaleService).updateFallbackInstanceTypes(sdxCluster, request, USER_CRN);
+    }
+
+    @Test
+    void testUpdateFallbackInstanceTypesByCrn() {
+        UpdateFallbackInstanceTypesV4Request request = new UpdateFallbackInstanceTypesV4Request();
+        SdxCluster sdxCluster = getValidSdxCluster();
+        when(sdxService.getByCrn(sdxCluster.getCrn())).thenReturn(sdxCluster);
+
+        ThreadBasedUserCrnProvider.doAs(USER_CRN, () -> sdxController.updateFallbackInstanceTypesByCrn(sdxCluster.getCrn(), request));
+
+        verify(verticalScaleService).updateFallbackInstanceTypes(sdxCluster, request, USER_CRN);
     }
 
     @Test

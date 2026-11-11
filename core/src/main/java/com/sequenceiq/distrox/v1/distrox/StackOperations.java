@@ -38,6 +38,7 @@ import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.StackScaleV4Requ
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.StackV4Request;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.StackVerticalScaleV4Request;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.UpdateClusterV4Request;
+import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.UpdateFallbackInstanceTypesV4Request;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.UpdateTrustedRealmRequest;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.UserNamePasswordV4Request;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.recipe.AttachRecipeV4Request;
@@ -85,6 +86,7 @@ import com.sequenceiq.cloudbreak.sdx.common.PlatformAwareSdxConnector;
 import com.sequenceiq.cloudbreak.sdx.common.model.DistroXOperationValidationView;
 import com.sequenceiq.cloudbreak.service.ClusterCommonService;
 import com.sequenceiq.cloudbreak.service.DatabaseBackupRestoreService;
+import com.sequenceiq.cloudbreak.service.FallbackInstanceTypeUpdateService;
 import com.sequenceiq.cloudbreak.service.StackCommonService;
 import com.sequenceiq.cloudbreak.service.blueprint.BlueprintService;
 import com.sequenceiq.cloudbreak.service.cluster.flow.ClusterOperationService;
@@ -177,6 +179,9 @@ public class StackOperations implements HierarchyAuthResourcePropertyProvider {
 
     @Inject
     private FlowLogService flowLogService;
+
+    @Inject
+    private FallbackInstanceTypeUpdateService fallbackInstanceTypeUpdateService;
 
     @Inject
     private ClusterOperationService clusterOperationService;
@@ -383,6 +388,17 @@ public class StackOperations implements HierarchyAuthResourcePropertyProvider {
 
     public void validateVerticalScaling(@NotNull Stack stack, @Valid StackVerticalScaleV4Request updateRequest) {
         stackCommonService.validateVerticalScaleInWorkspace(stack, updateRequest);
+    }
+
+    public void updateFallbackInstanceTypes(@NotNull NameOrCrn nameOrCrn, Long workspaceId, Set<StackType> permittedStackTypes,
+            @Valid UpdateFallbackInstanceTypesV4Request updateRequest) {
+        LOGGER.info("Updating fallback instance types of stack '{}' with request: {}", nameOrCrn, updateRequest);
+        Stack stack = stackService.getByNameOrCrnAndWorkspaceIdWithLists(nameOrCrn, workspaceId);
+        if (!permittedStackTypes.contains(stack.getType())) {
+            LOGGER.info("Stack '{}' has type {}, but only {} are permitted, handling it as not found", nameOrCrn, stack.getType(), permittedStackTypes);
+            throw new NotFoundException(String.format("Stack '%s' not found.", nameOrCrn.getNameOrCrn()));
+        }
+        fallbackInstanceTypeUpdateService.updateFallbackInstanceTypes(stack, updateRequest);
     }
 
     public FlowIdentifier repairCluster(@NotNull NameOrCrn nameOrCrn, Long workspaceId, @Valid ClusterRepairV4Request clusterRepairRequest) {

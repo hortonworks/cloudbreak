@@ -65,6 +65,8 @@ import static com.sequenceiq.distrox.api.v1.distrox.doc.DistroXOpDescription.STO
 import static com.sequenceiq.distrox.api.v1.distrox.doc.DistroXOpDescription.STOP_BY_NAME;
 import static com.sequenceiq.distrox.api.v1.distrox.doc.DistroXOpDescription.SYNC_BY_CRN;
 import static com.sequenceiq.distrox.api.v1.distrox.doc.DistroXOpDescription.SYNC_BY_NAME;
+import static com.sequenceiq.distrox.api.v1.distrox.doc.DistroXOpDescription.UPDATE_FALLBACK_INSTANCE_TYPES_BY_CRN;
+import static com.sequenceiq.distrox.api.v1.distrox.doc.DistroXOpDescription.UPDATE_FALLBACK_INSTANCE_TYPES_BY_NAME;
 import static com.sequenceiq.distrox.api.v1.distrox.doc.DistroXOpDescription.UPDATE_VOLUME_RESOURCE_BY_CRN;
 import static com.sequenceiq.distrox.api.v1.distrox.doc.DistroXOpDescription.VERTICAL_SCALE_BY_CRN;
 import static com.sequenceiq.distrox.api.v1.distrox.doc.DistroXOpDescription.VERTICAL_SCALE_BY_NAME;
@@ -97,6 +99,7 @@ import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.ResetJvmParamsRe
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.SetDefaultJavaVersionRequest;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.StackAddVolumesRequest;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.StackDeleteVolumesRequest;
+import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.UpdateFallbackInstanceTypesV4Request;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.recipe.AttachRecipeV4Request;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.recipe.DetachRecipeV4Request;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.recipe.UpdateRecipesV4Request;
@@ -380,6 +383,24 @@ public interface DistroXV1Endpoint {
     FlowIdentifier verticalScalingByCrn(
             @ValidCrn(resource = DATAHUB) @PathParam("crn") String crn,
             @Valid DistroXVerticalScaleV1Request updateRequest);
+
+    @PUT
+    @Path("name/{name}/fallback_instance_types")
+    @Operation(summary = UPDATE_FALLBACK_INSTANCE_TYPES_BY_NAME, description = Notes.STACK_NOTES,
+            operationId = "updateFallbackInstanceTypesByName",
+            responses = @ApiResponse(responseCode = "200", description = "successful operation", useReturnTypeSchema = true))
+    void updateFallbackInstanceTypesByName(
+            @PathParam("name") String name,
+            @Valid @NotNull UpdateFallbackInstanceTypesV4Request updateRequest);
+
+    @PUT
+    @Path("crn/{crn}/fallback_instance_types")
+    @Operation(summary = UPDATE_FALLBACK_INSTANCE_TYPES_BY_CRN, description = Notes.STACK_NOTES,
+            operationId = "updateFallbackInstanceTypesByCrn",
+            responses = @ApiResponse(responseCode = "200", description = "successful operation", useReturnTypeSchema = true))
+    void updateFallbackInstanceTypesByCrn(
+            @ValidCrn(resource = DATAHUB) @PathParam("crn") String crn,
+            @Valid @NotNull UpdateFallbackInstanceTypesV4Request updateRequest);
 
     @POST
     @Path("name/{name}/manual_repair")

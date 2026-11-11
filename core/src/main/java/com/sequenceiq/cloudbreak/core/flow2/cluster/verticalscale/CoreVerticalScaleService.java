@@ -11,6 +11,8 @@ import java.util.Set;
 
 import jakarta.inject.Inject;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import com.google.common.base.Strings;
@@ -34,6 +36,8 @@ import com.sequenceiq.cloudbreak.service.template.TemplateService;
 
 @Service
 public class CoreVerticalScaleService {
+    private static final Logger LOGGER = LoggerFactory.getLogger(CoreVerticalScaleService.class);
+
     @Inject
     private ClusterService clusterService;
 
@@ -100,13 +104,13 @@ public class CoreVerticalScaleService {
             Template template = templateService.get(group.getTemplate().getId());
             InstanceTemplateV4Request requestedTemplate = stackVerticalScaleV4Request.getTemplate();
             String instanceType = requestedTemplate.getInstanceType();
+            setFallbackInstanceTypesIfNecessary(requestedTemplate, template);
             if (!Strings.isNullOrEmpty(instanceType)) {
                 template.setInstanceType(instanceType);
                 updateProviderInstanceType(group, instanceType, instanceIds);
                 template.setInstanceStorageCount(instanceStorageCount);
                 template.setInstanceStorageSize(instanceStorageSize);
             }
-            setFallbackInstanceTypesIfNecessary(requestedTemplate, template);
             if (requestedTemplate.getRootVolume() != null) {
                 Integer rootVolumeSize = requestedTemplate.getRootVolume().getSize();
                 template.setRootVolumeSize(rootVolumeSize);
@@ -133,8 +137,12 @@ public class CoreVerticalScaleService {
     }
 
     private static void setFallbackInstanceTypesIfNecessary(InstanceTemplateV4Request requestedTemplate, Template template) {
+        String requestedInstanceType = requestedTemplate.getInstanceType();
         if (requestedTemplate.getFallbackInstanceTypes() != null) {
             template.setFallbackInstanceTypes(new Json(requestedTemplate.getFallbackInstanceTypes()));
+        } else if (Strings.isNullOrEmpty(requestedInstanceType) || requestedInstanceType.equalsIgnoreCase(template.getInstanceType())) {
+            LOGGER.debug("The instance type {} does not change and no fallback instance types were requested, keeping the current ones.",
+                    template.getInstanceType());
         } else {
             template.setFallbackInstanceTypes(new Json(Collections.emptyList()));
         }

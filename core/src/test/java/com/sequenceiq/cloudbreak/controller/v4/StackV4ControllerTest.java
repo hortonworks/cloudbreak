@@ -36,6 +36,7 @@ import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.DiskUpdateReques
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.RotateSaltPasswordRequest;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.StackResourceUpdateRequest;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.StackVerticalScaleV4Request;
+import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.UpdateFallbackInstanceTypesV4Request;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.UpdateNetworkCidrsRequest;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.cluster.cm.ClouderaManagerV4Request;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.response.SaltPasswordStatus;
@@ -149,6 +150,16 @@ class StackV4ControllerTest {
         underTest.verticalScalingValidateByName(WORKSPACE_ID, STACK_NAME, USER_CRN, request);
 
         verify(stackOperations).validateVerticalScaling(stack, request);
+    }
+
+    @Test
+    void updateFallbackInstanceTypesByNameDelegatesToStackOperations() {
+        UpdateFallbackInstanceTypesV4Request request = new UpdateFallbackInstanceTypesV4Request();
+
+        underTest.updateFallbackInstanceTypesByName(WORKSPACE_ID, STACK_NAME, USER_CRN, request);
+
+        verify(stackOperations).updateFallbackInstanceTypes(NameOrCrn.ofName(STACK_NAME), WORKSPACE_ID,
+                EnumSet.of(StackType.DATALAKE), request);
     }
 
     @Test

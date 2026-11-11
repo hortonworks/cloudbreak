@@ -40,6 +40,7 @@ import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.ResetJvmParamsRe
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.SetDefaultJavaVersionRequest;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.StackAddVolumesRequest;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.StackVerticalScaleV4Request;
+import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.UpdateFallbackInstanceTypesV4Request;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.response.ResourceUpdateResponse;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.response.resetjvmparams.ResetJvmParamsV4Response;
 import com.sequenceiq.cloudbreak.auth.crn.CrnResourceDescriptor;
@@ -439,6 +440,20 @@ public interface SdxEndpoint {
     @Operation(summary = "Initiates the vertical scaling on Data Lake", operationId = "verticalScalingByName",
             responses = @ApiResponse(responseCode = "200", description = "successful operation", useReturnTypeSchema = true))
     FlowIdentifier verticalScalingByName(@PathParam("name") String name, @Valid StackVerticalScaleV4Request updateRequest);
+
+    @PUT
+    @Path("/crn/{crn}/fallback_instance_types")
+    @Produces(MediaType.APPLICATION_JSON)
+    @Operation(summary = "Replaces the fallback instance types of a host group of the Data Lake", operationId = "updateFallbackInstanceTypesByCrn",
+            responses = @ApiResponse(responseCode = "200", description = "successful operation", useReturnTypeSchema = true))
+    void updateFallbackInstanceTypesByCrn(@PathParam("crn") String crn, @Valid @NotNull UpdateFallbackInstanceTypesV4Request updateRequest);
+
+    @PUT
+    @Path("/name/{name}/fallback_instance_types")
+    @Produces(MediaType.APPLICATION_JSON)
+    @Operation(summary = "Replaces the fallback instance types of a host group of the Data Lake", operationId = "updateFallbackInstanceTypesByName",
+            responses = @ApiResponse(responseCode = "200", description = "successful operation", useReturnTypeSchema = true))
+    void updateFallbackInstanceTypesByName(@PathParam("name") String name, @Valid @NotNull UpdateFallbackInstanceTypesV4Request updateRequest);
 
     @PUT
     @Path("/crn/{crn}/submitDatalakeDataSizes/internal")

@@ -152,11 +152,15 @@ public class VerticalScalingValidatorService {
 
     public void validateIfInstanceAvailable(String accountId, String requestedInstanceType,
             Architecture architecture, String cloudPlatformVariant, String cloudPlatform) {
-        CloudConnector cloudConnector = cloudPlatformConnectors.get(platform(cloudPlatform), Variant.variant(cloudPlatformVariant));
-        Set<String> distroxEnabledInstanceTypes = cloudConnector.parameters().getDistroxEnabledInstanceTypes(architecture);
+        Set<String> distroxEnabledInstanceTypes = getDistroxEnabledInstanceTypes(architecture, cloudPlatformVariant, cloudPlatform);
         if (!distroxEnabledInstanceTypes.contains(requestedInstanceType) && !entitlementService.enableDistroxInstanceTypesEnabled(accountId)) {
             throw new BadRequestException("The requested instancetype: " + requestedInstanceType + " is not enabled for vertical scaling.");
         }
+    }
+
+    public Set<String> getDistroxEnabledInstanceTypes(Architecture architecture, String cloudPlatformVariant, String cloudPlatform) {
+        CloudConnector cloudConnector = cloudPlatformConnectors.get(platform(cloudPlatform), Variant.variant(cloudPlatformVariant));
+        return cloudConnector.parameters().getDistroxEnabledInstanceTypes(architecture);
     }
 
     public void validateRequest(Stack stack, StackVerticalScaleV4Request verticalScaleV4Request) {
@@ -176,69 +180,102 @@ public class VerticalScalingValidatorService {
     }
 
     public void validateInstanceType(Stack stack, StackVerticalScaleV4Request verticalScaleV4Request, boolean notify) {
-        String group = verticalScaleV4Request.getGroup();
-        Optional<InstanceGroup> instanceGroupOptional = stack.getInstanceGroups()
-                .stream()
-                .filter(e -> e.getGroupName().equals(group))
-                .findFirst();
+        InstanceGroup instanceGroup = getInstanceGroup(stack, verticalScaleV4Request.getGroup());
         String requestedInstanceType = verticalScaleV4Request.getTemplate().getInstanceType();
-        if (instanceGroupOptional.isPresent()) {
-            InstanceGroup instanceGroup = instanceGroupOptional.get();
-            boolean validateMultiAz = stack.isMultiAz() && providerBasedMultiAzSetupValidator.getAvailabilityZoneConnector(stack) != null;
-            String availabilityZone = stack.getAvailabilityZone();
-            String region = stack.getRegion();
-            Set<String> instanceGroupAvailabilityZones = validateMultiAz
-                    ? instanceGroupService.findAvailabilityZonesByStackIdAndGroupId(instanceGroup.getId())
-                    : null;
-            List<String> currentInstanceTypes = getCurrentInstanceTypes(instanceGroup);
-            List<String> instanceTypesNotInTemplate = findInstanceTypesNotInTemplate(currentInstanceTypes, instanceGroup.getTemplate());
-            if (!instanceTypesNotInTemplate.isEmpty()) {
-                LOGGER.info("There are instance types {} in the group {} that are not present in the template, validating the vertical scale against all " +
-                        "of the current instance types {}.", instanceTypesNotInTemplate, instanceGroup.getGroupName(), currentInstanceTypes);
-                if (notify) {
-                    notifyAboutInstanceTypesNotInTemplate(stack, instanceGroup, instanceTypesNotInTemplate);
-                }
+        InstanceTypeCompatibilityContext compatibilityContext = createInstanceTypeCompatibilityContext(stack, instanceGroup);
+        List<String> currentInstanceTypes = compatibilityContext.currentInstanceTypes();
+        List<String> instanceTypesNotInTemplate = findInstanceTypesNotInTemplate(currentInstanceTypes, instanceGroup.getTemplate());
+        if (!instanceTypesNotInTemplate.isEmpty()) {
+            LOGGER.info("There are instance types {} in the group {} that are not present in the template, validating the vertical scale against all " +
+                    "of the current instance types {}.", instanceTypesNotInTemplate, instanceGroup.getGroupName(), currentInstanceTypes);
+            if (notify) {
+                notifyAboutInstanceTypesNotInTemplate(stack, instanceGroup, instanceTypesNotInTemplate);
             }
-            Credential credential = credentialService.getByEnvironmentCrn(stack.getEnvironmentCrn());
-            ExtendedCloudCredential cloudCredential = credentialToExtendedCloudCredentialConverter.convert(credential);
-            Json attributes = instanceGroup.getTemplate().getAttributes();
-            CloudVmTypes allVmTypes = cloudParameterService.getVmTypesV2(
-                    cloudCredential,
-                    stack.getRegion(),
-                    stack.getPlatformVariant(),
-                    CdpResourceType.DEFAULT,
-                    Map.of(ARCHITECTURE, Architecture.ALL_ARCHITECTURE));
-            String zoneForLookup = resolveZone(availabilityZone, instanceGroupAvailabilityZones, allVmTypes.getCloudVmResponses(), region);
-            List<Optional<VmType>> currentInstances = getInstances(zoneForLookup, currentInstanceTypes, allVmTypes);
-            Map<String, Object> additionalProperties = attributes == null ? Map.of() : attributes.getMap();
-            try {
-                verticalScaleInstanceProvider.validateInstanceTypeForVerticalScaling(
-                        stack.getCloudPlatform(),
-                        currentInstances,
-                        getInstances(zoneForLookup, List.of(requestedInstanceType), allVmTypes),
-                        instanceGroupAvailabilityZones,
-                        additionalProperties
-                );
-            } catch (BadRequestException e) {
-                if (instanceTypesNotInTemplate.isEmpty()) {
-                    throw e;
-                }
-                throw new BadRequestException(String.format("The instance type(s) %s of the instances in host group '%s' are not among the expected " +
-                                "instance types %s, so the requested instance type must be compatible with all instance types currently in use (%s). %s",
-                        String.join(", ", instanceTypesNotInTemplate), instanceGroup.getGroupName(),
-                        String.join(", ", getTemplateInstanceTypes(instanceGroup.getTemplate())), String.join(", ", currentInstanceTypes),
-                        e.getMessage()), e);
-            }
-            Function<String, Optional<String>> incompatibilityFinder = fallbackIncompatibilityFinder(stack.getCloudPlatform(), currentInstances,
-                    zoneForLookup, allVmTypes, instanceGroupAvailabilityZones, additionalProperties);
-            removeIncompatibleFallbacksFromRequest(stack, instanceGroup, verticalScaleV4Request, currentInstanceTypes, incompatibilityFinder, notify);
-        } else {
-            throw new BadRequestException(String.format("Define a group which exists in Cluster. It can be [%s].",
-                    stack.getInstanceGroups()
-                            .stream()
-                            .map(e -> e.getGroupName())
-                            .collect(Collectors.joining(", ")))
+        }
+        try {
+            verticalScaleInstanceProvider.validateInstanceTypeForVerticalScaling(
+                    stack.getCloudPlatform(),
+                    compatibilityContext.currentInstances(),
+                    getInstances(compatibilityContext.zone(), List.of(requestedInstanceType), compatibilityContext.allVmTypes()),
+                    compatibilityContext.instanceGroupAvailabilityZones(),
+                    compatibilityContext.additionalProperties()
             );
+        } catch (BadRequestException e) {
+            if (instanceTypesNotInTemplate.isEmpty()) {
+                throw e;
+            }
+            throw new BadRequestException(String.format("The instance type(s) %s of the instances in host group '%s' are not among the expected " +
+                            "instance types %s, so the requested instance type must be compatible with all instance types currently in use (%s). %s",
+                    String.join(", ", instanceTypesNotInTemplate), instanceGroup.getGroupName(),
+                    String.join(", ", getTemplateInstanceTypes(instanceGroup.getTemplate())), String.join(", ", currentInstanceTypes),
+                    e.getMessage()), e);
+        }
+        keepCurrentFallbacksInRequestIfInstanceTypeUnchanged(instanceGroup, verticalScaleV4Request);
+        Function<String, Optional<String>> incompatibilityFinder = fallbackIncompatibilityFinder(stack.getCloudPlatform(), compatibilityContext);
+        removeIncompatibleFallbacksFromRequest(stack, instanceGroup, verticalScaleV4Request, currentInstanceTypes, incompatibilityFinder, notify);
+    }
+
+    public List<String> validateFallbackInstanceTypes(Stack stack, InstanceGroup instanceGroup, List<String> fallbackInstanceTypes) {
+        InstanceTypeCompatibilityContext compatibilityContext = createInstanceTypeCompatibilityContext(stack, instanceGroup);
+        Function<String, Optional<String>> incompatibilityFinder = fallbackIncompatibilityFinder(stack.getCloudPlatform(), compatibilityContext);
+        Map<String, String> incompatibleFallbacks = new LinkedHashMap<>();
+        fallbackInstanceTypes.forEach(fallback -> incompatibilityFinder.apply(fallback).ifPresent(reason -> incompatibleFallbacks.put(fallback, reason)));
+        if (!incompatibleFallbacks.isEmpty()) {
+            LOGGER.info("Fallback instance types of group {} cannot replace the current instance types {}: {}", instanceGroup.getGroupName(),
+                    compatibilityContext.currentInstanceTypes(), incompatibleFallbacks);
+            throw new BadRequestException(String.format("The following fallback instance type(s) cannot replace the instance type(s) currently in use (%s) " +
+                            "in host group '%s': %s.", String.join(", ", compatibilityContext.currentInstanceTypes()), instanceGroup.getGroupName(),
+                    formatWithReasons(incompatibleFallbacks)));
+        }
+        return fallbackInstanceTypes.stream()
+                .map(fallback -> getInstances(compatibilityContext.zone(), List.of(fallback), compatibilityContext.allVmTypes()).getFirst()
+                        .map(VmType::getValue)
+                        .orElse(fallback))
+                .toList();
+    }
+
+    public InstanceGroup getInstanceGroup(Stack stack, String groupName) {
+        return stack.getInstanceGroups()
+                .stream()
+                .filter(instanceGroup -> instanceGroup.getGroupName().equals(groupName))
+                .findFirst()
+                .orElseThrow(() -> new BadRequestException(String.format("Define a group which exists in Cluster. It can be [%s].",
+                        stack.getInstanceGroups()
+                                .stream()
+                                .map(InstanceGroup::getGroupName)
+                                .collect(Collectors.joining(", ")))));
+    }
+
+    private InstanceTypeCompatibilityContext createInstanceTypeCompatibilityContext(Stack stack, InstanceGroup instanceGroup) {
+        boolean validateMultiAz = stack.isMultiAz() && providerBasedMultiAzSetupValidator.getAvailabilityZoneConnector(stack) != null;
+        Set<String> instanceGroupAvailabilityZones = validateMultiAz
+                ? instanceGroupService.findAvailabilityZonesByStackIdAndGroupId(instanceGroup.getId())
+                : null;
+        List<String> currentInstanceTypes = getCurrentInstanceTypes(instanceGroup);
+        Credential credential = credentialService.getByEnvironmentCrn(stack.getEnvironmentCrn());
+        ExtendedCloudCredential cloudCredential = credentialToExtendedCloudCredentialConverter.convert(credential);
+        Json attributes = instanceGroup.getTemplate().getAttributes();
+        CloudVmTypes allVmTypes = cloudParameterService.getVmTypesV2(
+                cloudCredential,
+                stack.getRegion(),
+                stack.getPlatformVariant(),
+                CdpResourceType.DEFAULT,
+                Map.of(ARCHITECTURE, Architecture.ALL_ARCHITECTURE));
+        String zoneForLookup = resolveZone(stack.getAvailabilityZone(), instanceGroupAvailabilityZones, allVmTypes.getCloudVmResponses(), stack.getRegion());
+        List<Optional<VmType>> currentInstances = getInstances(zoneForLookup, currentInstanceTypes, allVmTypes);
+        Map<String, Object> additionalProperties = attributes == null ? Map.of() : attributes.getMap();
+        return new InstanceTypeCompatibilityContext(currentInstanceTypes, currentInstances, zoneForLookup, allVmTypes, instanceGroupAvailabilityZones,
+                additionalProperties);
+    }
+
+    private void keepCurrentFallbacksInRequestIfInstanceTypeUnchanged(InstanceGroup instanceGroup, StackVerticalScaleV4Request verticalScaleV4Request) {
+        InstanceTemplateV4Request requestedTemplate = verticalScaleV4Request.getTemplate();
+        if (requestedTemplate.getFallbackInstanceTypes() == null
+                && StringUtils.equalsIgnoreCase(requestedTemplate.getInstanceType(), instanceGroup.getTemplate().getInstanceType())) {
+            List<String> currentFallbackInstanceTypes = instanceGroup.getTemplate().getFallbackInstanceTypesAsList();
+            LOGGER.info("The instance type {} of group {} does not change and no fallback instance types were requested, keeping the current ones: {}",
+                    requestedTemplate.getInstanceType(), instanceGroup.getGroupName(), currentFallbackInstanceTypes);
+            requestedTemplate.setFallbackInstanceTypes(new ArrayList<>(currentFallbackInstanceTypes));
         }
     }
 
@@ -289,15 +326,20 @@ public class VerticalScalingValidatorService {
         return result;
     }
 
-    private Function<String, Optional<String>> fallbackIncompatibilityFinder(String cloudPlatform, List<Optional<VmType>> currentInstances, String zone,
-            CloudVmTypes allVmTypes, Set<String> instanceGroupAvailabilityZones, Map<String, Object> additionalProperties) {
+    private Function<String, Optional<String>> fallbackIncompatibilityFinder(String cloudPlatform, InstanceTypeCompatibilityContext compatibilityContext) {
         return fallback -> verticalScaleInstanceProvider.findVerticalScaleIncompatibility(
                 cloudPlatform,
-                currentInstances,
-                getInstances(zone, List.of(fallback), allVmTypes).getFirst(),
-                instanceGroupAvailabilityZones,
-                additionalProperties,
+                compatibilityContext.currentInstances(),
+                getInstances(compatibilityContext.zone(), List.of(fallback), compatibilityContext.allVmTypes()).getFirst(),
+                compatibilityContext.instanceGroupAvailabilityZones(),
+                compatibilityContext.additionalProperties(),
                 CdpResourceType.DEFAULT);
+    }
+
+    private String formatWithReasons(Map<String, String> instanceTypesWithReasons) {
+        return instanceTypesWithReasons.entrySet().stream()
+                .map(entry -> String.format("%s (%s)", entry.getKey(), StringUtils.removeEnd(entry.getValue(), ".")))
+                .collect(Collectors.joining("; "));
     }
 
     private void removeIncompatibleFallbacksFromRequest(Stack stack, InstanceGroup instanceGroup, StackVerticalScaleV4Request verticalScaleV4Request,
@@ -323,12 +365,9 @@ public class VerticalScalingValidatorService {
             LOGGER.info("Fallback instance types of group {} cannot replace the current instance types {}, dropping them from the vertical scale request: {}",
                     instanceGroup.getGroupName(), currentInstanceTypes, droppedFallbacks);
             if (notify) {
-                String droppedFallbacksWithReasons = droppedFallbacks.entrySet().stream()
-                        .map(entry -> String.format("%s (%s)", entry.getKey(), StringUtils.removeEnd(entry.getValue(), ".")))
-                        .collect(Collectors.joining("; "));
                 cloudbreakEventService.fireCloudbreakInstanceGroupEvent(stack.getId(), eventType(stack), instanceGroup.getGroupName(),
                         STACK_INSTANCE_TYPE_VALIDATION_VERTICAL_SCALE_FALLBACK_INCOMPATIBLE,
-                        List.of(instanceGroup.getGroupName(), String.join(", ", currentInstanceTypes), droppedFallbacksWithReasons));
+                        List.of(instanceGroup.getGroupName(), String.join(", ", currentInstanceTypes), formatWithReasons(droppedFallbacks)));
             }
         }
         return keptFallbacks;
@@ -376,26 +415,13 @@ public class VerticalScalingValidatorService {
     }
 
     public void validateInstanceTypeForDeletingDisks(Stack stack, StackDeleteVolumesRequest deleteRequest) {
-        Optional<InstanceGroup> instanceGroupOptional = stack.getInstanceGroups()
-                .stream()
-                .filter(e -> e.getGroupName().equals(deleteRequest.getGroup()))
-                .findFirst();
-        if (instanceGroupOptional.isPresent()) {
-            Template template = instanceGroupOptional.get().getTemplate();
-            Set<VolumeTemplate> volumeTemplates = template.getVolumeTemplates();
-            boolean hasLocalSsdVolume = volumeTemplates != null && volumeTemplates.stream()
-                    .anyMatch(EphemeralVolumeUtil::volumeIsEphemeralWhichMustBeProvisioned);
-            boolean hasInstanceStorage = template.getInstanceStorageCount() != null && template.getInstanceStorageCount() > 0;
-            if (!hasLocalSsdVolume && !hasInstanceStorage) {
-                throw new BadRequestException("Deleting disks is only supported on instances with instance storage");
-            }
-        } else {
-            throw new BadRequestException(String.format("Define a group which exists in Cluster. It can be [%s].",
-                    stack.getInstanceGroups()
-                            .stream()
-                            .map(InstanceGroup::getGroupName)
-                            .collect(Collectors.joining(", ")))
-            );
+        Template template = getInstanceGroup(stack, deleteRequest.getGroup()).getTemplate();
+        Set<VolumeTemplate> volumeTemplates = template.getVolumeTemplates();
+        boolean hasLocalSsdVolume = volumeTemplates != null && volumeTemplates.stream()
+                .anyMatch(EphemeralVolumeUtil::volumeIsEphemeralWhichMustBeProvisioned);
+        boolean hasInstanceStorage = template.getInstanceStorageCount() != null && template.getInstanceStorageCount() > 0;
+        if (!hasLocalSsdVolume && !hasInstanceStorage) {
+            throw new BadRequestException("Deleting disks is only supported on instances with instance storage");
         }
     }
 
@@ -480,5 +506,9 @@ public class VerticalScalingValidatorService {
             );
         }
         return validationBuilder.build();
+    }
+
+    private record InstanceTypeCompatibilityContext(List<String> currentInstanceTypes, List<Optional<VmType>> currentInstances, String zone,
+            CloudVmTypes allVmTypes, Set<String> instanceGroupAvailabilityZones, Map<String, Object> additionalProperties) {
     }
 }

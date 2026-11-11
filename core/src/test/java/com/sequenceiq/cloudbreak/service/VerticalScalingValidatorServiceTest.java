@@ -7,6 +7,7 @@ import static com.sequenceiq.cloudbreak.event.ResourceEvent.STACK_VERTICALSCALE_
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -1323,6 +1324,143 @@ public class VerticalScalingValidatorServiceTest {
         assertEquals(List.of("m5.4xlarge", "m5.8xlarge"), request.getTemplate().getFallbackInstanceTypes());
         verify(verticalScaleInstanceProvider, never()).findVerticalScaleIncompatibility(any(), any(), any(), any(), any(), any());
         verify(cloudbreakEventService, never()).fireCloudbreakInstanceGroupEvent(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    public void testValidateInstanceTypeKeepsAndFiltersCurrentFallbacksWhenInstanceTypeUnchangedAndNoFallbacksRequested() {
+        Map<String, VmType> vmTypes = fallbackVmTypes();
+        StackVerticalScaleV4Request request = setupFallbackFiltering(vmTypes, null);
+        InstanceGroup instanceGroup = stack.getInstanceGroups().iterator().next();
+        instanceGroup.getTemplate().setFallbackInstanceTypes(new Json(List.of("m5.4xlarge", "m5.8xlarge")));
+        request.getTemplate().setInstanceType("M5.XLARGE");
+        when(verticalScaleInstanceProvider.findVerticalScaleIncompatibility(any(), any(), any(), any(), any(), any())).thenReturn(Optional.empty());
+        when(verticalScaleInstanceProvider.findVerticalScaleIncompatibility(any(), any(), eq(Optional.of(vmTypes.get("m5.4xlarge"))), any(), any(), any()))
+                .thenReturn(Optional.of("Unable to resize since changing CPU architecture is not supported."));
+
+        underTest.validateInstanceType(stack, request, false);
+
+        assertEquals(List.of("m5.8xlarge"), request.getTemplate().getFallbackInstanceTypes());
+    }
+
+    @Test
+    public void testValidateInstanceTypeDoesNotKeepCurrentFallbacksWhenInstanceTypeChanges() {
+        StackVerticalScaleV4Request request = setupFallbackFiltering(fallbackVmTypes(), null);
+        stack.getInstanceGroups().iterator().next().getTemplate().setFallbackInstanceTypes(new Json(List.of("m5.8xlarge")));
+
+        underTest.validateInstanceType(stack, request, false);
+
+        assertNull(request.getTemplate().getFallbackInstanceTypes());
+        verify(verticalScaleInstanceProvider, never()).findVerticalScaleIncompatibility(any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    public void testValidateInstanceTypeDoesNotOverrideExplicitEmptyFallbacksWhenInstanceTypeUnchanged() {
+        StackVerticalScaleV4Request request = setupFallbackFiltering(fallbackVmTypes(), List.of());
+        stack.getInstanceGroups().iterator().next().getTemplate().setFallbackInstanceTypes(new Json(List.of("m5.8xlarge")));
+        request.getTemplate().setInstanceType("m5.xlarge");
+
+        underTest.validateInstanceType(stack, request, false);
+
+        assertEquals(List.of(), request.getTemplate().getFallbackInstanceTypes());
+    }
+
+    @Test
+    public void testValidateFallbackInstanceTypesPassesWhenAllCompatible() {
+        Map<String, VmType> vmTypes = fallbackVmTypes();
+        setupFallbackFiltering(vmTypes, null);
+        InstanceGroup instanceGroup = stack.getInstanceGroups().iterator().next();
+        when(verticalScaleInstanceProvider.findVerticalScaleIncompatibility(any(), any(), any(), any(), any(), any())).thenReturn(Optional.empty());
+
+        List<String> result = underTest.validateFallbackInstanceTypes(stack, instanceGroup, List.of("m5.4xlarge", "m5.8xlarge"));
+
+        assertEquals(List.of("m5.4xlarge", "m5.8xlarge"), result);
+        verify(verticalScaleInstanceProvider).findVerticalScaleIncompatibility(any(), eq(List.of(Optional.of(vmTypes.get("m5.xlarge")))),
+                eq(Optional.of(vmTypes.get("m5.4xlarge"))), isNull(), any(), eq(CdpResourceType.DEFAULT));
+        verify(verticalScaleInstanceProvider).findVerticalScaleIncompatibility(any(), eq(List.of(Optional.of(vmTypes.get("m5.xlarge")))),
+                eq(Optional.of(vmTypes.get("m5.8xlarge"))), isNull(), any(), eq(CdpResourceType.DEFAULT));
+        verify(verticalScaleInstanceProvider, never()).validateInstanceTypeForVerticalScaling(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    public void testValidateFallbackInstanceTypesReturnsProviderCasing() {
+        Map<String, VmType> vmTypes = fallbackVmTypes();
+        setupFallbackFiltering(vmTypes, null);
+        InstanceGroup instanceGroup = stack.getInstanceGroups().iterator().next();
+        when(verticalScaleInstanceProvider.findVerticalScaleIncompatibility(any(), any(), any(), any(), any(), any())).thenReturn(Optional.empty());
+
+        List<String> result = underTest.validateFallbackInstanceTypes(stack, instanceGroup, List.of("M5.4XLARGE", "m5.8XLarge"));
+
+        assertEquals(List.of("m5.4xlarge", "m5.8xlarge"), result);
+        verify(verticalScaleInstanceProvider).findVerticalScaleIncompatibility(any(), any(), eq(Optional.of(vmTypes.get("m5.4xlarge"))), any(), any(),
+                any());
+    }
+
+    @Test
+    public void testValidateFallbackInstanceTypesRejectsAllIncompatibleOnesWithReasons() {
+        Map<String, VmType> vmTypes = fallbackVmTypes();
+        setupFallbackFiltering(vmTypes, null);
+        InstanceGroup instanceGroup = stack.getInstanceGroups().iterator().next();
+        when(verticalScaleInstanceProvider.findVerticalScaleIncompatibility(any(), any(), any(), any(), any(), any())).thenReturn(Optional.empty());
+        when(verticalScaleInstanceProvider.findVerticalScaleIncompatibility(any(), any(), eq(Optional.of(vmTypes.get("m5.4xlarge"))), any(), any(), any()))
+                .thenReturn(Optional.of("Unable to resize since changing CPU architecture is not supported."));
+        when(verticalScaleInstanceProvider.findVerticalScaleIncompatibility(any(), any(), eq(Optional.empty()), any(), any(), any()))
+                .thenReturn(Optional.of("The requested instancetype does not exist on provider side."));
+
+        BadRequestException exception = assertThrows(BadRequestException.class,
+                () -> underTest.validateFallbackInstanceTypes(stack, instanceGroup, List.of("m5.4xlarge", "m5.8xlarge", "m5.12xlarge")));
+
+        assertEquals("The following fallback instance type(s) cannot replace the instance type(s) currently in use (m5.xlarge) in host group 'compute': "
+                + "m5.4xlarge (Unable to resize since changing CPU architecture is not supported); "
+                + "m5.12xlarge (The requested instancetype does not exist on provider side).", exception.getMessage());
+    }
+
+    @Test
+    public void testValidateFallbackInstanceTypesValidatesAgainstProviderInstanceTypesNotInTemplate() {
+        Map<String, VmType> vmTypes = fallbackVmTypes();
+        setupFallbackFiltering(vmTypes, null);
+        InstanceGroup instanceGroup = stack.getInstanceGroups().iterator().next();
+        InstanceMetaData onFallbackType = new InstanceMetaData();
+        onFallbackType.setInstanceStatus(InstanceStatus.SERVICES_HEALTHY);
+        onFallbackType.setProviderInstanceType("m5.2xlarge");
+        instanceGroup.setInstanceMetaData(Set.of(onFallbackType));
+        when(verticalScaleInstanceProvider.findVerticalScaleIncompatibility(any(), any(), any(), any(), any(), any())).thenReturn(Optional.empty());
+
+        assertEquals(List.of("m5.8xlarge"), underTest.validateFallbackInstanceTypes(stack, instanceGroup, List.of("m5.8xlarge")));
+
+        verify(verticalScaleInstanceProvider).findVerticalScaleIncompatibility(any(), eq(List.of(Optional.of(vmTypes.get("m5.2xlarge")))),
+                eq(Optional.of(vmTypes.get("m5.8xlarge"))), isNull(), any(), eq(CdpResourceType.DEFAULT));
+    }
+
+    @Test
+    public void testGetDistroxEnabledInstanceTypes() {
+        when(cloudPlatformConnectors.get(platform("AWS"), Variant.variant("AWS_NATIVE"))).thenReturn(cloudConnector);
+        when(cloudConnector.parameters()).thenReturn(platformParameters);
+        when(platformParameters.getDistroxEnabledInstanceTypes(Architecture.X86_64)).thenReturn(Set.of("m5.xlarge"));
+
+        assertEquals(Set.of("m5.xlarge"), underTest.getDistroxEnabledInstanceTypes(Architecture.X86_64, "AWS_NATIVE", "AWS"));
+    }
+
+    @Test
+    public void testValidateIfInstanceAvailableMatchesEnabledInstanceTypesCaseSensitively() {
+        when(cloudPlatformConnectors.get(any(), any())).thenReturn(cloudConnector);
+        when(cloudConnector.parameters()).thenReturn(platformParameters);
+        when(platformParameters.getDistroxEnabledInstanceTypes(Architecture.X86_64)).thenReturn(Set.of("m5.xlarge"));
+        when(entitlementService.enableDistroxInstanceTypesEnabled("accountId")).thenReturn(false);
+
+        underTest.validateIfInstanceAvailable("accountId", "m5.xlarge", Architecture.X86_64, "AWS_NATIVE", "AWS");
+        BadRequestException badRequestException = assertThrows(BadRequestException.class,
+                () -> underTest.validateIfInstanceAvailable("accountId", "M5.XLARGE", Architecture.X86_64, "AWS_NATIVE", "AWS"));
+        assertEquals("The requested instancetype: M5.XLARGE is not enabled for vertical scaling.", badRequestException.getMessage());
+    }
+
+    @Test
+    public void testValidateIfInstanceAvailablePassesWithEntitlement() {
+        when(cloudPlatformConnectors.get(any(), any())).thenReturn(cloudConnector);
+        when(cloudConnector.parameters()).thenReturn(platformParameters);
+        when(platformParameters.getDistroxEnabledInstanceTypes(Architecture.X86_64)).thenReturn(Set.of("m5.xlarge"));
+        when(entitlementService.enableDistroxInstanceTypesEnabled("accountId")).thenReturn(true);
+
+        underTest.validateIfInstanceAvailable("accountId", "m5.8xlarge", Architecture.X86_64, "AWS_NATIVE", "AWS");
     }
 
     private Map<String, VmType> fallbackVmTypes() {

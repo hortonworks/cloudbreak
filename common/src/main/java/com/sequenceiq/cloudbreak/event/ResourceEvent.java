@@ -291,6 +291,7 @@ public enum ResourceEvent {
     STACK_UPSCALE_QUOTA_ISSUE("stack.upscale.quota.issue"),
     STACK_VERTICALSCALE_ISSUE("stack.verticalscale.issue"),
     STACK_VERTICALSCALE_INSTANCE_TYPES_NOT_IN_TEMPLATE("stack.verticalscale.instance.types.not.in.template"),
+    STACK_FALLBACK_INSTANCE_TYPES_UPDATED("stack.fallback.instance.types.updated"),
     STACK_SELECT_FOR_DOWNSCALE("stack.select.for.downscale"),
     STACK_REPAIR_COMPLETE_CLEAN("stack.repair.complete.clean"),
     STACK_REPAIR_ATTEMPTING("stack.repair.attempting"),

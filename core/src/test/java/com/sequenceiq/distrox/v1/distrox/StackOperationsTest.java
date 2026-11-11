@@ -13,6 +13,7 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
@@ -39,6 +40,7 @@ import com.sequenceiq.cloudbreak.api.endpoint.v4.common.Status;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.dto.NameOrCrn;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.StackAddVolumesRequest;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.StackDeleteVolumesRequest;
+import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.UpdateFallbackInstanceTypesV4Request;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.response.DistroXOperationValidationResponses;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.response.SaltPasswordStatus;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.response.StackEndpointV4Responses;
@@ -50,6 +52,7 @@ import com.sequenceiq.cloudbreak.api.model.RotateSaltPasswordReason;
 import com.sequenceiq.cloudbreak.auth.ThreadBasedUserCrnProvider;
 import com.sequenceiq.cloudbreak.cloud.model.catalog.CloudbreakImageCatalogV3;
 import com.sequenceiq.cloudbreak.common.exception.CloudbreakServiceException;
+import com.sequenceiq.cloudbreak.common.exception.NotFoundException;
 import com.sequenceiq.cloudbreak.common.user.CloudbreakUser;
 import com.sequenceiq.cloudbreak.converter.DistroXOperationValidationViewToResponseConverter;
 import com.sequenceiq.cloudbreak.converter.v4.stacks.StackClusterStatusViewToStatusConverter;
@@ -64,6 +67,7 @@ import com.sequenceiq.cloudbreak.sdx.common.PlatformAwareSdxConnector;
 import com.sequenceiq.cloudbreak.sdx.common.model.DistroXOperationValidationView;
 import com.sequenceiq.cloudbreak.sdx.common.model.DistroXOperations;
 import com.sequenceiq.cloudbreak.service.ClusterCommonService;
+import com.sequenceiq.cloudbreak.service.FallbackInstanceTypeUpdateService;
 import com.sequenceiq.cloudbreak.service.StackCommonService;
 import com.sequenceiq.cloudbreak.service.blueprint.BlueprintService;
 import com.sequenceiq.cloudbreak.service.image.GenerateImageCatalogService;
@@ -163,6 +167,9 @@ class StackOperationsTest {
     @Mock
     private DatalakeService datalakeService;
 
+    @Mock
+    private FallbackInstanceTypeUpdateService fallbackInstanceTypeUpdateService;
+
     @Captor
     private ArgumentCaptor<List<String>> stringListCaptor;
 
@@ -186,6 +193,32 @@ class StackOperationsTest {
 
         DistroXOperationValidationResponses distroXOperationValidationResponses = underTest.validateDistroxOperations("envCrn");
         assertEquals(2, distroXOperationValidationResponses.getResponses().size());
+    }
+
+    @Test
+    void testUpdateFallbackInstanceTypesDelegatesWithTheLoadedStack() {
+        NameOrCrn nameOrCrn = NameOrCrn.ofName(stack.getName());
+        UpdateFallbackInstanceTypesV4Request request = new UpdateFallbackInstanceTypesV4Request();
+        stack.setType(StackType.WORKLOAD);
+        when(stackService.getByNameOrCrnAndWorkspaceIdWithLists(nameOrCrn, WORKSPACE_ID)).thenReturn(stack);
+
+        underTest.updateFallbackInstanceTypes(nameOrCrn, WORKSPACE_ID, EnumSet.of(StackType.WORKLOAD), request);
+
+        verify(fallbackInstanceTypeUpdateService).updateFallbackInstanceTypes(stack, request);
+    }
+
+    @Test
+    void testUpdateFallbackInstanceTypesThrowsNotFoundWhenStackTypeIsNotPermitted() {
+        NameOrCrn nameOrCrn = NameOrCrn.ofName(stack.getName());
+        UpdateFallbackInstanceTypesV4Request request = new UpdateFallbackInstanceTypesV4Request();
+        stack.setType(StackType.DATALAKE);
+        when(stackService.getByNameOrCrnAndWorkspaceIdWithLists(nameOrCrn, WORKSPACE_ID)).thenReturn(stack);
+
+        NotFoundException exception = assertThrows(NotFoundException.class,
+                () -> underTest.updateFallbackInstanceTypes(nameOrCrn, WORKSPACE_ID, EnumSet.of(StackType.WORKLOAD), request));
+
+        assertEquals(String.format("Stack '%s' not found.", stack.getName()), exception.getMessage());
+        verifyNoInteractions(fallbackInstanceTypeUpdateService);
     }
 
     @Test

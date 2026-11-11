@@ -40,6 +40,7 @@ import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.StackScaleV4Requ
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.StackV4Request;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.StackVerticalScaleV4Request;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.UpdateClusterV4Request;
+import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.UpdateFallbackInstanceTypesV4Request;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.UpdateInstanceTypeRequest;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.UpdateNetworkCidrsRequest;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.UpdateTrustedRealmRequest;
@@ -713,6 +714,14 @@ public class StackV4Controller extends NotificationController implements StackV4
             StackVerticalScaleV4Request updateRequest) {
         Stack stack = stackService.getByNameOrCrnAndWorkspaceIdWithLists(NameOrCrn.ofName(name), restRequestThreadLocalService.getRequestedWorkspaceId());
         stackOperations.validateVerticalScaling(stack, updateRequest);
+    }
+
+    @Override
+    @InternalOnly
+    public void updateFallbackInstanceTypesByName(Long workspaceId, String name, @InitiatorUserCrn String initiatorUserCrn,
+            UpdateFallbackInstanceTypesV4Request updateRequest) {
+        stackOperations.updateFallbackInstanceTypes(NameOrCrn.ofName(name), restRequestThreadLocalService.getRequestedWorkspaceId(),
+                EnumSet.of(StackType.DATALAKE), updateRequest);
     }
 
     @Override

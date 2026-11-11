@@ -32,6 +32,7 @@ import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.DiskUpdateReques
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.DistroxResourceUpdateRequest;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.StackAddVolumesRequest;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.StackDeleteVolumesRequest;
+import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.UpdateFallbackInstanceTypesV4Request;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.response.ResourceUpdateResponse;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.response.StackViewV4Response;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.response.StackViewV4Responses;
@@ -395,6 +396,30 @@ class DistroXV1ControllerTest {
         });
 
         verify(stackOperationService).disableEncryptionProfile(NameOrCrn.ofName(NAME), ACCOUNT_ID);
+    }
+
+    @Test
+    void testUpdateFallbackInstanceTypesByName() {
+        UpdateFallbackInstanceTypesV4Request request = new UpdateFallbackInstanceTypesV4Request();
+        when(workspaceService.getForCurrentUser()).thenReturn(workspace);
+        when(workspace.getId()).thenReturn(WORKSPACE_ID);
+
+        distroXV1Controller.updateFallbackInstanceTypesByName(NAME, request);
+
+        verify(stackOperations).updateFallbackInstanceTypes(NameOrCrn.ofName(NAME), WORKSPACE_ID,
+                EnumSet.of(StackType.WORKLOAD), request);
+    }
+
+    @Test
+    void testUpdateFallbackInstanceTypesByCrn() {
+        UpdateFallbackInstanceTypesV4Request request = new UpdateFallbackInstanceTypesV4Request();
+        when(workspaceService.getForCurrentUser()).thenReturn(workspace);
+        when(workspace.getId()).thenReturn(WORKSPACE_ID);
+
+        distroXV1Controller.updateFallbackInstanceTypesByCrn(CRN, request);
+
+        verify(stackOperations).updateFallbackInstanceTypes(NameOrCrn.ofCrn(CRN), WORKSPACE_ID,
+                EnumSet.of(StackType.WORKLOAD), request);
     }
 
     @Test

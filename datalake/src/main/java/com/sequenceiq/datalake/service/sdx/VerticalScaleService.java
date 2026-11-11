@@ -16,6 +16,7 @@ import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.StackV4Endpoint;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.DiskUpdateRequest;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.StackAddVolumesRequest;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.StackVerticalScaleV4Request;
+import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.UpdateFallbackInstanceTypesV4Request;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.response.StackV4Response;
 import com.sequenceiq.cloudbreak.auth.ThreadBasedUserCrnProvider;
 import com.sequenceiq.cloudbreak.common.exception.BadRequestException;
@@ -33,6 +34,7 @@ import com.sequenceiq.datalake.service.sdx.flowwait.SdxWaitService;
 import com.sequenceiq.datalake.service.sdx.status.SdxStatusService;
 import com.sequenceiq.flow.api.model.FlowIdentifier;
 import com.sequenceiq.flow.core.FlowConstants;
+import com.sequenceiq.flow.core.FlowLogService;
 import com.sequenceiq.flow.reactor.api.event.EventSender;
 
 @Service
@@ -68,6 +70,9 @@ public class VerticalScaleService {
     @Inject
     private CloudbreakFlowService cloudbreakFlowService;
 
+    @Inject
+    private FlowLogService flowLogService;
+
     public FlowIdentifier verticalScaleDatalake(SdxCluster sdxCluster, StackVerticalScaleV4Request request, String userCrn) {
         MDCBuilder.buildMdcContext(sdxCluster);
         validateVerticalScale(sdxCluster, request, userCrn);
@@ -99,13 +104,27 @@ public class VerticalScaleService {
      * raised into a {@link BadRequestException} carrying the extracted error message, so the caller returns 400 to the user.
      */
     private void validateOnCore(SdxCluster sdxCluster, String operation, Runnable validation) {
+        callCore(sdxCluster, operation + " validation", validation);
+    }
+
+    private void callCore(SdxCluster sdxCluster, String operation, Runnable coreCall) {
         try {
-            ThreadBasedUserCrnProvider.doAsInternalActor(validation::run);
+            ThreadBasedUserCrnProvider.doAsInternalActor(coreCall::run);
         } catch (WebApplicationException e) {
             String errorMessage = webApplicationExceptionMessageExtractor.getErrorMessage(e);
-            LOGGER.info("{} validation failed for Data Lake {}: {}", operation, sdxCluster.getClusterName(), errorMessage, e);
+            LOGGER.info("{} failed for Data Lake {}: {}", operation, sdxCluster.getClusterName(), errorMessage, e);
             throw new BadRequestException(errorMessage, e);
         }
+    }
+
+    public void updateFallbackInstanceTypes(SdxCluster sdxCluster, UpdateFallbackInstanceTypesV4Request request, String userCrn) {
+        MDCBuilder.buildMdcContext(sdxCluster);
+        if (flowLogService.isOtherFlowRunning(sdxCluster.getId())) {
+            throw new BadRequestException(String.format("Operation is running for cluster '%s'. Please try again later.", sdxCluster.getName()));
+        }
+        LOGGER.info("Updating the fallback instance types of Data Lake {} with request: {}", sdxCluster.getClusterName(), request);
+        callCore(sdxCluster, "Fallback instance types update",
+                () -> stackV4Endpoint.updateFallbackInstanceTypesByName(WORKSPACE_ID, sdxCluster.getClusterName(), userCrn, request));
     }
 
     private Map<String, Object> getFlowTriggerUsercrn(String userCrn) {

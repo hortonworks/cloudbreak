@@ -75,6 +75,7 @@ import static com.sequenceiq.distrox.api.v1.distrox.doc.DistroXOpDescription.ROO
 import static com.sequenceiq.distrox.api.v1.distrox.doc.DistroXOpDescription.ROOT_VOLUME_UPDATE_VALIDATE_BY_CRN;
 import static com.sequenceiq.distrox.api.v1.distrox.doc.DistroXOpDescription.ROTATE_STACK_SECRETS;
 import static com.sequenceiq.distrox.api.v1.distrox.doc.DistroXOpDescription.SEND_NOTIFICATION;
+import static com.sequenceiq.distrox.api.v1.distrox.doc.DistroXOpDescription.UPDATE_FALLBACK_INSTANCE_TYPES_BY_NAME;
 import static com.sequenceiq.distrox.api.v1.distrox.doc.DistroXOpDescription.UPDATE_VOLUME_RESOURCE_BY_CRN;
 import static com.sequenceiq.distrox.api.v1.distrox.doc.DistroXOpDescription.VALIDATE_DISK_UPDATE_BY_CRN;
 import static com.sequenceiq.distrox.api.v1.distrox.doc.DistroXOpDescription.VALIDATE_VERTICAL_SCALE_BY_NAME;
@@ -118,6 +119,7 @@ import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.StackScaleV4Requ
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.StackV4Request;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.StackVerticalScaleV4Request;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.UpdateClusterV4Request;
+import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.UpdateFallbackInstanceTypesV4Request;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.UpdateInstanceTypeRequest;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.UpdateNetworkCidrsRequest;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.UpdateTrustedRealmRequest;
@@ -894,6 +896,18 @@ public interface StackV4Endpoint {
             @PathParam("name") String name,
             @QueryParam("initiatorUserCrn") @NotEmpty String initiatorUserCrn,
             @Valid StackVerticalScaleV4Request updateRequest);
+
+    @PUT
+    @Path("internal/{name}/fallback_instance_types")
+    @Produces(MediaType.APPLICATION_JSON)
+    @Operation(summary = UPDATE_FALLBACK_INSTANCE_TYPES_BY_NAME, description = Notes.STACK_NOTES,
+            operationId = "updateFallbackInstanceTypesInternalByName",
+            responses = @ApiResponse(responseCode = "200", description = "successful operation", useReturnTypeSchema = true))
+    void updateFallbackInstanceTypesByName(
+            @PathParam("workspaceId") Long workspaceId,
+            @PathParam("name") String name,
+            @QueryParam("initiatorUserCrn") @NotEmpty String initiatorUserCrn,
+            @Valid @NotNull UpdateFallbackInstanceTypesV4Request updateRequest);
 
     @GET
     @Path("internal/used_subnets")

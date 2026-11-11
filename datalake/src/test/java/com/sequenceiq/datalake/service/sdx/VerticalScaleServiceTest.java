@@ -26,6 +26,7 @@ import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.StackV4Endpoint;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.DiskUpdateRequest;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.StackAddVolumesRequest;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.StackVerticalScaleV4Request;
+import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.UpdateFallbackInstanceTypesV4Request;
 import com.sequenceiq.cloudbreak.common.exception.WebApplicationExceptionMessageExtractor;
 import com.sequenceiq.datalake.entity.DatalakeStatusEnum;
 import com.sequenceiq.datalake.entity.SdxCluster;
@@ -33,6 +34,7 @@ import com.sequenceiq.datalake.entity.SdxStatusEntity;
 import com.sequenceiq.datalake.flow.SdxReactorFlowManager;
 import com.sequenceiq.datalake.service.sdx.status.SdxStatusService;
 import com.sequenceiq.flow.api.model.FlowIdentifier;
+import com.sequenceiq.flow.core.FlowLogService;
 import com.sequenceiq.flow.reactor.api.event.EventSender;
 
 @ExtendWith(MockitoExtension.class)
@@ -56,6 +58,9 @@ public class VerticalScaleServiceTest {
     @Mock
     private SdxReactorFlowManager sdxReactorFlowManager;
 
+    @Mock
+    private FlowLogService flowLogService;
+
     @InjectMocks
     private VerticalScaleService underTest;
 
@@ -76,6 +81,51 @@ public class VerticalScaleServiceTest {
 
         assertEquals(message, thrown.getMessage());
         verify(eventSender, never()).sendEvent(any(), any());
+    }
+
+    @Test
+    public void testUpdateFallbackInstanceTypesForwardsToCore() {
+        SdxCluster sdxCluster = mock(SdxCluster.class);
+        when(sdxCluster.getClusterName()).thenReturn("test-cluster");
+        UpdateFallbackInstanceTypesV4Request request = new UpdateFallbackInstanceTypesV4Request();
+
+        underTest.updateFallbackInstanceTypes(sdxCluster, request, "TEST-CRN");
+
+        verify(stackV4Endpoint).updateFallbackInstanceTypesByName(0L, "test-cluster", "TEST-CRN", request);
+        verify(eventSender, never()).sendEvent(any(), any());
+    }
+
+    @Test
+    public void testUpdateFallbackInstanceTypesTranslatesCoreErrorToBadRequest() {
+        SdxCluster sdxCluster = mock(SdxCluster.class);
+        when(sdxCluster.getClusterName()).thenReturn("test-cluster");
+        UpdateFallbackInstanceTypesV4Request request = new UpdateFallbackInstanceTypesV4Request();
+        String message = "The following fallback instance type(s) cannot replace the instance type(s) currently in use";
+        doThrow(new BadRequestException(message)).when(stackV4Endpoint)
+                .updateFallbackInstanceTypesByName(anyLong(), eq("test-cluster"), anyString(), eq(request));
+        when(webApplicationExceptionMessageExtractor.getErrorMessage(any(WebApplicationException.class))).thenReturn(message);
+
+        com.sequenceiq.cloudbreak.common.exception.BadRequestException thrown = assertThrows(
+                com.sequenceiq.cloudbreak.common.exception.BadRequestException.class,
+                () -> underTest.updateFallbackInstanceTypes(sdxCluster, request, "TEST-CRN"));
+
+        assertEquals(message, thrown.getMessage());
+    }
+
+    @Test
+    public void testUpdateFallbackInstanceTypesRejectedWhileAnotherFlowIsRunning() {
+        SdxCluster sdxCluster = mock(SdxCluster.class);
+        when(sdxCluster.getId()).thenReturn(1L);
+        when(sdxCluster.getName()).thenReturn("test-cluster");
+        when(flowLogService.isOtherFlowRunning(1L)).thenReturn(true);
+        UpdateFallbackInstanceTypesV4Request request = new UpdateFallbackInstanceTypesV4Request();
+
+        com.sequenceiq.cloudbreak.common.exception.BadRequestException thrown = assertThrows(
+                com.sequenceiq.cloudbreak.common.exception.BadRequestException.class,
+                () -> underTest.updateFallbackInstanceTypes(sdxCluster, request, "TEST-CRN"));
+
+        assertEquals("Operation is running for cluster 'test-cluster'. Please try again later.", thrown.getMessage());
+        verify(stackV4Endpoint, never()).updateFallbackInstanceTypesByName(anyLong(), anyString(), anyString(), any());
     }
 
     @Test

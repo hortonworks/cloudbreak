@@ -45,7 +45,10 @@ public class ModelDescriptions {
         public static final String DATABASE_VOLUME_SIZE = "size of the database volume";
         public static final String DATABASE_VOLUME_TYPE = "type of the database volume";
         public static final String INSTANCE_TYPE = "type of the instance";
-        public static final String FALLBACK_INSTANCE_TYPES = "fallback instance types in case instance type is not available";
+        public static final String FALLBACK_INSTANCE_TYPES = "fallback instance types in case instance type is not available. "
+                + "On vertical scaling, if omitted and the instance type does not change, the current fallback instance types are kept";
+        public static final String REPLACE_FALLBACK_INSTANCE_TYPES = "the new fallback instance types of the host group, which replace the current ones. "
+                + "If omitted or empty, the fallback instance types of the host group are removed";
         public static final String AWS_PARAMETERS = "aws specific parameters for template";
         public static final String GCP_PARAMETERS = "gcp specific parameters for template";
         public static final String OPENSTACK_PARAMETERS = "openstack specific parameters for template";

@@ -59,6 +59,7 @@ import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.StackAddVolumesR
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.StackDeleteVolumesRequest;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.StackScaleV4Request;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.StackVerticalScaleV4Request;
+import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.UpdateFallbackInstanceTypesV4Request;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.recipe.AttachRecipeV4Request;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.recipe.DetachRecipeV4Request;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.recipe.UpdateRecipesV4Request;
@@ -462,6 +463,18 @@ public class DistroXV1Controller implements DistroXV1Endpoint {
     @CheckPermissionByResourceCrn(action = AuthorizationResourceAction.DATAHUB_VERTICAL_SCALING)
     public FlowIdentifier verticalScalingByCrn(@ResourceCrn String crn, DistroXVerticalScaleV1Request updateRequest) {
         return verticalScaling(NameOrCrn.ofCrn(crn), updateRequest);
+    }
+
+    @Override
+    @CheckPermissionByResourceName(action = AuthorizationResourceAction.DATAHUB_VERTICAL_SCALING)
+    public void updateFallbackInstanceTypesByName(@ResourceName String name, UpdateFallbackInstanceTypesV4Request updateRequest) {
+        stackOperations.updateFallbackInstanceTypes(NameOrCrn.ofName(name), getWorkspaceIdForCurrentUser(), EnumSet.of(StackType.WORKLOAD), updateRequest);
+    }
+
+    @Override
+    @CheckPermissionByResourceCrn(action = AuthorizationResourceAction.DATAHUB_VERTICAL_SCALING)
+    public void updateFallbackInstanceTypesByCrn(@ResourceCrn String crn, UpdateFallbackInstanceTypesV4Request updateRequest) {
+        stackOperations.updateFallbackInstanceTypes(NameOrCrn.ofCrn(crn), getWorkspaceIdForCurrentUser(), EnumSet.of(StackType.WORKLOAD), updateRequest);
     }
 
     @Override
