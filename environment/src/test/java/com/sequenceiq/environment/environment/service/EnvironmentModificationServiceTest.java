@@ -40,10 +40,13 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import com.sequenceiq.cloudbreak.auth.ThreadBasedUserCrnProvider;
@@ -107,7 +110,10 @@ import com.sequenceiq.freeipa.api.v1.freeipa.stack.model.describe.DescribeFreeIp
 import com.sequenceiq.maintenance.api.model.MaintenanceRecurrenceKind;
 import com.sequenceiq.maintenance.api.v1.schedule.model.response.MaintenanceWindowScheduleResponse;
 
-@ExtendWith(SpringExtension.class)
+@ExtendWith({SpringExtension.class, MockitoExtension.class})
+// LENIENT because this class has stubs that STRICT_STUBS rejects; Boot 4 dropped the listener that
+// used to apply lenient stubbing (CB-35263).
+@MockitoSettings(strictness = Strictness.LENIENT)
 class EnvironmentModificationServiceTest {
 
     private static final String ACCOUNT_ID = "accid";
@@ -119,73 +125,73 @@ class EnvironmentModificationServiceTest {
     @Inject
     private EnvironmentModificationService environmentModificationServiceUnderTest;
 
-    @MockBean
+    @MockitoBean
     private EnvironmentDtoConverter environmentDtoConverter;
 
-    @MockBean
+    @MockitoBean
     private EnvironmentRepository environmentRepository;
 
-    @MockBean
+    @MockitoBean
     private EnvironmentService environmentService;
 
-    @MockBean
+    @MockitoBean
     private CredentialService credentialService;
 
-    @MockBean
+    @MockitoBean
     private NetworkService networkService;
 
-    @MockBean
+    @MockitoBean
     private AuthenticationDtoConverter authenticationDtoConverter;
 
-    @MockBean
+    @MockitoBean
     private ParametersService parametersService;
 
-    @MockBean
+    @MockitoBean
     private EnvironmentFlowValidatorService environmentFlowValidatorService;
 
-    @MockBean
+    @MockitoBean
     private EnvironmentResourceService environmentResourceService;
 
-    @MockBean
+    @MockitoBean
     private EnvironmentEncryptionService environmentEncryptionService;
 
-    @MockBean
+    @MockitoBean
     private AzureParametersRepository azureParametersRepository;
 
-    @MockBean
+    @MockitoBean
     private DnsV1Endpoint dnsV1Endpoint;
 
-    @MockBean
+    @MockitoBean
     private ProxyConfigService proxyConfigService;
 
-    @MockBean
+    @MockitoBean
     private ProxyConfigModificationService proxyConfigModificationService;
 
-    @MockBean
+    @MockitoBean
     private EnvironmentReactorFlowManager environmentReactorFlowManager;
 
-    @MockBean
+    @MockitoBean
     private EnvironmentTagsDtoConverter environmentTagsDtoConverter;
 
-    @MockBean
+    @MockitoBean
     private FreeIpaService freeIpaService;
 
-    @MockBean
+    @MockitoBean
     private ClusterAvailabilityValidator clusterAvailabilityValidator;
 
-    @MockBean
+    @MockitoBean
     private EventSenderService eventSenderService;
 
-    @MockBean
+    @MockitoBean
     private EnvironmentValidatorService validatorService;
 
-    @MockBean
+    @MockitoBean
     private EnvironmentTagUpdatePermissionService environmentTagUpdatePermissionService;
 
-    @MockBean
+    @MockitoBean
     private ObjectProvider<EnvironmentMaintenanceWindowScheduleService> maintenanceWindowScheduleService;
 
-    @MockBean
+    @MockitoBean
     private EnvironmentMaintenanceWindowScheduleService environmentMaintenanceWindowScheduleService;
 
     @Mock

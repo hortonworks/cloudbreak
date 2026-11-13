@@ -4,13 +4,13 @@ import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 
-import org.hibernate.annotations.Where;
+import org.hibernate.annotations.SQLRestriction;
 
 import com.sequenceiq.cloudbreak.api.endpoint.v4.recipes.requests.RecipeV4Type;
 import com.sequenceiq.cloudbreak.domain.converter.RecipeV4TypeConverter;
 
 @Entity
-@Where(clause = "archived = false")
+@SQLRestriction("archived = false")
 @Table(name = "Recipe")
 @Deprecated
 public class RecipeView extends CompactView {

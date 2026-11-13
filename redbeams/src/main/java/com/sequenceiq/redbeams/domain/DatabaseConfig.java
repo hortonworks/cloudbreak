@@ -12,7 +12,7 @@ import jakarta.persistence.SequenceGenerator;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
-import org.hibernate.annotations.Where;
+import org.hibernate.annotations.SQLRestriction;
 
 import com.sequenceiq.cloudbreak.api.endpoint.v4.common.DatabaseVendor;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.util.DatabaseVendorConverter;
@@ -27,7 +27,7 @@ import com.sequenceiq.redbeams.converter.CrnConverter;
 import com.sequenceiq.redbeams.repository.converter.ResourceStatusConverter;
 
 @Entity
-@Where(clause = "archived = false")
+@SQLRestriction("archived = false")
 @Table(uniqueConstraints = @UniqueConstraint(columnNames = {"name", "deletionTimestamp", "environment_id"}))
 public class DatabaseConfig implements ArchivableResource, AccountIdAwareResource {
 

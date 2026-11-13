@@ -17,8 +17,6 @@ import jakarta.inject.Inject;
 
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.boot.test.mock.mockito.MockBeans;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
@@ -57,15 +55,8 @@ import com.sequenceiq.cloudbreak.common.type.TemporaryStorage;
 import com.sequenceiq.cloudbreak.concurrent.CommonExecutorServiceFactory;
 import com.sequenceiq.cloudbreak.grpc.ManagedChannelWrapper;
 import com.sequenceiq.common.api.type.ResourceType;
-import com.sequenceiq.flow.core.ApplicationFlowInformation;
-import com.sequenceiq.flow.core.FlowRegister;
 import com.sequenceiq.flow.reactor.config.EventBusConfig;
-import com.sequenceiq.flow.service.FlowNameFormatService;
-import com.sequenceiq.flow.service.flowlog.FlowLogDBService;
 
-import io.micrometer.core.instrument.MeterRegistry;
-
-@MockBeans({@MockBean(ApplicationFlowInformation.class), @MockBean(FlowLogDBService.class), @MockBean(FlowRegister.class)})
 @Configuration
 @Import({ParameterGenerator.class, EventBusConfig.class, CloudPlatformInitializer.class})
 @PropertySource("classpath:application.properties")
@@ -119,12 +110,6 @@ public class TestApplicationContext {
 
     @Mock
     private ManagedChannelWrapper managedChannelWrapper;
-
-    @MockBean
-    private FlowNameFormatService flowNameFormatService;
-
-    @MockBean
-    private MeterRegistry meterRegistry;
 
     @Inject
     private ParameterGenerator g;

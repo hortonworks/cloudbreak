@@ -10,9 +10,9 @@ import java.util.Collections;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import com.sequenceiq.cloudbreak.cloud.aws.CloudFormationStackUtil;
 import com.sequenceiq.cloudbreak.cloud.event.CloudPlatformRequest;
@@ -32,10 +32,10 @@ import com.sequenceiq.common.api.type.AdjustmentType;
         properties = "spring.main.allow-bean-definition-overriding=true")
 class UpscaleStackComponentTest extends AbstractComponentTest<UpscaleStackResult> {
 
-    @MockBean
+    @MockitoBean
     private StackUpscaleService stackUpscaleService;
 
-    @MockBean
+    @MockitoBean
     private CloudFormationStackUtil cfStackUtil;
 
     @Test

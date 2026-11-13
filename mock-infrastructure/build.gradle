@@ -70,11 +70,17 @@ dependencies {
   implementation group:  'org.springframework.boot',     name: 'spring-boot-starter-jersey',     version: "$springBootVersion"
   implementation group:  'org.springframework.boot',     name: 'spring-boot-starter-web',        version: "$springBootVersion"
   implementation group:  'org.springframework.boot',     name: 'spring-boot-starter-actuator',   version: "$springBootVersion"
+  implementation group:  'org.springframework.boot',     name: 'spring-boot-jdbc',               version: "$springBootVersion"
+  implementation group:  'org.springframework.boot',     name: 'spring-boot-hibernate',          version: "$springBootVersion"
+  implementation group:  'org.springframework.boot',     name: 'spring-boot-quartz',             version: "$springBootVersion"
   implementation group: 'org.springframework',           name: 'spring-aspects',                 version: "$springFrameworkVersion"
   implementation group:  'org.springframework',          name: 'spring-context-support',         version: "$springFrameworkVersion"
   implementation group:  'com.fasterxml.jackson.core',   name: 'jackson-core',                   version: "$jacksonVersion"
   implementation group:  'com.google.protobuf',          name: 'protobuf-java-util',             version: "$protobufVersion"
   implementation group:  'com.google.code.gson',         name: 'gson',                           version: "$gsonVersion"
+  // Boot 4 split Gson auto-configuration out of spring-boot-autoconfigure; this supplies the GsonBuilder
+  // bean and, with spring.http.converters.preferred-json-mapper, the converter itself (CB-35263).
+  implementation group:  'org.springframework.boot',    name: 'spring-boot-gson',               version: "$springBootVersion"
   implementation group:   'io.swagger',                  name: 'swagger-annotations',            version: '1.6.17'
   implementation group: 'org.apache.commons',            name: 'commons-lang3',                  version: "$apacheCommonsLangVersion"
   implementation group: 'org.postgresql',                name: 'postgresql',                     version: "$postgreSQLVersion"

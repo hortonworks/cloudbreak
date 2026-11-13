@@ -22,11 +22,15 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import com.cloudera.thunderhead.service.authorization.AuthorizationProto.RightCheck;
 import com.google.common.collect.Maps;
@@ -42,6 +46,8 @@ import com.sequenceiq.cloudbreak.cloud.event.platform.ResourceDefinitionResult;
 import com.sequenceiq.cloudbreak.cloud.model.CloudCredential;
 import com.sequenceiq.cloudbreak.cloud.model.CloudCredentialStatus;
 import com.sequenceiq.cloudbreak.cloud.model.CredentialStatus;
+import com.sequenceiq.cloudbreak.eventbus.ErrorHandlerAwareReactorEventFactory;
+import com.sequenceiq.cloudbreak.eventbus.EventBus;
 import com.sequenceiq.cloudbreak.quartz.configuration.QuartzJobInitializer;
 import com.sequenceiq.cloudbreak.util.FileReaderUtils;
 import com.sequenceiq.common.api.credential.AppAuthenticationType;
@@ -55,10 +61,20 @@ import com.sequenceiq.environment.client.EnvironmentServiceCrnEndpoints;
 import com.sequenceiq.environment.credential.domain.Credential;
 import com.sequenceiq.environment.credential.repository.CredentialRepository;
 import com.sequenceiq.environment.credential.service.CloudPlatformRequestProvider;
+import com.sequenceiq.environment.environment.service.LoadBalancerPollerConfig;
 import com.sequenceiq.environment.network.NetworkService;
 import com.sequenceiq.environment.proxy.repository.ProxyConfigRepository;
 import com.sequenceiq.environment.service.integration.testconfiguration.TestConfigurationForServiceIntegration;
+import com.sequenceiq.freeipa.api.v1.freeipa.stack.FreeIpaV1Endpoint;
+import com.sequenceiq.notification.config.CDPConsoleUrlProvider;
+import com.sequenceiq.notification.repository.NotificationDataAccessService;
+import com.sequenceiq.notification.repository.NotificationRepository;
+import com.sequenceiq.notification.sender.LocalEmailProvider;
 
+@ExtendWith(MockitoExtension.class)
+// LENIENT because this class has stubs that STRICT_STUBS rejects; Boot 4 dropped the listener that
+// used to apply lenient stubbing (CB-35263).
+@MockitoSettings(strictness = Strictness.LENIENT)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         classes = TestConfigurationForServiceIntegration.class,
         properties = {"spring.main.allow-bean-definition-overriding=true", "info.app.version=test"})
@@ -85,25 +101,25 @@ public class AzureCredentialIntegrationTest {
     @Mock
     private ResourceDefinitionRequest resourceDefinitionRequest;
 
-    @MockBean
+    @MockitoBean
     private CloudPlatformRequestProvider cloudPlatformRequestProvider;
 
-    @MockBean
+    @MockitoBean
     private UmsResourceAuthorizationService umsResourceAuthorizationService;
 
-    @MockBean
+    @MockitoBean
     private UmsAccountAuthorizationService umsAccountAuthorizationService;
 
-    @MockBean
+    @MockitoBean
     private EntitlementService entitlementService;
 
-    @MockBean
+    @MockitoBean
     private NetworkService networkService;
 
-    @MockBean
+    @MockitoBean
     private GrpcUmsClient grpcUmsClient;
 
-    @MockBean
+    @MockitoBean
     private QuartzJobInitializer quartzJobInitializer;
 
     @Inject
@@ -115,6 +131,30 @@ public class AzureCredentialIntegrationTest {
     private CredentialRequest credentialRequest;
 
     private Credential credential;
+
+    @MockitoBean
+    private FreeIpaV1Endpoint freeIpaV1Endpoint;
+
+    @MockitoBean
+    private EventBus eventBus;
+
+    @MockitoBean
+    private ErrorHandlerAwareReactorEventFactory eventFactory;
+
+    @MockitoBean
+    private LoadBalancerPollerConfig loadBalancerPollerConfig;
+
+    @MockitoBean
+    private NotificationRepository notificationRepository;
+
+    @MockitoBean
+    private NotificationDataAccessService notificationService;
+
+    @MockitoBean
+    private CDPConsoleUrlProvider cdpConsoleUrlProvider;
+
+    @MockitoBean
+    private LocalEmailProvider localEmailProvider;
 
     @BeforeEach
     public void setup() {

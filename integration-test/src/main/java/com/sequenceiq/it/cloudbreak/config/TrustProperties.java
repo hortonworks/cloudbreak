@@ -12,16 +12,16 @@ public class TrustProperties {
     @Value("${integrationtest.trust.hdfsPath}")
     private String hdfsPath;
 
-    @Value("${integrationtest.trust.activedirectory.fqdn}")
+    @Value("${integrationtest.trust.activeDirectory.fqdn}")
     private String activeDirectoryFqdn;
 
-    @Value("${integrationtest.trust.activedirectory.ip}")
+    @Value("${integrationtest.trust.activeDirectory.ip}")
     private String activeDirectoryIp;
 
-    @Value("${integrationtest.trust.activedirectory.user}")
+    @Value("${integrationtest.trust.activeDirectory.user}")
     private String activeDirectoryUser;
 
-    @Value("${integrationtest.trust.activedirectory.realm}")
+    @Value("${integrationtest.trust.activeDirectory.realm}")
     private String activeDirectoryRealm;
 
     public String getRemoteEnvironmentCrn(String accountId) {

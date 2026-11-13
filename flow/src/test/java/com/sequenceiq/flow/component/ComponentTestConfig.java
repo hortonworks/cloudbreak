@@ -41,6 +41,8 @@ import com.sequenceiq.flow.core.PayloadContextProvider;
 import com.sequenceiq.flow.core.ResourceIdProvider;
 import com.sequenceiq.flow.core.config.FlowConfiguration;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+
 @EnableAutoConfiguration
 @EnableJpaRepositories(basePackages = "com.sequenceiq")
 @EnableTransactionManagement
@@ -54,6 +56,12 @@ import com.sequenceiq.flow.core.config.FlowConfiguration;
         }
 ))
 public class ComponentTestConfig {
+
+    // @MockitoSpyBean wraps an existing bean and, unlike Boot's @SpyBean, does not create a missing one
+    @Bean
+    public SimpleMeterRegistry simpleMeterRegistry() {
+        return new SimpleMeterRegistry();
+    }
 
     @Bean
     public ApplicationFlowInformation applicationFlowInformation() {

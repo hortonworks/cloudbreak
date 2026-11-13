@@ -7,9 +7,9 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import com.sequenceiq.cloudbreak.service.secret.model.StringToSecretResponseConverter;
@@ -32,31 +32,31 @@ public class CredentialToCredentialV1ResponseConverterTest {
 
     private static final String PLATFORM = "PLATFORM";
 
-    @MockBean
+    @MockitoBean
     private CredentialValidator credentialValidator;
 
-    @MockBean
+    @MockitoBean
     private CredentialDefinitionService credentialDefinitionService;
 
-    @MockBean
+    @MockitoBean
     private AwsCredentialV1ParametersToAwsCredentialAttributesConverter awsConverter;
 
-    @MockBean
+    @MockitoBean
     private AzureCredentialAttributesToAzureCredentialResponseParametersConverter azureConverter;
 
-    @MockBean
+    @MockitoBean
     private GcpCredentialV1ParametersToGcpCredentialAttributesConverter gcpConverter;
 
-    @MockBean
+    @MockitoBean
     private MockCredentialV1ParametersToMockCredentialAttributesConverter mockConverter;
 
-    @MockBean
+    @MockitoBean
     private YarnCredentialV1ParametersToAwsYarnAttributesConverter yarnConverter;
 
-    @MockBean
+    @MockitoBean
     private StringToSecretResponseConverter secretConverter;
 
-    @MockBean
+    @MockitoBean
     private OpenStackCredentialV1ParametersToOpenStackCredentialAttributesConverter openStackConverter;
 
     @Inject

@@ -10,7 +10,6 @@ import java.util.concurrent.Callable;
 
 import org.mockito.stubbing.Answer;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Import;
@@ -19,17 +18,8 @@ import org.springframework.core.task.AsyncTaskExecutor;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.ui.freemarker.FreeMarkerConfigurationFactoryBean;
 
-import com.sequenceiq.cloudbreak.cloud.aws.common.AwsPlatformParameters;
-import com.sequenceiq.cloudbreak.cloud.aws.common.AwsPlatformResources;
-import com.sequenceiq.cloudbreak.cloud.aws.common.AwsTagValidator;
-import com.sequenceiq.cloudbreak.cloud.notification.ResourceNotifier;
 import com.sequenceiq.cloudbreak.cloud.scheduler.SyncPollingScheduler;
-import com.sequenceiq.cloudbreak.cloud.template.GroupResourceBuilder;
-import com.sequenceiq.cloudbreak.cloud.template.NetworkResourceBuilder;
 import com.sequenceiq.cloudbreak.cloud.transform.CloudResourceHelper;
-import com.sequenceiq.cloudbreak.service.retry.Retry;
-import com.sequenceiq.cloudbreak.tag.CostTagging;
-import com.sequenceiq.cloudbreak.util.FreeMarkerTemplateUtils;
 import com.sequenceiq.cloudbreak.util.test.AsyncTaskExecutorTestImpl;
 
 import freemarker.template.TemplateException;
@@ -49,33 +39,6 @@ import freemarker.template.TemplateException;
 })
 @Profile("component")
 public class TestConfig {
-
-    @MockBean(name = "DefaultRetryService")
-    private Retry defaultRetryService;
-
-    @MockBean
-    private CostTagging defaultCostTaggingService;
-
-    @MockBean
-    private NetworkResourceBuilder<?> networkResourceBuilder;
-
-    @MockBean
-    private GroupResourceBuilder<?> groupResourceBuilder;
-
-    @MockBean
-    private ResourceNotifier resourceNotifier;
-
-    @MockBean
-    private AwsPlatformResources awsPlatformResources;
-
-    @MockBean
-    private AwsPlatformParameters awsPlatformParameters;
-
-    @MockBean
-    private AwsTagValidator awsTagValidator;
-
-    @MockBean
-    private FreeMarkerTemplateUtils freeMarkerTemplateUtils;
 
     static Answer<?> getAnswer() {
         return invocation -> {

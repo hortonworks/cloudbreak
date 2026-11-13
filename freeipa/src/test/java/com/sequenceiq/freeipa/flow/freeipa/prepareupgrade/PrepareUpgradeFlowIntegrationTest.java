@@ -27,6 +27,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
 import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Profile;
@@ -101,7 +104,10 @@ import com.sequenceiq.freeipa.service.stack.StackUpdater;
 import io.micrometer.core.instrument.MeterRegistry;
 
 @ActiveProfiles("integration-test")
-@ExtendWith(SpringExtension.class)
+@ExtendWith({SpringExtension.class, MockitoExtension.class})
+// Boot 4 removed MockitoTestExecutionListener, which initialised bare @Mock fields and used lenient
+// stubbing. MockitoExtension restores the initialisation; LENIENT keeps the previous strictness.
+@MockitoSettings(strictness = Strictness.LENIENT)
 class PrepareUpgradeFlowIntegrationTest extends AbstractFreeIpaFlowIntegrationTest {
 
     private static final String USER_CRN = "crn:cdp:iam:us-west-1:" + UUID.randomUUID() + ":user:" + UUID.randomUUID();

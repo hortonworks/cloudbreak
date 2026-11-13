@@ -18,10 +18,10 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import com.sequenceiq.cloudbreak.cloud.CloudConnector;
@@ -44,8 +44,14 @@ public class RedBeamsTagValidatorTest {
     @Inject
     private RedBeamsTagValidator underTest;
 
-    @MockBean(name = "azureClientThreadPool")
+    @MockitoBean(name = "azureClientThreadPool")
     private ExecutorService executorServicel;
+
+    @MockitoBean
+    private MeterRegistry meterRegistry;
+
+    @MockitoBean
+    private MdcReactorSchedulerDecorator mdcReactorSchedulerDecorator;
 
     @ParameterizedTest
     @MethodSource("negativeScenarios")
@@ -91,12 +97,6 @@ public class RedBeamsTagValidatorTest {
 
         @Inject
         AzureTagValidator azureTagValidator;
-
-        @MockBean
-        private MeterRegistry meterRegistry;
-
-        @MockBean
-        private MdcReactorSchedulerDecorator mdcReactorSchedulerDecorator;
 
         @Bean
         CloudConnector cloud() {

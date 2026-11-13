@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.FilterType;
@@ -53,7 +54,9 @@ import com.sequenceiq.freeipa.service.image.ImageService;
 import com.sequenceiq.freeipa.service.stack.instance.InstanceMetaDataService;
 
 @SpringBootTest(classes = InstanceMetadataServiceComponentTest.TestConfig.class, webEnvironment = SpringBootTest.WebEnvironment.NONE)
-@ExtendWith(SpringExtension.class)
+@ExtendWith({SpringExtension.class, MockitoExtension.class})
+// Boot 4 removed MockitoTestExecutionListener, which initialised @Mock and @Captor fields in Spring
+// tests. Without it the ArgumentCaptor is null. LENIENT keeps the previous strictness.
 public class InstanceMetadataServiceComponentTest {
 
     private static final String ENV_CRN = "envCrn";

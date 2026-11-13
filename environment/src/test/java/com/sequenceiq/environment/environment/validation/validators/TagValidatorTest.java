@@ -21,10 +21,10 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.TestFactory;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import com.sequenceiq.cloudbreak.cloud.CloudConnector;
@@ -47,8 +47,14 @@ class TagValidatorTest {
     @Inject
     private TagValidator tagValidatorUnderTest;
 
-    @MockBean(name = "azureClientThreadPool")
+    @MockitoBean(name = "azureClientThreadPool")
     private ExecutorService executorServicel;
+
+    @MockitoBean
+    private MeterRegistry meterRegistry;
+
+    @MockitoBean
+    private MdcReactorSchedulerDecorator mdcReactorSchedulerDecorator;
 
     @TestFactory
     Collection<DynamicTest> testFactoryOnTagValidator() {
@@ -104,12 +110,6 @@ class TagValidatorTest {
 
         @Inject
         AzureTagValidator azureTagValidator;
-
-        @MockBean
-        private MeterRegistry meterRegistry;
-
-        @MockBean
-        private MdcReactorSchedulerDecorator mdcReactorSchedulerDecorator;
 
         @Bean
         CloudConnector cloud() {

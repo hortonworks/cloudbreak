@@ -11,13 +11,13 @@ import jakarta.persistence.Id;
 import jakarta.persistence.SequenceGenerator;
 import jakarta.persistence.Table;
 
-import org.hibernate.annotations.Where;
+import org.hibernate.annotations.SQLRestriction;
 
 import com.sequenceiq.cloudbreak.auth.security.AuthResource;
 import com.sequenceiq.cloudbreak.common.dal.model.AccountIdAwareResource;
 
 @Entity
-@Where(clause = "archived = false")
+@SQLRestriction("archived = false")
 @Table
 public class AccountTag implements Serializable, AuthResource, AccountIdAwareResource {
 

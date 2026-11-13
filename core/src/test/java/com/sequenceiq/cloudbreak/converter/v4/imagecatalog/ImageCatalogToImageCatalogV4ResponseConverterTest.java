@@ -7,9 +7,9 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import com.sequenceiq.cloudbreak.domain.ImageCatalog;
@@ -23,13 +23,13 @@ public class ImageCatalogToImageCatalogV4ResponseConverterTest {
 
     private static final ImageCatalog IMAGE_CATALOG = new ImageCatalog();
 
-    @MockBean
+    @MockitoBean
     private ImageCatalogService imageCatalogService;
 
-    @MockBean
+    @MockitoBean
     private UserService userService;
 
-    @MockBean
+    @MockitoBean
     private LegacyRestRequestThreadLocalService legacyRestRequestThreadLocalService;
 
     @Inject

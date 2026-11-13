@@ -31,6 +31,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Profile;
@@ -185,7 +188,10 @@ import com.sequenceiq.freeipa.sync.StackStatusCheckerJob;
 import io.micrometer.core.instrument.MeterRegistry;
 
 @ActiveProfiles("integration-test")
-@ExtendWith(SpringExtension.class)
+@ExtendWith({SpringExtension.class, MockitoExtension.class})
+// Boot 4 removed MockitoTestExecutionListener, which initialised bare @Mock fields and used lenient
+// stubbing. MockitoExtension restores the initialisation; LENIENT keeps the previous strictness.
+@MockitoSettings(strictness = Strictness.LENIENT)
 @TestPropertySource(properties = {
         "cb.max.salt.restore.dl_and_validate.retry=90",
         "cb.max.salt.restore.dl_and_validate.retry.onerror=5"

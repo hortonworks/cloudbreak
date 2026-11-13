@@ -21,10 +21,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.stubbing.OngoingStubbing;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import com.sequenceiq.cloudbreak.auth.PaywallCredentialPopulator;
@@ -37,7 +37,9 @@ import com.sequenceiq.cloudbreak.service.upgrade.sync.component.ImageReaderServi
 
 @SpringBootTest
 @ExtendWith(SpringExtension.class)
-@ContextConfiguration(classes = {ParcelService.class})
+// ParcelAvailabilityRetrievalService is registered so @MockitoSpyBean has a real bean to wrap;
+// @SpyBean used to create one when absent, @MockitoSpyBean does not.
+@ContextConfiguration(classes = {ParcelService.class, ParcelAvailabilityRetrievalService.class})
 @TestPropertySource(properties = {"cb.parcel.retry.backOffDelay=5"})
 public class ParcelServiceIntTest {
 
@@ -50,37 +52,37 @@ public class ParcelServiceIntTest {
     @Autowired
     private ParcelAvailabilityRetrievalService underTest;
 
-    @MockBean
+    @MockitoBean
     private ClusterComponentConfigProvider clusterComponentConfigProvider;
 
-    @MockBean
+    @MockitoBean
     private ClouderaManagerProductTransformer clouderaManagerProductTransformer;
 
-    @MockBean
+    @MockitoBean
     private ParcelFilterService parcelFilterService;
 
-    @MockBean
+    @MockitoBean
     private ClusterApiConnectors clusterApiConnectors;
 
-    @MockBean
+    @MockitoBean
     private ClusterComponentUpdater clusterComponentUpdater;
 
-    @MockBean
+    @MockitoBean
     private CentralCDHVersionCoordinator centralCDHVersionCoordinator;
 
-    @MockBean
+    @MockitoBean
     private ImageReaderService imageReaderService;
 
-    @MockBean
+    @MockitoBean
     private RestClientFactory restClientFactory;
 
-    @MockBean
+    @MockitoBean
     private PaywallCredentialPopulator paywallCredentialPopulator;
 
-    @SpyBean
+    @MockitoSpyBean
     private ParcelAvailabilityRetrievalService parcelAvailabilityRetrievalService;
 
-    @MockBean
+    @MockitoBean
     private Client client;
 
     @BeforeEach

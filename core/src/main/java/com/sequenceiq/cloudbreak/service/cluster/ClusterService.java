@@ -33,6 +33,8 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
+import jakarta.transaction.Transactional.TxType;
 
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -572,8 +574,25 @@ public class ClusterService implements LocalPaasRdcViewExtender {
         return repository.findNamesByRdsConfig(rdsConfigId);
     }
 
+    @Transactional(TxType.REQUIRED)
     public void pureDelete(Cluster cluster) {
-        repository.delete(cluster);
+        if (cluster == null || cluster.getId() == null) {
+            // Deliberately delegated rather than short-circuited, so a null or unsaved Cluster keeps failing
+            // the way it did before this change instead of turning into a NullPointerException below.
+            repository.delete(cluster);
+            return;
+        }
+        // Must stay in one transaction: the incoming Cluster is detached, and Spring Data deletes a detached
+        // entity via find() + merge(), which re-attaches the Stack and fails the flush on Hibernate 7 (CB-35263).
+        // The explicit repository delete is not removable - orphanRemoval would delete the row but bypass the
+        // Vault secret cleanup in SecretAspects, which only fires on a repository delete.
+        repository.findById(cluster.getId()).ifPresentOrElse(managed -> {
+            Stack stack = managed.getStack();
+            if (stack != null) {
+                stack.setCluster(null);
+            }
+            repository.delete(managed);
+        }, () -> LOGGER.info("Cluster {} is already deleted, nothing to do", cluster.getId()));
     }
 
     public void updateCreationFinishedAndUpSinceToNowByClusterId(Long clusterId) {

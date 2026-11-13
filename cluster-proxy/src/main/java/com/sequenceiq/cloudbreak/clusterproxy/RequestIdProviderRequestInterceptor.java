@@ -17,7 +17,7 @@ public class RequestIdProviderRequestInterceptor implements ClientHttpRequestInt
     @Override
     public ClientHttpResponse intercept(HttpRequest request, byte[] body, ClientHttpRequestExecution execution) throws IOException {
         HttpHeaders headers = request.getHeaders();
-        if (!headers.containsKey(REQUEST_ID_HEADER)) {
+        if (!headers.containsHeader(REQUEST_ID_HEADER)) {
             headers.add(REQUEST_ID_HEADER, MDCBuilder.getOrGenerateRequestId());
         }
         return execution.execute(request, body);

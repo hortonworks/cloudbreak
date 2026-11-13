@@ -10,6 +10,8 @@ import static com.sequenceiq.common.api.type.ConfigStalenessState.UP_TO_DATE;
 import static java.util.Collections.emptySet;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -416,4 +418,64 @@ class ClusterServiceTest {
         when(clusterStatusService.getExtendedHostStatuses(any())).thenReturn(extendedHostStatuses);
         when(clusterApiConnectors.getConnector(any(StackDtoDelegate.class))).thenReturn(connector);
     }
+
+    @Test
+    void pureDeleteShouldDeleteTheManagedInstanceAndClearTheInverseSide() {
+        Cluster detached = new Cluster();
+        detached.setId(1L);
+        Stack detachedStack = new Stack();
+        detachedStack.setId(2L);
+        detachedStack.setCluster(detached);
+        detached.setStack(detachedStack);
+
+        Cluster managed = new Cluster();
+        managed.setId(1L);
+        Stack managedStack = new Stack();
+        managedStack.setId(2L);
+        managedStack.setCluster(managed);
+        managed.setStack(managedStack);
+
+        when(repository.findById(1L)).thenReturn(Optional.of(managed));
+
+        underTest.pureDelete(detached);
+
+        // Assert on identity, not equality: Cluster equals by value, so both instances compare equal here.
+        // What matters is that the managed instance is the one removed, which keeps the delete a plain
+        // remove rather than a merge of the detached one.
+        ArgumentCaptor<Cluster> deleted = ArgumentCaptor.forClass(Cluster.class);
+        verify(repository).delete(deleted.capture());
+        assertSame(managed, deleted.getValue());
+        assertNull(managedStack.getCluster());
+    }
+
+    @Test
+    void pureDeleteShouldDelegateNullStraightToTheRepository() {
+        underTest.pureDelete(null);
+
+        // Delegated rather than short-circuited, so a null entity keeps failing the way it did before.
+        verify(repository).delete((Cluster) null);
+        verify(repository, times(0)).findById(any());
+    }
+
+    @Test
+    void pureDeleteShouldDelegateAnUnsavedClusterStraightToTheRepository() {
+        Cluster unsaved = new Cluster();
+
+        underTest.pureDelete(unsaved);
+
+        verify(repository).delete(unsaved);
+        verify(repository, times(0)).findById(any());
+    }
+
+    @Test
+    void pureDeleteShouldNotDeleteWhenTheRowIsAlreadyGone() {
+        Cluster detached = new Cluster();
+        detached.setId(1L);
+        when(repository.findById(1L)).thenReturn(Optional.empty());
+
+        underTest.pureDelete(detached);
+
+        verify(repository, times(0)).delete(any(Cluster.class));
+    }
+
 }

@@ -11,10 +11,9 @@ import jakarta.ws.rs.ext.ExceptionMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import com.sequenceiq.cloudbreak.service.openapi.OpenApiProvider;
@@ -25,15 +24,12 @@ import io.swagger.v3.jaxrs2.integration.JaxrsOpenApiContextBuilder;
 import io.swagger.v3.oas.models.OpenAPI;
 
 @ExtendWith(SpringExtension.class)
-@ContextConfiguration(classes = EndpointConfig.class)
+@ContextConfiguration(classes = {EndpointConfig.class, OpenApiProvider.class})
 @TestPropertySource(locations = "file:./build/resources/main/application.properties")
 class OpenApiGenerator {
 
-    @MockBean
+    @MockitoBean
     private ExceptionMapper<?> exceptionMapper;
-
-    @SpyBean
-    private OpenApiProvider openApiProvider;
 
     @Autowired
     private EndpointConfig endpointConfig;

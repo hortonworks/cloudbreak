@@ -10,10 +10,11 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import com.sequenceiq.cloudbreak.common.type.KdcType;
@@ -35,7 +36,7 @@ import com.sequenceiq.freeipa.service.freeipa.trust.statusvalidation.TrustStatus
 import com.sequenceiq.freeipa.service.rotation.SaltStateParamsService;
 import com.sequenceiq.freeipa.service.stack.StackService;
 
-@ExtendWith(SpringExtension.class)
+@ExtendWith({SpringExtension.class, MockitoExtension.class})
 @TestPropertySource(properties = {
         "freeipa.max.salt.trustsetup.maxretry=90",
         "freeipa.max.salt.trustsetup.maxerrorretry=5"
@@ -47,49 +48,49 @@ class CrossRealmTrustServiceTest {
     @Inject
     private CrossRealmTrustService underTest;
 
-    @MockBean
+    @MockitoBean
     private CrossRealmTrustRepository crossRealmTrustRepository;
 
     @Mock
     private CrossRealmTrust crossRealmTrust;
 
-    @MockBean
+    @MockitoBean
     private SaltStateParamsService saltStateParamsService;
 
-    @MockBean
+    @MockitoBean
     private DnsZoneService dnsZoneService;
 
-    @MockBean
+    @MockitoBean
     private FreeIpaClientFactory freeIpaClientFactory;
 
-    @MockBean
+    @MockitoBean
     private HostOrchestrator hostOrchestrator;
 
-    @MockBean
+    @MockitoBean
     private StackService stackService;
 
-    @MockBean
+    @MockitoBean
     private TrustStatusValidationService trustStatusValidationService;
 
-    @MockBean
+    @MockitoBean
     private KerberosConfigService kerberosConfigService;
 
-    @MockBean
+    @MockitoBean
     private StackHelper stackHelper;
 
-    @MockBean
+    @MockitoBean
     private MitBaseClusterTrustCommandsBuilder mitBaseClusterTrustCommandsBuilder;
 
-    @MockBean
+    @MockitoBean
     private MitTrustInstructionsBuilder mitTrustInstructionsBuilder;
 
-    @MockBean
+    @MockitoBean
     private ActiveDirectoryTrustInstructionsBuilder activeDirectoryTrustInstructionsBuilder;
 
-    @MockBean
+    @MockitoBean
     private ActiveDirectoryBaseClusterTrustCommandsBuilder activeDirectoryBaseClusterTrustCommandsBuilder;
 
-    @MockBean
+    @MockitoBean
     private EnvironmentService environmentService;
 
     @Test

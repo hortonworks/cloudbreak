@@ -14,9 +14,9 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.function.Executable;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -118,7 +118,7 @@ public class CredentialDefinitionServiceTest {
         DEFINITION_SELECTOR_FOR2.setValues(List.of(TEST_VALUE_OPTIONAL, TEST_VALUE2_OPTIONAL));
     }
 
-    @MockBean
+    @MockitoBean
     private ResourceDefinitionService resourceDefinitionService;
 
     @Inject

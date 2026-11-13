@@ -4,7 +4,7 @@ import java.time.Duration;
 
 import jakarta.inject.Inject;
 
-import org.springframework.boot.web.client.RestTemplateBuilder;
+import org.springframework.boot.restclient.RestTemplateBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -36,7 +36,7 @@ public class PrivateControlPlaneClientConfiguration {
 
     private RestTemplateBuilder restTemplateBuilderWithTimeout(long seconds) {
         return restTemplateBuilder
-                .setConnectTimeout(Duration.ofSeconds(seconds))
-                .setReadTimeout(Duration.ofSeconds(seconds));
+                .connectTimeout(Duration.ofSeconds(seconds))
+                .readTimeout(Duration.ofSeconds(seconds));
     }
 }

@@ -88,11 +88,18 @@ allprojects {
   ext['commons-codec.version'] = commonsCodecVersion
   ext['hibernate.version'] = hibernateCoreVersion
   ext['hibernate-validator.version'] = hibernateValidatorVersion
-  ext['jackson-bom.version'] = jacksonVersion
+  // Deliberately ahead of the BOM's 2.4.240, which breaks Hibernate 7 enum check constraints (CB-35263).
+  ext['h2.version'] = h2databaseVersion
+  // Jackson 2 is jackson-2-bom.version; jackson-bom.version is Jackson 3. Do not swap them - it makes the
+  // BOM unresolvable and silently strips every Boot-managed version (CB-35263).
+  ext['jackson-2-bom.version'] = jacksonVersion
   ext['snakeyaml.version'] = snakeYamlVersion
   ext['spring-framework.version'] = springFrameworkVersion
   ext['reactor-bom.version'] = reactorBomVersion
   ext['jersey.version'] = jerseyCoreVersion
+  // Jersey 3.1.x implements Jakarta REST 3.1, so the API has to be held back with it; the BOM would
+  // otherwise pair our Jersey 3.1.11 with API 4.0.0, which is not a supported combination (CB-35263).
+  ext['jakarta-ws-rs.version'] = jakartaWsRsApiVersion
   ext['logback.version'] = logbackVersion
   ext['mockito.version'] = mockitoVersion
   ext['quartz.version'] = quartzVersion

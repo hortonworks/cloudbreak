@@ -11,9 +11,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import com.sequenceiq.cloudbreak.validation.ValidationResult;
@@ -38,13 +38,13 @@ class CreateFreeIpaRequestValidatorTest {
     @Autowired
     private CreateFreeIpaRequestValidator underTest;
 
-    @MockBean
+    @MockitoBean
     private StackService stackService;
 
-    @MockBean
+    @MockitoBean
     private CrnService crnService;
 
-    @MockBean
+    @MockitoBean
     private SupportedOsService supportedOsService;
 
     @BeforeEach

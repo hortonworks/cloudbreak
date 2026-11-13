@@ -30,14 +30,17 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.quartz.JobDataMap;
 import org.quartz.JobExecutionContext;
 import org.quartz.JobExecutionException;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.PropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import com.google.common.collect.Sets;
@@ -107,7 +110,10 @@ import com.sequenceiq.cloudbreak.workspace.model.Workspace;
 import com.sequenceiq.environment.api.v1.environment.model.response.DetailedEnvironmentResponse;
 import com.sequenceiq.flow.core.FlowLogService;
 
-@ExtendWith(SpringExtension.class)
+@ExtendWith({SpringExtension.class, MockitoExtension.class})
+// LENIENT because this class has stubs that STRICT_STUBS rejects; Boot 4 dropped the listener that
+// used to apply lenient stubbing (CB-35263).
+@MockitoSettings(strictness = Strictness.LENIENT)
 @SpringBootTest(classes = StackStatusIntegrationTest.TestAppContext.class)
 class StackStatusIntegrationTest {
 
@@ -120,46 +126,46 @@ class StackStatusIntegrationTest {
     @Inject
     private StackStatusCheckerJob underTest;
 
-    @MockBean
+    @MockitoBean
     private StackStatusCheckerConfig config;
 
-    @MockBean
+    @MockitoBean
     private StackService stackService;
 
-    @MockBean
+    @MockitoBean
     private StackDtoService stackDtoService;
 
-    @MockBean
+    @MockitoBean
     private ClusterApiConnectors clusterApiConnectors;
 
-    @MockBean
+    @MockitoBean
     private InstanceMetaDataService instanceMetaDataService;
 
-    @MockBean
+    @MockitoBean
     private ClusterService clusterService;
 
-    @MockBean
+    @MockitoBean
     private StackUpdater stackUpdater;
 
-    @MockBean
+    @MockitoBean
     private HostGroupService hostGroupService;
 
-    @MockBean
+    @MockitoBean
     private ReactorFlowManager flowManager;
 
-    @MockBean
+    @MockitoBean
     private MetricsClient metricsClient;
 
-    @MockBean
+    @MockitoBean
     private SaltSyncService saltSyncService;
 
-    @MockBean
+    @MockitoBean
     private GatewayConfigService gatewayConfigService;
 
-    @MockBean
+    @MockitoBean
     private StackViewService stackViewService;
 
-    @MockBean
+    @MockitoBean
     private Clock clock;
 
     @Mock
@@ -168,25 +174,25 @@ class StackStatusIntegrationTest {
     @Mock
     private JobExecutionContext jobExecutionContext;
 
-    @MockBean
+    @MockitoBean
     private StackUtil stackUtil;
 
-    @MockBean
+    @MockitoBean
     private CmTemplateProcessorFactory cmTemplateProcessorFactory;
 
-    @MockBean
+    @MockitoBean
     private StackInstanceStatusChecker stackStatusChecker;
 
-    @MockBean
+    @MockitoBean
     private RuntimeVersionService runtimeVersionService;
 
-    @MockBean
+    @MockitoBean
     private EnvironmentService environmentClientService;
 
-    @MockBean
+    @MockitoBean
     private ServiceStatusCheckerLogLocationDecorator serviceStatusCheckerLogLocationDecorator;
 
-    @MockBean
+    @MockitoBean
     private DynamicEntitlementRefreshService dynamicEntitlementRefreshService;
 
     private Stack stack;
@@ -201,11 +207,62 @@ class StackStatusIntegrationTest {
     @Mock
     private DetailedEnvironmentResponse environment;
 
-    @MockBean
+    @MockitoBean
     private MeteringService meteringService;
 
     @Mock
     private CmTemplateProcessor cmTemplateProcessor;
+
+    @MockitoBean
+    private StatusCheckerJobService jobService;
+
+    @MockitoBean
+    private InstanceMetaDataToCloudInstanceConverter cloudInstanceConverter;
+
+    @MockitoBean
+    private FlowLogService flowLogService;
+
+    @MockitoBean
+    private CloudbreakEventService eventService;
+
+    @MockitoBean
+    private ImageService imageService;
+
+    @MockitoBean
+    private TransactionService transactionService;
+
+    @MockitoBean
+    private ResourceService resourceService;
+
+    @MockitoBean
+    private ResourceAttributeUtil resourceAttributeUtil;
+
+    @MockitoBean
+    private FileSystemConfigService fileSystemConfigService;
+
+    @MockitoBean
+    private UsageLoggingUtil usageLoggingUtil;
+
+    @MockitoBean
+    private StatusToPollGroupConverter statusToPollGroupConverter;
+
+    @MockitoBean
+    private UpdateHostsValidator updateHostsValidator;
+
+    @MockitoBean
+    private CloudbreakMessagesService cloudbreakMessagesService;
+
+    @MockitoBean
+    private BlueprintService blueprintService;
+
+    @MockitoBean
+    private BlueprintValidatorFactory blueprintValidatorFactory;
+
+    @MockitoBean
+    private StackStopRestrictionService stackStopRestrictionService;
+
+    @MockitoBean
+    private RegionAwareInternalCrnGeneratorFactory regionAwareInternalCrnGeneratorFactory;
 
     @BeforeEach
     void setUp() {
@@ -440,57 +497,6 @@ class StackStatusIntegrationTest {
     })
     @PropertySource("classpath:application.yml")
     static class TestAppContext {
-
-        @MockBean
-        private StatusCheckerJobService jobService;
-
-        @MockBean
-        private InstanceMetaDataToCloudInstanceConverter cloudInstanceConverter;
-
-        @MockBean
-        private FlowLogService flowLogService;
-
-        @MockBean
-        private CloudbreakEventService eventService;
-
-        @MockBean
-        private ImageService imageService;
-
-        @MockBean
-        private TransactionService transactionService;
-
-        @MockBean
-        private ResourceService resourceService;
-
-        @MockBean
-        private ResourceAttributeUtil resourceAttributeUtil;
-
-        @MockBean
-        private FileSystemConfigService fileSystemConfigService;
-
-        @MockBean
-        private UsageLoggingUtil usageLoggingUtil;
-
-        @MockBean
-        private StatusToPollGroupConverter statusToPollGroupConverter;
-
-        @MockBean
-        private UpdateHostsValidator updateHostsValidator;
-
-        @MockBean
-        private CloudbreakMessagesService cloudbreakMessagesService;
-
-        @MockBean
-        private BlueprintService blueprintService;
-
-        @MockBean
-        private BlueprintValidatorFactory blueprintValidatorFactory;
-
-        @MockBean
-        private StackStopRestrictionService stackStopRestrictionService;
-
-        @MockBean
-        private RegionAwareInternalCrnGeneratorFactory regionAwareInternalCrnGeneratorFactory;
 
     }
 }

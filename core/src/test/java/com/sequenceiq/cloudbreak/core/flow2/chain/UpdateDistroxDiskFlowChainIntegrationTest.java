@@ -22,6 +22,7 @@ import java.util.UUID;
 import java.util.concurrent.Executors;
 
 import jakarta.inject.Inject;
+import jakarta.ws.rs.client.Client;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -37,6 +38,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
+import com.sequenceiq.authorization.service.OwnerAssignmentService;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.common.DetailedStackStatus;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.common.Status;
 import com.sequenceiq.cloudbreak.auth.ThreadBasedUserCrnProvider;
@@ -51,6 +53,8 @@ import com.sequenceiq.cloudbreak.concurrent.CommonExecutorServiceFactory;
 import com.sequenceiq.cloudbreak.core.bootstrap.service.ClusterBootstrapper;
 import com.sequenceiq.cloudbreak.core.bootstrap.service.ClusterServiceRunner;
 import com.sequenceiq.cloudbreak.core.cluster.ClusterManagerDefaultConfigAdjuster;
+import com.sequenceiq.cloudbreak.core.flow2.CloudbreakFlowInformation;
+import com.sequenceiq.cloudbreak.core.flow2.StackStatusFinalizer;
 import com.sequenceiq.cloudbreak.core.flow2.cluster.disk.resize.DiskResizeActions;
 import com.sequenceiq.cloudbreak.core.flow2.cluster.disk.resize.DiskResizeFlowConfig;
 import com.sequenceiq.cloudbreak.core.flow2.cluster.disk.resize.DiskResizeHandler;
@@ -76,6 +80,7 @@ import com.sequenceiq.cloudbreak.ha.NodeConfig;
 import com.sequenceiq.cloudbreak.ha.service.NodeValidator;
 import com.sequenceiq.cloudbreak.kerberos.KerberosConfigService;
 import com.sequenceiq.cloudbreak.orchestrator.host.HostOrchestrator;
+import com.sequenceiq.cloudbreak.quartz.configuration.scheduler.TransactionalScheduler;
 import com.sequenceiq.cloudbreak.reactor.handler.kerberos.KeytabConfigurationHandler;
 import com.sequenceiq.cloudbreak.reactor.handler.kerberos.KeytabProvider;
 import com.sequenceiq.cloudbreak.reactor.handler.orchestration.BootstrapMachineHandler;
@@ -85,9 +90,11 @@ import com.sequenceiq.cloudbreak.service.GatewayConfigService;
 import com.sequenceiq.cloudbreak.service.StackUpdater;
 import com.sequenceiq.cloudbreak.service.VerticalScalingValidatorService;
 import com.sequenceiq.cloudbreak.service.cluster.ClusterApiConnectors;
+import com.sequenceiq.cloudbreak.service.cluster.ClusterService;
 import com.sequenceiq.cloudbreak.service.cluster.flow.recipe.RecipeEngine;
 import com.sequenceiq.cloudbreak.service.diskupdate.DiskUpdateService;
 import com.sequenceiq.cloudbreak.service.environment.EnvironmentConfigProvider;
+import com.sequenceiq.cloudbreak.service.secret.service.SecretService;
 import com.sequenceiq.cloudbreak.service.stack.StackDtoService;
 import com.sequenceiq.cloudbreak.service.stack.StackService;
 import com.sequenceiq.cloudbreak.template.kerberos.KerberosDetailService;
@@ -101,9 +108,13 @@ import com.sequenceiq.flow.core.FlowEventListenerAdapter;
 import com.sequenceiq.flow.core.chain.FlowChains;
 import com.sequenceiq.flow.core.edh.FlowUsageSender;
 import com.sequenceiq.flow.core.stats.FlowOperationStatisticsPersister;
+import com.sequenceiq.flow.core.stats.FlowOperationStatisticsService;
 import com.sequenceiq.flow.domain.FlowLog;
+import com.sequenceiq.flow.repository.FlowChainLogRepository;
 import com.sequenceiq.flow.repository.FlowLogRepository;
 import com.sequenceiq.flow.service.FlowCancelService;
+import com.sequenceiq.freeipa.api.v1.freeipa.stack.FreeIpaV1Endpoint;
+import com.sequenceiq.notification.WebSocketNotificationService;
 
 import io.micrometer.core.instrument.MeterRegistry;
 
@@ -142,7 +153,7 @@ class UpdateDistroxDiskFlowChainIntegrationTest {
 
     private static final String REQUESTED_TYPE = "gp3";
 
-    @Inject
+    @MockitoBean
     private FlowLogRepository flowLogRepository;
 
     @Inject
@@ -233,6 +244,39 @@ class UpdateDistroxDiskFlowChainIntegrationTest {
     private FlowUsageSender flowUsageSender;
 
     private ClusterApi clusterApi;
+
+    @MockitoBean
+    private FlowChainLogRepository flowChainLogRepository;
+
+    @MockitoBean
+    private OwnerAssignmentService ownerAssignmentService;
+
+    @MockitoBean
+    private WebSocketNotificationService webSocketNotificationService;
+
+    @MockitoBean
+    private Client client;
+
+    @MockitoBean
+    private SecretService secretService;
+
+    @MockitoBean
+    private FreeIpaV1Endpoint freeIpaV1Endpoint;
+
+    @MockitoBean
+    private TransactionalScheduler scheduler;
+
+    @MockitoBean
+    private FlowOperationStatisticsService flowOperationStatisticsService;
+
+    @MockitoBean
+    private ClusterService clusterService;
+
+    @MockitoBean
+    private CloudbreakFlowInformation cloudbreakFlowInformation;
+
+    @MockitoBean
+    private StackStatusFinalizer stackStatusFinalizer;
 
     @BeforeEach
     void setUp() {

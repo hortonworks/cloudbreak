@@ -49,22 +49,27 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.mockito.stubbing.Answer;
 import org.quartz.JobDataMap;
 import org.quartz.JobExecutionContext;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import com.sequenceiq.cloudbreak.api.endpoint.v4.common.DetailedStackStatus;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.base.InstanceMetadataType;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.base.InstanceStatus;
+import com.sequenceiq.cloudbreak.auth.crn.RegionAwareInternalCrnGeneratorFactory;
 import com.sequenceiq.cloudbreak.cloud.model.CloudInstance;
 import com.sequenceiq.cloudbreak.cloud.model.CloudVmInstanceStatus;
 import com.sequenceiq.cloudbreak.cloud.model.HostName;
 import com.sequenceiq.cloudbreak.cluster.api.ClusterApi;
 import com.sequenceiq.cloudbreak.cluster.api.ClusterStatusService;
 import com.sequenceiq.cloudbreak.cluster.status.ExtendedHostStatuses;
+import com.sequenceiq.cloudbreak.cluster.util.ResourceAttributeUtil;
 import com.sequenceiq.cloudbreak.cmtemplate.CmTemplateProcessor;
 import com.sequenceiq.cloudbreak.cmtemplate.CmTemplateProcessorFactory;
 import com.sequenceiq.cloudbreak.common.service.Clock;
@@ -72,6 +77,7 @@ import com.sequenceiq.cloudbreak.common.service.TransactionService;
 import com.sequenceiq.cloudbreak.common.type.HealthCheck;
 import com.sequenceiq.cloudbreak.common.type.HealthCheckResult;
 import com.sequenceiq.cloudbreak.common.type.HealthCheckType;
+import com.sequenceiq.cloudbreak.converter.scheduler.StatusToPollGroupConverter;
 import com.sequenceiq.cloudbreak.converter.spi.InstanceMetaDataToCloudInstanceConverter;
 import com.sequenceiq.cloudbreak.core.flow2.service.ReactorFlowManager;
 import com.sequenceiq.cloudbreak.domain.Blueprint;
@@ -91,27 +97,38 @@ import com.sequenceiq.cloudbreak.orchestrator.salt.SaltSyncService;
 import com.sequenceiq.cloudbreak.quartz.statuschecker.service.StatusCheckerJobService;
 import com.sequenceiq.cloudbreak.service.GatewayConfigService;
 import com.sequenceiq.cloudbreak.service.StackUpdater;
+import com.sequenceiq.cloudbreak.service.blueprint.BlueprintService;
+import com.sequenceiq.cloudbreak.service.blueprint.BlueprintValidatorFactory;
 import com.sequenceiq.cloudbreak.service.cluster.ClusterApiConnectors;
 import com.sequenceiq.cloudbreak.service.cluster.ClusterService;
+import com.sequenceiq.cloudbreak.service.cluster.flow.UpdateHostsValidator;
 import com.sequenceiq.cloudbreak.service.environment.EnvironmentService;
+import com.sequenceiq.cloudbreak.service.filesystem.FileSystemConfigService;
 import com.sequenceiq.cloudbreak.service.hostgroup.HostGroupService;
+import com.sequenceiq.cloudbreak.service.image.ImageService;
 import com.sequenceiq.cloudbreak.service.metering.MeteringService;
+import com.sequenceiq.cloudbreak.service.resource.ResourceService;
 import com.sequenceiq.cloudbreak.service.stack.InstanceMetaDataService;
 import com.sequenceiq.cloudbreak.service.stack.RuntimeVersionService;
 import com.sequenceiq.cloudbreak.service.stack.ServiceStatusCheckerLogLocationDecorator;
 import com.sequenceiq.cloudbreak.service.stack.StackDtoService;
 import com.sequenceiq.cloudbreak.service.stack.StackInstanceStatusChecker;
 import com.sequenceiq.cloudbreak.service.stack.StackService;
+import com.sequenceiq.cloudbreak.service.stack.StackStopRestrictionService;
 import com.sequenceiq.cloudbreak.service.stack.StackViewService;
 import com.sequenceiq.cloudbreak.service.telemetry.DynamicEntitlementRefreshService;
 import com.sequenceiq.cloudbreak.structuredevent.event.CloudbreakEventService;
 import com.sequenceiq.cloudbreak.util.StackUtil;
+import com.sequenceiq.cloudbreak.util.UsageLoggingUtil;
 import com.sequenceiq.cloudbreak.view.InstanceMetadataView;
 import com.sequenceiq.common.api.type.InstanceGroupType;
 import com.sequenceiq.flow.core.FlowLogService;
 import com.sequenceiq.flow.domain.FlowLog;
 
-@ExtendWith(SpringExtension.class)
+@ExtendWith({SpringExtension.class, MockitoExtension.class})
+// Boot 4 removed MockitoTestExecutionListener, which initialised bare @Mock fields and used lenient
+// stubbing. Without it jobExecutionContext is null in setUp. LENIENT keeps the previous strictness.
+@MockitoSettings(strictness = Strictness.LENIENT)
 @SpringBootTest(classes = StackStatusIntegrationTest.TestAppContext.class)
 class StackStatusCheckerJobScenarioTest {
 
@@ -136,89 +153,125 @@ class StackStatusCheckerJobScenarioTest {
     @Inject
     private StackStatusCheckerJob underTest;
 
-    @Inject
+    // These were mocks on StackStatusIntegrationTest.TestAppContext. Framework 7 ignores bean
+    // overrides on a @Configuration, so they moved onto that test class and this test - which
+    // reuses only the config - has to declare its own (CB-35263).
+    @MockitoBean
     private InstanceMetaDataToCloudInstanceConverter cloudInstanceConverter;
 
-    @Inject
+    @MockitoBean
     private FlowLogService flowLogService;
 
-    @Inject
+    @MockitoBean
     private TransactionService transactionService;
 
-    @Inject
+    @MockitoBean
     private CloudbreakEventService eventService;
 
-    @Inject
+    @MockitoBean
     private StatusCheckerJobService jobService;
 
-    @Inject
+    @MockitoBean
     private CloudbreakMessagesService messagesService;
 
-    @MockBean
+    @MockitoBean
     private StackStatusCheckerConfig config;
 
-    @MockBean
+    @MockitoBean
     private StackService stackService;
 
-    @MockBean
+    @MockitoBean
     private StackDtoService stackDtoService;
 
-    @MockBean
+    @MockitoBean
     private ClusterApiConnectors clusterApiConnectors;
 
-    @MockBean
+    @MockitoBean
     private InstanceMetaDataService instanceMetaDataService;
 
-    @MockBean
+    @MockitoBean
     private ClusterService clusterService;
 
-    @MockBean
+    @MockitoBean
     private StackUpdater stackUpdater;
 
-    @MockBean
+    @MockitoBean
     private HostGroupService hostGroupService;
 
-    @MockBean
+    @MockitoBean
     private ReactorFlowManager flowManager;
 
-    @MockBean
+    @MockitoBean
     private MetricsClient metricsClient;
 
-    @MockBean
+    @MockitoBean
     private SaltSyncService saltSyncService;
 
-    @MockBean
+    @MockitoBean
     private GatewayConfigService gatewayConfigService;
 
-    @MockBean
+    @MockitoBean
     private StackViewService stackViewService;
 
-    @MockBean
+    @MockitoBean
     private Clock clock;
 
-    @MockBean
+    @MockitoBean
     private StackUtil stackUtil;
 
-    @MockBean
+    @MockitoBean
     private CmTemplateProcessorFactory cmTemplateProcessorFactory;
 
-    @MockBean
+    @MockitoBean
     private StackInstanceStatusChecker stackInstanceStatusChecker;
 
-    @MockBean
+    @MockitoBean
     private RuntimeVersionService runtimeVersionService;
 
-    @MockBean
+    @MockitoBean
     private EnvironmentService environmentClientService;
 
-    @MockBean
+    @MockitoBean
     private ServiceStatusCheckerLogLocationDecorator serviceStatusCheckerLogLocationDecorator;
 
-    @MockBean
+    @MockitoBean
     private DynamicEntitlementRefreshService dynamicEntitlementRefreshService;
 
-    @MockBean
+    @MockitoBean
     private MeteringService meteringService;
+
+    @MockitoBean
+    private ImageService imageService;
+
+    @MockitoBean
+    private ResourceService resourceService;
+
+    @MockitoBean
+    private ResourceAttributeUtil resourceAttributeUtil;
+
+    @MockitoBean
+    private FileSystemConfigService fileSystemConfigService;
+
+    @MockitoBean
+    private UsageLoggingUtil usageLoggingUtil;
+
+    @MockitoBean
+    private StatusToPollGroupConverter statusToPollGroupConverter;
+
+    @MockitoBean
+    private UpdateHostsValidator updateHostsValidator;
+
+    @MockitoBean
+    private BlueprintService blueprintService;
+
+    @MockitoBean
+    private BlueprintValidatorFactory blueprintValidatorFactory;
+
+    @MockitoBean
+    private StackStopRestrictionService stackStopRestrictionService;
+
+    @MockitoBean
+    private RegionAwareInternalCrnGeneratorFactory regionAwareInternalCrnGeneratorFactory;
 
     @Mock
     private ClusterStatusService clusterStatusService;

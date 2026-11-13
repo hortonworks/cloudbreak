@@ -24,12 +24,15 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -116,7 +119,10 @@ import com.sequenceiq.notification.WebSocketNotificationService;
 
 import io.micrometer.core.instrument.MeterRegistry;
 
-@ExtendWith(SpringExtension.class)
+@ExtendWith({SpringExtension.class, MockitoExtension.class})
+// LENIENT because this class has stubs that STRICT_STUBS rejects; Boot 4 dropped the listener that
+// used to apply lenient stubbing (CB-35263).
+@MockitoSettings(strictness = Strictness.LENIENT)
 public class CredentialExperienceTest {
 
     private static final String MINIMAL_POLICY = "minimalPolicy";
@@ -131,19 +137,19 @@ public class CredentialExperienceTest {
 
     private static final String USER_CRN = "crn:altus:iam:us-west-1:" + UUID + ":user:" + UUID;
 
-    @MockBean
+    @MockitoBean
     private EntitlementService entitlementService;
 
-    @MockBean
+    @MockitoBean
     private CloudPlatformConnectors cloudPlatformConnectors;
 
-    @MockBean
+    @MockitoBean
     private CommonExperienceConnectorService commonExperienceConnectorService;
 
-    @MockBean
+    @MockitoBean
     private LiftieApi liftieApi;
 
-    @MockBean
+    @MockitoBean
     private UserPreferencesRepository userPreferencesRepository;
 
     @Mock
@@ -155,40 +161,40 @@ public class CredentialExperienceTest {
     @Inject
     private CredentialV1Controller credentialV1Controller;
 
-    @MockBean
+    @MockitoBean
     private RegionAwareCrnGenerator regionAwareCrnGenerator;
 
-    @MockBean
+    @MockitoBean
     private PolicyValidationErrorResponseConverter policyValidationErrorResponseConverter;
 
-    @MockBean
+    @MockitoBean
     private FlowOperationStatisticsPersister flowOperationStatisticsPersister;
 
-    @MockBean
+    @MockitoBean
     private CrnUserDetailsService crnUserDetailsService;
 
-    @MockBean
+    @MockitoBean
     private NodeConfig nodeConfig;
 
-    @MockBean
+    @MockitoBean
     private MeterRegistry meterRegistry;
 
-    @MockBean
+    @MockitoBean
     private ObjectMapper objectMapper;
 
-    @MockBean
+    @MockitoBean
     private FlowCancelRepository flowCancelRepository;
 
-    @MockBean
+    @MockitoBean
     private FlowUsageSender flowUsageSender;
 
-    @MockBean
+    @MockitoBean
     private FlowEventListener flowEventListener;
 
-    @MockBean
+    @MockitoBean
     private CloudPlatformRequestProvider cloudPlatformRequestProvider;
 
-    @Inject
+    @MockitoBean
     private RegionAwareInternalCrnGeneratorFactory regionAwareInternalCrnGeneratorFactory;
 
     @Mock
@@ -205,6 +211,72 @@ public class CredentialExperienceTest {
 
     private CredentialExperiencePolicyResult credentialExperiencePolicyResult;
 
+    @MockitoBean
+    private CredentialRepository credentialRepository;
+
+    @MockitoBean
+    private FlowLogRepository flowLogRepository;
+
+    @MockitoBean
+    private FlowChainLogRepository flowChainLogRepository;
+
+    @MockitoBean
+    private CredentialValidator credentialValidator;
+
+    @MockitoBean
+    private ServiceProviderCredentialAdapter serviceProviderCredentialAdapter;
+
+    @MockitoBean
+    private OwnerAssignmentService ownerAssignmentService;
+
+    @MockitoBean
+    private CredentialToCredentialV1ResponseConverter credentialToCredentialV1ResponseConverter;
+
+    @MockitoBean
+    private CredentialDeleteService credentialDeleteService;
+
+    @MockitoBean
+    private EnvironmentCredentialFiltering environmentCredentialFiltering;
+
+    @MockitoBean
+    private WebSocketNotificationService webSocketNotificationService;
+
+    @MockitoBean
+    private Client client;
+
+    @MockitoBean
+    private SecretService secretService;
+
+    @MockitoBean
+    private FreeIpaV1Endpoint freeIpaV1Endpoint;
+
+    @MockitoBean
+    private EnvironmentService environmentService;
+
+    @MockitoBean
+    private TransactionalScheduler scheduler;
+
+    @MockitoBean
+    private FlowOperationStatisticsService flowOperationStatisticsService;
+
+    @MockitoBean
+    private CreateCredentialRequestToCredentialConverter createCredentialRequestToCredentialConverter;
+
+    @MockitoBean
+    private AwsCredentialV1ParametersToAwsCredentialAttributesConverter awsCredentialV1ParametersToAwsCredentialAttributesConverter;
+
+    @MockitoBean
+    private AzureCredentialRequestParametersToAzureCredentialAttributesConverter azureCredentialRequestParametersToAzureCredentialAttributesConverter;
+
+    @MockitoBean
+    private AzureCredentialCertificateService azureCredentialCertificateService;
+
+    @MockitoBean
+    private GcpCredentialV1ParametersToGcpCredentialAttributesConverter gcpCredentialV1ParametersToGcpCredentialAttributesConverter;
+
+    @MockitoBean
+    private EditCredentialRequestToCredentialConverter editCredentialRequestToCredentialConverter;
+
     @BeforeEach
     public void setup() throws InterruptedException {
         when(userPreferencesRepository.save(any())).thenReturn(new UserPreferences("xid", "audit-xid", "user"));
@@ -217,7 +289,6 @@ public class CredentialExperienceTest {
         when(credentialPrerequisitesResult.getStatus()).thenReturn(EventStatus.OK);
         when(cloudPlatformRequestProvider.getCredentialPrerequisitesRequest(any(), any(), any(), any(), any(), anyBoolean()))
                 .thenReturn(credentialPrerequisitesRequest);
-
 
         Map<String, String> experiencePolicies = new HashMap<>();
         experiencePolicies.put("Data Warehouses", COMMON_POLICY);
@@ -355,74 +426,6 @@ public class CredentialExperienceTest {
     })
     @EnableConfigurationProperties
     static class Config {
-        @MockBean
-        private CredentialRepository credentialRepository;
-
-        @MockBean
-        private FlowLogRepository flowLogRepository;
-
-        @MockBean
-        private FlowChainLogRepository flowChainLogRepository;
-
-        @MockBean
-        private CredentialValidator credentialValidator;
-
-        @MockBean
-        private ServiceProviderCredentialAdapter serviceProviderCredentialAdapter;
-
-        @MockBean
-        private OwnerAssignmentService ownerAssignmentService;
-
-        @MockBean
-        private CredentialToCredentialV1ResponseConverter credentialToCredentialV1ResponseConverter;
-
-        @MockBean
-        private CredentialDeleteService credentialDeleteService;
-
-        @MockBean
-        private EnvironmentCredentialFiltering environmentCredentialFiltering;
-
-        @MockBean
-        private WebSocketNotificationService webSocketNotificationService;
-
-        @MockBean
-        private Client client;
-
-        @MockBean
-        private SecretService secretService;
-
-        @MockBean
-        private FreeIpaV1Endpoint freeIpaV1Endpoint;
-
-        @MockBean
-        private EnvironmentService environmentService;
-
-        @MockBean
-        private TransactionalScheduler scheduler;
-
-        @MockBean
-        private FlowOperationStatisticsService flowOperationStatisticsService;
-
-        @MockBean
-        private RegionAwareInternalCrnGeneratorFactory regionAwareInternalCrnGeneratorFactory;
-
-        @MockBean
-        private CreateCredentialRequestToCredentialConverter createCredentialRequestToCredentialConverter;
-
-        @MockBean
-        private AwsCredentialV1ParametersToAwsCredentialAttributesConverter awsCredentialV1ParametersToAwsCredentialAttributesConverter;
-
-        @MockBean
-        private AzureCredentialRequestParametersToAzureCredentialAttributesConverter azureCredentialRequestParametersToAzureCredentialAttributesConverter;
-
-        @MockBean
-        private AzureCredentialCertificateService azureCredentialCertificateService;
-
-        @MockBean
-        private GcpCredentialV1ParametersToGcpCredentialAttributesConverter gcpCredentialV1ParametersToGcpCredentialAttributesConverter;
-
-        @MockBean
-        private EditCredentialRequestToCredentialConverter editCredentialRequestToCredentialConverter;
 
         @Bean
         public CommonExecutorServiceFactory commonExecutorServiceFactory() {

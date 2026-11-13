@@ -107,6 +107,8 @@ dependencies {
     testImplementation group: 'org.springframework.boot',  name: 'spring-boot-starter-test',   version: "$springBootVersion"
   }
 
+  testImplementation group: 'org.springframework.boot', name: 'spring-boot-starter-data-jpa-test', version: "$springBootVersion"
+
   implementation project(':maintenance-api')
   implementation project(':core-api')
   implementation project(':datalake-api')

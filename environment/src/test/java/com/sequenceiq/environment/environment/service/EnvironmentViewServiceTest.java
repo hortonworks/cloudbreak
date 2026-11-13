@@ -16,9 +16,9 @@ import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import com.sequenceiq.cloudbreak.common.exception.NotFoundException;
@@ -31,7 +31,7 @@ class EnvironmentViewServiceTest {
     @Inject
     private EnvironmentViewService environmentViewServiceUnderTest;
 
-    @MockBean
+    @MockitoBean
     private EnvironmentViewRepository environmentViewRepository;
 
     @Test

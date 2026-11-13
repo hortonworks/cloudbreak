@@ -24,7 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import com.sequenceiq.cloudbreak.api.endpoint.v4.imagecatalog.base.ImageCatalogV4Base;
 import com.sequenceiq.cloudbreak.api.helper.HttpHelper;
@@ -44,13 +44,13 @@ class ImageCatalogV4BaseTest extends ValidatorTestHelper {
     @Mock
     private StatusType statusType;
 
-    @MockBean
+    @MockitoBean
     private HttpHelper httpHelper;
 
-    @MockBean
+    @MockitoBean
     private HttpContentSizeValidator httpContentSizeValidator;
 
-    @MockBean
+    @MockitoBean
     private EntitlementService entitlementService;
 
     @BeforeEach

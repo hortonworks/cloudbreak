@@ -40,12 +40,15 @@ import org.junit.jupiter.api.TestFactory;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.boot.test.mock.mockito.SpyBean;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.retry.annotation.EnableRetry;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import com.dyngr.exception.PollerStoppedException;
@@ -91,7 +94,10 @@ import software.amazon.awssdk.services.ec2.model.StartInstancesResponse;
 import software.amazon.awssdk.services.ec2.model.StopInstancesRequest;
 import software.amazon.awssdk.services.ec2.model.StopInstancesResponse;
 
-@ExtendWith(SpringExtension.class)
+@ExtendWith({SpringExtension.class, MockitoExtension.class})
+// LENIENT matches Boot 3's listener, which used openMocks (lenient). MockitoExtension defaults to
+// STRICT_STUBS and would fail on pre-existing redundant stubs, turning a migration into a cleanup.
+@MockitoSettings(strictness = Strictness.LENIENT)
 @TestPropertySource(properties = {
         "cb.aws.hostkey.verify=true",
         "cb.vm.status.polling.interval=1",
@@ -111,28 +117,28 @@ class AwsInstanceConnectorTest {
     @Inject
     private AwsAuthenticator awsAuthenticator;
 
-    @MockBean
+    @MockitoBean
     private AwsEnvironmentVariableChecker awsEnvironmentVariableChecker;
 
     @Mock
     private AmazonEc2Client amazonEC2Client;
 
-    @SpyBean
+    @MockitoSpyBean
     private AwsApacheClient awsApacheClient;
 
-    @SpyBean
+    @MockitoSpyBean
     private CommonAwsClient commonAwsClient;
 
-    @MockBean
+    @MockitoBean
     private SdkClientExceptionMapper sdkClientExceptionMapper;
 
-    @MockBean
+    @MockitoBean
     private AwsPageCollector awsPageCollector;
 
-    @MockBean
+    @MockitoBean
     private AwsMetricPublisher awsMetricPublisher;
 
-    @MockBean
+    @MockitoBean
     private EntitlementService entitlementService;
 
     private AuthenticatedContext authenticatedContext;
@@ -641,7 +647,8 @@ class AwsInstanceConnectorTest {
             AwsRegionEndpointProvider.class,
             AwsServiceEndpointProvider.class,
             EncryptionProfileProvider.class,
-            CipherSuiteProvider.class
+            CipherSuiteProvider.class,
+            AwsApacheClient.class
     })
     static class Config {
     }

@@ -36,10 +36,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import com.sequenceiq.cloudbreak.auth.altus.EntitlementService;
@@ -51,6 +52,9 @@ import com.sequenceiq.cloudbreak.cloud.aws.AwsMetadataCollector;
 import com.sequenceiq.cloudbreak.cloud.aws.AwsSyncUserDataService;
 import com.sequenceiq.cloudbreak.cloud.aws.client.AmazonAutoScalingClient;
 import com.sequenceiq.cloudbreak.cloud.aws.client.AmazonCloudFormationClient;
+import com.sequenceiq.cloudbreak.cloud.aws.common.AwsPlatformParameters;
+import com.sequenceiq.cloudbreak.cloud.aws.common.AwsPlatformResources;
+import com.sequenceiq.cloudbreak.cloud.aws.common.AwsTagValidator;
 import com.sequenceiq.cloudbreak.cloud.aws.common.CommonAwsClient;
 import com.sequenceiq.cloudbreak.cloud.aws.common.client.AmazonCloudWatchClient;
 import com.sequenceiq.cloudbreak.cloud.aws.common.client.AmazonEc2Client;
@@ -77,9 +81,13 @@ import com.sequenceiq.cloudbreak.cloud.service.CloudParameterService;
 import com.sequenceiq.cloudbreak.cloud.service.ResourceRetriever;
 import com.sequenceiq.cloudbreak.cloud.storage.LocationHelper;
 import com.sequenceiq.cloudbreak.cloud.store.InMemoryStateStore;
+import com.sequenceiq.cloudbreak.cloud.template.GroupResourceBuilder;
+import com.sequenceiq.cloudbreak.cloud.template.NetworkResourceBuilder;
 import com.sequenceiq.cloudbreak.common.type.TemporaryStorage;
 import com.sequenceiq.cloudbreak.polling.Poller;
 import com.sequenceiq.cloudbreak.service.retry.Retry;
+import com.sequenceiq.cloudbreak.tag.CostTagging;
+import com.sequenceiq.cloudbreak.util.FreeMarkerTemplateUtils;
 import com.sequenceiq.cloudbreak.util.S3ExpressBucketNameValidator;
 import com.sequenceiq.common.api.adjustment.AdjustmentTypeWithThreshold;
 import com.sequenceiq.common.api.type.AdjustmentType;
@@ -113,7 +121,7 @@ import software.amazon.awssdk.services.efs.model.FileSystemDescription;
 import software.amazon.awssdk.services.efs.model.LifeCycleState;
 import software.amazon.awssdk.services.efs.model.MountTargetDescription;
 
-@ExtendWith(SpringExtension.class)
+@ExtendWith({SpringExtension.class, MockitoExtension.class})
 @Import(TestConfig.class)
 @TestPropertySource(properties = {
         "cb.max.aws.resource.name.length=200",
@@ -154,10 +162,10 @@ public class AwsRepairTest {
 
     private static final String EFS_FILESYSTEM_ID = "fs-";
 
-    @MockBean
+    @MockitoBean
     private LocationHelper locationHelper;
 
-    @MockBean
+    @MockitoBean
     private ResourceRetriever resourceRetriever;
 
     @Inject
@@ -166,83 +174,107 @@ public class AwsRepairTest {
     @Inject
     private PersistenceNotifier persistenceNotifier;
 
-    @Inject
+    @MockitoBean
     private ResourceNotifier resourceNotifier;
 
-    @Inject
+    @MockitoBean(name = "DefaultRetryService")
     private Retry retry;
 
     @Inject
     private ComponentTestUtil componentTestUtil;
 
-    @MockBean
+    @MockitoBean
     private AmazonCloudFormationClient amazonCloudFormationClient;
 
     @Mock
     private AmazonEc2Client amazonEC2Client;
 
-    @MockBean
+    @MockitoBean
     private CloudParameterService cloudParameterService;
 
-    @MockBean
+    @MockitoBean
     private AmazonEfsClient amazonEfsClient;
 
-    @MockBean
+    @MockitoBean
     private CommonAwsClient commonAwsClient;
 
-    @MockBean
+    @MockitoBean
     private AmazonAutoScalingClient amazonAutoScalingClient;
 
-    @MockBean
+    @MockitoBean
     private CloudFormationWaiter cfWaiters;
 
-    @MockBean
+    @MockitoBean
     private AutoScalingWaiter asWaiters;
 
-    @MockBean
+    @MockitoBean
     private Ec2Waiter ecWaiters;
 
-    @MockBean
+    @MockitoBean
     private AwsCloudFormationClient awsClient;
 
-    @MockBean
+    @MockitoBean
     private AmazonCloudWatchClient cloudWatchClient;
 
-    @MockBean
+    @MockitoBean
     private Waiter<DescribeAutoScalingGroupsResponse> describeAutoScalingGroupsRequestWaiter;
 
-    @MockBean
+    @MockitoBean
     private Waiter<DescribeScalingActivitiesResponse> describeScalingActivitiesRequestWaiter;
 
-    @MockBean
+    @MockitoBean
     private CustomAmazonWaiterProvider customAmazonWaiterProvider;
 
-    @MockBean
+    @MockitoBean
     private EntitlementService entitlementService;
 
-    @MockBean
+    @MockitoBean
     private AwsMetadataCollector awsMetadataCollector;
 
-    @MockBean
+    @MockitoBean
     private AwsMetricPublisher awsMetricPublisher;
 
-    @MockBean
+    @MockitoBean
     private Poller<Boolean> poller;
 
-    @MockBean
+    @MockitoBean
     private AwsSyncUserDataService awsSyncUserDataService;
 
-    @MockBean
+    @MockitoBean
     private S3ExpressBucketNameValidator s3ExpressBucketNameValidator;
 
-    @MockBean
+    @MockitoBean
     private CommonSecretEncryptionValidator commonSecretEncryptionValidator;
 
-    @MockBean
+    @MockitoBean
     private AwsLaunchTemplateUpdateService awsLaunchTemplateUpdateService;
 
-    @MockBean
+    @MockitoBean
     private AutoScalingGroupHandler autoScalingGroupHandler;
+
+    // Declared here, not on TestConfig: Framework 7 ignores bean overrides on an imported
+    // @Configuration, and the real AwsPlatformResources then needs MinimalHardwareFilter, which is
+    // outside TestConfig's component scan (CB-35263).
+    @MockitoBean
+    private AwsPlatformResources awsPlatformResources;
+
+    @MockitoBean
+    private CostTagging defaultCostTaggingService;
+
+    @MockitoBean
+    private NetworkResourceBuilder<?> networkResourceBuilder;
+
+    @MockitoBean
+    private GroupResourceBuilder<?> groupResourceBuilder;
+
+    @MockitoBean
+    private AwsPlatformParameters awsPlatformParameters;
+
+    @MockitoBean
+    private AwsTagValidator awsTagValidator;
+
+    @MockitoBean
+    private FreeMarkerTemplateUtils freeMarkerTemplateUtils;
 
     @Test
     public void repairStack() throws Exception {

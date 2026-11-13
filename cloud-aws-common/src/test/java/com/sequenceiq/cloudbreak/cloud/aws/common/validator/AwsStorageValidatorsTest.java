@@ -23,13 +23,13 @@ import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.retry.annotation.EnableRetry;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import com.sequenceiq.cloudbreak.auth.altus.EntitlementService;
@@ -93,19 +93,19 @@ public class AwsStorageValidatorsTest {
     @Inject
     private AwsStorageValidator awsStorageValidatorUnderTest;
 
-    @MockBean
+    @MockitoBean
     private AwsEncodedAuthorizationFailureMessageDecoder awsEncodedAuthorizationFailureMessageDecoder;
 
-    @MockBean
+    @MockitoBean
     private AwsPlatformResources awsPlatformResources;
 
-    @MockBean
+    @MockitoBean
     private EntitlementService entitlementService;
 
-    @MockBean
+    @MockitoBean
     private AwsMetricPublisher awsMetricPublisher;
 
-    @SpyBean
+    @MockitoSpyBean
     private AwsApacheClient awsApacheClient;
 
     private AuthenticatedContext authenticatedContext;
@@ -256,7 +256,8 @@ public class AwsStorageValidatorsTest {
             AwsRegionEndpointProvider.class,
             AwsServiceEndpointProvider.class,
             EncryptionProfileProvider.class,
-            CipherSuiteProvider.class
+            CipherSuiteProvider.class,
+            AwsApacheClient.class
     })
     static class Config {
 

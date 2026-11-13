@@ -24,9 +24,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import com.sequenceiq.cloudbreak.api.endpoint.v4.clustertemplate.ClusterTemplateV4Endpoint;
@@ -46,41 +49,44 @@ import com.sequenceiq.environment.exception.EnvironmentServiceException;
 import com.sequenceiq.environment.experience.ExperienceConnectorService;
 import com.sequenceiq.flow.reactor.api.event.EventSender;
 
-@ExtendWith(SpringExtension.class)
+@ExtendWith({SpringExtension.class, MockitoExtension.class})
+// LENIENT because this class has stubs that STRICT_STUBS rejects; Boot 4 dropped the listener that
+// used to apply lenient stubbing (CB-35263).
+@MockitoSettings(strictness = Strictness.LENIENT)
 class EnvironmentResourceDeletionServiceTest {
 
     private static final Long WORKSPACE_ID = 0L;
 
     private static final String ENVIRONMENT_CRN = "someEnvCrn";
 
-    @MockBean
+    @MockitoBean
     private PlatformAwareSdxConnector platformAwareSdxConnector;
 
-    @MockBean
+    @MockitoBean
     private ThreadBasedUserCrnProvider userCrnProvider;
 
-    @MockBean
+    @MockitoBean
     private EventSender eventSender;
 
-    @MockBean
+    @MockitoBean
     private DistroXV1Endpoint distroXEndpoint;
 
-    @MockBean
+    @MockitoBean
     private DatalakeV4Endpoint datalakeEndpoint;
 
-    @MockBean
+    @MockitoBean
     private ClusterTemplateV4Endpoint clusterTemplateV4Endpoint;
 
-    @MockBean
+    @MockitoBean
     private ExperienceConnectorService experienceConnectorService;
 
     @Mock
     private ClusterTemplateViewV4Responses clusterTemplateViewV4Responses;
 
-    @MockBean
+    @MockitoBean
     private RegionAwareInternalCrnGeneratorFactory regionAwareInternalCrnGeneratorFactory;
 
-    @MockBean
+    @MockitoBean
     private ExternalizedComputeService externalizedComputeService;
 
     @Mock

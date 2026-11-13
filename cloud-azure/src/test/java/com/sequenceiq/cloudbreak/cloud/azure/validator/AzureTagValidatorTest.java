@@ -21,10 +21,11 @@ import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.TestFactory;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import com.sequenceiq.cloudbreak.cloud.CloudConnector;
@@ -41,7 +42,7 @@ import com.sequenceiq.cloudbreak.validation.ValidationResult;
 
 import io.micrometer.core.instrument.MeterRegistry;
 
-@ExtendWith(SpringExtension.class)
+@ExtendWith({SpringExtension.class, MockitoExtension.class})
 class AzureTagValidatorTest {
 
     @Inject
@@ -50,8 +51,14 @@ class AzureTagValidatorTest {
     @Mock
     private ImageFilter imageFilter;
 
-    @MockBean(name = "azureClientThreadPool")
+    @MockitoBean(name = "azureClientThreadPool")
     private ExecutorService executorServicel;
+
+    @MockitoBean
+    private MeterRegistry meterRegistry;
+
+    @MockitoBean
+    private MdcReactorSchedulerDecorator mdcReactorSchedulerDecorator;
 
     @TestFactory
     Collection<DynamicTest> testFactoryOnTagValidator() {
@@ -152,12 +159,6 @@ class AzureTagValidatorTest {
 
         @Inject
         AzureTagValidator azureTagValidator;
-
-        @MockBean
-        private MeterRegistry meterRegistry;
-
-        @MockBean
-        private MdcReactorSchedulerDecorator mdcReactorSchedulerDecorator;
 
         @Bean
         CloudConnector cloud() {

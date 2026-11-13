@@ -24,8 +24,8 @@ dependencies {
   implementation group: 'org.mybatis',                      name: 'mybatis-migrations',             version: "$mybatisMigrationVersion"
   implementation group: 'com.fasterxml.jackson.core',       name: 'jackson-databind',               version: "$jacksonVersion"
   implementation group: 'com.fasterxml.jackson.datatype',   name: 'jackson-datatype-jdk8',          version: "$jacksonVersion"
+  implementation group: 'com.fasterxml.jackson.datatype',   name: 'jackson-datatype-hibernate7',    version: "$jacksonVersion"
   implementation group: 'com.fasterxml.jackson.datatype',   name: 'jackson-datatype-jsr310',        version: "$jacksonVersion"
-  implementation group: 'com.fasterxml.jackson.datatype',   name: 'jackson-datatype-hibernate6',    version: "$jacksonVersion"
 
   implementation group: 'com.github.ben-manes.caffeine',    name: 'caffeine',                       version: "$caffeineVersion"
   implementation group: 'org.glassfish.jersey.core',        name: 'jersey-client',                  version: "$jerseyCoreVersion"
@@ -40,6 +40,9 @@ dependencies {
   implementation group: 'org.aspectj',                      name: 'aspectjweaver',                  version: "$aspectjVersion"
   implementation group: 'dnsjava',                          name: 'dnsjava',                        version: "$dnsjavaVersion"
   implementation group: 'org.apache.tomcat.embed',          name: 'tomcat-embed-core',              version: "$tomcatVersion"
+  // Boot 4 split the embedded-Tomcat and web-server customizer support out of spring-boot.
+  implementation group: 'org.springframework.boot',         name: 'spring-boot-tomcat',             version: "$springBootVersion"
+  implementation group: 'org.springframework.boot',         name: 'spring-boot-web-server',         version: "$springBootVersion"
   implementation group: 'software.amazon.awssdk',           name: 'rds',                            version: "$awsSdkVersion"
   implementation group: 'software.amazon.awssdk',           name: 'sts',                            version: "$awsSdkVersion"
 

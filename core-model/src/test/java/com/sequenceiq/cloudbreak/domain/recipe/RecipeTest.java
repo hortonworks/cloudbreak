@@ -3,7 +3,7 @@ package com.sequenceiq.cloudbreak.domain.recipe;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-import org.hibernate.annotations.Where;
+import org.hibernate.annotations.SQLRestriction;
 import org.junit.jupiter.api.Test;
 
 import com.sequenceiq.cloudbreak.domain.Recipe;
@@ -12,9 +12,9 @@ class RecipeTest {
 
     @Test
     void testHasWhereAnnotation() {
-        Where whereAnnotation = Recipe.class.getAnnotation(Where.class);
+        SQLRestriction whereAnnotation = Recipe.class.getAnnotation(SQLRestriction.class);
 
         assertNotNull(whereAnnotation);
-        assertEquals("archived = false", whereAnnotation.clause());
+        assertEquals("archived = false", whereAnnotation.value());
     }
 }

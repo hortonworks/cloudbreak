@@ -63,6 +63,8 @@ publishing {
 
 dependencies {
   implementation     group: 'org.springframework.boot',  name: 'spring-boot-properties-migrator',      version: "$springBootVersion"
+  implementation     group: 'org.springframework.boot',  name: 'spring-boot-jdbc',                     version: "$springBootVersion"
+  implementation     group: 'org.springframework.boot',  name: 'spring-boot-hibernate',                version: "$springBootVersion"
   implementation project(':cloud-common')
   implementation project(':core-api')
   implementation (project(':orchestrator-api')) {

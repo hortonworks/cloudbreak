@@ -139,7 +139,10 @@ public class RestLoggerFilter extends OncePerRequestFilter {
     }
 
     private ContentCachingRequestWrapper getWrappedRequest(HttpServletRequest request) {
-        return new ContentCachingRequestWrapper(request);
+        // A limit is mandatory since Framework 7. One byte over MAX_SIZE, so an oversized body still trips
+        // the length check in logContent and is replaced by the short warning. Capping it at exactly
+        // MAX_SIZE would make that check unreachable and appendLine would drop the whole line (CB-35263).
+        return new ContentCachingRequestWrapper(request, MAX_SIZE + 1);
     }
 
     private String logContent(byte[] content, String contentEncoding, boolean hide) {

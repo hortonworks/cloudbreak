@@ -7,10 +7,13 @@ server:
     key-alias: infrastructure-mock
   port: 10090
 spring:
+  http:
+    converters:
+      # Boot 4 moved this out of spring.mvc.converters; Gson auto-config now lives in spring-boot-gson /
+      # spring-boot-http-converter, so the converter and its ordering stay Boot's job (CB-35263).
+      preferred-json-mapper: gson
   mvc:
     throw-exception-if-no-handler-found: true
-    converters:
-      preferred-json-mapper: gson
   web:
     resources:
         add-mappings: false

@@ -3,16 +3,16 @@ package com.sequenceiq.cloudbreak.domain;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-import org.hibernate.annotations.Where;
+import org.hibernate.annotations.SQLRestriction;
 import org.junit.jupiter.api.Test;
 
 class RdsConfigTest {
 
     @Test
     void testHasWhereAnnotation() {
-        Where whereAnnotation = RDSConfig.class.getAnnotation(Where.class);
+        SQLRestriction whereAnnotation = RDSConfig.class.getAnnotation(SQLRestriction.class);
 
         assertNotNull(whereAnnotation);
-        assertEquals("archived = false", whereAnnotation.clause());
+        assertEquals("archived = false", whereAnnotation.value());
     }
 }

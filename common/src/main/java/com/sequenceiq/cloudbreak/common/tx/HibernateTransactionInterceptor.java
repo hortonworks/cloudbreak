@@ -7,14 +7,14 @@ import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-import org.hibernate.EmptyInterceptor;
+import org.hibernate.Interceptor;
 import org.hibernate.Transaction;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.sequenceiq.cloudbreak.common.metrics.MetricService;
 
-public class HibernateTransactionInterceptor extends EmptyInterceptor {
+public class HibernateTransactionInterceptor implements Interceptor {
     private static final Logger LOGGER = LoggerFactory.getLogger(HibernateTransactionInterceptor.class);
 
     private final Map<Transaction, Long> transactionMap = new ConcurrentHashMap<>();

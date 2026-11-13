@@ -17,7 +17,7 @@ import jakarta.persistence.Table;
 
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
-import org.hibernate.annotations.Where;
+import org.hibernate.annotations.SQLRestriction;
 
 import com.google.common.base.Joiner;
 import com.sequenceiq.cloudbreak.auth.security.AuthResource;
@@ -30,7 +30,7 @@ import com.sequenceiq.common.api.telemetry.model.Features;
 import com.sequenceiq.common.api.telemetry.model.SensitiveLoggingComponent;
 
 @Entity
-@Where(clause = "archived = false")
+@SQLRestriction("archived = false")
 @Table
 public class AccountTelemetry implements Serializable, AuthResource, AccountIdAwareResource {
 

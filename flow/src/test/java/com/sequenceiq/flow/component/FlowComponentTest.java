@@ -78,7 +78,6 @@ import com.sequenceiq.flow.component.sleep.event.SleepEvent;
 import com.sequenceiq.flow.component.sleep.event.SleepStartEvent;
 import com.sequenceiq.flow.core.Flow2Handler;
 import com.sequenceiq.flow.core.FlowConstants;
-import com.sequenceiq.flow.core.FlowEventListener;
 import com.sequenceiq.flow.core.FlowLogService;
 import com.sequenceiq.flow.core.FlowRegister;
 import com.sequenceiq.flow.core.FlowTriggerConditionResult;
@@ -508,7 +507,6 @@ public class FlowComponentTest {
         NestedSleepChainTriggerEvent nestedSleepChainTriggerEvent2 = new NestedSleepChainTriggerEvent(resourceId,
                 Lists.newArrayList(sleepChainTriggerEvent3, sleepChainTriggerEvent4), accepted2);
 
-
         FlowAcceptResult acceptResult1 = startNestedSleepFlowChain(nestedSleepChainTriggerEvent1);
         FlowAcceptResult acceptResult2 = startNestedSleepFlowChain(nestedSleepChainTriggerEvent2);
 
@@ -735,7 +733,5 @@ public class FlowComponentTest {
     @TestConfiguration
     static class Config {
 
-        @MockitoBean
-        private FlowEventListener flowEventListener;
     }
 }

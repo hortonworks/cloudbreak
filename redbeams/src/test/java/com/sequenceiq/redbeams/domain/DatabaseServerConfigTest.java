@@ -9,7 +9,7 @@ import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
 
-import org.hibernate.annotations.Where;
+import org.hibernate.annotations.SQLRestriction;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -90,10 +90,10 @@ class DatabaseServerConfigTest {
 
     @Test
     void testHasWhereAnnotation() {
-        Where whereAnnotation = DatabaseServerConfig.class.getAnnotation(Where.class);
+        SQLRestriction whereAnnotation = DatabaseServerConfig.class.getAnnotation(SQLRestriction.class);
 
         assertNotNull(whereAnnotation);
-        assertEquals("archived = false", whereAnnotation.clause());
+        assertEquals("archived = false", whereAnnotation.value());
     }
 
     @Test

@@ -11,9 +11,10 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import com.sequenceiq.cloudbreak.cloud.event.platform.ResourceDefinitionRequest;
@@ -22,7 +23,7 @@ import com.sequenceiq.cloudbreak.eventbus.ErrorHandlerAwareReactorEventFactory;
 import com.sequenceiq.cloudbreak.eventbus.EventBus;
 import com.sequenceiq.cloudbreak.service.OperationException;
 
-@ExtendWith(SpringExtension.class)
+@ExtendWith({SpringExtension.class, MockitoExtension.class})
 public class ResourceDefinitionServiceTest {
 
     public static final String SAMPLE_RESULT = "SAMPLE_RESULT";
@@ -31,13 +32,13 @@ public class ResourceDefinitionServiceTest {
 
     public static final String RESOURCE = "RESOURCE";
 
-    @MockBean
+    @MockitoBean
     private EventBus eventBus;
 
-    @MockBean
+    @MockitoBean
     private ErrorHandlerAwareReactorEventFactory eventFactory;
 
-    @MockBean
+    @MockitoBean
     private CloudPlatformRequestProvider cloudPlatformRequestProvider;
 
     @Mock

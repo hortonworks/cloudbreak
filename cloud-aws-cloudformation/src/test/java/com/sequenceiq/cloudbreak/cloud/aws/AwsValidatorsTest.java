@@ -25,13 +25,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.boot.test.mock.mockito.SpyBean;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.retry.annotation.EnableRetry;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import com.sequenceiq.cloudbreak.auth.altus.EntitlementService;
@@ -76,7 +77,9 @@ import software.amazon.awssdk.core.exception.RetryableException;
 import software.amazon.awssdk.services.cloudformation.CloudFormationClient;
 import software.amazon.awssdk.services.cloudformation.model.DescribeStacksRequest;
 
-@ExtendWith(SpringExtension.class)
+@ExtendWith({SpringExtension.class, MockitoExtension.class})
+// LENIENT matches Boot 3's listener, which used openMocks (lenient). MockitoExtension defaults to
+// STRICT_STUBS and would fail on pre-existing redundant stubs, turning a migration into a cleanup.
 @TestPropertySource(properties = "cb.max.aws.resource.name.length=5")
 @Import(SdkClientExceptionMapper.class)
 class AwsValidatorsTest {
@@ -94,25 +97,25 @@ class AwsValidatorsTest {
     @Mock
     private AmazonCloudFormationClient amazonCloudFormationClient;
 
-    @SpyBean
+    @MockitoSpyBean
     private AwsCloudFormationClient awsClient;
 
-    @SpyBean
+    @MockitoSpyBean
     private AwsApacheClient awsApacheClient;
 
-    @MockBean
+    @MockitoBean
     private AwsEncodedAuthorizationFailureMessageDecoder awsEncodedAuthorizationFailureMessageDecoder;
 
-    @MockBean
+    @MockitoBean
     private AwsPlatformResources awsPlatformResources;
 
-    @MockBean
+    @MockitoBean
     private AwsPageCollector awsPageCollector;
 
-    @MockBean
+    @MockitoBean
     private AwsMetricPublisher awsMetricPublisher;
 
-    @MockBean
+    @MockitoBean
     private EntitlementService entitlementService;
 
     private AuthenticatedContext authenticatedContext;
@@ -261,6 +264,8 @@ class AwsValidatorsTest {
             AwsServiceEndpointProvider.class,
             EncryptionProfileProvider.class,
             CipherSuiteProvider.class,
+            AwsApacheClient.class,
+            AwsCloudFormationClient.class
     })
     static class Config {
 

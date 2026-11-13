@@ -17,10 +17,10 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import com.sequenceiq.cloudbreak.common.event.Payload;
@@ -39,10 +39,10 @@ class EventBusConfigTest {
     @Inject
     private EventBus eventBus;
 
-    @MockBean
+    @MockitoBean
     private FlowLogDBService flowLogDBService;
 
-    @MockBean
+    @MockitoBean
     private MeterRegistry meterRegistry;
 
     @Test

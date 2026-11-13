@@ -23,8 +23,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.transaction.annotation.Transactional;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -148,22 +148,22 @@ class AwsGp2ToGp3PatchServiceComponentTest {
     @Inject
     private ResourceService resourceService;
 
-    @MockBean
+    @MockitoBean
     private CloudConnectorHelper cloudConnectorHelper;
 
-    @MockBean
+    @MockitoBean
     private CredentialToCloudCredentialConverter credentialToCloudCredentialConverter;
 
-    @MockBean
+    @MockitoBean
     private CredentialClientService credentialClientService;
 
-    @MockBean
+    @MockitoBean
     private LoadBalancerFqdnUtil soadBalancerFqdnUtil;
 
-    @MockBean
+    @MockitoBean
     private HostOrchestrator hostOrchestrator;
 
-    @MockBean
+    @MockitoBean
     private AwsCommonDiskUpdateService awsCommonDiskUpdateService;
 
     @Inject
@@ -172,38 +172,38 @@ class AwsGp2ToGp3PatchServiceComponentTest {
     @Inject
     private StackStatusService stackStatusService;
 
-    @MockBean
+    @MockitoBean
     private StackService stackService;
 
-    @MockBean
+    @MockitoBean
     private GatewayConfigService gatewayConfigService;
 
     @Inject
     private StackUtil stackUtil;
 
-    @MockBean
+    @MockitoBean
     private FlowLogService flowLogService;
 
-    @MockBean
+    @MockitoBean
     private FlowRetryService flowRetryService;
 
-    @MockBean
+    @MockitoBean
     private ExistingStackPatcherConfig existingStackPatcherConfig;
 
-    @MockBean
+    @MockitoBean
     private StackPatchEntitlementService stackPatchEntitlementService;
 
-    @MockBean
+    @MockitoBean
     private EntitlementService entitlementService;
 
-    @MockBean
+    @MockitoBean
     private StackPatchUsageReporterService stackPatchUsageReporterService;
 
     @Mock
     private AmazonEc2Client mockAmazonEc2Client;
 
     // Avoid SecretAspectService.init() pre-invoking repositories (triggers SecretAspects WARN spam without Vault).
-    @MockBean
+    @MockitoBean
     private SecretAspectService secretAspectService;
 
     @Inject

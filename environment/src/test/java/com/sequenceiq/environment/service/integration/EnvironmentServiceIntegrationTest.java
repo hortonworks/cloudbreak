@@ -28,11 +28,15 @@ import jakarta.ws.rs.NotFoundException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import com.cloudera.thunderhead.service.authorization.AuthorizationProto.RightCheck;
 import com.google.common.collect.Maps;
@@ -51,6 +55,8 @@ import com.sequenceiq.cloudbreak.cloud.event.platform.ResourceDefinitionResult;
 import com.sequenceiq.cloudbreak.cloud.model.CloudCredential;
 import com.sequenceiq.cloudbreak.cloud.model.CloudCredentialStatus;
 import com.sequenceiq.cloudbreak.cloud.model.CredentialStatus;
+import com.sequenceiq.cloudbreak.eventbus.ErrorHandlerAwareReactorEventFactory;
+import com.sequenceiq.cloudbreak.eventbus.EventBus;
 import com.sequenceiq.cloudbreak.quartz.configuration.QuartzJobInitializer;
 import com.sequenceiq.cloudbreak.util.FileReaderUtils;
 import com.sequenceiq.environment.api.v1.credential.model.parameters.aws.AwsCredentialParameters;
@@ -66,11 +72,21 @@ import com.sequenceiq.environment.client.EnvironmentServiceCrnEndpoints;
 import com.sequenceiq.environment.credential.domain.Credential;
 import com.sequenceiq.environment.credential.repository.CredentialRepository;
 import com.sequenceiq.environment.credential.service.CloudPlatformRequestProvider;
+import com.sequenceiq.environment.environment.service.LoadBalancerPollerConfig;
 import com.sequenceiq.environment.network.NetworkService;
 import com.sequenceiq.environment.proxy.domain.ProxyConfig;
 import com.sequenceiq.environment.proxy.repository.ProxyConfigRepository;
 import com.sequenceiq.environment.service.integration.testconfiguration.TestConfigurationForServiceIntegration;
+import com.sequenceiq.freeipa.api.v1.freeipa.stack.FreeIpaV1Endpoint;
+import com.sequenceiq.notification.config.CDPConsoleUrlProvider;
+import com.sequenceiq.notification.repository.NotificationDataAccessService;
+import com.sequenceiq.notification.repository.NotificationRepository;
+import com.sequenceiq.notification.sender.LocalEmailProvider;
 
+@ExtendWith(MockitoExtension.class)
+// LENIENT because this class has stubs that STRICT_STUBS rejects; Boot 4 dropped the listener that
+// used to apply lenient stubbing (CB-35263).
+@MockitoSettings(strictness = Strictness.LENIENT)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         classes = TestConfigurationForServiceIntegration.class,
         properties = {"spring.main.allow-bean-definition-overriding=true", "info.app.version=test"})
@@ -103,25 +119,25 @@ public class EnvironmentServiceIntegrationTest {
     @Mock
     private ResourceDefinitionRequest resourceDefinitionRequest;
 
-    @MockBean
+    @MockitoBean
     private CloudPlatformRequestProvider cloudPlatformRequestProvider;
 
-    @MockBean
+    @MockitoBean
     private UmsResourceAuthorizationService umsResourceAuthorizationService;
 
-    @MockBean
+    @MockitoBean
     private UmsAccountAuthorizationService umsAccountAuthorizationService;
 
-    @MockBean
+    @MockitoBean
     private EntitlementService entitlementService;
 
-    @MockBean
+    @MockitoBean
     private NetworkService networkService;
 
-    @MockBean
+    @MockitoBean
     private GrpcUmsClient grpcUmsClient;
 
-    @MockBean
+    @MockitoBean
     private QuartzJobInitializer quartzJobInitializer;
 
     @Inject
@@ -133,6 +149,30 @@ public class EnvironmentServiceIntegrationTest {
     private CredentialRequest credentialRequest;
 
     private Credential credential;
+
+    @MockitoBean
+    private FreeIpaV1Endpoint freeIpaV1Endpoint;
+
+    @MockitoBean
+    private EventBus eventBus;
+
+    @MockitoBean
+    private ErrorHandlerAwareReactorEventFactory eventFactory;
+
+    @MockitoBean
+    private LoadBalancerPollerConfig loadBalancerPollerConfig;
+
+    @MockitoBean
+    private NotificationRepository notificationRepository;
+
+    @MockitoBean
+    private NotificationDataAccessService notificationService;
+
+    @MockitoBean
+    private CDPConsoleUrlProvider cdpConsoleUrlProvider;
+
+    @MockitoBean
+    private LocalEmailProvider localEmailProvider;
 
     @BeforeEach
     public void setup() throws InterruptedException {
@@ -179,6 +219,14 @@ public class EnvironmentServiceIntegrationTest {
     public void clienUpDb() {
         proxyConfigRepository.deleteAll();
         credentialRepository.deleteAll();
+    }
+
+    // The fixture assigns an id, which makes save() a merge. Hibernate 7 no longer inserts when merging
+    // a detached entity whose row is absent (@AfterEach empties the table), so clear the id to insert.
+    private void saveProxyConfig() {
+        ProxyConfig proxyConfig = getProxyConfig();
+        proxyConfig.setId(null);
+        proxyConfigRepository.save(proxyConfig);
     }
 
     @Test
@@ -282,7 +330,7 @@ public class EnvironmentServiceIntegrationTest {
 
     @Test
     public void testProxyList() {
-        proxyConfigRepository.save(getProxyConfig());
+        saveProxyConfig();
         ProxyResponses results = client.proxyV1Endpoint().list();
         assertTrue(results.getResponses().stream().anyMatch(proxyResponse -> proxyResponse.getName().equals(getProxyConfig().getName())),
                 String.format("Result set should have proxy with name: %s", getProxyConfig().getName()));
@@ -290,7 +338,7 @@ public class EnvironmentServiceIntegrationTest {
 
     @Test
     public void testProxyGetByName() {
-        proxyConfigRepository.save(getProxyConfig());
+        saveProxyConfig();
         ProxyResponse results = client.proxyV1Endpoint().getByName(getProxyRequest().getName());
         assertEquals(results.getName(), getProxyConfig().getName(), String.format("Result should have proxy with name: %s", getProxyConfig().getName()));
     }
@@ -302,7 +350,7 @@ public class EnvironmentServiceIntegrationTest {
 
     @Test
     public void testProxyGetByCrnName() {
-        proxyConfigRepository.save(getProxyConfig());
+        saveProxyConfig();
         ProxyResponse results = client.proxyV1Endpoint().getByResourceCrn(getProxyConfig().getResourceCrn());
         assertEquals(results.getCrn(), getProxyConfig().getResourceCrn(),
                 String.format("Result should have proxy with resource crn: %s", getProxyConfig().getResourceCrn()));
@@ -315,7 +363,7 @@ public class EnvironmentServiceIntegrationTest {
 
     @Test
     public void testProxyDeleteByName() {
-        proxyConfigRepository.save(getProxyConfig());
+        saveProxyConfig();
         ProxyResponse results = client.proxyV1Endpoint().deleteByName(getProxyRequest().getName());
         assertEquals(results.getName(), getProxyConfig().getName(),
                 String.format("Result should have proxy with name: %s", getProxyConfig().getName()));
@@ -328,7 +376,7 @@ public class EnvironmentServiceIntegrationTest {
 
     @Test
     public void testProxyDeleteByCrnName() {
-        proxyConfigRepository.save(getProxyConfig());
+        saveProxyConfig();
         ProxyResponse results = client.proxyV1Endpoint().deleteByCrn(getProxyConfig().getResourceCrn());
         assertEquals(results.getCrn(), getProxyConfig().getResourceCrn(),
                 String.format("Result should have proxy with resource crn: %s", getProxyConfig().getResourceCrn()));

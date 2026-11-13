@@ -88,6 +88,8 @@ dependencies {
   implementation project(':cluster-proxy')
 
   implementation     group: 'org.springframework.boot',            name: 'spring-boot-starter-web'
+  // Boot 4 moved RestTemplateBuilder out of starter-web into spring-boot-restclient.
+  implementation     group: 'org.springframework.boot',            name: 'spring-boot-restclient',        version: "$springBootVersion"
   implementation     group: 'com.fasterxml.jackson.datatype',      name: 'jackson-datatype-jsr310',        version: "$jacksonVersion"
   implementation     group: 'org.openapitools',                    name: 'jackson-databind-nullable',      version: "$jacksonDatabindNullable"
   implementation     group: 'org.apache.httpcomponents.client5',   name: 'httpclient5',                    version: "$httpClientVersion"
@@ -97,6 +99,8 @@ dependencies {
   testImplementation(group: "org.springframework.boot",            name: "spring-boot-starter-test",       version: "$springBootVersion") {
     exclude group: "junit"
   }
+  // Boot 4 moved MockServerRestTemplateCustomizer into spring-boot-restclient-test.
+  testImplementation group: 'org.springframework.boot',            name: 'spring-boot-restclient-test',    version: "$springBootVersion"
 }
 
 compileJava.dependsOn tasks.openApiGenerate

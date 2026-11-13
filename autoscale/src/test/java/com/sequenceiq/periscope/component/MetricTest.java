@@ -34,16 +34,12 @@ import org.mockito.InOrder;
 import org.mockito.invocation.InvocationOnMock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
-import org.springframework.boot.autoconfigure.data.jpa.JpaRepositoriesAutoConfiguration;
-import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
-import org.springframework.boot.autoconfigure.jdbc.DataSourceTransactionManagerAutoConfiguration;
-import org.springframework.boot.autoconfigure.jdbc.JdbcTemplateAutoConfiguration;
-import org.springframework.boot.autoconfigure.jms.JndiConnectionFactoryAutoConfiguration;
-import org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration;
+import org.springframework.boot.data.jpa.autoconfigure.DataJpaRepositoriesAutoConfiguration;
+import org.springframework.boot.hibernate.autoconfigure.HibernateJpaAutoConfiguration;
+import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
+import org.springframework.boot.jdbc.autoconfigure.DataSourceTransactionManagerAutoConfiguration;
+import org.springframework.boot.jdbc.autoconfigure.JdbcTemplateAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.boot.test.mock.mockito.SpyBean;
-import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
@@ -53,10 +49,12 @@ import org.springframework.context.annotation.FilterType;
 import org.springframework.data.jpa.mapping.JpaMetamodelMappingContext;
 import org.springframework.data.jpa.repository.JpaContext;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.vault.core.VaultTemplate;
+import org.springframework.web.client.RestClient;
 
 import com.sequenceiq.cloudbreak.api.endpoint.v4.autoscales.AutoscaleV4Endpoint;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.common.ClusterManagerVariant;
@@ -98,6 +96,10 @@ import com.sequenceiq.periscope.service.ha.LeaderElectionService;
 import com.sequenceiq.periscope.service.security.CloudbreakAuthorizationService;
 import com.zaxxer.hikari.HikariDataSource;
 
+// Disabled since before the Boot 4 migration. Note for whoever re-enables it: TestConfig used to carry
+// @SpyBean MetricService, which Boot 3 honoured on a @Configuration and which also supplied the bean,
+// since MetricService is in this scan's excludeFilters. Boot 4 ignores bean overrides on a
+// @Configuration, so it was dropped rather than migrated - it will need reinstating on the test class.
 @Disabled
 @SpringBootTest(classes = MetricTest.TestConfig.class, webEnvironment = WebEnvironment.RANDOM_PORT)
 @ExtendWith(MockitoExtension.class)
@@ -175,31 +177,28 @@ class MetricTest {
     @LocalServerPort
     private int port;
 
-    @Inject
-    private TestRestTemplate restTemplate;
-
-    @MockBean
+    @MockitoBean
     private CloudbreakAuthorizationService cloudbreakAuthorizationService;
 
-    @MockBean
+    @MockitoBean
     private AutoscaleRestRequestThreadLocalService restRequestThreadLocalService;
 
-    @MockBean
+    @MockitoBean
     private AuthenticatedUserService authenticatedUserService;
 
-    @MockBean
+    @MockitoBean
     private CloudbreakClient cloudbreakClient;
 
-    @MockBean
+    @MockitoBean
     private AutoscaleV4Endpoint autoscaleEndpoint;
 
-    @MockBean
+    @MockitoBean
     private VaultTemplate vaultTemplate;
 
-    @Inject
+    @MockitoBean
     private ClusterRepository clusterRepository;
 
-    @Inject
+    @MockitoBean
     private HistoryRepository historyRepository;
 
     @Inject
@@ -208,7 +207,7 @@ class MetricTest {
     @Inject
     private LeaderElectionService leaderElectionService;
 
-    @Inject
+    @MockitoBean
     private PeriscopeNodeRepository periscopeNodeRepository;
 
     @Inject
@@ -219,6 +218,24 @@ class MetricTest {
 
     @Inject
     private ExecutorService executorService;
+
+    @MockitoBean
+    private CrudRepositoryLookupService repositoryLookupService;
+
+    @MockitoBean
+    private TimeAlertRepository timeAlertRepository;
+
+    @MockitoBean
+    private SecurityConfigRepository securityConfigRepository;
+
+    @MockitoBean
+    private ScalingPolicyRepository policyRepository;
+
+    @MockitoBean
+    private SubscriptionRepository subscriptionRepository;
+
+    @MockitoBean
+    private TransactionalScheduler scheduler;
 
     @Test
     void testCounterMetricsPresent() {
@@ -409,7 +426,11 @@ class MetricTest {
     }
 
     private String readMetricsEndpoint() {
-        return restTemplate.getForObject("http://localhost:" + port + "/as/metrics", String.class);
+        return RestClient.create()
+                .get()
+                .uri("http://localhost:" + port + "/as/metrics")
+                .retrieve()
+                .body(String.class);
     }
 
     private MultiValueMap<String, String> responseToMap(String response) {
@@ -428,10 +449,9 @@ class MetricTest {
     @Configuration
     @EnableAutoConfiguration(
             exclude = {
-                    JndiConnectionFactoryAutoConfiguration.class,
                     DataSourceAutoConfiguration.class,
                     HibernateJpaAutoConfiguration.class,
-                    JpaRepositoriesAutoConfiguration.class,
+                    DataJpaRepositoriesAutoConfiguration.class,
                     DataSourceTransactionManagerAutoConfiguration.class,
                     JdbcTemplateAutoConfiguration.class
             })
@@ -451,36 +471,6 @@ class MetricTest {
                     @Filter(type = FilterType.REGEX, pattern = "com.sequenceiq.periscope.modul.rejected.*")}
     )
     public static class TestConfig {
-
-        @MockBean
-        private CrudRepositoryLookupService repositoryLookupService;
-
-        @MockBean
-        private ClusterRepository clusterRepository;
-
-        @MockBean
-        private TimeAlertRepository timeAlertRepository;
-
-        @MockBean
-        private SecurityConfigRepository securityConfigRepository;
-
-        @MockBean
-        private ScalingPolicyRepository policyRepository;
-
-        @MockBean
-        private HistoryRepository historyRepository;
-
-        @MockBean
-        private PeriscopeNodeRepository periscopeNodeRepository;
-
-        @MockBean
-        private SubscriptionRepository subscriptionRepository;
-
-        @MockBean
-        private TransactionalScheduler scheduler;
-
-        @SpyBean
-        private MetricService metricService;
 
         @Bean
         public EntityManagerFactory entityManagerFactory() {

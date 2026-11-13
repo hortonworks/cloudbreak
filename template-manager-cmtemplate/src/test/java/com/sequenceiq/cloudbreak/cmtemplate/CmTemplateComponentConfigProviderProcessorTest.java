@@ -21,7 +21,7 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import com.cloudera.api.swagger.model.ApiClusterTemplateConfig;
@@ -38,16 +38,16 @@ import com.sequenceiq.cloudbreak.template.TemplatePreparationObject;
 @SpringBootTest(classes = CmTemplateComponentConfigProviderProcessor.class)
 class CmTemplateComponentConfigProviderProcessorTest {
 
-    @MockBean
+    @MockitoBean
     private CommonCoreConfigProvider commonCoreConfigProvider;
 
-    @MockBean
+    @MockitoBean
     private KafkaDatahubConfigProvider kafkaDatahubConfigProvider;
 
-    @MockBean
+    @MockitoBean
     private HiveMetastoreConfigProvider hiveMetastoreConfigProvider;
 
-    @MockBean
+    @MockitoBean
     private HueConfigProvider hueConfigProvider;
 
     @Inject

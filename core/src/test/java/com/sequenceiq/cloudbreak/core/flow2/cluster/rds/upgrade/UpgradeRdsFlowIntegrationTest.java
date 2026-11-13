@@ -15,22 +15,20 @@ import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 
 import jakarta.inject.Inject;
-import jakarta.ws.rs.client.Client;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Profile;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
-import com.sequenceiq.authorization.service.OwnerAssignmentService;
 import com.sequenceiq.cloudbreak.auth.ThreadBasedUserCrnProvider;
 import com.sequenceiq.cloudbreak.auth.security.CrnUserDetailsService;
 import com.sequenceiq.cloudbreak.common.database.TargetMajorVersion;
@@ -40,8 +38,6 @@ import com.sequenceiq.cloudbreak.common.service.TransactionMetricsService;
 import com.sequenceiq.cloudbreak.common.service.TransactionService;
 import com.sequenceiq.cloudbreak.converter.TargetMajorVersionToUpgradeTargetVersionConverter;
 import com.sequenceiq.cloudbreak.core.flow2.AbstractFlowIntegrationTest;
-import com.sequenceiq.cloudbreak.core.flow2.CloudbreakFlowInformation;
-import com.sequenceiq.cloudbreak.core.flow2.StackStatusFinalizer;
 import com.sequenceiq.cloudbreak.core.flow2.cluster.rds.cert.rotate.RotateRdsCertificateService;
 import com.sequenceiq.cloudbreak.core.flow2.externaldatabase.ExternalDatabaseService;
 import com.sequenceiq.cloudbreak.core.flow2.service.CbEventParameterFactory;
@@ -54,7 +50,6 @@ import com.sequenceiq.cloudbreak.eventbus.EventBus;
 import com.sequenceiq.cloudbreak.ha.NodeConfig;
 import com.sequenceiq.cloudbreak.ha.service.NodeValidator;
 import com.sequenceiq.cloudbreak.orchestrator.host.HostOrchestrator;
-import com.sequenceiq.cloudbreak.quartz.configuration.scheduler.TransactionalScheduler;
 import com.sequenceiq.cloudbreak.reactor.api.event.cluster.upgrade.rds.UpgradeRdsTriggerRequest;
 import com.sequenceiq.cloudbreak.reactor.handler.cluster.upgrade.rds.BackupRdsDataHandler;
 import com.sequenceiq.cloudbreak.reactor.handler.cluster.upgrade.rds.GetLatestRdsCertsHandler;
@@ -76,7 +71,6 @@ import com.sequenceiq.cloudbreak.service.cluster.ClusterApiConnectors;
 import com.sequenceiq.cloudbreak.service.cluster.EmbeddedDatabaseService;
 import com.sequenceiq.cloudbreak.service.database.DatabaseService;
 import com.sequenceiq.cloudbreak.service.metrics.CloudbreakMetricService;
-import com.sequenceiq.cloudbreak.service.secret.service.SecretService;
 import com.sequenceiq.cloudbreak.service.stack.StackDtoService;
 import com.sequenceiq.cloudbreak.service.stack.StackService;
 import com.sequenceiq.cloudbreak.service.upgrade.rds.RdsUpgradeOrchestratorService;
@@ -84,16 +78,9 @@ import com.sequenceiq.cloudbreak.util.StackUtil;
 import com.sequenceiq.cloudbreak.view.ClusterView;
 import com.sequenceiq.cloudbreak.view.StackView;
 import com.sequenceiq.flow.api.model.FlowIdentifier;
-import com.sequenceiq.flow.core.FlowEventListener;
 import com.sequenceiq.flow.core.edh.FlowUsageSender;
-import com.sequenceiq.flow.core.listener.FlowEventCommonListener;
 import com.sequenceiq.flow.core.stats.FlowOperationStatisticsPersister;
-import com.sequenceiq.flow.core.stats.FlowOperationStatisticsService;
-import com.sequenceiq.flow.repository.FlowChainLogRepository;
-import com.sequenceiq.flow.repository.FlowLogRepository;
 import com.sequenceiq.flow.service.FlowCancelService;
-import com.sequenceiq.freeipa.api.v1.freeipa.stack.FreeIpaV1Endpoint;
-import com.sequenceiq.notification.WebSocketNotificationService;
 
 import io.micrometer.core.instrument.MeterRegistry;
 
@@ -112,35 +99,77 @@ class UpgradeRdsFlowIntegrationTest extends AbstractFlowIntegrationTest {
     @Inject
     private ReactorNotifier reactorNotifier;
 
-    @MockBean
+    @MockitoBean
     private StackDtoService stackDtoService;
 
-    @MockBean
+    @MockitoBean
     private UpgradeRdsService upgradeRdsService;
 
-    @MockBean
+    @MockitoBean
     private RotateRdsCertificateService rotateRdsCertificateService;
 
-    @MockBean
+    @MockitoBean
     private ExternalDatabaseService externalDatabaseService;
 
-    @MockBean
+    @MockitoBean
     private EmbeddedDatabaseService embeddedDatabaseService;
 
-    @MockBean
+    @MockitoBean
     private DatabaseService databaseService;
 
-    @MockBean
+    @MockitoBean
     private CrnUserDetailsService crnUserDetailsService;
 
-    @MockBean
+    @MockitoBean
     private NodeConfig nodeConfig;
 
-    @MockBean
+    @MockitoBean
     private NodeValidator nodeValidator;
 
-    @MockBean
+    @MockitoBean
     private FlowCancelService flowCancelService;
+
+    @MockitoBean
+    private CloudbreakFlowMessageService flowMessageService;
+
+    @MockitoBean
+    private StackService stackService;
+
+    @MockitoBean
+    private StackUpdater stackUpdater;
+
+    @MockitoBean
+    private RdsUpgradeOrchestratorService rdsUpgradeOrchestratorService;
+
+    @MockitoBean
+    private TargetMajorVersionToUpgradeTargetVersionConverter targetMajorVersionToUpgradeTargetVersionConverter;
+
+    @MockitoBean
+    private GatewayConfigService gatewayConfigService;
+
+    @MockitoBean
+    private HostOrchestrator hostOrchestrator;
+
+    @MockitoBean
+    private StackUtil stackUtil;
+
+    @MockitoBean
+    private ClusterApiConnectors clusterApiConnectors;
+
+    @MockitoBean
+    private RdsSettingsMigrationService rdsSettingsMigrationService;
+
+    @MockitoBean
+    private AttachedDatahubsRdsSettingsMigrationService attachedDatahubsRdsSettingsMigrationService;
+
+    @MockitoBean
+    private FlowOperationStatisticsPersister flowOperationStatisticsPersister;
+
+    @MockitoBean
+    private MeterRegistry meterRegistry;
+
+    @MockitoBean
+    private FlowUsageSender flowUsageSender;
 
     @BeforeEach
     public void setup() {
@@ -232,87 +261,6 @@ class UpgradeRdsFlowIntegrationTest extends AbstractFlowIntegrationTest {
             "com.sequenceiq.flow",
     })
     static class Config {
-
-        @MockBean
-        private FlowLogRepository flowLogRepository;
-
-        @MockBean
-        private FlowChainLogRepository flowChainLogRepository;
-
-        @MockBean
-        private OwnerAssignmentService ownerAssignmentService;
-
-        @MockBean
-        private WebSocketNotificationService webSocketNotificationService;
-
-        @MockBean
-        private Client client;
-
-        @MockBean
-        private SecretService secretService;
-
-        @MockBean
-        private FreeIpaV1Endpoint freeIpaV1Endpoint;
-
-        @MockBean
-        private TransactionalScheduler scheduler;
-
-        @MockBean
-        private FlowOperationStatisticsService flowOperationStatisticsService;
-
-        @MockBean
-        private StackStatusFinalizer stackStatusFinalizer;
-
-        @MockBean
-        private CloudbreakFlowMessageService flowMessageService;
-
-        @MockBean
-        private StackService stackService;
-
-        @MockBean
-        private StackUpdater stackUpdater;
-
-        @MockBean
-        private RdsUpgradeOrchestratorService rdsUpgradeOrchestratorService;
-
-        @MockBean
-        private TargetMajorVersionToUpgradeTargetVersionConverter targetMajorVersionToUpgradeTargetVersionConverter;
-
-        @MockBean
-        private GatewayConfigService gatewayConfigService;
-
-        @MockBean
-        private HostOrchestrator hostOrchestrator;
-
-        @MockBean
-        private StackUtil stackUtil;
-
-        @MockBean
-        private ClusterApiConnectors clusterApiConnectors;
-
-        @MockBean
-        private RdsSettingsMigrationService rdsSettingsMigrationService;
-
-        @MockBean
-        private AttachedDatahubsRdsSettingsMigrationService attachedDatahubsRdsSettingsMigrationService;
-
-        @MockBean
-        private CloudbreakFlowInformation cloudbreakFlowInformation;
-
-        @MockBean
-        private FlowOperationStatisticsPersister flowOperationStatisticsPersister;
-
-        @MockBean
-        private MeterRegistry meterRegistry;
-
-        @MockBean
-        private FlowEventCommonListener flowEventCommonListener;
-
-        @MockBean
-        private FlowEventListener flowEventListener;
-
-        @MockBean
-        private FlowUsageSender flowUsageSender;
 
         @Bean
         public EventBus reactor(ExecutorService threadPoolExecutor) {

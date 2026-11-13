@@ -7,8 +7,8 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.context.SpringBootTestContextBootstrapper;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.test.context.BootstrapWith;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import com.sequenceiq.cloudbreak.api.service.ExposedServiceCollector;
@@ -19,7 +19,7 @@ import com.sequenceiq.cloudbreak.cmtemplate.generator.support.domain.SupportedVe
 @BootstrapWith(SpringBootTestContextBootstrapper.class)
 class SupportedVersionServiceTest extends CentralTemplateGeneratorContext {
 
-    @MockBean
+    @MockitoBean
     private ExposedServiceCollector exposedServiceCollector;
 
     @Test

@@ -16,7 +16,9 @@ import com.sequenceiq.flow.api.model.operation.OperationType;
 import com.sequenceiq.flow.converter.OperationTypeConverter;
 
 @Entity
-@Table(uniqueConstraints = @UniqueConstraint(columnNames = {"operationtype", "cloudplatform"}))
+// Logical property names, not physical: Hibernate 7 runs these through the physical naming strategy, and
+// prod and @DataJpaTest use different ones, so only logical names resolve correctly in both (CB-35263).
+@Table(uniqueConstraints = @UniqueConstraint(columnNames = {"operationType", "cloudPlatform"}))
 public class FlowOperationStats implements Serializable {
 
     @Id

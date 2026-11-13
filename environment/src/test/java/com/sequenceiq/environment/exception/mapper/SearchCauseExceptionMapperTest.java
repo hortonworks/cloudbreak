@@ -23,7 +23,7 @@ import org.glassfish.jersey.spi.ExceptionMappers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.sequenceiq.cloudbreak.cloud.service.GetCloudParameterException;
@@ -34,7 +34,7 @@ public class SearchCauseExceptionMapperTest {
     @Inject
     private GetCloudParameterExceptionMapper underTest;
 
-    @MockBean
+    @MockitoBean
     private InjectionManager injectionManager;
 
     @Inject

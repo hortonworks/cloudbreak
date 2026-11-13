@@ -20,11 +20,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
 import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.mockito.stubbing.Answer;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import com.sequenceiq.cloudbreak.auth.altus.EntitlementService;
@@ -32,6 +35,9 @@ import com.sequenceiq.cloudbreak.cloud.CommonSecretEncryptionValidator;
 import com.sequenceiq.cloudbreak.cloud.aws.AwsCloudFormationClient;
 import com.sequenceiq.cloudbreak.cloud.aws.client.AmazonAutoScalingClient;
 import com.sequenceiq.cloudbreak.cloud.aws.client.AmazonCloudFormationClient;
+import com.sequenceiq.cloudbreak.cloud.aws.common.AwsPlatformParameters;
+import com.sequenceiq.cloudbreak.cloud.aws.common.AwsPlatformResources;
+import com.sequenceiq.cloudbreak.cloud.aws.common.AwsTagValidator;
 import com.sequenceiq.cloudbreak.cloud.aws.common.CommonAwsClient;
 import com.sequenceiq.cloudbreak.cloud.aws.common.client.AmazonCloudWatchClient;
 import com.sequenceiq.cloudbreak.cloud.aws.common.client.AmazonEc2Client;
@@ -42,13 +48,17 @@ import com.sequenceiq.cloudbreak.cloud.aws.scheduler.CustomAmazonWaiterProvider;
 import com.sequenceiq.cloudbreak.cloud.context.AuthenticatedContext;
 import com.sequenceiq.cloudbreak.cloud.model.InstanceStatus;
 import com.sequenceiq.cloudbreak.cloud.notification.PersistenceNotifier;
+import com.sequenceiq.cloudbreak.cloud.notification.ResourceNotifier;
 import com.sequenceiq.cloudbreak.cloud.scheduler.PollGroup;
 import com.sequenceiq.cloudbreak.cloud.service.CloudParameterService;
 import com.sequenceiq.cloudbreak.cloud.service.ResourceRetriever;
 import com.sequenceiq.cloudbreak.cloud.storage.LocationHelper;
 import com.sequenceiq.cloudbreak.cloud.store.InMemoryStateStore;
+import com.sequenceiq.cloudbreak.cloud.template.GroupResourceBuilder;
+import com.sequenceiq.cloudbreak.cloud.template.NetworkResourceBuilder;
 import com.sequenceiq.cloudbreak.cloud.template.init.ResourceBuilders;
 import com.sequenceiq.cloudbreak.service.retry.Retry;
+import com.sequenceiq.cloudbreak.tag.CostTagging;
 import com.sequenceiq.cloudbreak.util.FreeMarkerTemplateUtils;
 import com.sequenceiq.cloudbreak.util.S3ExpressBucketNameValidator;
 import com.sequenceiq.common.api.adjustment.AdjustmentTypeWithThreshold;
@@ -99,7 +109,10 @@ import software.amazon.awssdk.services.efs.model.FileSystemDescription;
 import software.amazon.awssdk.services.efs.model.LifeCycleState;
 import software.amazon.awssdk.services.efs.model.MountTargetDescription;
 
-@ExtendWith(SpringExtension.class)
+@ExtendWith({SpringExtension.class, MockitoExtension.class})
+// LENIENT because this class has stubs that STRICT_STUBS rejects; Boot 4 dropped the listener that
+// used to apply lenient stubbing (CB-35263).
+@MockitoSettings(strictness = Strictness.LENIENT)
 @Import(TestConfig.class)
 @TestPropertySource(properties = {
         "cb.max.aws.resource.name.length=200",
@@ -135,80 +148,104 @@ public class AwsLaunchTest {
     @Inject
     private PersistenceNotifier persistenceNotifier;
 
-    @Inject
+    @MockitoBean
     private FreeMarkerTemplateUtils freeMarkerTemplateUtils;
 
-    @Inject
+    @MockitoBean(name = "DefaultRetryService")
     private Retry retry;
 
     @Inject
     private ComponentTestUtil componentTestUtil;
 
-    @MockBean
+    @MockitoBean
     private LocationHelper locationHelper;
 
-    @MockBean
+    @MockitoBean
     private AmazonCloudFormationClient amazonCloudFormationClient;
 
     @Mock
     private AmazonEc2Client amazonEc2Client;
 
-    @MockBean
+    @MockitoBean
     private CloudParameterService cloudParameterService;
 
-    @MockBean
+    @MockitoBean
     private EfsClient amazonElasticFileSystemClient;
 
-    @MockBean
+    @MockitoBean
     private AmazonEfsClient amazonEfsClient;
 
-    @MockBean
+    @MockitoBean
     private AmazonAutoScalingClient amazonAutoScalingClient;
 
-    @MockBean
+    @MockitoBean
     private CloudFormationWaiter cfWaiters;
 
-    @MockBean
+    @MockitoBean
     private AutoScalingWaiter asWaiters;
 
-    @MockBean
+    @MockitoBean
     private Ec2Waiter ecWaiters;
 
-    @MockBean
+    @MockitoBean
     private AwsCloudFormationClient awsClient;
 
-    @MockBean
+    @MockitoBean
     private CommonAwsClient commonAwsClient;
 
-    @MockBean
+    @MockitoBean
     private AmazonCloudWatchClient cloudWatchClient;
 
-    @MockBean
+    @MockitoBean
     private Waiter<DescribeAutoScalingGroupsResponse> describeAutoScalingGroupsRequestWaiter;
 
-    @MockBean
+    @MockitoBean
     private Waiter<DescribeScalingActivitiesResponse> describeScalingActivitiesRequestWaiter;
 
-    @MockBean
+    @MockitoBean
     private CustomAmazonWaiterProvider customAmazonWaiterProvider;
 
-    @MockBean
+    @MockitoBean
     private EntitlementService entitlementService;
 
-    @MockBean
+    @MockitoBean
     private ResourceRetriever resourceRetriever;
 
-    @MockBean
+    @MockitoBean
     private AwsMetricPublisher awsMetricPublisher;
 
-    @MockBean
+    @MockitoBean
     private S3ExpressBucketNameValidator s3ExpressBucketNameValidator;
 
-    @MockBean
+    @MockitoBean
     private CommonSecretEncryptionValidator  commonSecretEncryptionValidator;
 
     @Inject
     private ResourceBuilders resourceBuilders;
+
+    // Declared here, not on TestConfig: Framework 7 ignores bean overrides on an imported
+    // @Configuration, and the real AwsPlatformResources then needs MinimalHardwareFilter, which is
+    // outside TestConfig's component scan (CB-35263).
+    @MockitoBean
+    private AwsPlatformResources awsPlatformResources;
+
+    @MockitoBean
+    private CostTagging defaultCostTaggingService;
+
+    @MockitoBean
+    private NetworkResourceBuilder<?> networkResourceBuilder;
+
+    @MockitoBean
+    private GroupResourceBuilder<?> groupResourceBuilder;
+
+    @MockitoBean
+    private ResourceNotifier resourceNotifier;
+
+    @MockitoBean
+    private AwsPlatformParameters awsPlatformParameters;
+
+    @MockitoBean
+    private AwsTagValidator awsTagValidator;
 
     @Test
     public void launchStack() throws Exception {

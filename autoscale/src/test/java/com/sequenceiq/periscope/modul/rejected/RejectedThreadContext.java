@@ -7,7 +7,6 @@ import jakarta.inject.Inject;
 
 import org.springframework.aop.interceptor.AsyncUncaughtExceptionHandler;
 import org.springframework.aop.interceptor.SimpleAsyncUncaughtExceptionHandler;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.ComponentScan.Filter;
@@ -18,6 +17,7 @@ import org.springframework.scheduling.annotation.AsyncConfigurer;
 import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.concurrent.ThreadPoolExecutorFactoryBean;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import com.sequenceiq.cloudbreak.auth.crn.RegionAwareInternalCrnGenerator;
 import com.sequenceiq.cloudbreak.common.service.Clock;
@@ -50,7 +50,7 @@ public class RejectedThreadContext {
                             Clock.class
                     })
     )
-    @MockBean({Clock.class, ClusterService.class, CloudbreakClientConfiguration.class,
+    @MockitoBean(types = {Clock.class, ClusterService.class, CloudbreakClientConfiguration.class,
             MetricUtils.class, RegionAwareInternalCrnGenerator.class})
     @EnableAsync
     @Profile("devtest")

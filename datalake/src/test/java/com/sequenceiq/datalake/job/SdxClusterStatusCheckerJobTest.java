@@ -21,13 +21,16 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.quartz.JobDataMap;
 import org.quartz.JobExecutionContext;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.PropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import com.sequenceiq.cloudbreak.api.endpoint.v4.autoscales.AutoscaleV4Endpoint;
@@ -49,7 +52,10 @@ import com.sequenceiq.datalake.repository.SdxClusterRepository;
 import com.sequenceiq.datalake.service.sdx.status.SdxStatusService;
 import com.sequenceiq.flow.core.FlowLogService;
 
-@ExtendWith(SpringExtension.class)
+@ExtendWith({SpringExtension.class, MockitoExtension.class})
+// LENIENT because this class has stubs that STRICT_STUBS rejects; Boot 4 dropped the listener that
+// used to apply lenient stubbing (CB-35263).
+@MockitoSettings(strictness = Strictness.LENIENT)
 @SpringBootTest(classes = TestAppContext.class)
 class SdxClusterStatusCheckerJobTest {
 
@@ -60,19 +66,19 @@ class SdxClusterStatusCheckerJobTest {
     @Inject
     private SdxClusterStatusCheckerJob underTest;
 
-    @Inject
+    @MockitoBean
     private StatusCheckerJobService jobService;
 
-    @MockBean
+    @MockitoBean
     private SdxClusterRepository sdxClusterRepository;
 
-    @MockBean
+    @MockitoBean
     private CloudbreakInternalCrnClient cloudbreakInternalCrnClient;
 
-    @MockBean
+    @MockitoBean
     private SdxStatusService sdxStatusService;
 
-    @MockBean
+    @MockitoBean
     private FlowLogService flowLogService;
 
     @Mock
@@ -319,9 +325,5 @@ class SdxClusterStatusCheckerJobTest {
     @Import(SdxClusterStatusCheckerJob.class)
     @PropertySource("classpath:application.yml")
     static class TestAppContext {
-
-        @MockBean
-        private StatusCheckerJobService jobService;
-
     }
 }

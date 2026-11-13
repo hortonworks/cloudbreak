@@ -86,6 +86,7 @@ dependencies {
     implementation project(':client-cm')
 
     implementation group: 'org.springframework.boot',   name: 'spring-boot-starter',            version: "$springBootVersion"
+    implementation group: 'org.springframework.boot',   name: 'spring-boot-restclient',         version: "$springBootVersion"
     implementation group: 'org.springframework.boot',   name: 'spring-boot-starter-web',        version: "$springBootVersion"
     implementation group: 'org.springframework.boot',   name: 'spring-boot-starter-actuator',   version: "$springBootVersion"
     implementation group: 'org.springframework.boot',   name: 'spring-boot-starter-jersey',     version: "$springBootVersion"

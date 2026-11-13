@@ -23,10 +23,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.boot.test.mock.mockito.SpyBean;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import com.sequenceiq.cloudbreak.auth.altus.EntitlementService;
@@ -48,7 +49,7 @@ import com.sequenceiq.cloudbreak.service.retry.RetryService;
 import com.sequenceiq.cloudbreak.tls.CipherSuiteProvider;
 import com.sequenceiq.cloudbreak.tls.EncryptionProfileProvider;
 
-@ExtendWith(SpringExtension.class)
+@ExtendWith({SpringExtension.class, MockitoExtension.class})
 class AwsAuthenticatorTest {
 
     private static final String REGION = "country";
@@ -56,28 +57,28 @@ class AwsAuthenticatorTest {
     @Inject
     private AwsAuthenticator underTest;
 
-    @SpyBean
+    @MockitoSpyBean
     private AwsApacheClient awsApacheClient;
 
-    @SpyBean
+    @MockitoSpyBean
     private CommonAwsClient awsClient;
 
-    @MockBean
+    @MockitoBean
     private AwsEnvironmentVariableChecker awsEnvironmentVariableChecker;
 
     @Mock
     private AmazonEc2Client amazonEC2Client;
 
-    @MockBean
+    @MockitoBean
     private SdkClientExceptionMapper sdkClientExceptionMapper;
 
-    @MockBean
+    @MockitoBean
     private AwsPageCollector awsPageCollector;
 
-    @MockBean
+    @MockitoBean
     private AwsMetricPublisher awsMetricPublisher;
 
-    @MockBean
+    @MockitoBean
     private EntitlementService entitlementService;
 
     @BeforeEach
@@ -171,7 +172,8 @@ class AwsAuthenticatorTest {
             AwsRegionEndpointProvider.class,
             AwsServiceEndpointProvider.class,
             EncryptionProfileProvider.class,
-            CipherSuiteProvider.class
+            CipherSuiteProvider.class,
+            AwsApacheClient.class
     })
     static class Config {
     }

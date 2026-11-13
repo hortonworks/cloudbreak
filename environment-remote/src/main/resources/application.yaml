@@ -9,6 +9,15 @@ server:
 spring:
   application:
     name: RemoteEnvironmentApplication
+  http:
+    converters:
+      # Jackson 3 is on the classpath, so Boot's HTTP converter auto-configuration would otherwise pick it
+      # (DefaultHttpMessageConverters prefers Jackson 3 when tools.jackson is present). The private control
+      # plane models are generated with Jackson 2 annotations (@JsonDeserialize), which Jackson 3 ignores,
+      # so the client has to stay on Jackson 2 (CB-35263). Scope note: this only covers beans built from
+      # Boot's RestTemplateBuilder in this service. A plain new RestTemplate() still takes Framework 7
+      # defaults - see CB-35266 for the paths that need checking.
+      preferred-json-mapper: jackson2
   jpa:
     properties:
       hibernate:

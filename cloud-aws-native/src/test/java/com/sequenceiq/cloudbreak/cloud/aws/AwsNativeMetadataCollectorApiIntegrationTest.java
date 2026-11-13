@@ -11,14 +11,15 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.retry.annotation.EnableRetry;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.context.junit.jupiter.EnabledIf;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
@@ -70,7 +71,9 @@ import com.sequenceiq.common.api.type.ResourceType;
     This is an integration test to check our API integration in case of missing resources during metadata collection.
     The properties `cb.aws.native.test.accesskey` and `cb.aws.native.test.secretkey` are required for operation.
  */
-@ExtendWith(SpringExtension.class)
+@ExtendWith({SpringExtension.class, MockitoExtension.class})
+// LENIENT matches Boot 3's listener, which used openMocks (lenient). MockitoExtension defaults to
+// STRICT_STUBS and would fail on pre-existing redundant stubs, turning a migration into a cleanup.
 @TestPropertySource(properties = {
         "cb.aws.hostkey.verify=true",
         "cb.vm.status.polling.interval=1",
@@ -85,22 +88,22 @@ import com.sequenceiq.common.api.type.ResourceType;
 @EnabledIf(expression = "#{environment['cb.aws.native.test.accesskey'] != '' && environment['cb.aws.native.test.secretkey'] != ''}", loadContext = true)
 class AwsNativeMetadataCollectorApiIntegrationTest {
 
-    @MockBean
+    @MockitoBean
     private AwsPlatformResources awsPlatformResources;
 
-    @MockBean
+    @MockitoBean
     private AwsNativeLbMetadataCollector awsNativeLbMetadataCollector;
 
-    @MockBean
+    @MockitoBean
     private EntitlementService entitlementService;
 
-    @MockBean
+    @MockitoBean
     private AwsMetricPublisher awsMetricPublisher;
 
-    @MockBean
+    @MockitoBean
     private AwsNativeLoadBalancerService awsNativeLoadBalancerService;
 
-    @SpyBean
+    @MockitoSpyBean
     private AwsApacheClient awsApacheClient;
 
     @Inject
@@ -193,7 +196,8 @@ class AwsNativeMetadataCollectorApiIntegrationTest {
             AwsServiceEndpointProvider.class,
             AwsInstanceCommonService.class,
             EncryptionProfileProvider.class,
-            CipherSuiteProvider.class
+            CipherSuiteProvider.class,
+            AwsApacheClient.class
     })
     static class AwsNativeMetadataCollectorTestConfig {
 

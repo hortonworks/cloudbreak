@@ -3,10 +3,10 @@ package com.sequenceiq.environment.encryptionprofile.domain;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 
-import org.hibernate.annotations.Where;
+import org.hibernate.annotations.SQLRestriction;
 
 @Entity
-@Where(clause = "archived = false")
+@SQLRestriction("archived = false")
 @Table
 public class EncryptionProfile extends EncryptionProfileBase {
 

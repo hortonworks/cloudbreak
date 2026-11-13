@@ -3,7 +3,7 @@ package com.sequenceiq.cloudbreak.service.component;
 import static com.sequenceiq.cloudbreak.service.component.AwsGp2ToGp3PatchServiceComponentTest.POSTGRES_CONTAINER;
 
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
-import org.springframework.boot.autoconfigure.domain.EntityScan;
+import org.springframework.boot.persistence.autoconfigure.EntityScan;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.util.TestPropertyValues;
 import org.springframework.context.ApplicationContextInitializer;

@@ -17,9 +17,9 @@ import jakarta.ws.rs.BadRequestException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import com.sequenceiq.cloudbreak.cloud.service.CloudParameterService;
@@ -45,13 +45,13 @@ class PlatformParameterServiceTest {
 
     public static final String EMPTY = "";
 
-    @MockBean
+    @MockitoBean
     private CloudParameterService cloudParameterService;
 
-    @MockBean
+    @MockitoBean
     private CredentialService credentialService;
 
-    @MockBean
+    @MockitoBean
     private CredentialToExtendedCloudCredentialConverter extendedCloudCredentialConverter;
 
     @Inject

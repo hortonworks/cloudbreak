@@ -19,6 +19,7 @@ import jakarta.validation.metadata.ValidateUnwrappedValue;
 import org.hibernate.validator.internal.engine.constraintvalidation.ConstraintValidatorContextImpl;
 import org.hibernate.validator.internal.engine.path.PathImpl;
 import org.hibernate.validator.messageinterpolation.ExpressionLanguageFeatureLevel;
+import org.hibernate.validator.messageinterpolation.MessageParameterEscaping;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.util.ReflectionUtils;
@@ -46,7 +47,8 @@ public class OneOfEnumValidatorTest {
                 new DummyConstraintDescriptor(),
                 null,
                 ExpressionLanguageFeatureLevel.NONE,
-                ExpressionLanguageFeatureLevel.NONE
+                ExpressionLanguageFeatureLevel.NONE,
+                MessageParameterEscaping.NONE
         );
         assertFalse(underTest.isValid("UNSUPPORTED_TYPE", constraintValidatorContext));
     }

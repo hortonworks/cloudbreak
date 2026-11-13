@@ -4,7 +4,7 @@ import static com.sequenceiq.cloudbreak.common.request.HeaderConstants.ACTOR_CRN
 
 import java.util.List;
 
-import org.springframework.boot.web.client.RestTemplateBuilder;
+import org.springframework.boot.restclient.RestTemplateBuilder;
 import org.springframework.context.annotation.Scope;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;

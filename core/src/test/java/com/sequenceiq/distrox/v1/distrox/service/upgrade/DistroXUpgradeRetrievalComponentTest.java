@@ -43,12 +43,15 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -206,7 +209,10 @@ import com.sequenceiq.distrox.v1.distrox.converter.UpgradeConverter;
 import com.sequenceiq.distrox.v1.distrox.service.upgrade.rds.DistroXRdsUpgradeService;
 import com.sequenceiq.distrox.v1.distrox.service.upgrade.rds.DistroXRdsUpgradeStatusService;
 
-@ExtendWith(SpringExtension.class)
+@ExtendWith({SpringExtension.class, MockitoExtension.class})
+// LENIENT because this class has stubs that STRICT_STUBS rejects; Boot 4 dropped the listener that
+// used to apply lenient stubbing (CB-35263).
+@MockitoSettings(strictness = Strictness.LENIENT)
 @TestPropertySource(properties = {
         "cb.stoprestriction.restrictedCloudPlatform=AWS",
         "cb.runtimes.latest=7.3.2"
@@ -244,113 +250,113 @@ public class DistroXUpgradeRetrievalComponentTest {
     @Inject
     private BaseImageUpgradeService baseImageUpgradeService;
 
-    @MockBean
+    @MockitoBean
     private EntitlementService entitlementService;
 
-    @MockBean
+    @MockitoBean
     private StackService stackService;
 
-    @MockBean
+    @MockitoBean
     @Qualifier("stackViewServiceDeprecated")
     private StackViewService stackViewService;
 
-    @MockBean
+    @MockitoBean
     private PlatformAwareSdxConnector platformAwareSdxConnector;
 
-    @MockBean
+    @MockitoBean
     private ClusterDBValidationService clusterDBValidationService;
 
-    @MockBean
+    @MockitoBean
     private UserService userService;
 
-    @MockBean
+    @MockitoBean
     private UpgradeService upgradeService;
 
-    @MockBean
+    @MockitoBean
     private InstanceGroupService instanceGroupService;
 
-    @MockBean
+    @MockitoBean
     private UpgradePreconditionService upgradePreconditionService;
 
-    @MockBean
+    @MockitoBean
     private ClusterComponentConfigProvider clusterComponentConfigProvider;
 
-    @MockBean
+    @MockitoBean
     private ImageCatalogService imageCatalogService;
 
-    @MockBean
+    @MockitoBean
     private ImageService imageService;
 
-    @MockBean
+    @MockitoBean
     private ClusterRepairService clusterRepairService;
 
-    @MockBean
+    @MockitoBean
     private ParcelService parcelService;
 
-    @MockBean
+    @MockitoBean
     private InstanceMetaDataService instanceMetaDataService;
 
-    @MockBean
+    @MockitoBean
     private CurrentImageUsageCondition currentImageUsageCondition;
 
-    @MockBean
+    @MockitoBean
     private RuntimeVersionService runtimeVersionService;
 
-    @MockBean
+    @MockitoBean
     private StackStopRestrictionService stackStopRestrictionService;
 
-    @MockBean
+    @MockitoBean
     private ComponentConfigProviderService componentConfigProviderService;
 
-    @MockBean
+    @MockitoBean
     private StackDtoService stackDtoService;
 
-    @MockBean
+    @MockitoBean
     private ClusterUpgradePropertiesFactory clusterUpgradePropertiesFactory;
 
-    @MockBean
+    @MockitoBean
     private StackRepository stackRepository;
 
-    @MockBean
+    @MockitoBean
     private ExposedServiceCollector exposedServiceCollector;
 
-    @MockBean
+    @MockitoBean
     private CurrentImagePackageProvider currentImagePackageProvider;
 
-    @MockBean
+    @MockitoBean
     private StackMatrixService stackMatrixService;
 
-    @MockBean
+    @MockitoBean
     private PaywallCredentialPopulator paywallCredentialPopulator;
 
-    @MockBean
+    @MockitoBean
     private DistroXRdsUpgradeService rdsUpgradeService;
 
-    @MockBean
+    @MockitoBean
     private DistroXRdsUpgradeStatusService rdsUpgradeStatusService;
 
-    @MockBean
+    @MockitoBean
     private StackCcmUpgradeService stackCcmUpgradeService;
 
-    @MockBean
+    @MockitoBean
     private CloudbreakEventService cloudbreakEventService;
 
-    @MockBean
+    @MockitoBean
     private ParcelAvailabilityRetrievalService parcelAvailabilityRetrievalService;
 
-    @MockBean
+    @MockitoBean
     private UpgradeReinitiateService upgradeReinitiateService;
 
-    @MockBean
+    @MockitoBean
     private StackCommonService stackCommonService;
 
-    @MockBean
+    @MockitoBean
     private ReactorFlowManager reactorFlowManager;
 
-    @MockBean
+    @MockitoBean
     private ClouderaManagerLicenseProvider clouderaManagerLicenseProvider;
 
-    @MockBean
+    @MockitoBean
     private StackUpgradeService stackUpgradeService;
 
     @Mock

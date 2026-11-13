@@ -7,9 +7,9 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import com.sequenceiq.cloudbreak.cloud.event.CloudPlatformRequest;
 import com.sequenceiq.cloudbreak.cloud.event.resource.LaunchStackRequest;
@@ -27,7 +27,7 @@ import com.sequenceiq.common.api.type.AdjustmentType;
         properties = "spring.main.allow-bean-definition-overriding=true")
 class LaunchStackComponentTest extends AbstractComponentTest<LaunchStackResult> {
 
-    @MockBean
+    @MockitoBean
     private PersistenceNotifier persistenceNotifier;
 
     @Test

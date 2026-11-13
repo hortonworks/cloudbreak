@@ -12,9 +12,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import com.sequenceiq.cloudbreak.auth.altus.EntitlementService;
 import com.sequenceiq.cloudbreak.conf.UpgradeImageFilterConfig;
@@ -42,6 +42,45 @@ class UpgradeImageFilterConfigTest {
     @Inject
     private Set<UpgradeImageFilter> upgradeImageFilters;
 
+    @MockitoBean
+    private LockedComponentChecker lockedComponentChecker;
+
+    @MockitoBean
+    private UpgradePermissionProvider upgradePermissionProvider;
+
+    @MockitoBean
+    private CurrentImageUsageCondition currentImageUsageCondition;
+
+    @MockitoBean
+    private EntitlementService entitlementService;
+
+    @MockitoBean
+    private ImageService imageService;
+
+    @MockitoBean
+    private PythonVersionBasedRuntimeVersionValidator pythonVersionBasedRuntimeVersionValidator;
+
+    @MockitoBean
+    private StackDtoService stackDtoService;
+
+    @MockitoBean
+    private ImageCatalogService imageCatalogService;
+
+    @MockitoBean
+    private OsChangeService osChangeService;
+
+    @MockitoBean
+    private ClusterUpgradeOsVersionFilterCondition clusterUpgradeOsVersionFilterCondition;
+
+    @MockitoBean
+    private ImageUtil imageUtil;
+
+    @MockitoBean
+    private OsChangeUpgradeCondition osChangeUpgradeCondition;
+
+    @MockitoBean
+    private SeLinuxValidationService seLinuxValidationService;
+
     @Test
     void testImageUpgradeFiltersOrder() {
         assertEquals(upgradeImageFilters.size(), orderedUpgradeImageFilters.size());
@@ -54,43 +93,5 @@ class UpgradeImageFilterConfigTest {
     @ComponentScan(basePackageClasses = {UpgradeImageFilter.class})
     static class TestAppContext {
 
-        @MockBean
-        private LockedComponentChecker lockedComponentChecker;
-
-        @MockBean
-        private UpgradePermissionProvider upgradePermissionProvider;
-
-        @MockBean
-        private CurrentImageUsageCondition currentImageUsageCondition;
-
-        @MockBean
-        private EntitlementService entitlementService;
-
-        @MockBean
-        private ImageService imageService;
-
-        @MockBean
-        private PythonVersionBasedRuntimeVersionValidator pythonVersionBasedRuntimeVersionValidator;
-
-        @MockBean
-        private StackDtoService stackDtoService;
-
-        @MockBean
-        private ImageCatalogService imageCatalogService;
-
-        @MockBean
-        private OsChangeService osChangeService;
-
-        @MockBean
-        private ClusterUpgradeOsVersionFilterCondition clusterUpgradeOsVersionFilterCondition;
-
-        @MockBean
-        private ImageUtil imageUtil;
-
-        @MockBean
-        private OsChangeUpgradeCondition osChangeUpgradeCondition;
-
-        @MockBean
-        private SeLinuxValidationService seLinuxValidationService;
     }
 }

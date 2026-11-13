@@ -13,6 +13,7 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.base.GatewayType;
@@ -20,9 +21,8 @@ import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.base.SSOType;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.cluster.gateway.GatewayV4Request;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.cluster.gateway.topology.GatewayTopologyV4Request;
 import com.sequenceiq.cloudbreak.common.exception.BadRequestException;
-import com.sequenceiq.cloudbreak.conf.ConverterMockProvider;
-import com.sequenceiq.cloudbreak.conf.RepositoryMockProvider;
 import com.sequenceiq.cloudbreak.config.ConversionConfig;
+import com.sequenceiq.cloudbreak.controller.validation.stack.cluster.gateway.ExposedServiceListValidator;
 import com.sequenceiq.cloudbreak.controller.validation.stack.cluster.gateway.GatewayTopologyV4RequestValidator;
 import com.sequenceiq.cloudbreak.controller.validation.stack.cluster.gateway.GatewayV4RequestValidator;
 import com.sequenceiq.cloudbreak.converter.util.GatewayConvertUtil;
@@ -30,13 +30,19 @@ import com.sequenceiq.cloudbreak.converter.v4.stacks.cluster.gateway.GatewayV4Re
 import com.sequenceiq.cloudbreak.converter.v4.stacks.cluster.gateway.topology.GatewayTopologyV4RequestToExposedServicesConverter;
 import com.sequenceiq.cloudbreak.converter.v4.stacks.cluster.gateway.topology.GatewayTopologyV4RequestToGatewayTopologyConverter;
 import com.sequenceiq.cloudbreak.domain.stack.cluster.gateway.Gateway;
+import com.sequenceiq.cloudbreak.service.user.UserService;
+import com.sequenceiq.cloudbreak.service.workspace.WorkspaceService;
+import com.sequenceiq.cloudbreak.structuredevent.CloudbreakRestRequestThreadLocalService;
+import com.sequenceiq.cloudbreak.workspace.repository.workspace.TenantRepository;
+import com.sequenceiq.cloudbreak.workspace.repository.workspace.UserRepository;
 
 @ExtendWith(SpringExtension.class)
 @ContextConfiguration(classes = {GatewayV4RequestToGatewayConverter.class, ConversionConfig.class, GatewayConvertUtil.class,
         GatewayV4RequestValidator.class, GatewayTopologyV4RequestToGatewayTopologyConverter.class,
         GatewayTopologyV4RequestValidator.class,
-        GatewayTopologyV4RequestToExposedServicesConverter.class,
-        ConverterMockProvider.class, RepositoryMockProvider.class})
+        GatewayTopologyV4RequestToExposedServicesConverter.class})
+@MockitoBean(types = {WorkspaceService.class, UserService.class, CloudbreakRestRequestThreadLocalService.class, ExposedServiceListValidator.class,
+        UserRepository.class, TenantRepository.class})
 class ClusterRequestToGatewayConverterTest {
 
     private static final String PATH = "path";

@@ -35,8 +35,8 @@ dependencies {
   implementation group: 'org.mybatis',                      name: 'mybatis-migrations',             version: "$mybatisMigrationVersion"
   implementation group: 'com.fasterxml.jackson.core',       name: 'jackson-databind',               version: "$jacksonVersion"
   implementation group: 'com.fasterxml.jackson.datatype',   name: 'jackson-datatype-jdk8',          version: "$jacksonVersion"
+  implementation group: 'com.fasterxml.jackson.datatype',   name: 'jackson-datatype-hibernate7',    version: "$jacksonVersion"
   implementation group: 'com.fasterxml.jackson.datatype',   name: 'jackson-datatype-jsr310',        version: "$jacksonVersion"
-  implementation group: 'com.fasterxml.jackson.datatype',   name: 'jackson-datatype-hibernate6',    version: "$jacksonVersion"
   implementation group: 'org.openapitools',                 name: 'jackson-databind-nullable',                version: "$jacksonDatabindNullable"
   api group: 'net.jcip',                                    name: 'jcip-annotations',               version: '1.0'
   api group: 'com.github.spotbugs',                         name: 'spotbugs-annotations',           version: '4.10.5'
@@ -54,6 +54,8 @@ dependencies {
 
   api group: 'org.springframework.boot',                    name: 'spring-boot-autoconfigure',      version: "$springBootVersion"
   api group: 'org.springframework.boot',                    name: 'spring-boot-starter-logging',    version: "$springBootVersion"
+  // Boot 4 split DataSourcePoolMetadata out of spring-boot into its own module; the package is unchanged.
+  implementation group: 'org.springframework.boot',         name: 'spring-boot-jdbc',               version: "$springBootVersion"
   implementation group: 'org.springframework',              name: 'spring-beans',                   version: "$springFrameworkVersion"
   implementation group: 'org.springframework',              name: 'spring-context',                 version: "$springFrameworkVersion"
   implementation group: 'org.springframework',              name: 'spring-context-support',         version: "$springFrameworkVersion"

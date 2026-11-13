@@ -115,7 +115,7 @@ dependencyManagement {
                 exclude group: 'com.fasterxml.jackson.core', name: 'jackson-databind'
             }
             entry 'spring-boot-starter-data-jpa'
-            entry 'spring-boot-starter-aop'
+            entry 'spring-boot-starter-aspectj'
             entry 'spring-boot-starter-freemarker'
             entry ('spring-boot-starter-jersey') {
                 exclude group: 'com.fasterxml.jackson.core', name: 'jackson-databind'
@@ -172,6 +172,8 @@ dependencies {
 
     testImplementation group: 'net.bytebuddy',             name: 'byte-buddy',                           version: "$byteBuddyVersion"
     testImplementation group: 'org.springframework.boot',  name: 'spring-boot-starter-test'
+    testImplementation group: 'org.springframework.boot',  name: 'spring-boot-starter-data-jpa-test',    version: "$springBootVersion"
+    testImplementation group: 'org.springframework.boot',  name: 'spring-boot-persistence',              version: "$springBootVersion"
     testImplementation group: 'org.mockito',               name: 'mockito-core'
     testImplementation group: 'com.openpojo',              name: 'openpojo'
     testImplementation group: "com.h2database",            name: "h2",     version: "$h2databaseVersion"

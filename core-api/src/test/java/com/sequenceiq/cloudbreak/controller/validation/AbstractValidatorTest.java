@@ -16,6 +16,7 @@ import jakarta.validation.metadata.ValidateUnwrappedValue;
 import org.hibernate.validator.internal.engine.constraintvalidation.ConstraintValidatorContextImpl;
 import org.hibernate.validator.internal.engine.path.PathImpl;
 import org.hibernate.validator.messageinterpolation.ExpressionLanguageFeatureLevel;
+import org.hibernate.validator.messageinterpolation.MessageParameterEscaping;
 
 abstract class AbstractValidatorTest {
 
@@ -25,7 +26,8 @@ abstract class AbstractValidatorTest {
                 new DummyConstraintDescriptor(),
                 null,
                 ExpressionLanguageFeatureLevel.NONE,
-                ExpressionLanguageFeatureLevel.NONE
+                ExpressionLanguageFeatureLevel.NONE,
+                MessageParameterEscaping.NONE
         ).buildConstraintViolationWithTemplate("dummytemplate");
     }
 

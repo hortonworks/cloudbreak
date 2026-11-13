@@ -5,10 +5,11 @@ import java.time.Duration;
 import org.openapitools.jackson.nullable.JsonNullable;
 import org.openapitools.jackson.nullable.JsonNullableModule;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.web.client.RestTemplateBuilder;
+import org.springframework.boot.restclient.RestTemplateBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
+import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -44,9 +45,11 @@ public class SmartRouterServiceConfig {
                 .connectTimeout(Duration.ofSeconds(connectTimeoutSec))
                 .readTimeout(readTimeout)
                 .defaultHeader(PROXY_WITH_TIMEOUT_HEADER, String.valueOf(readTimeout.toMillis()))
-                // replaced in place to keep the converter order, e.g. String bodies are still written as they are
+                // replaced in place to keep the converter order, e.g. String bodies are still written as they are;
+                // Framework 7 registers the Jackson 3 converter by default, so that one has to be replaced as well
                 .additionalCustomizers(restTemplate -> restTemplate.getMessageConverters()
-                        .replaceAll(converter -> converter instanceof MappingJackson2HttpMessageConverter ? jsonConverter : converter)));
+                        .replaceAll(converter -> converter instanceof MappingJackson2HttpMessageConverter
+                                || converter instanceof JacksonJsonHttpMessageConverter ? jsonConverter : converter)));
     }
 
     /**

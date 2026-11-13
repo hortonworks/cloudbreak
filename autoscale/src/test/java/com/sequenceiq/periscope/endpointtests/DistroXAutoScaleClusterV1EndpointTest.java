@@ -28,9 +28,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import com.cloudera.thunderhead.service.usermanagement.UserManagementProto;
@@ -41,8 +41,8 @@ import com.sequenceiq.cloudbreak.api.endpoint.v4.common.StackType;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.connector.responses.AutoscaleRecommendationV4Response;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.response.AutoscaleStackV4Response;
 import com.sequenceiq.cloudbreak.auth.altus.GrpcUmsClient;
-import com.sequenceiq.cloudbreak.auth.altus.UmsClient;
 import com.sequenceiq.cloudbreak.quartz.configuration.QuartzJobInitializer;
+import com.sequenceiq.cloudbreak.service.secret.service.SecretService;
 import com.sequenceiq.periscope.api.endpoint.v1.DistroXAutoScaleClusterV1Endpoint;
 import com.sequenceiq.periscope.api.model.AutoscaleClusterState;
 import com.sequenceiq.periscope.api.model.ClusterState;
@@ -114,38 +114,41 @@ class DistroXAutoScaleClusterV1EndpointTest {
     @LocalServerPort
     private int port;
 
-    @MockBean
+    @MockitoBean
     private ResourceAuthorizationService resourceAuthorizationService;
 
-    @MockBean
+    @MockitoBean
     private CloudbreakCommunicator cloudbreakCommunicator;
 
-    @MockBean
+    @MockitoBean
     private ClusterProxyConfigurationService clusterProxyConfigurationService;
 
-    @MockBean
+    @MockitoBean
     private LimitsConfigurationService limitsConfigurationService;
 
-    @MockBean
+    @MockitoBean
     private AutoscaleRecommendationService recommendationService;
 
-    @MockBean
+    @MockitoBean
     private NodeDeletionService nodeDeletionService;
 
-    @MockBean
+    @MockitoBean
     private QuartzJobInitializer quartzJobInitializer;
 
-    @MockBean(name = "grpcUmsClient")
+    // Overridden by type rather than by name: AppConfig declares its GrpcUmsClient bean as "umsClient",
+    // and @MockitoBean(name = ...) registers rather than replaces, so the name-based form collided
+    // (CB-35263).
+    @MockitoBean
     private GrpcUmsClient grpcUmsClient;
 
-    @MockBean
+    @MockitoBean
     private OwnerAssignmentService ownerAssignmentService;
 
-    @MockBean(name = "umsClient")
-    private UmsClient umsClient;
-
-    @MockBean(name = "resourceNameFactoryService")
+    @MockitoBean(name = "resourceNameFactoryService")
     private ResourceNameFactoryService resourceNameFactoryService;
+
+    @MockitoBean
+    private SecretService secretService;
 
     @Inject
     private ClusterRepository clusterRepository;

@@ -25,6 +25,7 @@ import java.util.UUID;
 import java.util.concurrent.Executors;
 
 import jakarta.inject.Inject;
+import jakarta.ws.rs.client.Client;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,17 +33,21 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.boot.test.mock.mockito.MockReset;
-import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Profile;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockReset;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
+import com.sequenceiq.authorization.service.OwnerAssignmentService;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.common.DetailedStackStatus;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.common.Status;
 import com.sequenceiq.cloudbreak.auth.ThreadBasedUserCrnProvider;
@@ -63,6 +68,8 @@ import com.sequenceiq.cloudbreak.core.CloudbreakImageNotFoundException;
 import com.sequenceiq.cloudbreak.core.bootstrap.service.ClusterBootstrapper;
 import com.sequenceiq.cloudbreak.core.bootstrap.service.ClusterServiceRunner;
 import com.sequenceiq.cloudbreak.core.cluster.ClusterManagerDefaultConfigAdjuster;
+import com.sequenceiq.cloudbreak.core.flow2.CloudbreakFlowInformation;
+import com.sequenceiq.cloudbreak.core.flow2.StackStatusFinalizer;
 import com.sequenceiq.cloudbreak.core.flow2.cluster.ccm.upgrade.CcmUpgradeFlowTriggerCondition;
 import com.sequenceiq.cloudbreak.core.flow2.cluster.ccm.upgrade.UpgradeCcmActions;
 import com.sequenceiq.cloudbreak.core.flow2.cluster.ccm.upgrade.UpgradeCcmFlowConfig;
@@ -84,6 +91,7 @@ import com.sequenceiq.cloudbreak.ha.NodeConfig;
 import com.sequenceiq.cloudbreak.ha.service.NodeValidator;
 import com.sequenceiq.cloudbreak.kerberos.KerberosConfigService;
 import com.sequenceiq.cloudbreak.orchestrator.host.HostOrchestrator;
+import com.sequenceiq.cloudbreak.quartz.configuration.scheduler.TransactionalScheduler;
 import com.sequenceiq.cloudbreak.reactor.api.event.cluster.upgrade.ccm.UpgradeCcmFlowChainTriggerEvent;
 import com.sequenceiq.cloudbreak.reactor.handler.cluster.upgrade.ccm.DeregisterAgentHandler;
 import com.sequenceiq.cloudbreak.reactor.handler.cluster.upgrade.ccm.FinalizeHandler;
@@ -104,12 +112,14 @@ import com.sequenceiq.cloudbreak.reactor.handler.userdata.UpdateUserDataOnProvid
 import com.sequenceiq.cloudbreak.service.GatewayConfigService;
 import com.sequenceiq.cloudbreak.service.StackUpdater;
 import com.sequenceiq.cloudbreak.service.cluster.ClusterApiConnectors;
+import com.sequenceiq.cloudbreak.service.cluster.ClusterService;
 import com.sequenceiq.cloudbreak.service.cluster.flow.recipe.RecipeEngine;
 import com.sequenceiq.cloudbreak.service.environment.EnvironmentConfigProvider;
 import com.sequenceiq.cloudbreak.service.image.ImageService;
 import com.sequenceiq.cloudbreak.service.image.userdata.UserDataService;
 import com.sequenceiq.cloudbreak.service.publicendpoint.ClusterPublicEndpointManagementService;
 import com.sequenceiq.cloudbreak.service.resource.ResourceService;
+import com.sequenceiq.cloudbreak.service.secret.service.SecretService;
 import com.sequenceiq.cloudbreak.service.stack.StackDtoService;
 import com.sequenceiq.cloudbreak.service.stack.StackService;
 import com.sequenceiq.cloudbreak.template.kerberos.KerberosDetailService;
@@ -124,14 +134,21 @@ import com.sequenceiq.flow.core.FlowEventListener;
 import com.sequenceiq.flow.core.chain.FlowChains;
 import com.sequenceiq.flow.core.edh.FlowUsageSender;
 import com.sequenceiq.flow.core.stats.FlowOperationStatisticsPersister;
+import com.sequenceiq.flow.core.stats.FlowOperationStatisticsService;
 import com.sequenceiq.flow.domain.FlowLog;
+import com.sequenceiq.flow.repository.FlowChainLogRepository;
 import com.sequenceiq.flow.repository.FlowLogRepository;
 import com.sequenceiq.flow.service.FlowCancelService;
+import com.sequenceiq.freeipa.api.v1.freeipa.stack.FreeIpaV1Endpoint;
+import com.sequenceiq.notification.WebSocketNotificationService;
 
 import io.micrometer.core.instrument.MeterRegistry;
 
 @ActiveProfiles("integration-test")
-@ExtendWith(SpringExtension.class)
+@ExtendWith({SpringExtension.class, MockitoExtension.class})
+// LENIENT because this class has stubs that STRICT_STUBS rejects; Boot 4 dropped the listener that
+// used to apply lenient stubbing (CB-35263).
+@MockitoSettings(strictness = Strictness.LENIENT)
 @TestPropertySource(properties = {"cb.ccmRevertJob.activationInMinutes=0"})
 class UpgradeCcmFlowChainIntegrationTest {
 
@@ -153,118 +170,118 @@ class UpgradeCcmFlowChainIntegrationTest {
 
     private static final int CALLED_TILL_UPDATE_USERDATA = 4;
 
-    @Inject
+    @MockitoBean
     private FlowLogRepository flowLogRepository;
 
     @Inject
     private ReactorNotifier reactorNotifier;
 
-    @MockBean(reset = MockReset.NONE)
+    @MockitoBean(reset = MockReset.NONE)
     private StackService stackService;
 
-    @MockBean(reset = MockReset.NONE)
+    @MockitoBean(reset = MockReset.NONE)
     private StackDtoService stackDtoService;
 
-    @MockBean
+    @MockitoBean
     private StackUpdater stackUpdater;
 
-    @MockBean
+    @MockitoBean
     private CloudbreakFlowMessageService flowMessageService;
 
-    @MockBean
+    @MockitoBean
     private UserDataService userDataService;
 
-    @MockBean
+    @MockitoBean
     private ResourceService resourceService;
 
-    @MockBean
+    @MockitoBean
     private CloudPlatformConnectors cloudPlatformConnectors;
 
-    @MockBean
+    @MockitoBean
     private StackToCloudStackConverter cloudStackConverter;
 
-    @MockBean
+    @MockitoBean
     private CredentialToCloudCredentialConverter credentialConverter;
 
-    @MockBean(reset = MockReset.NONE)
+    @MockitoBean(reset = MockReset.NONE)
     private ImageService imageService;
 
-    @MockBean
+    @MockitoBean
     private ResourceToCloudResourceConverter resourceToCloudResourceConverter;
 
-    @MockBean
+    @MockitoBean
     private StackUtil stackUtil;
 
-    @MockBean
+    @MockitoBean
     private UpgradeCcmService upgradeCcmService;
 
-    @MockBean
+    @MockitoBean
     private SaltUpdateService saltUpdateService;
 
-    @MockBean
+    @MockitoBean
     private ClusterPublicEndpointManagementService clusterPublicEndpointManagementService;
 
-    @MockBean
+    @MockitoBean
     private ClusterBootstrapper clusterBootstrapper;
 
-    @MockBean
+    @MockitoBean
     private ClusterProxyService clusterProxyService;
 
-    @MockBean
+    @MockitoBean
     private RecipeEngine recipeEngine;
 
-    @MockBean
+    @MockitoBean
     private GatewayConfigService gatewayConfigService;
 
-    @MockBean
+    @MockitoBean
     private KerberosConfigService kerberosConfigService;
 
-    @MockBean
+    @MockitoBean
     private KerberosDetailService kerberosDetailService;
 
-    @MockBean
+    @MockitoBean
     private HostOrchestrator hostOrchestrator;
 
-    @MockBean
+    @MockitoBean
     private KeytabProvider keytabProvider;
 
-    @MockBean
+    @MockitoBean
     private EnvironmentConfigProvider environmentConfigProvider;
 
-    @MockBean
+    @MockitoBean
     private ClusterServiceRunner clusterServiceRunner;
 
-    @MockBean
+    @MockitoBean
     private ClusterApiConnectors clusterApiConnectors;
 
-    @MockBean
+    @MockitoBean
     private FlowOperationStatisticsPersister flowOperationStatisticsPersister;
 
-    @MockBean
+    @MockitoBean
     private ClusterManagerDefaultConfigAdjuster clusterManagerDefaultConfigAdjuster;
 
-    @MockBean
+    @MockitoBean
     private CrnUserDetailsService crnUserDetailsService;
 
-    @MockBean
+    @MockitoBean
     private NodeConfig nodeConfig;
 
-    @SpyBean
+    @MockitoSpyBean
     private FlowChains flowChains;
 
-    @MockBean
+    @MockitoBean
     private MeterRegistry meterRegistry;
 
-    @MockBean
+    @MockitoBean
     private NodeValidator nodeValidator;
 
-    @MockBean
+    @MockitoBean
     private FlowCancelService flowCancelService;
 
-    @MockBean
+    @MockitoBean
     private FlowUsageSender flowUsageSender;
 
-    @MockBean
+    @MockitoBean
     private FlowEventListener flowEventListener;
 
     @Mock
@@ -272,6 +289,39 @@ class UpgradeCcmFlowChainIntegrationTest {
 
     @Mock
     private ClusterApi clusterApi;
+
+    @MockitoBean
+    private FlowChainLogRepository flowChainLogRepository;
+
+    @MockitoBean
+    private OwnerAssignmentService ownerAssignmentService;
+
+    @MockitoBean
+    private WebSocketNotificationService webSocketNotificationService;
+
+    @MockitoBean
+    private Client client;
+
+    @MockitoBean
+    private SecretService secretService;
+
+    @MockitoBean
+    private FreeIpaV1Endpoint freeIpaV1Endpoint;
+
+    @MockitoBean
+    private TransactionalScheduler scheduler;
+
+    @MockitoBean
+    private FlowOperationStatisticsService flowOperationStatisticsService;
+
+    @MockitoBean
+    private ClusterService clusterService;
+
+    @MockitoBean
+    private CloudbreakFlowInformation cloudbreakFlowInformation;
+
+    @MockitoBean
+    private StackStatusFinalizer stackStatusFinalizer;
 
     private Stack mockStack() {
         Stack stack = new Stack();

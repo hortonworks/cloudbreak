@@ -17,7 +17,7 @@ public class BeanConfig {
         return gsonBuilder
                 .disableHtmlEscaping()
                 .registerTypeHierarchyAdapter(JsonNode.class,
-                        (JsonSerializer<JsonNode>) (src, typeOfSrc, context) -> new JsonParser().parse(src.toString()))
+                        (JsonSerializer<JsonNode>) (src, typeOfSrc, context) -> JsonParser.parseString(src.toString()))
                 .create();
     }
 }

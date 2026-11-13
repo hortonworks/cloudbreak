@@ -16,8 +16,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import com.sequenceiq.cloudbreak.auth.CrnUser;
 import com.sequenceiq.cloudbreak.auth.altus.EntitlementService;
@@ -63,19 +63,19 @@ class EnvironmentTagProviderTest {
 
     private static final Map<String, String> USER_DEFINED_TAGS = new HashMap<>();
 
-    @MockBean
+    @MockitoBean
     private AccountTagService accountTagService;
 
-    @MockBean
+    @MockitoBean
     private AccountTagToAccountTagResponsesConverter accountTagToAccountTagResponsesConverter;
 
-    @MockBean
+    @MockitoBean
     private CrnUserDetailsService crnUserDetailsService;
 
-    @MockBean
+    @MockitoBean
     private EntitlementService entitlementService;
 
-    @MockBean
+    @MockitoBean
     private DefaultInternalAccountTagService defaultInternalAccountTagService;
 
     @Inject

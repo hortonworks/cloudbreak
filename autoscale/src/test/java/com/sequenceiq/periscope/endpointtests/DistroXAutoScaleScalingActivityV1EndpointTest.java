@@ -23,17 +23,17 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import com.cloudera.thunderhead.service.usermanagement.UserManagementProto;
 import com.sequenceiq.authorization.service.ResourceAuthorizationService;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.common.StackType;
 import com.sequenceiq.cloudbreak.auth.altus.GrpcUmsClient;
-import com.sequenceiq.cloudbreak.auth.altus.UmsClient;
 import com.sequenceiq.cloudbreak.quartz.configuration.QuartzJobInitializer;
+import com.sequenceiq.cloudbreak.service.secret.service.SecretService;
 import com.sequenceiq.periscope.api.endpoint.v1.DistroXAutoScaleScalingActivityV1Endpoint;
 import com.sequenceiq.periscope.api.model.ActivityStatus;
 import com.sequenceiq.periscope.api.model.ClusterState;
@@ -84,20 +84,22 @@ public class DistroXAutoScaleScalingActivityV1EndpointTest {
     @LocalServerPort
     private int port;
 
-    @MockBean
+    @MockitoBean
     private ResourceAuthorizationService resourceAuthorizationService;
 
-    @MockBean
+    @MockitoBean
     private ClusterProxyConfigurationService clusterProxyConfigurationService;
 
-    @MockBean
+    @MockitoBean
     private QuartzJobInitializer quartzJobInitializer;
 
-    @MockBean(name = "grpcUmsClient")
+    // See DistroXAutoScaleClusterV1EndpointTest: @MockitoBean registers rather than replaces, so the
+    // name-based pair collides with AppConfig's "umsClient" bean. Overriding by type is equivalent.
+    @MockitoBean
     private GrpcUmsClient grpcUmsClient;
 
-    @MockBean(name = "umsClient")
-    private UmsClient umsClient;
+    @MockitoBean
+    private SecretService secretService;
 
     @Inject
     private ClusterRepository clusterRepository;

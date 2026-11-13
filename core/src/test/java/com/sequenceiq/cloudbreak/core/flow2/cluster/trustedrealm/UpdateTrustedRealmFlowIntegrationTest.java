@@ -23,24 +23,22 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import jakarta.inject.Inject;
-import jakarta.ws.rs.client.Client;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.boot.test.mock.mockito.MockReset;
-import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Profile;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockReset;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
-import com.sequenceiq.authorization.service.OwnerAssignmentService;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.common.DetailedStackStatus;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.common.Status;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.dto.NameOrCrn;
@@ -53,8 +51,6 @@ import com.sequenceiq.cloudbreak.common.service.TransactionService;
 import com.sequenceiq.cloudbreak.concurrent.CommonExecutorServiceFactory;
 import com.sequenceiq.cloudbreak.core.bootstrap.service.ClusterServiceRunner;
 import com.sequenceiq.cloudbreak.core.flow2.AbstractFlowIntegrationTest;
-import com.sequenceiq.cloudbreak.core.flow2.CloudbreakFlowInformation;
-import com.sequenceiq.cloudbreak.core.flow2.StackStatusFinalizer;
 import com.sequenceiq.cloudbreak.core.flow2.cluster.provision.service.ClusterProxyService;
 import com.sequenceiq.cloudbreak.core.flow2.cluster.trustedrealm.action.UpdateTrustedRealmAction;
 import com.sequenceiq.cloudbreak.core.flow2.cluster.trustedrealm.action.UpdateTrustedRealmFailedAction;
@@ -70,7 +66,6 @@ import com.sequenceiq.cloudbreak.eventbus.ErrorHandlerAwareReactorEventFactory;
 import com.sequenceiq.cloudbreak.eventbus.EventBus;
 import com.sequenceiq.cloudbreak.ha.NodeConfig;
 import com.sequenceiq.cloudbreak.ha.service.NodeValidator;
-import com.sequenceiq.cloudbreak.quartz.configuration.scheduler.TransactionalScheduler;
 import com.sequenceiq.cloudbreak.reactor.api.event.cluster.trustedrealm.UpdateTrustedRealmTriggerEvent;
 import com.sequenceiq.cloudbreak.reactor.handler.cluster.trustedrealm.UpdateTrustedRealmHandler;
 import com.sequenceiq.cloudbreak.service.StackUpdater;
@@ -80,7 +75,6 @@ import com.sequenceiq.cloudbreak.service.cluster.ClusterServiceConfigurationLook
 import com.sequenceiq.cloudbreak.service.cluster.ClusterServiceConfigurationUpdate;
 import com.sequenceiq.cloudbreak.service.metrics.CloudbreakMetricService;
 import com.sequenceiq.cloudbreak.service.publicendpoint.ClusterPublicEndpointManagementService;
-import com.sequenceiq.cloudbreak.service.secret.service.SecretService;
 import com.sequenceiq.cloudbreak.service.stack.InstanceMetaDataService;
 import com.sequenceiq.cloudbreak.service.stack.StackDtoService;
 import com.sequenceiq.cloudbreak.service.stack.StackService;
@@ -88,18 +82,12 @@ import com.sequenceiq.cloudbreak.util.StackUtil;
 import com.sequenceiq.cloudbreak.workspace.model.Tenant;
 import com.sequenceiq.cloudbreak.workspace.model.Workspace;
 import com.sequenceiq.flow.api.model.FlowIdentifier;
-import com.sequenceiq.flow.core.FlowEventListener;
 import com.sequenceiq.flow.core.edh.FlowUsageSender;
 import com.sequenceiq.flow.core.listener.FlowEventCommonListener;
 import com.sequenceiq.flow.core.metrics.FlowMetricSender;
 import com.sequenceiq.flow.core.stats.FlowOperationStatisticsPersister;
-import com.sequenceiq.flow.core.stats.FlowOperationStatisticsService;
 import com.sequenceiq.flow.domain.FlowLog;
-import com.sequenceiq.flow.repository.FlowChainLogRepository;
-import com.sequenceiq.flow.repository.FlowLogRepository;
 import com.sequenceiq.flow.service.FlowCancelService;
-import com.sequenceiq.freeipa.api.v1.freeipa.stack.FreeIpaV1Endpoint;
-import com.sequenceiq.notification.WebSocketNotificationService;
 
 import io.micrometer.core.instrument.MeterRegistry;
 
@@ -122,31 +110,64 @@ class UpdateTrustedRealmFlowIntegrationTest extends AbstractFlowIntegrationTest 
     @Inject
     private ReactorNotifier reactorNotifier;
 
-    @MockBean(reset = MockReset.NONE)
+    @MockitoBean(reset = MockReset.NONE)
     private StackService stackService;
 
-    @MockBean(reset = MockReset.NONE)
+    @MockitoBean(reset = MockReset.NONE)
     private StackDtoService stackDtoService;
 
-    @MockBean
+    @MockitoBean
     private CrnUserDetailsService crnUserDetailsService;
 
-    @MockBean
+    @MockitoBean
     private NodeConfig nodeConfig;
 
-    @MockBean
+    @MockitoBean
     private NodeValidator nodeValidator;
 
-    @MockBean
+    @MockitoBean
     private FlowCancelService flowCancelService;
 
-    @SpyBean
+    @MockitoSpyBean
     private UpdateTrustedRealmStatusService updateTrustedRealmStatusService;
 
-    @SpyBean
+    @MockitoSpyBean
     private ClusterService clusterService;
 
     private Stack stack;
+
+    @MockitoBean
+    private StackUpdater stackUpdater;
+
+    @MockitoBean
+    private CloudbreakFlowMessageService flowMessageService;
+
+    @MockitoBean
+    private StackUtil stackUtil;
+
+    @MockitoBean
+    private InstanceMetaDataService instanceMetaDataService;
+
+    @MockitoBean
+    private ClusterPublicEndpointManagementService clusterPublicEndpointManagementService;
+
+    @MockitoBean
+    private ClusterServiceRunner clusterServiceRunner;
+
+    @MockitoBean
+    private ClusterProxyService clusterProxyService;
+
+    @MockitoBean
+    private FlowOperationStatisticsPersister flowOperationStatisticsPersister;
+
+    @MockitoBean
+    private MeterRegistry meterRegistry;
+
+    @MockitoBean
+    private ClusterApiConnectors clusterApiConnectors;
+
+    @MockitoBean
+    private FlowUsageSender flowUsageSender;
 
     @BeforeEach
     void setup() {
@@ -408,81 +429,6 @@ class UpdateTrustedRealmFlowIntegrationTest extends AbstractFlowIntegrationTest 
     })
     static class Config {
 
-        @MockBean
-        private FlowLogRepository flowLogRepository;
-
-        @MockBean
-        private FlowChainLogRepository flowChainLogRepository;
-
-        @MockBean
-        private OwnerAssignmentService ownerAssignmentService;
-
-        @MockBean
-        private WebSocketNotificationService webSocketNotificationService;
-
-        @MockBean
-        private Client client;
-
-        @MockBean
-        private SecretService secretService;
-
-        @MockBean
-        private FreeIpaV1Endpoint freeIpaV1Endpoint;
-
-        @MockBean
-        private TransactionalScheduler scheduler;
-
-        @MockBean
-        private FlowOperationStatisticsService flowOperationStatisticsService;
-
-        @MockBean
-        private StackStatusFinalizer stackStatusFinalizer;
-
-        @MockBean
-        private ClusterService clusterService;
-
-        @MockBean
-        private StackUpdater stackUpdater;
-
-        @MockBean
-        private CloudbreakFlowMessageService flowMessageService;
-
-        @MockBean
-        private StackUtil stackUtil;
-
-        @MockBean
-        private InstanceMetaDataService instanceMetaDataService;
-
-        @MockBean
-        private ClusterPublicEndpointManagementService clusterPublicEndpointManagementService;
-
-        @MockBean
-        private CloudbreakFlowInformation cloudbreakFlowInformation;
-
-        @MockBean
-        private ClusterServiceRunner clusterServiceRunner;
-
-        @MockBean
-        private ClusterProxyService clusterProxyService;
-
-        @MockBean
-        private FlowOperationStatisticsPersister flowOperationStatisticsPersister;
-
-        @MockBean
-        private MeterRegistry meterRegistry;
-
-        @MockBean
-        private ClusterApiConnectors clusterApiConnectors;
-
-        @MockBean
-        private FlowEventCommonListener flowEventCommonListener;
-
-        @MockBean
-        private FlowEventListener flowEventListener;
-
-        @MockBean
-        private FlowUsageSender flowUsageSender;
-
         @Bean
         public EventBus reactor(ExecutorService threadPoolExecutor) {
             return EventBus.builder()
@@ -503,5 +449,4 @@ class UpdateTrustedRealmFlowIntegrationTest extends AbstractFlowIntegrationTest 
         }
     }
 }
-
 

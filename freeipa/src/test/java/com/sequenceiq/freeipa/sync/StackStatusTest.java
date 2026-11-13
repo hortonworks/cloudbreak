@@ -20,12 +20,13 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.quartz.JobExecutionContext;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.PropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import com.sequenceiq.cloudbreak.auth.altus.EntitlementService;
@@ -52,7 +53,7 @@ import com.sequenceiq.freeipa.service.stack.StackService;
 import com.sequenceiq.freeipa.service.stack.StackUpdater;
 import com.sequenceiq.freeipa.service.stack.instance.InstanceMetaDataService;
 
-@ExtendWith(SpringExtension.class)
+@ExtendWith({SpringExtension.class, MockitoExtension.class})
 @SpringBootTest(classes = StackStatusTest.TestAppContext.class)
 class StackStatusTest {
 
@@ -67,43 +68,43 @@ class StackStatusTest {
     @Inject
     private StackStatusCheckerJob underTest;
 
-    @MockBean
+    @MockitoBean
     private AutoSyncConfig autoSyncConfig;
 
-    @MockBean
+    @MockitoBean
     private GatewayConfigService gatewayConfigService;
 
-    @MockBean
+    @MockitoBean
     private SaltSyncService saltSyncService;
 
-    @MockBean
+    @MockitoBean
     private StackService stackService;
 
-    @MockBean
+    @MockitoBean
     private FlowLogService flowLogService;
 
-    @MockBean
+    @MockitoBean
     private FreeIpaInstanceHealthDetailsService freeIpaInstanceHealthDetailsService;
 
-    @MockBean
+    @MockitoBean
     private StackInstanceProviderChecker stackInstanceProviderChecker;
 
-    @MockBean
+    @MockitoBean
     private InstanceMetaDataService instanceMetaDataService;
 
-    @MockBean
+    @MockitoBean
     private StackUpdater stackUpdater;
 
-    @MockBean
+    @MockitoBean
     private FreeipaStatusInfoLogger freeipaStatusInfoLogger;
 
-    @MockBean
+    @MockitoBean
     private EntitlementService entitlementService;
 
-    @MockBean
+    @MockitoBean
     private MetricsClient metricsClient;
 
-    @MockBean
+    @MockitoBean
     private StatusCheckerJobService jobService;
 
     @Mock

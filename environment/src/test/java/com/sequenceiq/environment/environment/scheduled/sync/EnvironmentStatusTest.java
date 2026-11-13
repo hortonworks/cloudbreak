@@ -16,12 +16,13 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.quartz.JobExecutionContext;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.PropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import com.sequenceiq.cloudbreak.event.ResourceEvent;
@@ -34,7 +35,7 @@ import com.sequenceiq.flow.core.FlowLogService;
 import com.sequenceiq.freeipa.api.v1.freeipa.stack.model.common.Status;
 import com.sequenceiq.freeipa.api.v1.freeipa.stack.model.describe.DescribeFreeIpaResponse;
 
-@ExtendWith(SpringExtension.class)
+@ExtendWith({SpringExtension.class, MockitoExtension.class})
 @SpringBootTest(classes = EnvironmentStatusTest.TestAppContext.class)
 class EnvironmentStatusTest {
 
@@ -43,17 +44,20 @@ class EnvironmentStatusTest {
     @Inject
     private EnvironmentStatusCheckerJob underTest;
 
-    @MockBean
+    @MockitoBean
     private FlowLogService flowLogService;
 
-    @MockBean
+    @MockitoBean
     private EnvironmentService environmentService;
 
-    @MockBean
+    @MockitoBean
     private FreeIpaService freeIpaService;
 
-    @MockBean
+    @MockitoBean
     private EnvironmentStatusUpdateService environmentStatusUpdateService;
+
+    @MockitoBean
+    private EnvironmentJobService environmentJobService;
 
     @Mock
     private JobExecutionContext jobExecutionContext;
@@ -141,9 +145,6 @@ class EnvironmentStatusTest {
     })
     @PropertySource("classpath:application.yml")
     static class TestAppContext {
-
-        @MockBean
-        private EnvironmentJobService environmentJobService;
 
     }
 }
