@@ -72,17 +72,26 @@ class FreeIpaEncryptionConfigViewTest {
     }
 
     @Test
-    void hardenDirectoryServerFalseOmitsDirsrvPillarSoDefaultInstallIsUnchanged() {
-        // hardenDirectoryServer=false models the case where no encryption profile was selected during environment
-        // creation (FreeIpaConfigService sets it from whether the environment has an encryption profile CRN). Even for a
-        // profile that would otherwise pin TLS 1.3, the dirsrv pillar keys are omitted entirely, so ssl-ciphers.sls skips
-        // the dirsrv TLS/cipher changes and the default install behaviour is preserved.
+    void hardenDirectoryServerTrueEmitsTheFlagAlongsideTheDirsrvValues() {
+        EncryptionProfileResponse profile = profile("cdp_default_tls13_fips_140_3",
+                Set.of(TlsVersion.TLS_1_3.getVersion()),
+                Map.of(TlsVersion.TLS_1_3.getVersion(), List.of("TLS_AES_128_GCM_SHA256", "TLS_AES_256_GCM_SHA384")));
+
+        Map<String, Object> result = new FreeIpaEncryptionConfigView(encryptionProfileProvider, profile, true).toMap();
+
+        assertThat(result.get("hardenDirectoryServer")).isEqualTo(true);
+        assertThat(result).containsKeys("dirsrvTlsMinVersion", "dirsrvTlsMaxVersion", "dirsrvCipherSuites");
+    }
+
+    @Test
+    void hardenDirectoryServerFalseEmitsTheFlagSoSslCiphersSlsResetsDirsrvToFactoryDefaults() {
         EncryptionProfileResponse profile = profile("cdp_default_tls13_fips_140_3",
                 Set.of(TlsVersion.TLS_1_3.getVersion()),
                 Map.of(TlsVersion.TLS_1_3.getVersion(), List.of("TLS_AES_128_GCM_SHA256", "TLS_AES_256_GCM_SHA384")));
 
         Map<String, Object> result = new FreeIpaEncryptionConfigView(encryptionProfileProvider, profile, false).toMap();
 
+        assertThat(result.get("hardenDirectoryServer")).isEqualTo(false);
         assertThat(result).doesNotContainKeys("dirsrvTlsMinVersion", "dirsrvTlsMaxVersion", "dirsrvCipherSuites");
     }
 

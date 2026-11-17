@@ -3,6 +3,7 @@ package com.sequenceiq.it.cloudbreak.assertion.stack;
 import java.util.List;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 import jakarta.inject.Inject;
 
@@ -101,6 +102,29 @@ public class StackAssertion {
         assertSshResultOnPrimaryGateways(stackV4Response, String.format(VALIDATE_FILE_CONTENT_CMD, fileContent, fileName),
                 () -> "Pattern '" + fileContent + "' not found in " + fileName,
                 "Error trying to check file content exists");
+    }
+
+    public boolean commandSucceedsOnFreeIpa(FreeIpaTestDto freeIpaTestDto, String command) {
+        List<String> instanceIps = InstanceIPCollectorUtil.getAllFreeIpaInstanceIps(freeIpaTestDto.getResponse().getInstanceGroups(), false);
+        try {
+            List<SshCommandOutcome> outcomes = sshJClientActions.executeSshCommandOnHosts(instanceIps, command)
+                    .requireAllExecuted()
+                    .stream()
+                    .toList();
+            boolean allSucceeded = outcomes.stream()
+                    .map(SshCommandOutcome::commandOutput)
+                    .allMatch(value -> value != null && value.contains("Success"));
+            if (!allSucceeded) {
+                String perHostOutputs = outcomes.stream()
+                        .map(outcome -> outcome.instanceIp() + " => " + outcome.commandOutput())
+                        .collect(Collectors.joining("; "));
+                LOGGER.warn("Command has not succeeded on all FreeIPA hosts yet (cmd={}), per-host outputs: {}", command, perHostOutputs);
+            }
+            return allSucceeded;
+        } catch (Exception e) {
+            LOGGER.warn("Command has not succeeded on all FreeIPA hosts yet (cmd={})", command, e);
+            return false;
+        }
     }
 
     public void validateFileContentDoesNotExist(SdxTestDto sdxTestDto, String fileName, String fileContent) {

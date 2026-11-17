@@ -214,6 +214,7 @@ class FreeIpaConfigServiceTest {
         Map<String, Object> encryptionMap = freeIpaConfigView.getEncryptionConfig().toMap();
         assertEquals(TLS_VERSIONS, encryptionMap.get("tlsVersionsSpaceSeparated"));
         // A valid encryption profile CRN is set, so the directory server hardening pillar entries are emitted.
+        assertEquals(true, encryptionMap.get("hardenDirectoryServer"));
         assertTrue(encryptionMap.containsKey("dirsrvTlsMinVersion"));
         assertTrue(encryptionMap.containsKey("dirsrvTlsMaxVersion"));
         assertTrue(encryptionMap.containsKey("dirsrvCipherSuites"));
@@ -223,7 +224,7 @@ class FreeIpaConfigServiceTest {
     }
 
     @Test
-    void createFreeIpaConfigsWithoutEncryptionProfileCrnOmitsDirsrvHardening() {
+    void createFreeIpaConfigsWithoutEncryptionProfileCrnEmitsDirsrvResetSignal() {
         FreeIpa freeIpa = new FreeIpa();
         freeIpa.setDomain(DOMAIN);
         freeIpa.setAdminPassword(PASSWORD);
@@ -258,7 +259,7 @@ class FreeIpaConfigServiceTest {
         FreeIpaConfigView freeIpaConfigView = underTest.createFreeIpaConfigs(stack, ImmutableSet.of(node));
 
         Map<String, Object> encryptionMap = freeIpaConfigView.getEncryptionConfig().toMap();
-        // No profile CRN -> directory server hardening must be skipped so the default install behaviour is preserved.
+        assertEquals(false, encryptionMap.get("hardenDirectoryServer"));
         assertFalse(encryptionMap.containsKey("dirsrvTlsMinVersion"));
         assertFalse(encryptionMap.containsKey("dirsrvTlsMaxVersion"));
         assertFalse(encryptionMap.containsKey("dirsrvCipherSuites"));

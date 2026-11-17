@@ -3,6 +3,7 @@ package com.sequenceiq.it.cloudbreak.assertion.stack;
 import static java.lang.String.format;
 
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 
 import jakarta.inject.Inject;
@@ -10,6 +11,9 @@ import jakarta.inject.Inject;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 
+import com.dyngr.Polling;
+import com.dyngr.core.AttemptResults;
+import com.dyngr.exception.PollerStoppedException;
 import com.sequenceiq.it.cloudbreak.dto.distrox.DistroXTestDto;
 import com.sequenceiq.it.cloudbreak.dto.environment.EnvironmentTestDto;
 import com.sequenceiq.it.cloudbreak.dto.freeipa.FreeIpaTestDto;
@@ -100,12 +104,33 @@ public class EncryptionProfileAssertion {
     private static final List<String> NGINX_CUSTOM_CIPHERS_REGEXES = List.of(NGINX_CUSTOM_TLS_1_3_CIPHERSUITES_REGEX,
             NGINX_CUSTOM_SSL_CIPHERS_TLS_1_2_REGEX, NGINX_CUSTOM_SSL_CIPHERS_TLS_1_2_AES256_REGEX);
 
+    private static final String DIRSRV_TLS_1_2 = "TLS1.2";
+
+    private static final String DIRSRV_TLS_1_3 = "TLS1.3";
+
+    private static final int DIRSRV_POLL_ATTEMPTS = 12;
+
+    private static final int DIRSRV_POLL_SLEEP_SECONDS = 10;
+
+    private static final String DIRSRV_SECURITY_GET = "sudo dsconf $(sudo dsctl -l | head -n1) security get 2>/dev/null";
+
+    private static final String LDAPS_TLS12_HANDSHAKE = "echo | openssl s_client -connect $(hostname -f):636 -tls1_2 >/dev/null 2>&1";
+
+    private static final String LDAPS_TLS13_HANDSHAKE = "echo | openssl s_client -connect $(hostname -f):636 -tls1_3 >/dev/null 2>&1";
+
+    private static final String LDAPS_TLS12_HANDSHAKE_MUST_SUCCEED = LDAPS_TLS12_HANDSHAKE + " && echo Success || echo Failure";
+
+    private static final String LDAPS_TLS12_HANDSHAKE_MUST_FAIL = LDAPS_TLS13_HANDSHAKE + " && ! (" + LDAPS_TLS12_HANDSHAKE
+            + ") && echo Success || echo Failure";
+
     @Inject
     private StackAssertion stackAssertion;
 
     public FreeIpaTestDto assertTls13EncryptionProfile(FreeIpaTestDto testDto) {
         stackAssertion.validateFileContentExists(testDto, NGINX_SSL_CONF, NGINX_TLS_1_3_REGEX);
         stackAssertion.validateFileContentExists(testDto, NGINX_SSL_CONF, NGINX_TLS_1_3_CIPHERSUITES_REGEX);
+        assertDirectoryServerTlsVersions(testDto, DIRSRV_TLS_1_3, DIRSRV_TLS_1_3, "389-ds TLS pinned to TLS1.3 only");
+        assertDirectoryServerCommand(testDto, LDAPS_TLS12_HANDSHAKE_MUST_FAIL, "LDAPS :636 rejects a TLS1.2 handshake (TLS1.3-only profile)");
         return testDto;
     }
 
@@ -226,7 +251,37 @@ public class EncryptionProfileAssertion {
     public FreeIpaTestDto assertEncryptionProfileDisabled(FreeIpaTestDto testDto) {
         stackAssertion.validateFileContentExists(testDto, NGINX_SSL_CONF, NGINX_DEFAULT_TLS_REGEX);
         NGINX_CUSTOM_CIPHERS_REGEXES.forEach(regex -> stackAssertion.validateFileContentDoesNotExist(testDto, NGINX_SSL_CONF, regex));
+        assertDirectoryServerTlsVersions(testDto, DIRSRV_TLS_1_2, DIRSRV_TLS_1_3, "389-ds TLS reset to factory defaults (min TLS1.2, max TLS1.3)");
+        assertDirectoryServerCiphersReset(testDto);
+        assertDirectoryServerCommand(testDto, LDAPS_TLS12_HANDSHAKE_MUST_SUCCEED, "LDAPS :636 accepts a TLS1.2 handshake after reset");
         return testDto;
+    }
+
+    private void assertDirectoryServerTlsVersions(FreeIpaTestDto testDto, String min, String max, String description) {
+        String command = DIRSRV_SECURITY_GET + " | grep -Piq 'sslversionmin:\\s*" + min.replace(".", "\\.") + "' && "
+                + DIRSRV_SECURITY_GET + " | grep -Piq 'sslversionmax:\\s*" + max.replace(".", "\\.") + "' && echo Success || echo Failure";
+        assertDirectoryServerCommand(testDto, command, description);
+    }
+
+    private void assertDirectoryServerCiphersReset(FreeIpaTestDto testDto) {
+        String command = "if " + DIRSRV_SECURITY_GET + " | grep -Piq 'nsssl3ciphers:'; then "
+                + DIRSRV_SECURITY_GET + " | grep -Piq 'nsssl3ciphers:\\s*default' && echo Success || echo Failure; "
+                + "else echo Success; fi";
+        assertDirectoryServerCommand(testDto, command, "389-ds ciphers reset to 'default'");
+    }
+
+    private void assertDirectoryServerCommand(FreeIpaTestDto testDto, String command, String description) {
+        try {
+            Polling.stopAfterAttempt(DIRSRV_POLL_ATTEMPTS)
+                    .waitPeriodly(DIRSRV_POLL_SLEEP_SECONDS, TimeUnit.SECONDS)
+                    .stopIfException(false)
+                    .run(() -> stackAssertion.commandSucceedsOnFreeIpa(testDto, command)
+                            ? AttemptResults.finishWith(null)
+                            : AttemptResults.justContinue());
+        } catch (PollerStoppedException e) {
+            throw new TestFailException(description + " did not hold on 389-ds within "
+                    + (DIRSRV_POLL_ATTEMPTS * DIRSRV_POLL_SLEEP_SECONDS) + "s (cmd=" + command + ")", e);
+        }
     }
 
     public SdxTestDto assertEncryptionProfileDisabled(SdxTestDto testDto) {

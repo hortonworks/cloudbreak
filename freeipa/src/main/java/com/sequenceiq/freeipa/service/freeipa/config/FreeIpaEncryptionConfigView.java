@@ -70,6 +70,7 @@ public class FreeIpaEncryptionConfigView {
         result.put("tlsCipherSuitesRedHat8", tlsCipherSuitesRedHat8);
         result.put("tls12CipherSuites", tls12CipherSuites);
         result.put("tls13CipherSuites", tls13CipherSuites);
+        result.put("hardenDirectoryServer", hardenDirectoryServer);
         if (hardenDirectoryServer) {
             result.put("dirsrvTlsMinVersion", dirsrvTlsMinVersion);
             result.put("dirsrvTlsMaxVersion", dirsrvTlsMaxVersion);
