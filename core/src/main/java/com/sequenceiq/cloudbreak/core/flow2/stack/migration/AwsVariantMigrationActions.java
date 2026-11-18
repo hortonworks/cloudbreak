@@ -1,8 +1,10 @@
 package com.sequenceiq.cloudbreak.core.flow2.stack.migration;
 
 import static com.sequenceiq.cloudbreak.api.endpoint.v4.common.Status.UPDATE_FAILED;
+import static com.sequenceiq.cloudbreak.api.endpoint.v4.common.Status.UPDATE_IN_PROGRESS;
 import static com.sequenceiq.cloudbreak.core.flow2.stack.migration.AwsVariantMigrationEvent.AWS_VARIANT_MIGRATION_FAIL_HANDLED_EVENT;
 import static com.sequenceiq.cloudbreak.core.flow2.stack.migration.AwsVariantMigrationEvent.AWS_VARIANT_MIGRATION_FINALIZED_EVENT;
+import static com.sequenceiq.cloudbreak.event.ResourceEvent.AWS_VARIANT_MIGRATION_SECURITY_GROUP_CHECK_SKIPPED;
 import static com.sequenceiq.cloudbreak.event.ResourceEvent.STACK_INFRASTRUCTURE_UPDATE_FAILED;
 import static org.slf4j.LoggerFactory.getLogger;
 
@@ -10,6 +12,7 @@ import java.util.Map;
 
 import jakarta.inject.Inject;
 
+import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -79,6 +82,10 @@ public class AwsVariantMigrationActions {
             @Override
             protected void doExecute(AwsVariantMigrationFlowContext context, DeleteCloudFormationResult payload, Map<Object, Object> variables)
                     throws Exception {
+                if (StringUtils.isNotBlank(payload.getMissingSecurityGroupCheckPermission())) {
+                    flowMessageService.fireEventAndLog(payload.getResourceId(), UPDATE_IN_PROGRESS.name(),
+                            AWS_VARIANT_MIGRATION_SECURITY_GROUP_CHECK_SKIPPED, payload.getMissingSecurityGroupCheckPermission());
+                }
                 if (payload.isCloudFormationTemplateDeleted()) {
                     LOGGER.debug("Variant will be changed");
                     stackUpdater.updateVariant(payload.getResourceId(), CloudConstants.AWS_NATIVE);

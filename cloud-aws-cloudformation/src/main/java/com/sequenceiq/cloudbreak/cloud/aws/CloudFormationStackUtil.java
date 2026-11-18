@@ -84,7 +84,7 @@ public class CloudFormationStackUtil {
     private LoadBalancerTypeConverter loadBalancerTypeConverter;
 
     @Retryable(
-            value = SdkClientException.class,
+            retryFor = SdkClientException.class,
             maxAttempts = 15,
             backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 10000)
     )
@@ -94,7 +94,7 @@ public class CloudFormationStackUtil {
     }
 
     @Retryable(
-            value = SdkClientException.class,
+            retryFor = SdkClientException.class,
             maxAttempts = 15,
             backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 10000)
     )
@@ -108,25 +108,43 @@ public class CloudFormationStackUtil {
     }
 
     @Retryable(
-            value = SdkClientException.class,
+            retryFor = SdkClientException.class,
             maxAttempts = 15,
             backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 10000)
     )
     public List<String> getLoadbalancersArns(AuthenticatedContext ac, AmazonCloudFormationClient amazonCFClient) {
-        return collectResources(ac, amazonCFClient, "AWS::ElasticLoadBalancingV2::LoadBalancer");
+        return collectResources(getCfStackName(ac), amazonCFClient, "AWS::ElasticLoadBalancingV2::LoadBalancer");
     }
 
     @Retryable(
-            value = SdkClientException.class,
+            retryFor = SdkClientException.class,
+            maxAttempts = 15,
+            backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 10000)
+    )
+    public List<String> getLoadbalancersArns(String cfStackName, AmazonCloudFormationClient amazonCFClient) {
+        return collectResources(cfStackName, amazonCFClient, "AWS::ElasticLoadBalancingV2::LoadBalancer");
+    }
+
+    @Retryable(
+            retryFor = SdkClientException.class,
             maxAttempts = 15,
             backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 10000)
     )
     public List<String> getSecurityGroupIds(AuthenticatedContext ac, AmazonCloudFormationClient amazonCFClient) {
-        return collectResources(ac, amazonCFClient, "AWS::EC2::SecurityGroup");
+        return collectResources(getCfStackName(ac), amazonCFClient, "AWS::EC2::SecurityGroup");
     }
 
-    private List<String> collectResources(AuthenticatedContext ac, AmazonCloudFormationClient amazonCFClient, String anObject) {
-        return getListStackResourcesResponse(ac, amazonCFClient)
+    @Retryable(
+            retryFor = SdkClientException.class,
+            maxAttempts = 15,
+            backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 10000)
+    )
+    public List<String> getSecurityGroupIds(String cfStackName, AmazonCloudFormationClient amazonCFClient) {
+        return collectResources(cfStackName, amazonCFClient, "AWS::EC2::SecurityGroup");
+    }
+
+    private List<String> collectResources(String cfStackName, AmazonCloudFormationClient amazonCFClient, String anObject) {
+        return getListStackResourcesResponse(cfStackName, amazonCFClient)
                 .stackResourceSummaries()
                 .stream()
                 .filter(stackResourceSummary -> stackResourceSummary.resourceType().equals(anObject))
@@ -134,9 +152,9 @@ public class CloudFormationStackUtil {
                 .collect(Collectors.toList());
     }
 
-    private ListStackResourcesResponse getListStackResourcesResponse(AuthenticatedContext ac, AmazonCloudFormationClient amazonCFClient) {
+    private ListStackResourcesResponse getListStackResourcesResponse(String cfStackName, AmazonCloudFormationClient amazonCFClient) {
         return amazonCFClient.listStackResources(ListStackResourcesRequest.builder()
-                .stackName(getCfStackName(ac))
+                .stackName(cfStackName)
                 .build());
     }
 

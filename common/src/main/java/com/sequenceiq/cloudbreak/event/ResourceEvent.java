@@ -992,6 +992,7 @@ public enum ResourceEvent {
     FREEIPA_UPGRADE_CCM_STARTED("freeipa.upgrade.ccm.started"),
     FREEIPA_UPGRADE_CCM_FINISHED("freeipa.upgrade.ccm.finished"),
     FREEIPA_UPGRADE_CCM_FAILED("freeipa.upgrade.ccm.failed"),
+    AWS_VARIANT_MIGRATION_SECURITY_GROUP_CHECK_SKIPPED("aws.variant.migration.securitygroup.check.skipped"),
     FREEIPA_AWS_VARIANT_MIGRATION_STARTED("freeipa.aws.variant.migration.started"),
     FREEIPA_AWS_VARIANT_MIGRATION_FINISHED("freeipa.aws.variant.migration.finished"),
     FREEIPA_AWS_VARIANT_MIGRATION_FAILED("freeipa.aws.variant.migration.failed"),

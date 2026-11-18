@@ -1,5 +1,6 @@
 package com.sequenceiq.freeipa.flow.stack.migration;
 
+import static com.sequenceiq.cloudbreak.event.ResourceEvent.AWS_VARIANT_MIGRATION_SECURITY_GROUP_CHECK_SKIPPED;
 import static com.sequenceiq.cloudbreak.event.ResourceEvent.FREEIPA_AWS_VARIANT_MIGRATION_FAILED;
 import static com.sequenceiq.cloudbreak.event.ResourceEvent.FREEIPA_AWS_VARIANT_MIGRATION_FINISHED;
 import static com.sequenceiq.cloudbreak.event.ResourceEvent.FREEIPA_AWS_VARIANT_MIGRATION_STARTED;
@@ -12,6 +13,7 @@ import java.util.Map;
 
 import jakarta.inject.Inject;
 
+import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -104,6 +106,10 @@ public class AwsVariantMigrationActions {
                     metricService.incrementMetricCounter(MetricType.AWS_VARIANT_MIGRATION_SUCCESSFUL, context.getStack());
                 } else {
                     LOGGER.info("Variant won't be changed because the CF template exists");
+                }
+                if (StringUtils.isNotBlank(payload.getMissingSecurityGroupCheckPermission())) {
+                    getEventService().sendEventAndNotification(context.getStack(), context.getFlowTriggerUserCrn(),
+                            AWS_VARIANT_MIGRATION_SECURITY_GROUP_CHECK_SKIPPED, List.of(payload.getMissingSecurityGroupCheckPermission()));
                 }
                 getEventService().sendEventAndNotification(context.getStack(), context.getFlowTriggerUserCrn(), FREEIPA_AWS_VARIANT_MIGRATION_FINISHED);
                 sendEvent(context);

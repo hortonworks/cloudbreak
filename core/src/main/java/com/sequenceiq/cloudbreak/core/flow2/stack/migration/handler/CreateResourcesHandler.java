@@ -65,7 +65,7 @@ public class CreateResourcesHandler implements CloudPlatformEventHandler<CreateR
             request.getResult().onNext(result);
             eventBus.notify(result.selector(), new Event<>(event.getHeaders(), result));
         } catch (Exception e) {
-            LOGGER.error("Cannot re-create the AWS security group during the variant migration", e);
+            LOGGER.error("Cannot re-create the AWS resources during the variant migration", e);
             CreateResourcesResult result = new CreateResourcesResult(e.getMessage(), e, request.getResourceId());
             request.getResult().onNext(result);
             eventBus.notify(AWS_VARIANT_MIGRATION_FAILED_EVENT.event(), new Event<>(event.getHeaders(), result));

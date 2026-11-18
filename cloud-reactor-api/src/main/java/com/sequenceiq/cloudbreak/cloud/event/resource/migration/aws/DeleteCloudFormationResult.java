@@ -9,9 +9,12 @@ public class DeleteCloudFormationResult extends CloudPlatformResult implements F
 
     private final boolean cloudFormationTemplateDeleted;
 
-    public DeleteCloudFormationResult(Long resourceId, boolean cloudFormationTemplateDeleted) {
+    private final String missingSecurityGroupCheckPermission;
+
+    public DeleteCloudFormationResult(Long resourceId, boolean cloudFormationTemplateDeleted, String missingSecurityGroupCheckPermission) {
         super(resourceId);
         this.cloudFormationTemplateDeleted = cloudFormationTemplateDeleted;
+        this.missingSecurityGroupCheckPermission = missingSecurityGroupCheckPermission;
     }
 
     @JsonCreator
@@ -21,9 +24,22 @@ public class DeleteCloudFormationResult extends CloudPlatformResult implements F
             @JsonProperty("resourceId") Long resourceId) {
         super(statusReason, errorDetails, resourceId);
         this.cloudFormationTemplateDeleted = false;
+        this.missingSecurityGroupCheckPermission = null;
     }
 
     public boolean isCloudFormationTemplateDeleted() {
         return cloudFormationTemplateDeleted;
+    }
+
+    public String getMissingSecurityGroupCheckPermission() {
+        return missingSecurityGroupCheckPermission;
+    }
+
+    @Override
+    public String toString() {
+        return "DeleteCloudFormationResult{" +
+                "cloudFormationTemplateDeleted=" + cloudFormationTemplateDeleted +
+                ", missingSecurityGroupCheckPermission='" + missingSecurityGroupCheckPermission + '\'' +
+                '}';
     }
 }

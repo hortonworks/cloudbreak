@@ -12,6 +12,7 @@ import org.slf4j.Logger;
 import org.springframework.stereotype.Component;
 
 import com.sequenceiq.cloudbreak.cloud.aws.common.AwsAuthenticator;
+import com.sequenceiq.cloudbreak.cloud.aws.connector.resource.AwsSecurityGroupDependencyService;
 import com.sequenceiq.cloudbreak.cloud.aws.connector.resource.AwsTerminateService;
 import com.sequenceiq.cloudbreak.cloud.context.AuthenticatedContext;
 import com.sequenceiq.cloudbreak.cloud.context.CloudContext;
@@ -42,6 +43,9 @@ public class DeleteCloudFormationHandler implements CloudPlatformEventHandler<De
     private AwsTerminateService awsTerminateService;
 
     @Inject
+    private AwsSecurityGroupDependencyService awsSecurityGroupDependencyService;
+
+    @Inject
     private AwsAuthenticator awsAuthenticator;
 
     @Inject
@@ -70,9 +74,11 @@ public class DeleteCloudFormationHandler implements CloudPlatformEventHandler<De
             Optional<CloudResource> cfCloudResource = resourceRetriever
                     .findByStatusAndTypeAndStack(CommonStatus.CREATED, ResourceType.CLOUDFORMATION_STACK, request.getResourceId());
             boolean cloudFormationTemplateDeleted = false;
+            Optional<String> missingPermission = Optional.empty();
             if (cfCloudResource.isPresent()) {
                 if (awsMigrationUtil.allInstancesDeletedFromCloudFormation(ac, cfCloudResource.get())) {
                     awsMigrationUtil.changeLoadBalancer(ac);
+                    missingPermission = awsSecurityGroupDependencyService.waitUntilCloudFormationSecurityGroupsReleased(ac, cfCloudResource.get().getName());
                     terminateCfStackAndResource(cloudContext, cloudStack, ac, cfCloudResource.get());
                     cloudFormationTemplateDeleted = true;
                 } else {
@@ -82,7 +88,8 @@ public class DeleteCloudFormationHandler implements CloudPlatformEventHandler<De
                 LOGGER.info("Cloud formation does not exist on AWS side, maybe deleted previously or by the customer");
                 cloudFormationTemplateDeleted = true;
             }
-            DeleteCloudFormationResult result = new DeleteCloudFormationResult(request.getResourceId(), cloudFormationTemplateDeleted);
+            DeleteCloudFormationResult result = new DeleteCloudFormationResult(request.getResourceId(), cloudFormationTemplateDeleted,
+                    missingPermission.orElse(null));
             request.getResult().onNext(result);
             eventBus.notify(result.selector(), new Event<>(event.getHeaders(), result));
         } catch (Exception e) {

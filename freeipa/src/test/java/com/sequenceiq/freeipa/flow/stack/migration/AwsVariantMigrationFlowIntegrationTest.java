@@ -9,7 +9,9 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -34,9 +36,12 @@ import com.sequenceiq.cloudbreak.auth.ThreadBasedUserCrnProvider;
 import com.sequenceiq.cloudbreak.cloud.aws.common.AwsAuthenticator;
 import com.sequenceiq.cloudbreak.cloud.aws.common.context.AwsContext;
 import com.sequenceiq.cloudbreak.cloud.aws.common.context.AwsContextBuilder;
+import com.sequenceiq.cloudbreak.cloud.aws.connector.resource.AwsSecurityGroupDependencyService;
 import com.sequenceiq.cloudbreak.cloud.aws.connector.resource.AwsTerminateService;
+import com.sequenceiq.cloudbreak.cloud.exception.CloudConnectorException;
 import com.sequenceiq.cloudbreak.cloud.init.CloudPlatformInitializer;
 import com.sequenceiq.cloudbreak.cloud.model.CloudCredential;
+import com.sequenceiq.cloudbreak.cloud.model.CloudResource;
 import com.sequenceiq.cloudbreak.cloud.model.CloudStack;
 import com.sequenceiq.cloudbreak.cloud.notification.ResourceNotifier;
 import com.sequenceiq.cloudbreak.cloud.service.ResourceRetriever;
@@ -158,6 +163,9 @@ class AwsVariantMigrationFlowIntegrationTest extends AbstractFreeIpaFlowIntegrat
     private AwsTerminateService awsTerminateService;
 
     @MockitoBean
+    private AwsSecurityGroupDependencyService awsSecurityGroupDependencyService;
+
+    @MockitoBean
     private AwsMigrationUtil awsMigrationUtil;
 
     @MockitoBean
@@ -228,6 +236,34 @@ class AwsVariantMigrationFlowIntegrationTest extends AbstractFreeIpaFlowIntegrat
         ArgumentCaptor<String> operationMessageCaptor = ArgumentCaptor.forClass(String.class);
         verify(operationService).failOperation(eq(ACCOUNT_ID), any(), operationMessageCaptor.capture(), any(), any());
         assertThat(operationMessageCaptor.getValue()).contains(cfError);
+    }
+
+    @Test
+    void testSecurityGroupDependencyFailureKeepsCloudFormationAndVariant() {
+        String sgError = "sg-123 is used by: network interface eni-1 (status: in-use)";
+        when(resourceRetriever.findByStatusAndTypeAndStack(eq(CommonStatus.CREATED), eq(ResourceType.CLOUDFORMATION_STACK), eq(STACK_ID)))
+                .thenReturn(Optional.of(mock(CloudResource.class)));
+        when(awsMigrationUtil.allInstancesDeletedFromCloudFormation(any(), any())).thenReturn(true);
+        doThrow(new CloudConnectorException(sgError)).when(awsSecurityGroupDependencyService).waitUntilCloudFormationSecurityGroupsReleased(any(), any());
+        Operation upgradeOperation = new Operation();
+        upgradeOperation.setOperationType(OperationType.UPGRADE);
+        when(operationService.failOperation(eq(ACCOUNT_ID), any(), anyString(), any(), any())).thenReturn(upgradeOperation);
+
+        FlowIdentifier flowIdentifier = triggerFlow();
+        letItFlow(flowIdentifier);
+
+        flowFinishedSuccessfully();
+
+        ArgumentCaptor<String> statusReasonCaptor = ArgumentCaptor.forClass(String.class);
+        verify(stackUpdater).updateStackStatus(any(Stack.class), eq(DetailedStackStatus.UPGRADE_FAILED), statusReasonCaptor.capture());
+        assertThat(statusReasonCaptor.getValue()).contains(sgError);
+
+        ArgumentCaptor<String> operationMessageCaptor = ArgumentCaptor.forClass(String.class);
+        verify(operationService).failOperation(eq(ACCOUNT_ID), any(), operationMessageCaptor.capture(), any(), any());
+        assertThat(operationMessageCaptor.getValue()).contains(sgError);
+
+        verify(awsTerminateService, never()).terminate(any(), any(), any());
+        verify(stackUpdater, never()).updateVariant(anyLong(), anyString());
     }
 
     private FlowIdentifier triggerFlow() {

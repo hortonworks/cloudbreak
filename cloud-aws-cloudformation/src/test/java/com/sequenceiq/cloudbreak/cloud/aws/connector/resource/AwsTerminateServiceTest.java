@@ -1,8 +1,10 @@
 package com.sequenceiq.cloudbreak.cloud.aws.connector.resource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -27,8 +29,10 @@ import com.sequenceiq.cloudbreak.cloud.aws.client.AmazonCloudFormationClient;
 import com.sequenceiq.cloudbreak.cloud.aws.common.client.AmazonEc2Client;
 import com.sequenceiq.cloudbreak.cloud.aws.common.connector.resource.AwsLoadBalancerCommonService;
 import com.sequenceiq.cloudbreak.cloud.aws.common.context.AwsContextBuilder;
+import com.sequenceiq.cloudbreak.cloud.aws.util.AwsCloudFormationErrorMessageProvider;
 import com.sequenceiq.cloudbreak.cloud.context.AuthenticatedContext;
 import com.sequenceiq.cloudbreak.cloud.context.CloudContext;
+import com.sequenceiq.cloudbreak.cloud.exception.CloudConnectorException;
 import com.sequenceiq.cloudbreak.cloud.model.AvailabilityZone;
 import com.sequenceiq.cloudbreak.cloud.model.CloudCredential;
 import com.sequenceiq.cloudbreak.cloud.model.CloudResource;
@@ -42,6 +46,7 @@ import com.sequenceiq.cloudbreak.service.retry.Retry;
 import com.sequenceiq.common.api.type.ResourceType;
 
 import software.amazon.awssdk.services.autoscaling.model.DescribeAutoScalingGroupsResponse;
+import software.amazon.awssdk.services.cloudformation.model.ResourceStatus;
 import software.amazon.awssdk.services.cloudformation.waiters.CloudFormationWaiter;
 
 @ExtendWith(MockitoExtension.class)
@@ -93,6 +98,12 @@ public class AwsTerminateServiceTest {
 
     @Mock
     private AwsLoadBalancerCommonService awsLoadBalancerCommonService;
+
+    @Mock
+    private AwsCloudFormationErrorMessageProvider awsCloudFormationErrorMessageProvider;
+
+    @Mock
+    private AwsSecurityGroupDependencyService awsSecurityGroupDependencyService;
 
     @Test
     public void testTerminateWhenCloudformationStackTerminated() {
@@ -195,6 +206,46 @@ public class AwsTerminateServiceTest {
         verify(retryService, times(1)).testWith2SecDelayMax5Times(any(Supplier.class));
         verify(amazonAutoScalingClient, times(1)).describeAutoScalingGroups(any());
         assertEquals(0, result.size(), "Resources result should have one size list");
+    }
+
+    @Test
+    public void testTerminateWhenStackDeleteFailsAndSecurityGroupHasDependents() {
+        mockFailingStackDelete();
+        when(awsCloudFormationErrorMessageProvider.getErrorReason(any(), anyString(), eq(ResourceStatus.DELETE_FAILED)))
+                .thenReturn("sg-111 has a dependent object.");
+        when(awsSecurityGroupDependencyService.describeCloudFormationSecurityGroupDependencies(any(), anyString()))
+                .thenReturn("sg-111 is used by: network interface eni-aaa (status: in-use)");
+
+        CloudConnectorException exception = assertThrows(CloudConnectorException.class,
+                () -> underTest.terminate(authenticatedContext(), cloudStack, cfResources()));
+
+        assertEquals("Cloudformation stack delete failed: sg-111 has a dependent object. sg-111 is used by: network interface eni-aaa (status: in-use)",
+                exception.getMessage());
+    }
+
+    @Test
+    public void testTerminateWhenStackDeleteFailsAndSecurityGroupHasNoDependents() {
+        mockFailingStackDelete();
+        when(awsCloudFormationErrorMessageProvider.getErrorReason(any(), anyString(), eq(ResourceStatus.DELETE_FAILED)))
+                .thenReturn("sg-111 has a dependent object.");
+        when(awsSecurityGroupDependencyService.describeCloudFormationSecurityGroupDependencies(any(), anyString())).thenReturn("");
+
+        CloudConnectorException exception = assertThrows(CloudConnectorException.class,
+                () -> underTest.terminate(authenticatedContext(), cloudStack, cfResources()));
+
+        assertEquals("Cloudformation stack delete failed: sg-111 has a dependent object.", exception.getMessage());
+    }
+
+    private void mockFailingStackDelete() {
+        when(cloudStack.getGroups()).thenReturn(List.of());
+        when(cfStackUtil.getCloudFormationStackResource(any())).thenReturn(cfResources().get(0));
+        when(awsClient.createCloudFormationClient(any(), anyString())).thenReturn(cloudFormationRetryClient);
+        when(retryService.testWith2SecDelayMax15Times(any())).thenReturn(true);
+        when(retryService.testWith2SecDelayMax5Times(any(Supplier.class))).thenThrow(new IllegalStateException("retries exhausted"));
+    }
+
+    private List<CloudResource> cfResources() {
+        return List.of(CloudResource.builder().withName("cfn-87654321").withType(ResourceType.CLOUDFORMATION_STACK).build());
     }
 
     private AuthenticatedContext authenticatedContext() {

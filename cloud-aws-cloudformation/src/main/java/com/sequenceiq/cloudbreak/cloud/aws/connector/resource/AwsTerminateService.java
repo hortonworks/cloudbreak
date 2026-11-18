@@ -72,6 +72,9 @@ public class AwsTerminateService {
     @Inject
     private AwsLoadBalancerCommonService awsLoadBalancerCommonService;
 
+    @Inject
+    private AwsSecurityGroupDependencyService awsSecurityGroupDependencyService;
+
     public List<CloudResourceStatus> terminate(AuthenticatedContext ac, CloudStack stack, List<CloudResource> resources) {
         LOGGER.debug("Deleting stack: {}", ac.getCloudContext().getId());
         AwsCredentialView credentialView = new AwsCredentialView(ac.getCloudCredential());
@@ -114,7 +117,10 @@ public class AwsTerminateService {
                     LOGGER.debug("Cannot fetch the error reason from AWS by DELETE_FAILED, fallback to exception message.");
                     errorReason = e.getMessage();
                 }
-                String message = String.format("Cloudformation stack delete failed: %s", errorReason);
+                String dependencies = awsSecurityGroupDependencyService.describeCloudFormationSecurityGroupDependencies(ac, cFStackName);
+                String message = StringUtils.hasText(dependencies)
+                        ? String.format("Cloudformation stack delete failed: %s. %s", StringUtils.trimTrailingCharacter(errorReason, '.'), dependencies)
+                        : String.format("Cloudformation stack delete failed: %s", errorReason);
                 LOGGER.debug(message, e);
                 throw new CloudConnectorException(message, e);
             }

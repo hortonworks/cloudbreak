@@ -1,5 +1,6 @@
 package com.sequenceiq.freeipa.flow.stack.migration;
 
+import static com.sequenceiq.cloudbreak.event.ResourceEvent.AWS_VARIANT_MIGRATION_SECURITY_GROUP_CHECK_SKIPPED;
 import static com.sequenceiq.cloudbreak.event.ResourceEvent.FREEIPA_AWS_VARIANT_MIGRATION_FAILED;
 import static com.sequenceiq.cloudbreak.event.ResourceEvent.FREEIPA_AWS_VARIANT_MIGRATION_FINISHED;
 import static com.sequenceiq.cloudbreak.event.ResourceEvent.FREEIPA_AWS_VARIANT_MIGRATION_STARTED;
@@ -9,6 +10,7 @@ import static com.sequenceiq.freeipa.flow.freeipa.common.FailureType.ERROR;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -21,6 +23,7 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -111,18 +114,32 @@ public class AwsVariantMigrationActionsTest {
 
     @Test
     public void testChangeVariantWhenCFTemplateDeleted() throws Exception {
-        DeleteCloudFormationResult payload = new DeleteCloudFormationResult(STACK_ID, true);
+        DeleteCloudFormationResult payload = new DeleteCloudFormationResult(STACK_ID, true, null);
         Map<Object, Object> variables = new HashMap<>();
         when(stack.getEnvironmentCrn()).thenReturn(ENV_CRN);
         new AbstractActionTestSupport<>(getChangeVariantAction()).doExecute(context, payload, variables);
         verify(stackUpdater).updateVariant(payload.getResourceId(), CloudConstants.AWS_NATIVE);
         verify(environmentService).setFreeIpaPlatformVariant(ENV_CRN, CloudConstants.AWS_NATIVE);
         verify(eventSenderService).sendEventAndNotification(stack, flowParameters.getFlowTriggerUserCrn(), FREEIPA_AWS_VARIANT_MIGRATION_FINISHED);
+        verify(eventSenderService, never()).sendEventAndNotification(eq(stack), any(), eq(AWS_VARIANT_MIGRATION_SECURITY_GROUP_CHECK_SKIPPED), any());
+    }
+
+    @Test
+    public void testChangeVariantFiresWarningBeforeFinishedNotificationWhenSecurityGroupCheckWasSkipped() throws Exception {
+        DeleteCloudFormationResult payload = new DeleteCloudFormationResult(STACK_ID, true, "ec2:DescribeNetworkInterfaces");
+        when(stack.getEnvironmentCrn()).thenReturn(ENV_CRN);
+
+        new AbstractActionTestSupport<>(getChangeVariantAction()).doExecute(context, payload, new HashMap<>());
+
+        InOrder inOrder = inOrder(eventSenderService);
+        inOrder.verify(eventSenderService).sendEventAndNotification(stack, flowParameters.getFlowTriggerUserCrn(),
+                AWS_VARIANT_MIGRATION_SECURITY_GROUP_CHECK_SKIPPED, List.of("ec2:DescribeNetworkInterfaces"));
+        inOrder.verify(eventSenderService).sendEventAndNotification(stack, flowParameters.getFlowTriggerUserCrn(), FREEIPA_AWS_VARIANT_MIGRATION_FINISHED);
     }
 
     @Test
     public void testChangeVariantWhenCFTemplateNotDeleted() throws Exception {
-        DeleteCloudFormationResult payload = new DeleteCloudFormationResult(STACK_ID, false);
+        DeleteCloudFormationResult payload = new DeleteCloudFormationResult(STACK_ID, false, null);
         Map<Object, Object> variables = new HashMap<>();
         new AbstractActionTestSupport<>(getChangeVariantAction()).doExecute(context, payload, variables);
         verify(stackUpdater, never()).updateVariant(payload.getResourceId(), CloudConstants.AWS_NATIVE);

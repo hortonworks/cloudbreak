@@ -1,8 +1,13 @@
 package com.sequenceiq.cloudbreak.core.flow2.stack.migration;
 
 import static com.sequenceiq.cloudbreak.api.endpoint.v4.common.Status.UPDATE_FAILED;
+import static com.sequenceiq.cloudbreak.api.endpoint.v4.common.Status.UPDATE_IN_PROGRESS;
+import static com.sequenceiq.cloudbreak.event.ResourceEvent.AWS_VARIANT_MIGRATION_SECURITY_GROUP_CHECK_SKIPPED;
 import static com.sequenceiq.cloudbreak.event.ResourceEvent.STACK_INFRASTRUCTURE_UPDATE_FAILED;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -93,18 +98,32 @@ public class AwsVariantMigrationActionsTest {
 
     @Test
     public void testChangeVariantWhenCFTemplateDeleted() throws Exception {
-        DeleteCloudFormationResult payload = new DeleteCloudFormationResult(STACK_ID, true);
+        DeleteCloudFormationResult payload = new DeleteCloudFormationResult(STACK_ID, true, null);
         Map<Object, Object> variables = new HashMap<>();
         StackView stackView = mock(StackView.class);
         when(stack.getStack()).thenReturn(stackView);
         new AbstractActionTestSupport<>(getChangeVariantAction()).doExecute(context, payload, variables);
         verify(stackUpdater).updateVariant(payload.getResourceId(), CloudConstants.AWS_NATIVE);
         verify(metricService).incrementMetricCounter(MetricType.AWS_VARIANT_MIGRATION_SUCCESSFUL, stackView);
+        verify(flowMessageService, never()).fireEventAndLog(anyLong(), anyString(), eq(AWS_VARIANT_MIGRATION_SECURITY_GROUP_CHECK_SKIPPED), any(String[].class));
+    }
+
+    @Test
+    public void testChangeVariantFiresWarningWhenSecurityGroupCheckWasSkipped() throws Exception {
+        DeleteCloudFormationResult payload = new DeleteCloudFormationResult(STACK_ID, true, "ec2:DescribeNetworkInterfaces");
+        StackView stackView = mock(StackView.class);
+        when(stack.getStack()).thenReturn(stackView);
+
+        new AbstractActionTestSupport<>(getChangeVariantAction()).doExecute(context, payload, new HashMap<>());
+
+        verify(flowMessageService).fireEventAndLog(STACK_ID, UPDATE_IN_PROGRESS.name(), AWS_VARIANT_MIGRATION_SECURITY_GROUP_CHECK_SKIPPED,
+                "ec2:DescribeNetworkInterfaces");
+        verify(stackUpdater).updateVariant(STACK_ID, CloudConstants.AWS_NATIVE);
     }
 
     @Test
     public void testChangeVariantWhenCFTemplateNotDeleted() throws Exception {
-        DeleteCloudFormationResult payload = new DeleteCloudFormationResult(STACK_ID, false);
+        DeleteCloudFormationResult payload = new DeleteCloudFormationResult(STACK_ID, false, null);
         Map<Object, Object> variables = new HashMap<>();
         new AbstractActionTestSupport<>(getChangeVariantAction()).doExecute(context, payload, variables);
         verify(stackUpdater, never()).updateVariant(payload.getResourceId(), CloudConstants.AWS_NATIVE);

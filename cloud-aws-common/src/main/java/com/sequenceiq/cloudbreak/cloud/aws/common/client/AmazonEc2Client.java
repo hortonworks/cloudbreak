@@ -118,6 +118,8 @@ import software.amazon.awssdk.services.ec2.model.StopInstancesResponse;
 import software.amazon.awssdk.services.ec2.model.TerminateInstancesRequest;
 import software.amazon.awssdk.services.ec2.model.TerminateInstancesResponse;
 import software.amazon.awssdk.services.ec2.paginators.DescribeInstanceTypeOfferingsIterable;
+import software.amazon.awssdk.services.ec2.paginators.DescribeNetworkInterfacesIterable;
+import software.amazon.awssdk.services.ec2.paginators.DescribeSecurityGroupsIterable;
 import software.amazon.awssdk.services.ec2.waiters.Ec2Waiter;
 
 public class AmazonEc2Client extends AmazonClient {
@@ -162,6 +164,10 @@ public class AmazonEc2Client extends AmazonClient {
                 throw createActionFailedExceptionIfRetriableError(ex);
             }
         });
+    }
+
+    public DescribeNetworkInterfacesIterable describeNetworkInterfacesPaginator(DescribeNetworkInterfacesRequest request) {
+        return client.describeNetworkInterfacesPaginator(request);
     }
 
     public ModifyInstanceAttributeResponse modifyInstanceAttribute(ModifyInstanceAttributeRequest request) {
@@ -226,6 +232,10 @@ public class AmazonEc2Client extends AmazonClient {
 
     public DescribeSecurityGroupsResponse describeSecurityGroups(DescribeSecurityGroupsRequest describeSecurityGroupsRequest) {
         return client.describeSecurityGroups(describeSecurityGroupsRequest);
+    }
+
+    public DescribeSecurityGroupsIterable describeSecurityGroupsPaginator(DescribeSecurityGroupsRequest request) {
+        return client.describeSecurityGroupsPaginator(request);
     }
 
     public DescribeAvailabilityZonesResponse describeAvailabilityZones(DescribeAvailabilityZonesRequest describeAvailabilityZonesRequest) {
