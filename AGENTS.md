@@ -22,6 +22,8 @@ Assistant-oriented playbooks live under **`.agent/skills/`**. The files are **pl
 - **cb-cloud-providers**: Read-first AWS/Azure/GCP CLI/MCP recipes for inspecting live cloud state.
 - **cb-new-runtime**: Introduce a new Cloudera Runtime (CR) version — Data Lake + Data Hub blueprints, cluster templates, `application.yml` runtime properties, upgrade matrix, and the count-assertion tests to bump; plus how to later make it the default. Load when RE raises a new-CR ticket.
 - **cb-runtime-template-change**: Change a runtime template (Data Hub blueprint, Data Hub cluster template, or Data Lake duty) for an overlay version by authoring a sparse delta against the frozen base — the five delta flavors, per-scenario runbook (patch, patches across commits, patch-then-replace, addition, tombstone, structural replace), and version injection. Load when a ticket asks to tweak/add/remove a template for a runtime newer than the base. See also `README-runtime-template-engine.md`.
+- **cb-cve-epic**: Create, check and refresh CVE / security-incident epics in one shape — status and dependencies on top, YES/NO exposure for CP, Data Lake, Data Hub and FreeIPA, workaround YES/NO, customer delivery from the prod image catalog. Load when a CVE, IR/PSIR incident or security ENGESC lands on Cloudbreak.
+- **cb-cve-spike**: Work a CVE epic's exposure SPIKEs (control plane, Data Lake / Data Hub / FreeIPA) with read-only checks, post the YES/NO answer with evidence on each spike, then update the epic's Status, Affected and Customer delivery. Load after a cb-cve-epic epic exists.
 
 The end-to-end Jira-to-PR workflow (reproduction-first testing, PR quality bar) lives in **`.agent/WORKFLOW.md`**.
 
