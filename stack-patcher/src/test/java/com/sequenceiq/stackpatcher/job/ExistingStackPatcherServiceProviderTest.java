@@ -4,16 +4,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.lenient;
 
-import java.util.Collection;
-import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import com.sequenceiq.stackpatcher.domain.StackPatchType;
 import com.sequenceiq.stackpatcher.service.ExistingStackPatchService;
@@ -26,17 +26,13 @@ class ExistingStackPatcherServiceProviderTest {
     @InjectMocks
     private ExistingStackPatcherServiceProvider underTest;
 
-    @Spy
-    private Collection<ExistingStackPatchService<?>> existingStackPatchServices = new HashSet<>();
-
     @Mock
     private ExistingStackPatchService<?> existingStackPatchService;
 
     @BeforeEach
     void setUp() {
         lenient().when(existingStackPatchService.getStackPatchType()).thenReturn(STACK_PATCH_TYPE);
-        existingStackPatchServices.clear();
-        existingStackPatchServices.add(existingStackPatchService);
+        ReflectionTestUtils.setField(underTest, "existingStackPatchServices", Optional.of(List.of(existingStackPatchService)));
     }
 
     @Test
@@ -77,6 +73,15 @@ class ExistingStackPatcherServiceProviderTest {
         ExistingStackPatchService<?> stackPatchService = underTest.provide(STACK_PATCH_TYPE);
 
         assertThat(stackPatchService).isEqualTo(this.existingStackPatchService);
+    }
+
+    @Test
+    void shouldFailWhenNoServiceIsRegistered() {
+        ReflectionTestUtils.setField(underTest, "existingStackPatchServices", Optional.empty());
+
+        assertThatThrownBy(() -> underTest.provide(STACK_PATCH_TYPE))
+                .isInstanceOf(UnknownStackPatchTypeException.class)
+                .hasMessage("Could not find stack patcher service for type " + STACK_PATCH_TYPE);
     }
 
 }

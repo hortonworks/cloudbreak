@@ -1,5 +1,6 @@
 package com.sequenceiq.stackpatcher.job;
 
+import static com.sequenceiq.stackpatcher.domain.StackPatchType.MINIFI_RETRY_CONFIG_FIX;
 import static com.sequenceiq.stackpatcher.domain.StackPatchType.TEST_PATCH_1;
 import static com.sequenceiq.stackpatcher.domain.StackPatchType.TEST_PATCH_2;
 import static com.sequenceiq.stackpatcher.domain.StackPatchType.TEST_PATCH_3;
@@ -18,6 +19,7 @@ import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
@@ -97,7 +99,7 @@ class ExistingStackPatcherJobInitializerTest {
         ReflectionTestUtils.setField(underTest, "nowSupplier", (Supplier<ZonedDateTime>) () -> NOW);
         setRandomLongProvider(FIRST_RUN_OFFSET);
         ReflectionTestUtils.setField(underTest, "existingStackPatchServices",
-                List.of(mockService(TEST_PATCH_1), mockService(TEST_PATCH_2), mockService(TEST_PATCH_3)));
+                Optional.of(List.of(mockService(TEST_PATCH_1), mockService(TEST_PATCH_2), mockService(TEST_PATCH_3))));
     }
 
     @Test
@@ -250,7 +252,7 @@ class ExistingStackPatcherJobInitializerTest {
 
     @Test
     void enabledTypeWithoutServiceShouldNotBeScheduled() {
-        ReflectionTestUtils.setField(underTest, "existingStackPatchServices", List.of(mockService(TEST_PATCH_1)));
+        ReflectionTestUtils.setField(underTest, "existingStackPatchServices", Optional.of(List.of(mockService(TEST_PATCH_1))));
         when(config.getPatchConfigs()).thenReturn(Map.of(
                 TEST_PATCH_1, getConfig(true),
                 TEST_PATCH_2, getConfig(true)));
@@ -280,6 +282,21 @@ class ExistingStackPatcherJobInitializerTest {
         underTest.initJobs();
 
         verifyNoInteractions(jobService);
+    }
+
+    @Test
+    void noPatchServicesShouldNotScheduleButShouldDeleteDeprecatedPatches() {
+        ReflectionTestUtils.setField(underTest, "existingStackPatchServices", Optional.empty());
+        when(config.getPatchConfigs()).thenReturn(Map.of(
+                TEST_PATCH_1, getConfig(true),
+                MINIFI_RETRY_CONFIG_FIX, getConfig(false)));
+        List<StackPatch> deprecatedStackPatches = List.of(createStackPatch(stack1, MINIFI_RETRY_CONFIG_FIX));
+        when(stackPatchService.findAllByTypes(Set.of(MINIFI_RETRY_CONFIG_FIX))).thenReturn(deprecatedStackPatches);
+
+        underTest.initJobs();
+
+        verifyNoInteractions(jobService);
+        verify(stackPatchService).deleteAll(deprecatedStackPatches);
     }
 
     private void setRandomLongProvider(long offset) {

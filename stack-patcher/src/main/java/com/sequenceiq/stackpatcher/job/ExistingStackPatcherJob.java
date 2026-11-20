@@ -57,7 +57,8 @@ public class ExistingStackPatcherJob<R extends StackPatchResource> extends Statu
                     (ExistingStackPatchService<R>) existingStackPatcherServiceProvider.provide(stackPatchTypeName);
             StackPatchType stackPatchType = existingStackPatchService.getStackPatchType();
             if (stackPatchResourceService.isUnschedulable(resource)) {
-                LOGGER.debug("Existing stack patching will be unscheduled, because stack {} is in an unschedulable state", resource.getResourceCrn());
+                LOGGER.debug("Existing stack patching ({}) will be unscheduled, because stack {} is in an unschedulable state",
+                        stackPatchType, resource.getResourceCrn());
                 stackPatchService.find(resource.getId(), stackPatchType)
                         .ifPresent(stackPatch -> stackPatchService.updateStatus(stackPatch, StackPatchStatus.UNSCHEDULED));
                 unscheduleJob(context, stackPatchType, resource);

@@ -1,6 +1,8 @@
 package com.sequenceiq.stackpatcher.job;
 
 import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
 
 import jakarta.inject.Inject;
 
@@ -13,10 +15,10 @@ import com.sequenceiq.stackpatcher.service.ExistingStackPatchService;
 public class ExistingStackPatcherServiceProvider {
 
     @Inject
-    private Collection<ExistingStackPatchService<?>> existingStackPatchServices;
+    private Optional<Collection<ExistingStackPatchService<?>>> existingStackPatchServices;
 
     public ExistingStackPatchService<?> provide(String stackPatchTypeName) throws UnknownStackPatchTypeException {
-        return existingStackPatchServices.stream()
+        return existingStackPatchServices.orElse(List.of()).stream()
                 .filter(service -> service.getStackPatchType().name().equals(stackPatchTypeName))
                 .findFirst()
                 .orElseThrow(() -> new UnknownStackPatchTypeException("Could not find stack patcher service for type " + stackPatchTypeName));

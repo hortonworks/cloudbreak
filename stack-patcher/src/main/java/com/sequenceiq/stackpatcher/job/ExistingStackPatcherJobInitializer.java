@@ -8,6 +8,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
@@ -56,7 +57,7 @@ public class ExistingStackPatcherJobInitializer implements JobInitializer {
     private StackPatchResourceService<?> stackPatchResourceService;
 
     @Inject
-    private List<ExistingStackPatchService<?>> existingStackPatchServices;
+    private Optional<List<ExistingStackPatchService<?>>> existingStackPatchServices;
 
     @Override
     public void initJobs() {
@@ -141,7 +142,7 @@ public class ExistingStackPatcherJobInitializer implements JobInitializer {
 
     private Set<StackPatchType> getEnabledStackPatchTypes() {
         Map<StackPatchType, StackPatchTypeConfig> patchConfigs = getPatchConfigs();
-        return existingStackPatchServices.stream()
+        return existingStackPatchServices.orElse(List.of()).stream()
                 .map(ExistingStackPatchService::getStackPatchType)
                 .filter(stackPatchType -> patchConfigs.getOrDefault(stackPatchType, DISABLED).isEnabled())
                 .filter(stackPatchType -> !StackPatchTypeStatus.DEPRECATED.equals(stackPatchType.getStatus()))
