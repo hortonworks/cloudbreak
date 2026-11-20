@@ -2,6 +2,7 @@ package com.sequenceiq.maintenance.service;
 
 import static com.sequenceiq.cloudbreak.common.exception.NotFoundException.notFound;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -14,10 +15,13 @@ import jakarta.persistence.OptimisticLockException;
 import jakarta.transaction.Transactional;
 import jakarta.transaction.Transactional.TxType;
 
+import org.apache.commons.lang3.StringUtils;
 import org.hibernate.exception.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 
@@ -126,6 +130,52 @@ public class MaintenanceWindowTaskService {
         return response;
     }
 
+    @Transactional(TxType.REQUIRED)
+    public Page<MaintenanceWindowTaskResponse> list(String accountId, MaintenanceWindowTaskListParams params, Pageable pageable) {
+        Page<MaintenanceWindowTask> page = taskRepository.findByAccountIdAndFilters(
+                accountId,
+                StringUtils.trimToNull(params.getResourceCrn()),
+                StringUtils.trimToNull(params.getEnvironmentCrn()),
+                StringUtils.trimToNull(params.getTaskType()),
+                StringUtils.trimToNull(params.getWorkItemId()),
+                MaintenanceEnumValues.toTaskKind(StringUtils.trimToNull(params.getTaskKind())),
+                MaintenanceEnumValues.toTaskStatus(StringUtils.trimToNull(params.getStatus())),
+                pageable);
+        return toResponsePage(accountId, page);
+    }
+
+    /**
+     * Unscoped variant: restricts the page (and its count) to {@code readableResourceCrns} so an account-wide list only
+     * returns tasks for resources the caller may read. Returns an empty page when the set is empty rather than issuing an
+     * {@code IN ()} query.
+     */
+    @Transactional(TxType.REQUIRED)
+    public Page<MaintenanceWindowTaskResponse> list(
+            String accountId, MaintenanceWindowTaskListParams params, Collection<String> readableResourceCrns, Pageable pageable) {
+        if (readableResourceCrns.isEmpty()) {
+            return Page.empty(pageable);
+        }
+        Page<MaintenanceWindowTask> page = taskRepository.findByAccountIdAndResourceCrnInAndFilters(
+                accountId,
+                readableResourceCrns,
+                StringUtils.trimToNull(params.getEnvironmentCrn()),
+                StringUtils.trimToNull(params.getTaskType()),
+                StringUtils.trimToNull(params.getWorkItemId()),
+                MaintenanceEnumValues.toTaskKind(StringUtils.trimToNull(params.getTaskKind())),
+                MaintenanceEnumValues.toTaskStatus(StringUtils.trimToNull(params.getStatus())),
+                pageable);
+        return toResponsePage(accountId, page);
+    }
+
+    public List<String> distinctResourceCrns(String accountId) {
+        return taskRepository.findDistinctResourceCrnsByAccountId(accountId);
+    }
+
+    private Page<MaintenanceWindowTaskResponse> toResponsePage(String accountId, Page<MaintenanceWindowTask> page) {
+        Map<Long, MaintenanceWindowTask> dependenciesById = loadDependencyTasks(accountId, page.getContent());
+        return page.map(task -> toResponse(task, dependencyTask(task, dependenciesById)));
+    }
+
     private static MaintenanceWindowTask dependencyTask(
             MaintenanceWindowTask task, Map<Long, MaintenanceWindowTask> dependenciesById) {
         Long dependsOnTaskId = task.getDependsOnTaskId();
@@ -224,16 +274,12 @@ public class MaintenanceWindowTaskService {
     private List<MaintenanceWindowTask> resolveListQuery(String accountId, MaintenanceWindowTaskListParams params) {
         return taskRepository.findByAccountIdAndFilters(
                 accountId,
-                blankToNull(params.getResourceCrn()),
-                blankToNull(params.getEnvironmentCrn()),
-                blankToNull(params.getTaskType()),
-                blankToNull(params.getWorkItemId()),
-                MaintenanceEnumValues.toTaskKind(blankToNull(params.getTaskKind())),
-                MaintenanceEnumValues.toTaskStatus(blankToNull(params.getStatus())));
-    }
-
-    private static String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value;
+                StringUtils.trimToNull(params.getResourceCrn()),
+                StringUtils.trimToNull(params.getEnvironmentCrn()),
+                StringUtils.trimToNull(params.getTaskType()),
+                StringUtils.trimToNull(params.getWorkItemId()),
+                MaintenanceEnumValues.toTaskKind(StringUtils.trimToNull(params.getTaskKind())),
+                MaintenanceEnumValues.toTaskStatus(StringUtils.trimToNull(params.getStatus())));
     }
 
     private MaintenanceWindowTask findRequired(String accountId, Long taskId) {

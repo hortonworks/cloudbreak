@@ -13,6 +13,9 @@ public class MaintenanceWindowRunResponse {
     @Schema(description = ModelDescriptions.RunResponse.TASK_ID)
     private Long taskId;
 
+    @Schema(description = ModelDescriptions.RunResponse.RESOURCE_CRN)
+    private String resourceCrn;
+
     @Schema(description = ModelDescriptions.RunResponse.STATUS)
     private String status;
 
@@ -25,8 +28,14 @@ public class MaintenanceWindowRunResponse {
     @Schema(description = ModelDescriptions.RunResponse.WINDOW_END)
     private Long windowEnd;
 
+    @Schema(description = ModelDescriptions.RunResponse.WINDOW_EXECUTION_START)
+    private Long windowExecutionStart;
+
     @Schema(description = ModelDescriptions.RunResponse.WINDOW_EXECUTION_END)
     private Long windowExecutionEnd;
+
+    @Schema(description = ModelDescriptions.RunResponse.CREATED_AT)
+    private Long createdAt;
 
     @Schema(description = ModelDescriptions.RunResponse.ATTEMPT_COUNT)
     private int attemptCount;
@@ -48,6 +57,14 @@ public class MaintenanceWindowRunResponse {
 
     public void setTaskId(Long taskId) {
         this.taskId = taskId;
+    }
+
+    public String getResourceCrn() {
+        return resourceCrn;
+    }
+
+    public void setResourceCrn(String resourceCrn) {
+        this.resourceCrn = resourceCrn;
     }
 
     public String getStatus() {
@@ -82,12 +99,28 @@ public class MaintenanceWindowRunResponse {
         this.windowEnd = windowEnd;
     }
 
+    public Long getWindowExecutionStart() {
+        return windowExecutionStart;
+    }
+
+    public void setWindowExecutionStart(Long windowExecutionStart) {
+        this.windowExecutionStart = windowExecutionStart;
+    }
+
     public Long getWindowExecutionEnd() {
         return windowExecutionEnd;
     }
 
     public void setWindowExecutionEnd(Long windowExecutionEnd) {
         this.windowExecutionEnd = windowExecutionEnd;
+    }
+
+    public Long getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setCreatedAt(Long createdAt) {
+        this.createdAt = createdAt;
     }
 
     public int getAttemptCount() {
@@ -111,11 +144,14 @@ public class MaintenanceWindowRunResponse {
         return "MaintenanceWindowRunResponse{" +
                 "id=" + id +
                 ", taskId=" + taskId +
+                ", resourceCrn='" + resourceCrn + '\'' +
                 ", status='" + status + '\'' +
                 ", errorDetail='" + errorDetail + '\'' +
                 ", windowStart=" + windowStart +
                 ", windowEnd=" + windowEnd +
+                ", windowExecutionStart=" + windowExecutionStart +
                 ", windowExecutionEnd=" + windowExecutionEnd +
+                ", createdAt=" + createdAt +
                 ", attemptCount=" + attemptCount +
                 ", version=" + version +
                 '}';

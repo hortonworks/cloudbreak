@@ -120,7 +120,10 @@ dependencies {
   implementation project(':structuredevent-service-cdp')
   implementation project(':usage-collection')
 
-  testImplementation ('org.springframework.boot:spring-boot-starter-test') {
+  // Pin the version inline (as environment/flow do) rather than relying only on the constraints block: under the CI
+  // full build (configure-on-demand + parallel) a versionless starter-test does not reliably pull its transitive
+  // spring-boot-test-autoconfigure, which breaks @DataJpaTest / TestEntityManager in :maintenance:compileTestJava.
+  testImplementation (group: 'org.springframework.boot', name: 'spring-boot-starter-test', version: "$springBootVersion") {
     exclude group: 'junit'
   }
   testImplementation project(path: ':authorization-common', configuration: 'tests')

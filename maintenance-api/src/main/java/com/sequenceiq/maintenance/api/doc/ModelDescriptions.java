@@ -403,6 +403,66 @@ public final class ModelDescriptions {
         }
     }
 
+    public static final class PagedResponse {
+
+        public static final String ITEMS = "Items on the current page";
+
+        public static final String PAGE = "Zero-based index of the returned page";
+
+        public static final String SIZE = "Requested page size";
+
+        public static final String TOTAL_ELEMENTS = "Total number of matching items across all pages";
+
+        public static final String TOTAL_PAGES = "Total number of pages available for the requested page size";
+
+        private PagedResponse() {
+        }
+    }
+
+    public static final class TaskV1Response {
+
+        public static final String RESPONSE = "Operator-facing maintenance window task";
+
+        public static final String ID = TaskResponse.ID;
+
+        public static final String RESOURCE_CRN = TaskResponse.RESOURCE_CRN;
+
+        public static final String ENVIRONMENT_CRN = TaskResponse.ENVIRONMENT_CRN;
+
+        public static final String TASK_TYPE = TaskResponse.TASK_TYPE;
+
+        public static final String WORK_ITEM_ID = TaskResponse.WORK_ITEM_ID;
+
+        public static final String TASK_KIND = TaskResponse.TASK_KIND;
+
+        public static final String STATUS = TaskResponse.STATUS;
+
+        public static final String PRIORITY = TaskResponse.PRIORITY;
+
+        public static final String DEPENDS_ON = TaskResponse.DEPENDS_ON;
+
+        public static final String RETRY_WITHIN_OCCURRENCE = TaskResponse.RETRY_WITHIN_OCCURRENCE;
+
+        public static final String MAX_ATTEMPTS_PER_OCCURRENCE = TaskResponse.MAX_ATTEMPTS_PER_OCCURRENCE;
+
+        public static final String RETRY_COOLDOWN_MINUTES = TaskResponse.RETRY_COOLDOWN_MINUTES;
+
+        public static final String CREATED_AT = TaskResponse.CREATED_AT;
+
+        public static final String UPDATED_AT = TaskResponse.UPDATED_AT;
+
+        public static final String CREATED_BY = TaskResponse.CREATED_BY;
+
+        public static final String UPDATED_BY = TaskResponse.UPDATED_BY;
+
+        public static final String DISABLED_AT = TaskResponse.DISABLED_AT;
+
+        public static final String COMPLETED_AT = TaskResponse.COMPLETED_AT;
+
+        private TaskV1Response() {
+        }
+    }
+
     public static final class RunOutcomeRequest {
 
         public static final String REQUEST = "Async submitter callback reporting terminal run outcome after HTTP 202 dispatch";
@@ -433,11 +493,83 @@ public final class ModelDescriptions {
 
         public static final String WINDOW_EXECUTION_END = "When execution finished (" + EPOCH_MS + ")";
 
+        public static final String WINDOW_EXECUTION_START = "When execution started (" + EPOCH_MS + ")";
+
+        public static final String RESOURCE_CRN = "Target resource CRN (Data Hub, Data Lake, or FreeIPA)";
+
+        public static final String CREATED_AT = EPOCH_MS;
+
         public static final String ATTEMPT_COUNT = "Number of execution attempts that have started for this occurrence";
 
         public static final String VERSION = "Optimistic-locking version of the run row; use for If-Match / conflict detection";
 
         private RunResponse() {
+        }
+    }
+
+    public static final class RunV1Response {
+
+        public static final String RESPONSE = "Operator-facing maintenance window run history row for one schedule occurrence";
+
+        public static final String ID = RunResponse.ID;
+
+        public static final String TASK_ID = RunResponse.TASK_ID;
+
+        public static final String RESOURCE_CRN = RunResponse.RESOURCE_CRN;
+
+        public static final String STATUS = RunResponse.STATUS;
+
+        public static final String ERROR_DETAIL = RunResponse.ERROR_DETAIL;
+
+        public static final String WINDOW_START = RunResponse.WINDOW_START;
+
+        public static final String WINDOW_END = RunResponse.WINDOW_END;
+
+        public static final String WINDOW_EXECUTION_START = RunResponse.WINDOW_EXECUTION_START;
+
+        public static final String WINDOW_EXECUTION_END = RunResponse.WINDOW_EXECUTION_END;
+
+        public static final String CREATED_AT = RunResponse.CREATED_AT;
+
+        public static final String ATTEMPT_COUNT = RunResponse.ATTEMPT_COUNT;
+
+        private RunV1Response() {
+        }
+    }
+
+    public static final class RunListParams {
+
+        public static final String PARAMS = "Filters for listing maintenance window run history";
+
+        public static final String TASK_ID = "Filter by owning maintenance window task id";
+
+        public static final String SCHEDULE_ID = "Filter by the maintenance window schedule id the run belongs to";
+
+        public static final String RESOURCE_CRN = "Filter by target resource CRN (Data Hub, Data Lake, or FreeIPA)";
+
+        public static final String STATUS = "Filter by run status";
+
+        public static final String WINDOW_START_FROM = "Only runs whose window start is at or after this timestamp (" + EPOCH_MS + ")";
+
+        public static final String WINDOW_START_TO = "Only runs whose window start is at or before this timestamp (" + EPOCH_MS + ")";
+
+        private RunListParams() {
+        }
+    }
+
+    public static final class TaskV1ListResponse {
+
+        public static final String RESPONSE = "Paged list of maintenance window tasks";
+
+        private TaskV1ListResponse() {
+        }
+    }
+
+    public static final class RunV1ListResponse {
+
+        public static final String RESPONSE = "Paged list of maintenance window run history rows";
+
+        private RunV1ListResponse() {
         }
     }
 

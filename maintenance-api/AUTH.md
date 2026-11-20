@@ -1,11 +1,11 @@
 # Maintenance Window API authorization
 
-Public schedule APIs enforce authorization. Internal task APIs under `/internal/maintenance-tasks` are **`@InternalOnly`** (service identity / internal actor CRN only; end users receive 403).
+Public schedule APIs and the public operator **read** APIs for tasks (`/v1/maintenance/tasks`) and run history (`/v1/maintenance/runs`) enforce authorization. Internal task **registration/dispatch** APIs under `/internal/maintenance-tasks` remain **`@InternalOnly`** (service identity / internal actor CRN only; end users receive 403).
 REST paths, curl examples, and stable `operationId` values for the public schedule API are in [REST.md](REST.md). Environment create/edit/describe embed the same schedule for `ENVIRONMENT` scope (see Environment OpenAPI / `EnvironmentModelDescription`). Interactive callers use `/v1/maintenance/schedules`; internal APIs are `@InternalOnly` at runtime — schedule lookup under `/internal/maintenance-schedules` and task registration under `/internal/maintenance-tasks` (see below).
 
 ## Feature entitlement
 
-All public schedule operations (list, get, create, PATCH, delete, skip-next, cancel-skip, and when present preview/effective) require the account entitlement **`CDP_MAINTENANCE_WINDOW`**. When the entitlement is missing, the API returns **403 Forbidden** with a message naming the entitlement. IAM checks below apply only after the entitlement passes.
+All public schedule operations (list, get, create, PATCH, delete, skip-next, cancel-skip, and when present preview/effective) and the public operator read APIs (list tasks, list run history) require the account entitlement **`CDP_MAINTENANCE_WINDOW`**. When the entitlement is missing, the API returns **403 Forbidden** with a message naming the entitlement. IAM checks below apply only after the entitlement passes.
 
 ## Schedule and skip (`/v1/maintenance/schedules`)
 
@@ -45,6 +45,19 @@ FREEIPA-scoped schedules store a **FreeIPA resource CRN** in `scopeId`. UMS righ
 
 Unscoped **list** returns only schedules the caller may read. Resource scopes are resolved with one batched UMS `hasRights` call per distinct right rather than one call per schedule.
 
+## Public task & run read APIs (`/v1/maintenance/tasks`, `/v1/maintenance/runs`)
+
+Operator-facing, paginated **read-only** list endpoints for the UI. Entitlement-gated (`CDP_MAINTENANCE_WINDOW`) like the schedule APIs, then authorized with the **same READ rules** as schedules:
+
+| Request | Authorization |
+|---------|---------------|
+| List with `resourceCrn` filter | READ on that resource's derived scope (DATAHUB `describeDatahub`, DATALAKE `describeDatalake`, FREEIPA `repairFreeIPA`/`adminFreeIPA`/`describeEnvironment` on the parent env) — same as the resource-scope row above |
+| List without `resourceCrn` (account-wide; run history may still be narrowed by `taskId`/`scheduleId`) | Restricted to the resources the caller may READ: the page (and its count) include only rows whose `resourceCrn` passes the per-resource READ check above. Tenant READ is **not** reused to grant an account-wide read. |
+
+For the **scoped** request (`resourceCrn` present) the CRN is validated (CRN belonging to the caller's account; **400** otherwise, via `MaintenanceWindowScheduleScopeValidator`) and authorized on its resource scope before paging, so the page is returned exactly. On the task endpoint, `taskType` requires `resourceCrn` and `workItemId` requires both (`MaintenanceWindowTaskListParams` `@AssertTrue`, **400** otherwise), so a task list narrowed by `taskType`/`workItemId` is always scoped.
+
+For the **unscoped** request (no `resourceCrn` — for run history optionally narrowed by `taskId`/`scheduleId`) the service resolves the account's distinct task/run resource CRNs, keeps only those the caller may READ (one batched UMS `hasRights` call per distinct right, as for the unscoped schedule list), and constrains the paged query **and** its count to that set with a `resourceCrn IN (…)` predicate. Filtering is in SQL, so page counts stay exact and no unreadable resource's tasks/runs are returned — a caller denied `list(resourceCrn=B)` cannot see `B`'s rows by dropping `resourceCrn` or (for runs) narrowing only by `taskId`/`scheduleId`. A caller who can read no resources gets an empty page (not 403). These endpoints are **read-only**; task registration/dispatch stays on the internal API below.
+
 ## Internal schedule APIs (`/internal/maintenance-schedules`)
 
 Service-to-service schedule lookups and compensation: **`@InternalOnly`** with `@AccountId`. Not callable by interactive users.
@@ -60,6 +73,6 @@ Service-to-service schedule lookups and compensation: **`@InternalOnly`** with `
 
 ## Internal task APIs (`/internal/maintenance-tasks`)
 
-Register, list, update, delete tasks and report run outcomes: **`@InternalOnly`** with `@AccountId` (or `@RequestObject` with `@ResourceCrn` on peer services). Not callable by interactive users. Task APIs are not gated by `CDP_MAINTENANCE_WINDOW` (platform automation continues to register work when the entitlement is off).
+Register, list, update, delete tasks and report run outcomes: **`@InternalOnly`** with `@AccountId` (or `@RequestObject` with `@ResourceCrn` on peer services). Not callable by interactive users. Task APIs are not gated by `CDP_MAINTENANCE_WINDOW` (platform automation continues to register work when the entitlement is off). The public read APIs above are the only user-facing view of tasks/runs.
 
-Implementation: public schedule UMS checks — `MaintenanceWindowScheduleEntitlementService`, `MaintenanceWindowScheduleAuthorizationService`, `MaintenanceWindowScheduleController` (`@CustomPermissionCheck`); internal schedule GET — `MaintenanceWindowScheduleInternalController` (`@InternalOnly`).
+Implementation: public UMS checks — `MaintenanceWindowScheduleEntitlementService`, `MaintenanceWindowScheduleAuthorizationService`, `MaintenanceWindowScheduleController`, `MaintenanceWindowTaskController`, `MaintenanceWindowRunController` (all `@CustomPermissionCheck`); internal schedule GET — `MaintenanceWindowScheduleInternalController` (`@InternalOnly`).

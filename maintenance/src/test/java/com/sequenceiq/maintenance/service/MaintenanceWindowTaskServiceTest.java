@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
@@ -22,6 +23,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
 import com.sequenceiq.cloudbreak.common.exception.BadRequestException;
@@ -232,6 +236,42 @@ class MaintenanceWindowTaskServiceTest {
         assertThat(response.getTasks().get(0).getDependsOn().getTaskType()).isEqualTo("DATABASE_UPGRADE");
         verify(taskRepository).findByAccountIdAndIdIn(ACCOUNT_ID, Set.of(10L));
         verify(taskRepository, never()).findByIdAndAccountId(any(), eq(ACCOUNT_ID));
+    }
+
+    @Test
+    void pagedReadableResourceCrnListConstrainsQueryToGivenCrns() {
+        MaintenanceWindowTask task = entityFromRequest(createRequest());
+        task.setId(1L);
+        task.setAccountId(ACCOUNT_ID);
+        when(taskRepository.findByAccountIdAndResourceCrnInAndFilters(
+                eq(ACCOUNT_ID), eq(Set.of(DATAHUB_CRN)), isNull(String.class), isNull(String.class), isNull(String.class),
+                isNull(MaintenanceTaskKind.class), isNull(MaintenanceTaskStatus.class), eq(PageRequest.of(0, 50))))
+                .thenReturn(new PageImpl<>(List.of(task)));
+
+        Page<MaintenanceWindowTaskResponse> result = taskService.list(
+                ACCOUNT_ID, new MaintenanceWindowTaskListParams(), Set.of(DATAHUB_CRN), PageRequest.of(0, 50));
+
+        assertThat(result.getContent()).hasSize(1);
+        verify(taskRepository).findByAccountIdAndResourceCrnInAndFilters(
+                eq(ACCOUNT_ID), eq(Set.of(DATAHUB_CRN)), any(), any(), any(), any(), any(), eq(PageRequest.of(0, 50)));
+    }
+
+    @Test
+    void pagedReadableResourceCrnListReturnsEmptyPageWithoutQueryingWhenNoReadableResources() {
+        Page<MaintenanceWindowTaskResponse> result = taskService.list(
+                ACCOUNT_ID, new MaintenanceWindowTaskListParams(), Set.of(), PageRequest.of(0, 50));
+
+        assertThat(result.getContent()).isEmpty();
+        assertThat(result.getTotalElements()).isZero();
+        // No IN () query is issued for an empty readable set.
+        verifyNoInteractions(taskRepository);
+    }
+
+    @Test
+    void distinctResourceCrnsDelegatesToRepository() {
+        when(taskRepository.findDistinctResourceCrnsByAccountId(ACCOUNT_ID)).thenReturn(List.of(DATAHUB_CRN));
+
+        assertThat(taskService.distinctResourceCrns(ACCOUNT_ID)).containsExactly(DATAHUB_CRN);
     }
 
     @Test

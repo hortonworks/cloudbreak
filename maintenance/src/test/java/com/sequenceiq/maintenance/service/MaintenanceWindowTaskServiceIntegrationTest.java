@@ -17,6 +17,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.transaction.annotation.Propagation;
@@ -25,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.sequenceiq.cloudbreak.common.exception.BadRequestException;
 import com.sequenceiq.cloudbreak.common.service.Clock;
 import com.sequenceiq.maintenance.api.v1.task.model.request.MaintenanceWindowTaskDependencyRequest;
+import com.sequenceiq.maintenance.api.v1.task.model.request.MaintenanceWindowTaskListParams;
 import com.sequenceiq.maintenance.api.v1.task.model.request.MaintenanceWindowTaskRequest;
 import com.sequenceiq.maintenance.api.v1.task.model.request.UpdateMaintenanceWindowTaskRequest;
 import com.sequenceiq.maintenance.api.v1.task.model.response.MaintenanceWindowTaskResponse;
@@ -93,6 +98,35 @@ class MaintenanceWindowTaskServiceIntegrationTest {
         assertThat(runtimeTask.response().getDependsOn().getTaskType()).isEqualTo("DATABASE_UPGRADE");
         assertThat(taskRepository.findById(runtimeTask.response().getId()).orElseThrow().getDependsOnTaskId())
                 .isEqualTo(databaseTask.response().getId());
+    }
+
+    @Test
+    void pagedListResolvesPrerequisiteDependencyLoadedFromOutsideThePage() {
+        MaintenanceWindowTaskRequest databaseUpgrade = datalakeRequest();
+        databaseUpgrade.setTaskType("DATABASE_UPGRADE");
+        databaseUpgrade.setWorkItemId("external-postgres:15");
+        TaskRegistrationResult prerequisite = taskService.register(databaseUpgrade, ACCOUNT_ID, ACTOR);
+
+        MaintenanceWindowTaskRequest runtimeUpgrade = datalakeRequest();
+        runtimeUpgrade.setTaskType("RUNTIME_UPGRADE");
+        runtimeUpgrade.setWorkItemId("runtime:7.2.18");
+        runtimeUpgrade.setDependsOn(dependencyReference(DATALAKE_CRN, "DATABASE_UPGRADE", "external-postgres:15"));
+        taskService.register(runtimeUpgrade, ACCOUNT_ID, ACTOR);
+
+        // Page size 1, newest-first (createdAt DESC, id DESC): the dependent is on page 0, the prerequisite on page 1.
+        Pageable pageable = PageRequest.of(0, 1, Sort.by(Sort.Direction.DESC, "createdAt", "id"));
+        Page<MaintenanceWindowTaskResponse> page = taskService.list(ACCOUNT_ID, new MaintenanceWindowTaskListParams(), pageable);
+
+        assertThat(page.getTotalElements()).isEqualTo(2);
+        assertThat(page.getContent()).hasSize(1);
+        MaintenanceWindowTaskResponse dependent = page.getContent().get(0);
+        assertThat(dependent.getTaskType()).isEqualTo("RUNTIME_UPGRADE");
+        // The prerequisite row is not on this page, yet its natural key is still batch-loaded onto the dependent.
+        assertThat(page.getContent()).noneMatch(task -> prerequisite.response().getId().equals(task.getId()));
+        assertThat(dependent.getDependsOn()).isNotNull();
+        assertThat(dependent.getDependsOn().getResourceCrn()).isEqualTo(DATALAKE_CRN);
+        assertThat(dependent.getDependsOn().getTaskType()).isEqualTo("DATABASE_UPGRADE");
+        assertThat(dependent.getDependsOn().getWorkItemId()).isEqualTo("external-postgres:15");
     }
 
     @Test

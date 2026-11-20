@@ -6,9 +6,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
@@ -29,7 +31,9 @@ import com.sequenceiq.authorization.resource.AuthorizationResourceAction;
 import com.sequenceiq.authorization.service.UmsRightProvider;
 import com.sequenceiq.cloudbreak.auth.ThreadBasedUserCrnProvider;
 import com.sequenceiq.cloudbreak.auth.altus.GrpcUmsClient;
+import com.sequenceiq.cloudbreak.common.exception.BadRequestException;
 import com.sequenceiq.maintenance.api.model.MaintenanceScopeType;
+import com.sequenceiq.maintenance.service.MaintenanceWindowScheduleScopeValidator;
 
 @ExtendWith(MockitoExtension.class)
 class MaintenanceWindowScheduleAuthorizationServiceTest {
@@ -56,6 +60,9 @@ class MaintenanceWindowScheduleAuthorizationServiceTest {
 
     @Mock
     private FreeIpaEnvironmentCrnLookup freeIpaEnvironmentCrnLookup;
+
+    @Mock
+    private MaintenanceWindowScheduleScopeValidator scopeValidator;
 
     @InjectMocks
     private MaintenanceWindowScheduleAuthorizationService underTest;
@@ -232,6 +239,81 @@ class MaintenanceWindowScheduleAuthorizationServiceTest {
     @Test
     void filterReadableReturnsEmptyForNoScopes() {
         assertThat(asUser(() -> underTest.filterReadable(List.of()))).isEmpty();
+    }
+
+    @Test
+    void filterReadableResourceCrnsDerivesScopeAndReturnsOnlyReadableCrns() {
+        right(AuthorizationResourceAction.DESCRIBE_DATAHUB, "datahub/describeDatahub");
+        String otherDatahub = "crn:cdp:datahub:us-west-1:acc-1:cluster:dh-2";
+        when(grpcUmsClient.hasRights(USER_CRN, List.of(DATAHUB_CRN, otherDatahub), "datahub/describeDatahub"))
+                .thenReturn(Map.of(DATAHUB_CRN, true, otherDatahub, false));
+
+        Set<String> readable = asUser(() -> underTest.filterReadableResourceCrns(List.of(DATAHUB_CRN, otherDatahub)));
+
+        assertThat(readable).containsExactly(DATAHUB_CRN);
+        verify(grpcUmsClient, never()).checkResourceRight(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void filterReadableResourceCrnsDropsCrnWithUnrecognizedScope() {
+        Set<String> readable = asUser(() -> underTest.filterReadableResourceCrns(List.of("not-a-crn")));
+
+        assertThat(readable).isEmpty();
+        verifyNoInteractions(grpcUmsClient);
+    }
+
+    @Test
+    void authorizeResourceCrnOrTenantBlankCrnAuthorizesTenantReadWithoutScopeValidation() {
+        right(AuthorizationResourceAction.POWERUSER_ONLY, POWERUSER);
+        when(grpcUmsClient.checkAccountRight(USER_CRN, POWERUSER)).thenReturn(true);
+
+        asUser(() -> {
+            underTest.authorizeResourceCrnOrTenant("acc-1", "  ", READ);
+            return null;
+        });
+
+        verifyNoInteractions(scopeValidator);
+    }
+
+    @Test
+    void authorizeResourceCrnOrTenantValidatesScopeThenAuthorizesResource() {
+        resourceRight(AuthorizationResourceAction.DESCRIBE_DATAHUB, "datahub/describeDatahub", DATAHUB_CRN, true);
+
+        asUser(() -> {
+            underTest.authorizeResourceCrnOrTenant("acc-1", DATAHUB_CRN, READ);
+            return null;
+        });
+
+        verify(scopeValidator).validate(MaintenanceScopeType.DATAHUB, DATAHUB_CRN, "acc-1");
+        verify(grpcUmsClient).checkResourceRight(USER_CRN, "datahub/describeDatahub", DATAHUB_CRN);
+    }
+
+    @Test
+    void authorizeResourceCrnOrTenantPropagatesScopeValidationFailureBeforeUms() {
+        doThrow(new BadRequestException("scopeId must belong to the same account as the caller."))
+                .when(scopeValidator).validate(MaintenanceScopeType.DATAHUB, DATAHUB_CRN, "acc-1");
+
+        assertThatThrownBy(() -> asUser(() -> {
+            underTest.authorizeResourceCrnOrTenant("acc-1", DATAHUB_CRN, READ);
+            return null;
+        }))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("scopeId must belong to the same account");
+
+        verifyNoInteractions(grpcUmsClient);
+    }
+
+    @Test
+    void authorizeScopeOrTenantBlankScopeIdAuthorizesTenant() {
+        right(AuthorizationResourceAction.POWERUSER_ONLY, POWERUSER);
+        when(grpcUmsClient.checkAccountRight(USER_CRN, POWERUSER)).thenReturn(true);
+
+        asUser(() -> {
+            underTest.authorizeScopeOrTenant("acc-1", null, null, READ);
+            return null;
+        });
+
+        verifyNoInteractions(scopeValidator);
     }
 
     private void right(AuthorizationResourceAction action, String right) {

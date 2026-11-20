@@ -23,6 +23,8 @@
     <suppress checks="RegexpMultilineCheck" files="IntegrationTestApp.java"/>
     <suppress checks="IllegalTypeCheck" files="AbstractFlowConfiguration.java|AbstractFlowConfigurationTest.java"/>
     <suppress checks="ParameterNumber" files="UserDataBuilder.java|ServiceEndpointCollector.java"/>
+    <!-- paginated, nullable-filter repository queries need the filter params plus a trailing Pageable -->
+    <suppress checks="ParameterNumber" files="MaintenanceWindowTaskRepository.java|MaintenanceWindowRunRepository.java"/>
     <suppress checks="EmptyLineSeparator" files=".*Description.java|.*Descriptions.java|Notes.java"/>
     <suppress checks="EmptyLineSeparator" files=".*Description.java|.*Descriptions.java|Notes.java"/>
     <suppress checks="ImportOrder" files="EventSenderService.java"/>

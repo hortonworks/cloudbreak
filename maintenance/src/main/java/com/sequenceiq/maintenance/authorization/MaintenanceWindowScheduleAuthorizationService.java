@@ -3,16 +3,21 @@ package com.sequenceiq.maintenance.authorization;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import jakarta.inject.Inject;
 import jakarta.ws.rs.ForbiddenException;
 
+import org.apache.commons.lang3.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import com.sequenceiq.authorization.resource.AuthorizationResourceAction;
@@ -20,6 +25,8 @@ import com.sequenceiq.authorization.service.UmsRightProvider;
 import com.sequenceiq.cloudbreak.auth.ThreadBasedUserCrnProvider;
 import com.sequenceiq.cloudbreak.auth.altus.GrpcUmsClient;
 import com.sequenceiq.maintenance.api.model.MaintenanceScopeType;
+import com.sequenceiq.maintenance.api.model.MaintenanceScopeTypes;
+import com.sequenceiq.maintenance.service.MaintenanceWindowScheduleScopeValidator;
 
 /**
  * Enforces authorization for maintenance window schedules and skip operations.
@@ -40,6 +47,8 @@ import com.sequenceiq.maintenance.api.model.MaintenanceScopeType;
 @Service
 public class MaintenanceWindowScheduleAuthorizationService {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(MaintenanceWindowScheduleAuthorizationService.class);
+
     private static final List<AuthorizationResourceAction> TENANT_READ_ACCOUNT_ACTIONS = List.of(
             AuthorizationResourceAction.POWERUSER_ONLY,
             AuthorizationResourceAction.CREATE_ENVIRONMENT);
@@ -59,14 +68,18 @@ public class MaintenanceWindowScheduleAuthorizationService {
 
     private final FreeIpaEnvironmentCrnLookup freeIpaEnvironmentCrnLookup;
 
+    private final MaintenanceWindowScheduleScopeValidator scopeValidator;
+
     @Inject
     public MaintenanceWindowScheduleAuthorizationService(
             GrpcUmsClient grpcUmsClient,
             UmsRightProvider umsRightProvider,
-            FreeIpaEnvironmentCrnLookup freeIpaEnvironmentCrnLookup) {
+            FreeIpaEnvironmentCrnLookup freeIpaEnvironmentCrnLookup,
+            MaintenanceWindowScheduleScopeValidator scopeValidator) {
         this.grpcUmsClient = grpcUmsClient;
         this.umsRightProvider = umsRightProvider;
         this.freeIpaEnvironmentCrnLookup = freeIpaEnvironmentCrnLookup;
+        this.scopeValidator = scopeValidator;
     }
 
     public void authorize(MaintenanceScopeType scopeType, String scopeId, MaintenanceWindowScheduleAccessMode mode) {
@@ -74,6 +87,36 @@ public class MaintenanceWindowScheduleAuthorizationService {
             throw new ForbiddenException(String.format(
                     "You have no right to %s maintenance window schedule for scope %s/%s",
                     mode.name().toLowerCase(Locale.ROOT), scopeType, scopeId));
+        }
+    }
+
+    /**
+     * "Resource scope, else tenant" authorization (see {@code maintenance-api/AUTH.md}): when {@code resourceCrn} is
+     * present, derive its scope, validate it and authorize on that resource scope; otherwise authorize at tenant level
+     * on {@code accountId}. The task/run list endpoints call this only for a scoped (resourceCrn-present) request; their
+     * unscoped lists use {@link #filterReadableResourceCrns} instead, so an account-wide read is never granted by tenant
+     * READ alone.
+     */
+    public void authorizeResourceCrnOrTenant(String accountId, String resourceCrn, MaintenanceWindowScheduleAccessMode mode) {
+        MaintenanceScopeType scopeType = StringUtils.isNotBlank(resourceCrn)
+                ? MaintenanceScopeTypes.fromResourceCrn(resourceCrn)
+                : null;
+        authorizeScopeOrTenant(accountId, scopeType, resourceCrn, mode);
+    }
+
+    /**
+     * Variant of {@link #authorizeResourceCrnOrTenant} for callers that already know the scope type (e.g. the schedule
+     * preview, whose {@code scopeType} comes from the request rather than from a resource CRN). When {@code scopeId} is
+     * present, validate the {@code scopeType}/{@code scopeId} pair and authorize on that resource scope; otherwise
+     * authorize at tenant level on {@code accountId}.
+     */
+    public void authorizeScopeOrTenant(
+            String accountId, MaintenanceScopeType scopeType, String scopeId, MaintenanceWindowScheduleAccessMode mode) {
+        if (StringUtils.isNotBlank(scopeId)) {
+            scopeValidator.validate(scopeType, scopeId, accountId);
+            authorize(scopeType, scopeId, mode);
+        } else {
+            authorize(MaintenanceScopeType.TENANT, accountId, mode);
         }
     }
 
@@ -106,6 +149,27 @@ public class MaintenanceWindowScheduleAuthorizationService {
         Map<AuthorizationResourceAction, Map<String, Boolean>> resultsByAction = batchReadResults(userCrn, scopeIdsByAction);
         addReadableResourceScopes(scopes, readable, freeIpaEnvironmentCrnByScope, resultsByAction);
         return readable;
+    }
+
+    /**
+     * Returns the subset of resource CRNs the caller may READ, so the unscoped task/run list can be constrained to
+     * authorized resources in the DB query (and count) rather than granting account-wide reads via tenant READ. Each
+     * CRN's scope type is derived from the CRN, then readability is resolved with the same batched check as
+     * {@link #filterReadable}. CRNs that are not a recognized maintenance resource scope are dropped (treated as not
+     * readable) and logged, so an unexpected row can never widen the result set.
+     */
+    public Set<String> filterReadableResourceCrns(Collection<String> resourceCrns) {
+        Map<MaintenanceScopeKey, String> crnByScope = new LinkedHashMap<>();
+        for (String resourceCrn : resourceCrns) {
+            try {
+                crnByScope.put(new MaintenanceScopeKey(MaintenanceScopeTypes.fromResourceCrn(resourceCrn), resourceCrn), resourceCrn);
+            } catch (RuntimeException e) {
+                LOGGER.warn("Skipping maintenance resource CRN with unrecognized scope while filtering readable resources: {}", resourceCrn);
+            }
+        }
+        return filterReadable(crnByScope.keySet()).stream()
+                .map(crnByScope::get)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
     }
 
     private void collectScopesForBatchRead(

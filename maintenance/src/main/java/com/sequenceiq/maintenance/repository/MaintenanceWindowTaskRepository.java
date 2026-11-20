@@ -7,6 +7,8 @@ import java.util.Optional;
 import jakarta.transaction.Transactional;
 import jakarta.transaction.Transactional.TxType;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -44,6 +46,49 @@ public interface MaintenanceWindowTaskRepository extends JpaRepository<Maintenan
             @Param("workItemId") String workItemId,
             @Param("taskKind") MaintenanceTaskKind taskKind,
             @Param("status") MaintenanceTaskStatus status);
+
+    @Query("""
+            SELECT t FROM MaintenanceWindowTask t
+            WHERE t.accountId = :accountId
+                AND (:resourceCrn IS NULL OR t.resourceCrn = :resourceCrn)
+                AND (:environmentCrn IS NULL OR t.environmentCrn = :environmentCrn)
+                AND (:taskType IS NULL OR t.taskType = :taskType)
+                AND (:workItemId IS NULL OR t.workItemId = :workItemId)
+                AND (:taskKind IS NULL OR t.taskKind = :taskKind)
+                AND (:status IS NULL OR t.status = :status)
+            """)
+    Page<MaintenanceWindowTask> findByAccountIdAndFilters(
+            @Param("accountId") String accountId,
+            @Param("resourceCrn") String resourceCrn,
+            @Param("environmentCrn") String environmentCrn,
+            @Param("taskType") String taskType,
+            @Param("workItemId") String workItemId,
+            @Param("taskKind") MaintenanceTaskKind taskKind,
+            @Param("status") MaintenanceTaskStatus status,
+            Pageable pageable);
+
+    @Query("""
+            SELECT t FROM MaintenanceWindowTask t
+            WHERE t.accountId = :accountId
+                AND t.resourceCrn IN :resourceCrns
+                AND (:environmentCrn IS NULL OR t.environmentCrn = :environmentCrn)
+                AND (:taskType IS NULL OR t.taskType = :taskType)
+                AND (:workItemId IS NULL OR t.workItemId = :workItemId)
+                AND (:taskKind IS NULL OR t.taskKind = :taskKind)
+                AND (:status IS NULL OR t.status = :status)
+            """)
+    Page<MaintenanceWindowTask> findByAccountIdAndResourceCrnInAndFilters(
+            @Param("accountId") String accountId,
+            @Param("resourceCrns") Collection<String> resourceCrns,
+            @Param("environmentCrn") String environmentCrn,
+            @Param("taskType") String taskType,
+            @Param("workItemId") String workItemId,
+            @Param("taskKind") MaintenanceTaskKind taskKind,
+            @Param("status") MaintenanceTaskStatus status,
+            Pageable pageable);
+
+    @Query("SELECT DISTINCT t.resourceCrn FROM MaintenanceWindowTask t WHERE t.accountId = :accountId")
+    List<String> findDistinctResourceCrnsByAccountId(@Param("accountId") String accountId);
 
     @Query("""
             SELECT t FROM MaintenanceWindowTask t

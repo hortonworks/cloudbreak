@@ -112,10 +112,10 @@ public class MaintenanceWindowScheduleController implements MaintenanceWindowSch
     public MaintenanceWindowSchedulePreviewResponse preview(MaintenanceWindowSchedulePreviewRequest request) {
         String accountId = ThreadBasedUserCrnProvider.getAccountId();
         scheduleEntitlementService.verifyEntitled(accountId);
+        // Both scopeType and scopeId must be present to authorize on the resource scope; a lone scopeId falls back to
+        // tenant read (unchanged behavior) rather than being rejected.
         if (StringUtils.isNotBlank(request.getScopeType()) && StringUtils.isNotBlank(request.getScopeId())) {
-            MaintenanceScopeType scope = toScopeType(request.getScopeType());
-            scheduleService.validateScope(scope, request.getScopeId(), accountId);
-            scheduleAuthorization.authorize(scope, request.getScopeId(), READ);
+            scheduleAuthorization.authorizeScopeOrTenant(accountId, toScopeType(request.getScopeType()), request.getScopeId(), READ);
         } else {
             scheduleAuthorization.authorize(MaintenanceScopeType.TENANT, accountId, READ);
         }

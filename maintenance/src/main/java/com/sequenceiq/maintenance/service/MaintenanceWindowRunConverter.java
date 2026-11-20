@@ -16,11 +16,14 @@ public class MaintenanceWindowRunConverter {
         MaintenanceWindowRunResponse response = new MaintenanceWindowRunResponse();
         response.setId(run.getId());
         response.setTaskId(taskId);
+        response.setResourceCrn(run.getResourceCrn());
         response.setStatus(run.getStatus().name());
         response.setErrorDetail(run.getErrorDetail());
         response.setWindowStart(run.getWindowStart());
         response.setWindowEnd(run.getWindowEnd());
+        response.setWindowExecutionStart(run.getWindowExecutionStart());
         response.setWindowExecutionEnd(run.getWindowExecutionEnd());
+        response.setCreatedAt(run.getCreatedAt());
         response.setAttemptCount(run.getAttemptCount());
         response.setVersion(run.getVersion());
         return response;

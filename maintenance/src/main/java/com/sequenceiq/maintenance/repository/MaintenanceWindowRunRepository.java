@@ -1,12 +1,17 @@
 package com.sequenceiq.maintenance.repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 import jakarta.transaction.Transactional;
 import jakarta.transaction.Transactional.TxType;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import com.sequenceiq.maintenance.domain.MaintenanceRunStatus;
 import com.sequenceiq.maintenance.domain.MaintenanceWindowRun;
@@ -39,4 +44,67 @@ public interface MaintenanceWindowRunRepository extends JpaRepository<Maintenanc
     List<MaintenanceWindowRun> findByAccountId(String accountId);
 
     List<MaintenanceWindowRun> findByStatus(MaintenanceRunStatus status);
+
+    @Query(value = """
+            SELECT r FROM MaintenanceWindowRun r
+            WHERE r.accountId = :accountId
+                AND (:taskId IS NULL OR r.maintenanceWindowTask.id = :taskId)
+                AND (:scheduleId IS NULL OR r.maintenanceWindowSchedule.id = :scheduleId)
+                AND (:resourceCrn IS NULL OR r.resourceCrn = :resourceCrn)
+                AND (:status IS NULL OR r.status = :status)
+                AND (:windowStartFrom IS NULL OR r.windowStart >= :windowStartFrom)
+                AND (:windowStartTo IS NULL OR r.windowStart <= :windowStartTo)
+            """,
+            countQuery = """
+            SELECT COUNT(r) FROM MaintenanceWindowRun r
+            WHERE r.accountId = :accountId
+                AND (:taskId IS NULL OR r.maintenanceWindowTask.id = :taskId)
+                AND (:scheduleId IS NULL OR r.maintenanceWindowSchedule.id = :scheduleId)
+                AND (:resourceCrn IS NULL OR r.resourceCrn = :resourceCrn)
+                AND (:status IS NULL OR r.status = :status)
+                AND (:windowStartFrom IS NULL OR r.windowStart >= :windowStartFrom)
+                AND (:windowStartTo IS NULL OR r.windowStart <= :windowStartTo)
+            """)
+    Page<MaintenanceWindowRun> findByAccountIdAndFilters(
+            @Param("accountId") String accountId,
+            @Param("taskId") Long taskId,
+            @Param("scheduleId") Long scheduleId,
+            @Param("resourceCrn") String resourceCrn,
+            @Param("status") MaintenanceRunStatus status,
+            @Param("windowStartFrom") Long windowStartFrom,
+            @Param("windowStartTo") Long windowStartTo,
+            Pageable pageable);
+
+    @Query(value = """
+            SELECT r FROM MaintenanceWindowRun r
+            WHERE r.accountId = :accountId
+                AND r.resourceCrn IN :resourceCrns
+                AND (:taskId IS NULL OR r.maintenanceWindowTask.id = :taskId)
+                AND (:scheduleId IS NULL OR r.maintenanceWindowSchedule.id = :scheduleId)
+                AND (:status IS NULL OR r.status = :status)
+                AND (:windowStartFrom IS NULL OR r.windowStart >= :windowStartFrom)
+                AND (:windowStartTo IS NULL OR r.windowStart <= :windowStartTo)
+            """,
+            countQuery = """
+            SELECT COUNT(r) FROM MaintenanceWindowRun r
+            WHERE r.accountId = :accountId
+                AND r.resourceCrn IN :resourceCrns
+                AND (:taskId IS NULL OR r.maintenanceWindowTask.id = :taskId)
+                AND (:scheduleId IS NULL OR r.maintenanceWindowSchedule.id = :scheduleId)
+                AND (:status IS NULL OR r.status = :status)
+                AND (:windowStartFrom IS NULL OR r.windowStart >= :windowStartFrom)
+                AND (:windowStartTo IS NULL OR r.windowStart <= :windowStartTo)
+            """)
+    Page<MaintenanceWindowRun> findByAccountIdAndResourceCrnInAndFilters(
+            @Param("accountId") String accountId,
+            @Param("resourceCrns") Collection<String> resourceCrns,
+            @Param("taskId") Long taskId,
+            @Param("scheduleId") Long scheduleId,
+            @Param("status") MaintenanceRunStatus status,
+            @Param("windowStartFrom") Long windowStartFrom,
+            @Param("windowStartTo") Long windowStartTo,
+            Pageable pageable);
+
+    @Query("SELECT DISTINCT r.resourceCrn FROM MaintenanceWindowRun r WHERE r.accountId = :accountId")
+    List<String> findDistinctResourceCrnsByAccountId(@Param("accountId") String accountId);
 }

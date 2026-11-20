@@ -30,6 +30,10 @@ public final class MaintenanceEnumValues {
         return value == null ? null : MaintenanceTaskStatus.valueOf(value.toUpperCase(Locale.ROOT));
     }
 
+    public static MaintenanceRunStatus toRunStatus(String value) {
+        return value == null ? null : MaintenanceRunStatus.valueOf(value.toUpperCase(Locale.ROOT));
+    }
+
     public static DayOfWeek toDayOfWeek(String value) {
         return value == null ? null : DayOfWeek.valueOf(value.toUpperCase(Locale.ROOT));
     }
