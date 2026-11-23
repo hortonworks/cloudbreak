@@ -55,13 +55,13 @@ public class EnvironmentStatusUpdateServiceTest {
         environmentDto = EnvironmentDto.builder().withId(1L).withEnvironmentStatus(EnvironmentStatus.STOP_DATAHUB_FAILED).build();
 
         environment = new Environment();
-        lenient().when(environmentService.updateEnvironmentStatus(eq(environment), any(), nullable(String.class))).thenReturn(environment);
-        lenient().when(environmentService.findEnvironmentById(environmentDto.getResourceId())).thenReturn(Optional.of(environment));
+        when(environmentService.findEnvironmentById(environmentDto.getResourceId())).thenReturn(Optional.of(environment));
         lenient().when(environmentService.getEnvironmentDto(environment)).thenReturn(environmentDto);
     }
 
     @Test
     public void testUpdateEnvironmentStatusAndNotify() {
+        when(environmentService.updateEnvironmentStatus(eq(environment), any(), nullable(String.class))).thenReturn(environment);
         EnvironmentDto actual = underTest.updateEnvironmentStatusAndNotify(commonContext, environmentDto, EnvironmentStatus.STOP_DATAHUB_FAILED,
                 ResourceEvent.ENVIRONMENT_VALIDATION_FAILED, EnvStartState.ENV_START_FINISHED_STATE);
 
@@ -72,6 +72,7 @@ public class EnvironmentStatusUpdateServiceTest {
 
     @Test
     public void testUpdateEnvironmentStatusAndNotifyWithMessageArgs() {
+        when(environmentService.updateEnvironmentStatus(eq(environment), any(), nullable(String.class))).thenReturn(environment);
         EnvironmentDto actual = underTest.updateEnvironmentStatusAndNotify(commonContext, environmentDto, EnvironmentStatus.STOP_DATAHUB_FAILED,
                 ResourceEvent.ENVIRONMENT_VALIDATION_FAILED, Set.of("message"), EnvStartState.ENV_START_FINISHED_STATE);
 
@@ -101,6 +102,7 @@ public class EnvironmentStatusUpdateServiceTest {
 
     @Test
     public void updateFailedEnvironmentStatusAndNotify() {
+        when(environmentService.updateEnvironmentStatus(eq(environment), any(), nullable(String.class))).thenReturn(environment);
         BaseFailedFlowEvent failedFlowEvent = mock(BaseFailedFlowEvent.class);
         String errorHappened = "error happened";
         when(failedFlowEvent.getException()).thenReturn(new RuntimeException(errorHappened));

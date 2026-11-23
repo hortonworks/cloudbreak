@@ -7,7 +7,9 @@ import static com.sequenceiq.environment.environment.flow.verticalscale.freeipa.
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -29,6 +31,8 @@ import com.sequenceiq.environment.metrics.EnvironmentMetricService;
 import com.sequenceiq.environment.metrics.MetricType;
 import com.sequenceiq.flow.core.CommonContext;
 import com.sequenceiq.freeipa.api.v1.freeipa.stack.model.common.Status;
+import com.sequenceiq.freeipa.api.v1.freeipa.stack.model.common.instance.InstanceMetaDataResponse;
+import com.sequenceiq.freeipa.api.v1.freeipa.stack.model.common.instance.InstanceStatus;
 import com.sequenceiq.freeipa.api.v1.freeipa.stack.model.describe.DescribeFreeIpaResponse;
 
 @Configuration
@@ -37,6 +41,8 @@ public class EnvironmentVerticalScaleActions {
     private static final Logger LOGGER = LoggerFactory.getLogger(EnvironmentVerticalScaleActions.class);
 
     private static final String GROUP_BEING_SCALED = "GROUP_BEING_SCALED";
+
+    private static final String IS_ROLLING_CHAIN = "IS_ROLLING_CHAIN";
 
     private static final String IS_ROLLING_SCALE = "IS_ROLLING_SCALE";
 
@@ -74,10 +80,14 @@ public class EnvironmentVerticalScaleActions {
                         CloudConstants.AWS.equals(d.getCloudPlatform()) && CloudConstants.AWS.equals(d.getVariant())
                 ).orElse(false);
                 boolean rolling = rollingEligible && !cloudFormation;
-                variables.put(IS_ROLLING_SCALE, rolling);
-                LOGGER.info("FreeIPA vertical scale routing: rollingEligible={}, freeIpaStopped={}, cloudFormation={}, rolling={}",
-                        rollingEligible, freeIpaStopped, cloudFormation, rolling);
-                if (rolling) {
+                long nodeCount = countAvailableInstances(describeFreeIpaResponse);
+                boolean suppressEnvStatus = rolling && nodeCount >= 2;
+                variables.put(IS_ROLLING_CHAIN, rolling);
+                variables.put(IS_ROLLING_SCALE, suppressEnvStatus);
+                LOGGER.info("FreeIPA vertical scale routing: rollingEligible={}, freeIpaStopped={}, "
+                        + "cloudFormation={}, rolling={}, nodeCount={}, suppressStatus={}",
+                        rollingEligible, freeIpaStopped, cloudFormation, rolling, nodeCount, suppressEnvStatus);
+                if (suppressEnvStatus) {
                     environmentStatusUpdateService.notifyOnly(context, payload,
                             ResourceEvent.ENVIRONMENT_VERTICAL_SCALE_VALIDATION_STARTED,
                             EnvironmentVerticalScaleState.VERTICAL_SCALING_FREEIPA_VALIDATION_STATE);
@@ -148,16 +158,23 @@ public class EnvironmentVerticalScaleActions {
                 String groupBeingScaled = (String) variables.getOrDefault(GROUP_BEING_SCALED, "unknown");
                 String previousInstanceType = (String) variables.getOrDefault(PREVIOUS_INSTANCE_TYPE, "unknown");
                 String targetInstanceType = (String) variables.getOrDefault(TARGET_INSTANCE_TYPE, "unknown");
-                boolean rolling = (boolean) variables.getOrDefault(IS_ROLLING_SCALE, false);
+                boolean rollingChain = (boolean) variables.getOrDefault(IS_ROLLING_CHAIN, false);
+                boolean suppressStatus = (boolean) variables.getOrDefault(IS_ROLLING_SCALE, false);
                 EnvironmentDto environmentDto;
-                if (rolling) {
-                    LOGGER.info("FreeIPA rolling vertical scale finished, environment status unchanged");
+                if (suppressStatus) {
+                    LOGGER.info("FreeIPA multi-node rolling vertical scale finished, environment status unchanged");
                     environmentDto = environmentStatusUpdateService.notifyOnly(context, payload,
                             ResourceEvent.ENVIRONMENT_VERTICAL_SCALE_FINISHED,
                             List.of(groupBeingScaled, previousInstanceType, targetInstanceType),
                             EnvironmentVerticalScaleState.VERTICAL_SCALING_FREEIPA_FINISHED_STATE);
+                } else if (rollingChain) {
+                    LOGGER.info("FreeIPA single-node rolling vertical scale finished, restoring environment to AVAILABLE");
+                    environmentDto = environmentStatusUpdateService.updateEnvironmentStatusAndNotify(context, payload, EnvironmentStatus.AVAILABLE,
+                            ResourceEvent.ENVIRONMENT_VERTICAL_SCALE_FINISHED,
+                            List.of(groupBeingScaled, previousInstanceType, targetInstanceType),
+                            EnvironmentVerticalScaleState.VERTICAL_SCALING_FREEIPA_FINISHED_STATE);
                 } else {
-                    LOGGER.info("FreeIPA non-rolling vertical scale finished, setting environment status to ENV_STOPPED");
+                    LOGGER.info("FreeIPA legacy vertical scale finished, setting environment status to ENV_STOPPED");
                     environmentDto = environmentStatusUpdateService.updateEnvironmentStatusAndNotify(context, payload, EnvironmentStatus.ENV_STOPPED,
                             ResourceEvent.ENVIRONMENT_VERTICAL_SCALE_FINISHED,
                             List.of(groupBeingScaled, previousInstanceType, targetInstanceType),
@@ -210,6 +227,20 @@ public class EnvironmentVerticalScaleActions {
                 }
             }
         };
+    }
+
+    private long countAvailableInstances(Optional<DescribeFreeIpaResponse> describeFreeIpaResponse) {
+        return describeFreeIpaResponse
+                .map(DescribeFreeIpaResponse::getInstanceGroups)
+                .orElseGet(List::of)
+                .stream()
+                .flatMap(group -> Optional.ofNullable(group.getMetaData())
+                        .orElseGet(Set::of)
+                        .stream())
+                .map(InstanceMetaDataResponse::getInstanceStatus)
+                .filter(Objects::nonNull)
+                .filter(InstanceStatus::isAvailable)
+                .count();
     }
 
 }

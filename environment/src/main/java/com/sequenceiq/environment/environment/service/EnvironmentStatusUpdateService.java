@@ -2,6 +2,7 @@ package com.sequenceiq.environment.environment.service;
 
 import java.util.Collection;
 import java.util.Set;
+import java.util.function.Function;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -39,17 +40,8 @@ public class EnvironmentStatusUpdateService {
 
     public EnvironmentDto updateEnvironmentStatusAndNotify(CommonContext context, Payload payload, EnvironmentStatus environmentStatus,
             ResourceEvent resourceEvent, Collection<?> messageArgs, Enum<?> envState) {
-        LOGGER.info("Flow entered into {}", envState.name());
-        return environmentService
-                .findEnvironmentById(payload.getResourceId())
-                .map(environment -> {
-                    Environment env = environmentService.updateEnvironmentStatus(environment, environmentStatus, null);
-                    EnvironmentDto environmentDto = environmentService.getEnvironmentDto(env);
-                    eventService.sendEventAndNotification(environmentDto, context.getFlowTriggerUserCrn(), resourceEvent, messageArgs);
-                    return environmentDto;
-                }).orElseThrow(() -> new IllegalStateException(
-                        String.format("Cannot update status of environment, because it does not exist: %s. ", payload.getResourceId())
-                ));
+        return findAndNotify(payload.getResourceId(), context, resourceEvent, messageArgs, envState,
+                env -> environmentService.updateEnvironmentStatus(env, environmentStatus, null));
     }
 
     public EnvironmentDto notifyOnly(CommonContext context, Payload payload, ResourceEvent resourceEvent, Enum<?> envState) {
@@ -58,16 +50,7 @@ public class EnvironmentStatusUpdateService {
 
     public EnvironmentDto notifyOnly(CommonContext context, Payload payload, ResourceEvent resourceEvent,
             Collection<?> messageArgs, Enum<?> envState) {
-        LOGGER.info("Flow entered into {}", envState.name());
-        return environmentService
-                .findEnvironmentById(payload.getResourceId())
-                .map(environment -> {
-                    EnvironmentDto environmentDto = environmentService.getEnvironmentDto(environment);
-                    eventService.sendEventAndNotification(environmentDto, context.getFlowTriggerUserCrn(), resourceEvent, messageArgs);
-                    return environmentDto;
-                }).orElseThrow(() -> new IllegalStateException(
-                        String.format("Cannot notify about environment, because it does not exist: %s. ", payload.getResourceId())
-                ));
+        return findAndNotify(payload.getResourceId(), context, resourceEvent, messageArgs, envState, Function.identity());
     }
 
     public EnvironmentDto updateFailedEnvironmentStatusAndNotify(CommonContext context, BaseFailedFlowEvent failedFlowEvent,
@@ -77,18 +60,20 @@ public class EnvironmentStatusUpdateService {
 
     public EnvironmentDto updateFailedEnvironmentStatusAndNotify(CommonContext context, BaseFailedFlowEvent failedFlowEvent,
             EnvironmentStatus environmentStatus, ResourceEvent resourceEvent, Collection<?> messageArgs, Enum<?> envState) {
+        return findAndNotify(failedFlowEvent.getResourceId(), context, resourceEvent, messageArgs, envState,
+                env -> environmentService.updateEnvironmentStatus(env, environmentStatus, failedFlowEvent.getException().getMessage()));
+    }
 
+    private EnvironmentDto findAndNotify(long resourceId, CommonContext context, ResourceEvent resourceEvent,
+            Collection<?> messageArgs, Enum<?> envState, Function<Environment, Environment> prepareEnv) {
         LOGGER.info("Flow entered into {}", envState.name());
-        return environmentService
-                .findEnvironmentById(failedFlowEvent.getResourceId())
+        return environmentService.findEnvironmentById(resourceId)
                 .map(environment -> {
-                    Environment env = environmentService.updateEnvironmentStatus(environment, environmentStatus,
-                            failedFlowEvent.getException().getMessage());
-                    EnvironmentDto environmentDto = environmentService.getEnvironmentDto(env);
+                    EnvironmentDto environmentDto = environmentService.getEnvironmentDto(prepareEnv.apply(environment));
                     eventService.sendEventAndNotification(environmentDto, context.getFlowTriggerUserCrn(), resourceEvent, messageArgs);
                     return environmentDto;
                 }).orElseThrow(() -> new IllegalStateException(
-                        String.format("Cannot update status of environment, because it does not exist: %s. ", failedFlowEvent.getResourceId())
+                        String.format("Flow state '%s': environment does not exist: %s", envState.name(), resourceId)
                 ));
     }
 

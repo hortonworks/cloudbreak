@@ -660,6 +660,9 @@ public class VerticalScalingValidatorServiceTest {
      * Acceptance criteria rows that must be rejected by the rolling validation.
      */
     static Stream<Arguments> rejectedRollingScaleScenarios() {
+        // S2 (single node, ONE_BY_ONE, stopped) is intentionally absent: in the real endpoint STOPPED makes
+        // rolling=false, so validateRequestForRollingScale is never called for stopped stacks. The endpoint
+        // routes S2 to the legacy path (validateRequest), which accepts STOPPED stacks.
         return Stream.of(
                 Arguments.of("S6 single node, running", Status.AVAILABLE)
         );

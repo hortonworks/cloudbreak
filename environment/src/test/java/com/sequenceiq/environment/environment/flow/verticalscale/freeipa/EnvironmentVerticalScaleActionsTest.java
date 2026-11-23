@@ -16,13 +16,17 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Supplier;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -52,6 +56,9 @@ import com.sequenceiq.flow.core.FlowParameters;
 import com.sequenceiq.flow.core.FlowRegister;
 import com.sequenceiq.flow.core.MessageFactory;
 import com.sequenceiq.freeipa.api.v1.freeipa.stack.model.common.Status;
+import com.sequenceiq.freeipa.api.v1.freeipa.stack.model.common.instance.InstanceGroupResponse;
+import com.sequenceiq.freeipa.api.v1.freeipa.stack.model.common.instance.InstanceMetaDataResponse;
+import com.sequenceiq.freeipa.api.v1.freeipa.stack.model.common.instance.InstanceStatus;
 import com.sequenceiq.freeipa.api.v1.freeipa.stack.model.common.instance.InstanceTemplateRequest;
 import com.sequenceiq.freeipa.api.v1.freeipa.stack.model.describe.DescribeFreeIpaResponse;
 import com.sequenceiq.freeipa.api.v1.freeipa.stack.model.scale.VerticalScaleRequest;
@@ -151,6 +158,7 @@ class EnvironmentVerticalScaleActionsTest {
                 eq(EnvironmentStatus.VERTICAL_SCALE_VALIDATION_IN_PROGRESS),
                 eq(ResourceEvent.ENVIRONMENT_VERTICAL_SCALE_VALIDATION_STARTED),
                 any());
+        assertThat(variables).containsEntry("IS_ROLLING_CHAIN", false);
         assertThat(variables).containsEntry("IS_ROLLING_SCALE", false);
         verifySentEvent(VERTICAL_SCALING_FREEIPA_VALIDATION_HANDLER.selector());
     }
@@ -158,6 +166,7 @@ class EnvironmentVerticalScaleActionsTest {
     @Test
     void validationEntitledNonStoppedRoutesToRolling() {
         when(entitlementService.isFreeIpaRollingVerticalScaleEnabled(ACCOUNT_ID)).thenReturn(true);
+        when(freeIpaService.describe(any())).thenReturn(Optional.of(multiNodeAvailableResponse()));
         setPayload(nonRollingRequest());
 
         executeAction(underTest::verticalScaleValidationAction);
@@ -165,6 +174,7 @@ class EnvironmentVerticalScaleActionsTest {
         verify(environmentStatusUpdateService, never()).updateEnvironmentStatusAndNotify(any(), any(), any(), any(), any());
         verify(environmentStatusUpdateService).notifyOnly(any(), any(),
                 eq(ResourceEvent.ENVIRONMENT_VERTICAL_SCALE_VALIDATION_STARTED), any());
+        assertThat(variables).containsEntry("IS_ROLLING_CHAIN", true);
         assertThat(variables).containsEntry("IS_ROLLING_SCALE", true);
         verifySentEvent(VERTICAL_SCALING_FREEIPA_VALIDATION_HANDLER.selector());
     }
@@ -185,6 +195,7 @@ class EnvironmentVerticalScaleActionsTest {
                 eq(EnvironmentStatus.VERTICAL_SCALE_VALIDATION_IN_PROGRESS),
                 eq(ResourceEvent.ENVIRONMENT_VERTICAL_SCALE_VALIDATION_STARTED),
                 any());
+        assertThat(variables).containsEntry("IS_ROLLING_CHAIN", false);
         assertThat(variables).containsEntry("IS_ROLLING_SCALE", false);
         verifySentEvent(VERTICAL_SCALING_FREEIPA_VALIDATION_HANDLER.selector());
         verify(entitlementService, never()).isFreeIpaRollingVerticalScaleEnabled(any());
@@ -208,6 +219,7 @@ class EnvironmentVerticalScaleActionsTest {
                 eq(EnvironmentStatus.VERTICAL_SCALE_VALIDATION_IN_PROGRESS),
                 eq(ResourceEvent.ENVIRONMENT_VERTICAL_SCALE_VALIDATION_STARTED),
                 any());
+        assertThat(variables).containsEntry("IS_ROLLING_CHAIN", false);
         assertThat(variables).containsEntry("IS_ROLLING_SCALE", false);
         verifySentEvent(VERTICAL_SCALING_FREEIPA_VALIDATION_HANDLER.selector());
         verify(entitlementService, never()).isFreeIpaRollingVerticalScaleEnabled(any());
@@ -215,7 +227,8 @@ class EnvironmentVerticalScaleActionsTest {
 
     @Test
     void validationCloudFormationForcesNonRolling() {
-        when(entitlementService.isFreeIpaRollingVerticalScaleEnabled(ACCOUNT_ID)).thenReturn(true);
+        // Entitlement is checked first; CF blocks rolling after that. Both IS_ROLLING_CHAIN and
+        // IS_ROLLING_SCALE are false when CF is detected, so a full status update is performed.
         DescribeFreeIpaResponse cfResponse = new DescribeFreeIpaResponse();
         cfResponse.setStatus(Status.AVAILABLE);
         cfResponse.setCloudPlatform("AWS");
@@ -232,8 +245,69 @@ class EnvironmentVerticalScaleActionsTest {
                 eq(EnvironmentStatus.VERTICAL_SCALE_VALIDATION_IN_PROGRESS),
                 eq(ResourceEvent.ENVIRONMENT_VERTICAL_SCALE_VALIDATION_STARTED),
                 any());
+        assertThat(variables).containsEntry("IS_ROLLING_CHAIN", false);
         assertThat(variables).containsEntry("IS_ROLLING_SCALE", false);
         verifySentEvent(VERTICAL_SCALING_FREEIPA_VALIDATION_HANDLER.selector());
+    }
+
+    @Test
+    void validationSingleNodeEntitledAllAtOnceSetsRollingFalse() {
+        // Single-node entitled: IS_ROLLING_CHAIN=true (rolling executor will run) but
+        // IS_ROLLING_SCALE=false (env status updates NOT suppressed — the only node is briefly down).
+        // finishedAction reads IS_ROLLING_CHAIN to restore AVAILABLE, not ENV_STOPPED.
+        when(entitlementService.isFreeIpaRollingVerticalScaleEnabled(ACCOUNT_ID)).thenReturn(true);
+        DescribeFreeIpaResponse singleNodeResponse = new DescribeFreeIpaResponse();
+        singleNodeResponse.setStatus(Status.AVAILABLE);
+        when(freeIpaService.describe(any())).thenReturn(Optional.of(singleNodeResponse));
+        setPayload(nonRollingRequest());
+        EnvironmentDto environmentDto = mock(EnvironmentDto.class);
+        when(environmentStatusUpdateService.updateEnvironmentStatusAndNotify(any(), any(), any(), any(), any()))
+                .thenReturn(environmentDto);
+
+        executeAction(underTest::verticalScaleValidationAction);
+
+        verify(environmentStatusUpdateService).updateEnvironmentStatusAndNotify(any(), any(),
+                eq(EnvironmentStatus.VERTICAL_SCALE_VALIDATION_IN_PROGRESS),
+                eq(ResourceEvent.ENVIRONMENT_VERTICAL_SCALE_VALIDATION_STARTED),
+                any());
+        verify(environmentStatusUpdateService, never()).notifyOnly(any(), any(), any(), any());
+        assertThat(variables).containsEntry("IS_ROLLING_CHAIN", true);
+        assertThat(variables).containsEntry("IS_ROLLING_SCALE", false);
+        verifySentEvent(VERTICAL_SCALING_FREEIPA_VALIDATION_HANDLER.selector());
+    }
+
+    @Test
+    void validationDescribeFailureSendsFailureEventThatFailedActionCanProcess() {
+        // doExecute throws → getFailurePayload wraps it in EnvironmentVerticalScaleFailedEvent;
+        // that payload must be passable to failedAction which then handles it correctly.
+        RuntimeException describeException = new RuntimeException("describe unavailable");
+        when(freeIpaService.describe(any())).thenThrow(describeException);
+        lenient().when(failureEvent.event()).thenReturn("FAILED_VERTICAL_SCALING_FREEIPA_EVENT");
+        setPayload(nonRollingRequest());
+
+        executeAction(underTest::verticalScaleValidationAction);
+
+        verify(environmentStatusUpdateService, never()).updateEnvironmentStatusAndNotify(any(), any(), any(), any(), any());
+        verify(environmentStatusUpdateService, never()).notifyOnly(any(), any(), any(), any());
+
+        ArgumentCaptor<Object> payloadCaptor = ArgumentCaptor.forClass(Object.class);
+        verify(reactorEventFactory).createEvent(anyMap(), payloadCaptor.capture());
+        assertThat(payloadCaptor.getValue()).isInstanceOf(EnvironmentVerticalScaleFailedEvent.class);
+        EnvironmentVerticalScaleFailedEvent failedPayload = (EnvironmentVerticalScaleFailedEvent) payloadCaptor.getValue();
+        assertThat(failedPayload.getException()).isEqualTo(describeException);
+        verify(eventBus).notify(eq("FAILED_VERTICAL_SCALING_FREEIPA_EVENT"), any());
+
+        // pass the captured failure payload to failedAction to verify it handles it
+        when(stateContext.getMessageHeader(MessageFactory.HEADERS.DATA.name())).thenReturn(failedPayload);
+        EnvironmentDto environmentDto = mock(EnvironmentDto.class);
+        when(environmentStatusUpdateService.updateFailedEnvironmentStatusAndNotify(any(), any(), any(), any(), any(), any()))
+                .thenReturn(environmentDto);
+
+        executeAction(underTest::failedAction);
+
+        verify(environmentStatusUpdateService).updateFailedEnvironmentStatusAndNotify(any(), any(),
+                eq(failedPayload.getEnvironmentStatus()), any(), any(), any());
+        verify(metricService).incrementMetricCounter(eq(MetricType.ENV_VERTICAL_SCALE_FAILED), any(EnvironmentDto.class), eq(describeException));
     }
 
     @Test
@@ -286,6 +360,7 @@ class EnvironmentVerticalScaleActionsTest {
 
     @Test
     void finishedRollingNotifiesWithoutStatusUpdate() {
+        variables.put("IS_ROLLING_CHAIN", true);
         variables.put("IS_ROLLING_SCALE", true);
         setPayload(nonRollingRequest());
         EnvironmentDto environmentDto = mock(EnvironmentDto.class);
@@ -298,6 +373,75 @@ class EnvironmentVerticalScaleActionsTest {
                 eq(ResourceEvent.ENVIRONMENT_VERTICAL_SCALE_FINISHED),
                 any(), any());
         verify(environmentStatusUpdateService, never()).updateEnvironmentStatusAndNotify(any(), any(), any(), any(), any(), any());
+        verify(metricService).incrementMetricCounter(eq(MetricType.ENV_VERTICAL_SCALE_FINISHED), any(EnvironmentDto.class));
+        verifySentEvent(FINALIZE_VERTICAL_SCALING_FREEIPA_EVENT.event());
+    }
+
+    @Test
+    void finishedSingleNodeRollingChainSetsEnvAvailable() {
+        // Single-node rolling: IS_ROLLING_CHAIN=true, IS_ROLLING_SCALE=false.
+        // FreeIPA ran the rolling chain and is AVAILABLE; env must be restored to AVAILABLE, not ENV_STOPPED.
+        variables.put("IS_ROLLING_CHAIN", true);
+        setPayload(nonRollingRequest());
+        EnvironmentDto environmentDto = mock(EnvironmentDto.class);
+        when(environmentStatusUpdateService.updateEnvironmentStatusAndNotify(any(), any(), any(), any(), any(), any()))
+                .thenReturn(environmentDto);
+
+        executeAction(underTest::finishedAction);
+
+        verify(environmentStatusUpdateService).updateEnvironmentStatusAndNotify(any(), any(),
+                eq(EnvironmentStatus.AVAILABLE),
+                eq(ResourceEvent.ENVIRONMENT_VERTICAL_SCALE_FINISHED),
+                any(), any());
+        verify(environmentStatusUpdateService, never()).updateEnvironmentStatusAndNotify(any(), any(),
+                eq(EnvironmentStatus.ENV_STOPPED), any(), any(), any());
+        verify(environmentStatusUpdateService, never()).notifyOnly(any(), any(), any(), any(), any());
+        verify(metricService).incrementMetricCounter(eq(MetricType.ENV_VERTICAL_SCALE_FINISHED), any(EnvironmentDto.class));
+        verifySentEvent(FINALIZE_VERTICAL_SCALING_FREEIPA_EVENT.event());
+    }
+
+    @Test
+    void validationToFinishedEndToEndRollingVariableCarriedThrough() {
+        // Entitled account; FreeIPA running with one available replica and one provider-deleted node.
+        // nodeCount=1 → IS_ROLLING_CHAIN=true, IS_ROLLING_SCALE=false.
+        // Variables written by validationAction must be read by finishedAction with no manual override,
+        // and finished must restore env to AVAILABLE rather than ENV_STOPPED.
+        when(entitlementService.isFreeIpaRollingVerticalScaleEnabled(ACCOUNT_ID)).thenReturn(true);
+        InstanceMetaDataResponse available = new InstanceMetaDataResponse();
+        available.setInstanceStatus(InstanceStatus.CREATED);
+        InstanceMetaDataResponse providerDeleted = new InstanceMetaDataResponse();
+        providerDeleted.setInstanceStatus(InstanceStatus.DELETED_BY_PROVIDER);
+        InstanceGroupResponse instanceGroup = new InstanceGroupResponse();
+        instanceGroup.setMetaData(Set.of(available, providerDeleted));
+        DescribeFreeIpaResponse runningResponse = new DescribeFreeIpaResponse();
+        runningResponse.setStatus(Status.AVAILABLE);
+        runningResponse.setInstanceGroups(List.of(instanceGroup));
+        when(freeIpaService.describe(any())).thenReturn(Optional.of(runningResponse));
+        setPayload(nonRollingRequest());
+        EnvironmentDto environmentDto = mock(EnvironmentDto.class);
+        when(environmentStatusUpdateService.updateEnvironmentStatusAndNotify(any(), any(), any(), any(), any()))
+                .thenReturn(environmentDto);
+        when(environmentStatusUpdateService.updateEnvironmentStatusAndNotify(any(), any(), any(), any(), any(), any()))
+                .thenReturn(environmentDto);
+
+        executeAction(underTest::verticalScaleValidationAction);
+        assertThat(variables).containsEntry("IS_ROLLING_CHAIN", true);
+        assertThat(variables).containsEntry("IS_ROLLING_SCALE", false);
+
+        // AbstractAction sets FLOW_START_TIME after the first execution.
+        // A second executeAction call with a non-null FLOW_START_TIME triggers commonMetricsService
+        // in the framework timing block, which is null in unit tests → NPE → doExecute never runs.
+        // Clear the timing key to simulate a fresh action step, keeping IS_ROLLING_* intact.
+        variables.remove("FLOW_START_TIME");
+
+        executeAction(underTest::finishedAction);
+
+        verify(environmentStatusUpdateService).updateEnvironmentStatusAndNotify(any(), any(),
+                eq(EnvironmentStatus.AVAILABLE),
+                eq(ResourceEvent.ENVIRONMENT_VERTICAL_SCALE_FINISHED),
+                any(), any());
+        verify(environmentStatusUpdateService, never()).updateEnvironmentStatusAndNotify(any(), any(),
+                eq(EnvironmentStatus.ENV_STOPPED), any(), any(), any());
         verify(metricService).incrementMetricCounter(eq(MetricType.ENV_VERTICAL_SCALE_FINISHED), any(EnvironmentDto.class));
         verifySentEvent(FINALIZE_VERTICAL_SCALING_FREEIPA_EVENT.event());
     }
@@ -340,6 +484,21 @@ class EnvironmentVerticalScaleActionsTest {
         verify(environmentStatusUpdateService, never()).updateFailedEnvironmentStatusAndNotify(any(), any(), any(), any(), any(), any());
         verify(metricService).incrementMetricCounter(eq(MetricType.ENV_VERTICAL_SCALE_FAILED), any(EnvironmentDto.class), eq(exception));
         verifySentEvent(HANDLED_FAILED_VERTICAL_SCALING_FREEIPA_EVENT.event());
+    }
+
+    private DescribeFreeIpaResponse multiNodeAvailableResponse() {
+        DescribeFreeIpaResponse response = new DescribeFreeIpaResponse();
+        response.setStatus(Status.AVAILABLE);
+        InstanceGroupResponse group = new InstanceGroupResponse();
+        Set<InstanceMetaDataResponse> metaData = new HashSet<>();
+        for (int i = 0; i < 3; i++) {
+            InstanceMetaDataResponse m = new InstanceMetaDataResponse();
+            m.setInstanceStatus(InstanceStatus.CREATED);
+            metaData.add(m);
+        }
+        group.setMetaData(metaData);
+        response.setInstanceGroups(List.of(group));
+        return response;
     }
 
     private VerticalScaleRequest nonRollingRequest() {

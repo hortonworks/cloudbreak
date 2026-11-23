@@ -9,6 +9,9 @@ import org.springframework.statemachine.StateContext;
 
 import com.sequenceiq.cloudbreak.common.event.ResourceCrnPayload;
 import com.sequenceiq.cloudbreak.logger.MdcContext;
+import com.sequenceiq.environment.environment.EnvironmentStatus;
+import com.sequenceiq.environment.environment.flow.verticalscale.freeipa.event.EnvironmentVerticalScaleEvent;
+import com.sequenceiq.environment.environment.flow.verticalscale.freeipa.event.EnvironmentVerticalScaleFailedEvent;
 import com.sequenceiq.environment.environment.flow.verticalscale.freeipa.event.EnvironmentVerticalScaleStateSelectors;
 import com.sequenceiq.flow.core.AbstractAction;
 import com.sequenceiq.flow.core.CommonContext;
@@ -32,6 +35,9 @@ abstract class AbstractEnvironmentVerticalScaleAction<P extends ResourceCrnPaylo
 
     @Override
     protected Object getFailurePayload(P payload, Optional<CommonContext> flowContext, Exception ex) {
+        if (payload instanceof EnvironmentVerticalScaleEvent event) {
+            return new EnvironmentVerticalScaleFailedEvent(event, ex, EnvironmentStatus.VERTICAL_SCALE_ON_FREEIPA_FAILED);
+        }
         return payload;
     }
 
