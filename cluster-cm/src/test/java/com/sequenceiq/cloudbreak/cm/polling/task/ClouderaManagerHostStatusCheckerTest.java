@@ -26,6 +26,7 @@ import com.cloudera.api.swagger.model.ApiHostList;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.base.InstanceStatus;
 import com.sequenceiq.cloudbreak.cluster.service.ClusterEventService;
 import com.sequenceiq.cloudbreak.cm.client.ClouderaManagerApiPojoFactory;
+import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerBusyPollingGuard;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerCommandPollerObject;
 import com.sequenceiq.cloudbreak.domain.stack.Stack;
 import com.sequenceiq.cloudbreak.domain.stack.instance.InstanceGroup;
@@ -43,13 +44,16 @@ class ClouderaManagerHostStatusCheckerTest {
     private ClusterEventService clusterEventService;
 
     @Mock
+    private ClouderaManagerBusyPollingGuard clouderaManagerBusyPollingGuard;
+
+    @Mock
     private HostsResourceApi hostsResourceApi;
 
     private ClouderaManagerHostStatusChecker underTest;
 
     @BeforeEach
     void init() {
-        underTest = new ClouderaManagerHostStatusChecker(clouderaManagerApiPojoFactory, clusterEventService, false);
+        underTest = new ClouderaManagerHostStatusChecker(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard, false);
         when(clouderaManagerApiPojoFactory.getHostsResourceApi(any(ApiClient.class))).thenReturn(hostsResourceApi);
     }
 

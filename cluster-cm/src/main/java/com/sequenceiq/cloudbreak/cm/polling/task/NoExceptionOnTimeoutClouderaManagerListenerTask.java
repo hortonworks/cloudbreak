@@ -5,14 +5,15 @@ import org.slf4j.LoggerFactory;
 
 import com.sequenceiq.cloudbreak.cluster.service.ClusterEventService;
 import com.sequenceiq.cloudbreak.cm.client.ClouderaManagerApiPojoFactory;
+import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerBusyPollingGuard;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerCommandPollerObject;
 
 public class NoExceptionOnTimeoutClouderaManagerListenerTask extends ClouderaManagerDefaultListenerTask {
     private static final Logger LOGGER = LoggerFactory.getLogger(NoExceptionOnTimeoutClouderaManagerListenerTask.class);
 
     public NoExceptionOnTimeoutClouderaManagerListenerTask(ClouderaManagerApiPojoFactory clouderaManagerApiPojoFactory,
-            ClusterEventService clusterEventService, String commandDescription) {
-        super(clouderaManagerApiPojoFactory, clusterEventService, commandDescription);
+            ClusterEventService clusterEventService, ClouderaManagerBusyPollingGuard clouderaManagerBusyPollingGuard, String commandDescription) {
+        super(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard, commandDescription);
     }
 
     @Override

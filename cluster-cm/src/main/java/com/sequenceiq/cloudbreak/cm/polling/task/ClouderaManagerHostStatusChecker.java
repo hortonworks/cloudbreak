@@ -16,6 +16,7 @@ import com.cloudera.api.swagger.model.ApiHostList;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.base.InstanceStatus;
 import com.sequenceiq.cloudbreak.cluster.service.ClusterEventService;
 import com.sequenceiq.cloudbreak.cm.client.ClouderaManagerApiPojoFactory;
+import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerBusyPollingGuard;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerPollerObject;
 import com.sequenceiq.cloudbreak.view.InstanceMetadataView;
 
@@ -34,16 +35,17 @@ public class ClouderaManagerHostStatusChecker extends AbstractClouderaManagerApi
     private boolean resilientPollerEnabled;
 
     public ClouderaManagerHostStatusChecker(ClouderaManagerApiPojoFactory clouderaManagerApiPojoFactory,
-            ClusterEventService clusterEventService, List<String> targets, boolean resilientPollerEnabled) {
-        super(clouderaManagerApiPojoFactory, clusterEventService);
+            ClusterEventService clusterEventService,
+            ClouderaManagerBusyPollingGuard clouderaManagerBusyPollingGuard, List<String> targets, boolean resilientPollerEnabled) {
+        super(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard);
         start = Instant.now();
         this.targets = targets;
         this.resilientPollerEnabled = resilientPollerEnabled;
     }
 
     public ClouderaManagerHostStatusChecker(ClouderaManagerApiPojoFactory clouderaManagerApiPojoFactory,
-            ClusterEventService clusterEventService, boolean resilientPollerEnabled) {
-        super(clouderaManagerApiPojoFactory, clusterEventService);
+            ClusterEventService clusterEventService, ClouderaManagerBusyPollingGuard clouderaManagerBusyPollingGuard, boolean resilientPollerEnabled) {
+        super(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard);
         start = Instant.now();
         this.targets = List.of();
         this.resilientPollerEnabled = resilientPollerEnabled;

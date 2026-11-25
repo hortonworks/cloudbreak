@@ -57,6 +57,18 @@ public final class ClouderaManagerEndpoints<T extends CloudbreakTestDto> {
         return (CmV31Api.Hosts<T>) EndpointProxyFactory.create(CmV31Api.Hosts.class, testDto, mockedTestContext);
     }
 
+    public CmV31Api.CommandsByCommandId<T> commandsByCommandId() {
+        return (CmV31Api.CommandsByCommandId<T>) EndpointProxyFactory.create(CmV31Api.CommandsByCommandId.class, testDto, mockedTestContext);
+    }
+
+    public CmV31Api.Cm.Version<T> cmVersion() {
+        return (CmV31Api.Cm.Version<T>) EndpointProxyFactory.create(CmV31Api.Cm.Version.class, testDto, mockedTestContext);
+    }
+
+    public CmV31Api.Tools.Echo<T> toolsEcho() {
+        return (CmV31Api.Tools.Echo<T>) EndpointProxyFactory.create(CmV31Api.Tools.Echo.class, testDto, mockedTestContext);
+    }
+
     public CmV31Api.ExternalUserMappings<T> externalUserMappings() {
         return (CmV31Api.ExternalUserMappings<T>) EndpointProxyFactory.create(CmV31Api.ExternalUserMappings.class, testDto, mockedTestContext);
     }
@@ -139,6 +151,10 @@ public final class ClouderaManagerEndpoints<T extends CloudbreakTestDto> {
 
     @MockUri(url = API_ROOT)
     public interface CmV31Api {
+
+        interface CommandsByCommandId<T extends CloudbreakTestDto> extends VerificationEndpoint<T> {
+            DefaultResponseConfigure<T, ApiCommand> get();
+        }
 
         interface ExternalUserMappings<T extends CloudbreakTestDto> extends VerificationEndpoint<T> {
             DefaultResponseConfigure<T, ApiExternalUserMappingList> get();

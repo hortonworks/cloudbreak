@@ -15,6 +15,7 @@ import com.sequenceiq.cloudbreak.cm.error.mapper.ClouderaManagerErrorMapperServi
 import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerOperationFailedException;
 import com.sequenceiq.cloudbreak.cm.exception.CommandDetails;
 import com.sequenceiq.cloudbreak.cm.exception.CommandDetailsFormatter;
+import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerBusyPollingGuard;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerCommandPollerObject;
 import com.sequenceiq.cloudbreak.cm.util.ClouderaManagerCommandUtil;
 import com.sequenceiq.cloudbreak.dto.StackDtoDelegate;
@@ -34,9 +35,9 @@ public class ClouderaManagerTemplateInstallationChecker extends AbstractCloudera
     private ClouderaManagerErrorMapperService clouderaManagerErrorMapperService;
 
     public ClouderaManagerTemplateInstallationChecker(ClouderaManagerApiPojoFactory clouderaManagerApiPojoFactory,
-            ClusterEventService clusterEventService,
+            ClusterEventService clusterEventService, ClouderaManagerBusyPollingGuard clouderaManagerBusyPollingGuard,
             ClouderaManagerErrorMapperService clouderaManagerErrorMapperService) {
-        super(clouderaManagerApiPojoFactory, clusterEventService);
+        super(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard);
         this.clouderaManagerErrorMapperService = clouderaManagerErrorMapperService;
     }
 
@@ -57,7 +58,8 @@ public class ClouderaManagerTemplateInstallationChecker extends AbstractCloudera
 
     @Override
     public void handleTimeout(ClouderaManagerCommandPollerObject pollerObject) {
-        String msg = "Installation of CDP with Cloudera Manager has timed out (command id: " + pollerObject.getId() + ").";
+        String msg = "Installation of CDP with Cloudera Manager has timed out (command id: " + pollerObject.getId() + ")."
+                + getBusyClusterManagerTimeoutDetails().orElse("");
         try {
             CommandsResourceApi commandsResourceApi = clouderaManagerApiPojoFactory.getCommandsResourceApi(pollerObject.getApiClient());
             ApiCommand apiCommand = commandsResourceApi.readCommand(pollerObject.getId());

@@ -15,6 +15,7 @@ import com.google.common.collect.Multimap;
 import com.sequenceiq.cloudbreak.cluster.model.ParcelStatus;
 import com.sequenceiq.cloudbreak.cluster.service.ClusterEventService;
 import com.sequenceiq.cloudbreak.cm.client.ClouderaManagerApiPojoFactory;
+import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerBusyPollingGuard;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerCommandPollerObject;
 import com.sequenceiq.cloudbreak.dto.StackDtoDelegate;
 
@@ -26,8 +27,9 @@ public class ClouderaManagerParcelStatusListenerTask extends AbstractClouderaMan
     private final ParcelStatus parcelStatus;
 
     public ClouderaManagerParcelStatusListenerTask(ClouderaManagerApiPojoFactory clouderaManagerApiPojoFactory,
-            ClusterEventService clusterEventService, Multimap<String, String> parcelVersions, ParcelStatus parcelStatus) {
-        super(clouderaManagerApiPojoFactory, clusterEventService);
+            ClusterEventService clusterEventService,
+            ClouderaManagerBusyPollingGuard clouderaManagerBusyPollingGuard, Multimap<String, String> parcelVersions, ParcelStatus parcelStatus) {
+        super(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard);
         this.parcelVersions = parcelVersions;
         this.parcelStatus = parcelStatus;
     }

@@ -99,6 +99,9 @@ public class ClouderaManagerPollingServiceProvider {
     private ClusterEventService clusterEventService;
 
     @Inject
+    private ClouderaManagerBusyPollingGuard clouderaManagerBusyPollingGuard;
+
+    @Inject
     private ClouderaManagerApiFactory clouderaManagerApiFactory;
 
     @Inject
@@ -110,13 +113,13 @@ public class ClouderaManagerPollingServiceProvider {
     public ExtendedPollingResult startPollingCmStartup(StackDtoDelegate stack, ApiClient apiClient) {
         LOGGER.debug("Waiting for Cloudera Manager startup. [Server address: {}]", stack.getClusterManagerIp());
         return pollApiWithTimeListener(stack, apiClient, ClouderaManagerPollingTimeoutProvider.getDefaultTimeout(stack.getCloudPlatform()),
-                new ClouderaManagerStartupListenerTask(clouderaManagerApiPojoFactory, clusterEventService));
+                new ClouderaManagerStartupListenerTask(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard));
     }
 
     public ExtendedPollingResult checkCmStatus(StackDtoDelegate stack, ApiClient apiClient) {
         LOGGER.debug("Check Cloudera Manager status. [Server address: {}]", stack.getClusterManagerIp());
         return pollApiWithAttemptListener(stack, apiClient, 0,
-                new ClouderaManagerStatusListenerTask(clouderaManagerApiPojoFactory, clusterEventService));
+                new ClouderaManagerStatusListenerTask(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard));
     }
 
     public ExtendedPollingResult startPollingCmHostStatusHealthy(StackDtoDelegate stack, ApiClient apiClient, Set<InstanceMetadataView> hostsToWaitFor) {
@@ -124,14 +127,15 @@ public class ClouderaManagerPollingServiceProvider {
                 hostsToWaitFor.size(), hostsToWaitFor.stream().map(InstanceMetadataView::getDiscoveryFQDN)
                         .toList(), stack.getClusterManagerIp());
         return pollApiWithTimeListener(stack, apiClient, POLL_FOR_5_MINUTES,
-                new ClouderaManagerHostHealthyStatusChecker(clouderaManagerApiPojoFactory, clusterEventService, hostsToWaitFor));
+                new ClouderaManagerHostHealthyStatusChecker(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard,
+                        hostsToWaitFor));
     }
 
     public ExtendedPollingResult startPollingCmHostServicesHealthy(StackDtoDelegate stack, ApiClient apiClient,
             ClouderaManagerHealthService clouderaManagerHealthService, Optional<String> runtimeVersion) {
         LOGGER.debug("Waiting for Cloudera Manager services to be in a healthy status.");
         return pollApiWithTimeListener(stack, apiClient, POLL_FOR_5_MINUTES,
-                new ClouderaManagerHostServicesHealthCheckerTask(clouderaManagerApiPojoFactory, clusterEventService,
+                new ClouderaManagerHostServicesHealthCheckerTask(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard,
                         clouderaManagerHealthService, runtimeVersion));
     }
 
@@ -140,7 +144,7 @@ public class ClouderaManagerPollingServiceProvider {
         LOGGER.debug("Waiting for Cloudera Manager services to be in a healthy status for {} specific hosts.",
                 hostsToCheckFor.size());
         return pollApiWithTimeListener(stack, apiClient, POLL_FOR_5_MINUTES,
-                new ClouderaManagerSpecificHostsServicesHealthCheckerTask(clouderaManagerApiPojoFactory, clusterEventService,
+                new ClouderaManagerSpecificHostsServicesHealthCheckerTask(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard,
                         clouderaManagerHealthService, runtimeVersion, hostsToCheckFor));
     }
 
@@ -148,7 +152,7 @@ public class ClouderaManagerPollingServiceProvider {
         LOGGER.debug("Waiting for Cloudera Manager hosts to connect. [Server address: {}]", stack.getClusterManagerIp());
         String accountId = Crn.safeFromString(stack.getResourceCrn()).getAccountId();
         return pollApiWithTimeListener(stack, apiClient, ClouderaManagerPollingTimeoutProvider.getDefaultTimeout(stack.getCloudPlatform()),
-                new ClouderaManagerHostStatusChecker(clouderaManagerApiPojoFactory, clusterEventService,
+                new ClouderaManagerHostStatusChecker(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard,
                         entitlementService.targetedUpscaleSupported(accountId)));
     }
 
@@ -157,7 +161,7 @@ public class ClouderaManagerPollingServiceProvider {
                 stack.getClusterManagerIp(), Joiner.on(",").join(CollectionUtils.emptyIfNull(targets)));
         String accountId = Crn.safeFromString(stack.getResourceCrn()).getAccountId();
         return pollApiWithTimeListener(stack, apiClient, ClouderaManagerPollingTimeoutProvider.getDefaultTimeout(stack.getCloudPlatform()),
-                new ClouderaManagerHostStatusChecker(clouderaManagerApiPojoFactory, clusterEventService, targets,
+                new ClouderaManagerHostStatusChecker(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard, targets,
                         entitlementService.targetedUpscaleSupported(accountId)));
     }
 
@@ -166,13 +170,14 @@ public class ClouderaManagerPollingServiceProvider {
         LOGGER.debug("Waiting for Cloudera Manager to install template. Prewarmed image: {}, timeout: {} seconds. [Server address: {}]",
                 prewarmed, timeout, stack.getClusterManagerIp());
         return pollCommandWithTimeListener(stack, apiClient, commandId, timeout,
-                new ClouderaManagerTemplateInstallationChecker(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerErrorMapperService));
+                new ClouderaManagerTemplateInstallationChecker(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard,
+                        clouderaManagerErrorMapperService));
     }
 
     public ExtendedPollingResult startDefaultPolling(StackDtoDelegate stack, ApiClient apiClient, Long commandId, String commandName) {
         LOGGER.debug("Waiting for Cloudera Manager for [{}]. [Server address: {}]", commandName, stack.getClusterManagerIp());
         return pollCommandWithTimeListener(stack, apiClient, commandId, ClouderaManagerPollingTimeoutProvider.getDefaultTimeout(stack.getCloudPlatform()),
-                new ClouderaManagerDefaultListenerTask(clouderaManagerApiPojoFactory, clusterEventService, commandName));
+                new ClouderaManagerDefaultListenerTask(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard, commandName));
     }
 
     public ExtendedPollingResult startPollingCmParcelRepositoryRefresh(StackDtoDelegate stack, ApiClient apiClient, Long commandId) {
@@ -194,7 +199,8 @@ public class ClouderaManagerPollingServiceProvider {
     public ExtendedPollingResult startPollingServiceDeletion(StackDtoDelegate stack, ApiClient apiClient, String serviceType) {
         LOGGER.debug("Waiting for Cloudera Manager to delete service {}", serviceType);
         return pollApiWithTimeListener(stack, apiClient, ClouderaManagerPollingTimeoutProvider.getDefaultTimeout(stack.getCloudPlatform()),
-                new ClouderaManagerServiceDeletionListenerTask(clouderaManagerApiPojoFactory, clusterEventService, serviceType));
+                new ClouderaManagerServiceDeletionListenerTask(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard,
+                        serviceType));
     }
 
     public ExtendedPollingResult startPollingServiceStart(StackDtoDelegate stack, ApiClient apiClient, Long commandId) {
@@ -209,14 +215,15 @@ public class ClouderaManagerPollingServiceProvider {
             List<ClouderaManagerProduct> products) {
         LOGGER.debug("Waiting for Cloudera Manager to deploy client configurations. [Server address: {}]", stack.getClusterManagerIp());
         return pollCommandWithTimeListener(stack, apiClient, commandId, ClouderaManagerPollingTimeoutProvider.getDefaultTimeout(stack.getCloudPlatform()),
-                new ClouderaManagerParcelActivationListenerTask(clouderaManagerApiPojoFactory, clusterEventService, products));
+                new ClouderaManagerParcelActivationListenerTask(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard, products));
     }
 
     public ExtendedPollingResult startPollingCmSingleParcelActivation(StackDtoDelegate stack, ApiClient apiClient, Long commandId,
             ClouderaManagerProduct product) {
         LOGGER.debug("Waiting for Cloudera Manager to activate {} parcel. [Server address: {}]", product.getName(), stack.getClusterManagerIp());
         return pollCommandWithTimeListener(stack, apiClient, commandId, ClouderaManagerPollingTimeoutProvider.getDefaultTimeout(stack.getCloudPlatform()),
-                new ClouderaManagerSingleParcelActivationListenerTask(clouderaManagerApiPojoFactory, clusterEventService, product));
+                new ClouderaManagerSingleParcelActivationListenerTask(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard,
+                        product));
     }
 
     public ExtendedPollingResult startPollingCmParcelStatus(StackDtoDelegate stack, ApiClient apiClient, Multimap<String, String> parcelVersions,
@@ -224,14 +231,16 @@ public class ClouderaManagerPollingServiceProvider {
         LOGGER.debug("Waiting for Cloudera Manager parcels {} to become to status [{}]. [Server address: {}]", parcelVersions, parcelStatus,
                 stack.getClusterManagerIp());
         return pollCommandWithTimeListener(stack, apiClient, 0L, ClouderaManagerPollingTimeoutProvider.getDefaultTimeout(stack.getCloudPlatform()),
-                new ClouderaManagerParcelStatusListenerTask(clouderaManagerApiPojoFactory, clusterEventService, parcelVersions, parcelStatus));
+                new ClouderaManagerParcelStatusListenerTask(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard,
+                        parcelVersions, parcelStatus));
     }
 
     public ExtendedPollingResult startPollingCmParcelDelete(StackDtoDelegate stack, ApiClient apiClient, Multimap<String, String> parcelVersions) {
         LOGGER.debug("Waiting for Cloudera Manager parcels {} to be deleted. [Server address: {}]", parcelVersions,
                 stack.getClusterManagerIp());
         return pollCommandWithTimeListener(stack, apiClient, 0L, ClouderaManagerPollingTimeoutProvider.getDefaultTimeout(stack.getCloudPlatform()),
-                new ClouderaManagerParcelDeletedListenerTask(clouderaManagerApiPojoFactory, clusterEventService, parcelVersions));
+                new ClouderaManagerParcelDeletedListenerTask(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard,
+                        parcelVersions));
     }
 
     public ExtendedPollingResult startPollingCmClientConfigDeployment(StackDtoDelegate stack, ApiClient apiClient, Long commandId) {
@@ -258,13 +267,15 @@ public class ClouderaManagerPollingServiceProvider {
         LOGGER.debug("Waiting for Cloudera Manager to re-commission host with commandId: {}. [Server address: {}]", commandId, stack.getClusterManagerIp());
         long timeout = POLL_FOR_10_MINUTES;
         return pollCommandWithTimeListener(stack, apiClient, commandId, timeout,
-                new NoExceptionOnTimeoutClouderaManagerListenerTask(clouderaManagerApiPojoFactory, clusterEventService, "RecommissionHosts"));
+                new NoExceptionOnTimeoutClouderaManagerListenerTask(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard,
+                        "RecommissionHosts"));
     }
 
     public ExtendedPollingResult startPollingCmHostsDecommission(StackDtoDelegate stack, ApiClient apiClient, Long commandId, long pollingTimeout) {
         LOGGER.debug("Waiting for Cloudera Manager to decommission host. [Server address: {}]", stack.getClusterManagerIp());
         return pollCommandWithTimeListener(stack, apiClient, commandId, pollingTimeout,
-                new NoExceptionOnTimeoutClouderaManagerListenerTask(clouderaManagerApiPojoFactory, clusterEventService, "DecommissionHosts"));
+                new NoExceptionOnTimeoutClouderaManagerListenerTask(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard,
+                        "DecommissionHosts"));
     }
 
     public ExtendedPollingResult startPollingCmHostDecommissioning(StackDtoDelegate stack, ApiClient apiClient, Long commandId,
@@ -275,24 +286,25 @@ public class ClouderaManagerPollingServiceProvider {
             LOGGER.info("Cloudera Manager decommission host command will have {} minutes timeout, " +
                     "since all affected nodes are already deleted from provider side.", TimeUnit.SECONDS.toMinutes(timeout));
             return pollCommandWithTimeListener(stack, apiClient, commandId, timeout,
-                    new SilentCMDecommissionHostListenerTask(clouderaManagerApiPojoFactory, clusterEventService));
+                    new SilentCMDecommissionHostListenerTask(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard));
         } else {
             return pollCommandWithAttemptListener(stack, apiClient, commandId, INFINITE_ATTEMPT,
-                    new ClouderaManagerDecommissionWarningListenerTask(clouderaManagerApiPojoFactory, clusterEventService, "Decommission host"));
+                    new ClouderaManagerDecommissionWarningListenerTask(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard,
+                            "Decommission host"));
         }
     }
 
     public ExtendedPollingResult startPollingCmManagementServiceStartup(StackDtoDelegate stack, ApiClient apiClient, Long commandId) {
         LOGGER.debug("Waiting for Cloudera Manager to start management service. [Server address: {}]", stack.getClusterManagerIp());
         return pollCommandWithTimeListener(stack, apiClient, commandId, ClouderaManagerPollingTimeoutProvider.getDefaultTimeout(stack.getCloudPlatform()),
-                new ClouderaManagerDefaultListenerTask(clouderaManagerApiPojoFactory, clusterEventService,
+                new ClouderaManagerDefaultListenerTask(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard,
                         "Start Cloudera Manager management service"));
     }
 
     public ExtendedPollingResult startPollingCmManagementServiceShutdown(StackDtoDelegate stack, ApiClient apiClient, Long commandId) {
         LOGGER.debug("Waiting for Cloudera Manager to stop management service. [Server address: {}]", stack.getClusterManagerIp());
         return pollCommandWithTimeListener(stack, apiClient, commandId, ClouderaManagerPollingTimeoutProvider.getDefaultTimeout(stack.getCloudPlatform()),
-                new ClouderaManagerDefaultListenerTask(clouderaManagerApiPojoFactory, clusterEventService,
+                new ClouderaManagerDefaultListenerTask(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard,
                         "Stop Cloudera Manager management service"));
     }
 
@@ -303,7 +315,7 @@ public class ClouderaManagerPollingServiceProvider {
     public ExtendedPollingResult startPollingParcelsApiAvailable(StackDtoDelegate stack, ApiClient apiClient) {
         LOGGER.debug("Waiting for Parcels API to become available. [Server address: {}]", stack.getClusterManagerIp());
         return pollApiWithTimeListener(stack, apiClient, ClouderaManagerPollingTimeoutProvider.getDefaultTimeout(stack.getCloudPlatform()),
-                new ClouderaManagerParcelsApiListenerTask(clouderaManagerApiPojoFactory, clusterEventService));
+                new ClouderaManagerParcelsApiListenerTask(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard));
     }
 
     public ExtendedPollingResult startPollingCdpRuntimeUpgrade(StackDtoDelegate stack, ApiClient apiClient, Long commandId, boolean rollingUpgrade) {
@@ -311,7 +323,7 @@ public class ClouderaManagerPollingServiceProvider {
         LOGGER.debug("Waiting for Cloudera Manager for [{}].", commandName);
         return pollCommandWithTimeListener(stack, apiClient, commandId,
                 clouderaManagerUpgradePollingTimeoutProvider.getCdhUpgradeTimeout(stack, rollingUpgrade),
-                new ClouderaManagerDefaultListenerTask(clouderaManagerApiPojoFactory, clusterEventService, commandName));
+                new ClouderaManagerDefaultListenerTask(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard, commandName));
     }
 
     public ExtendedPollingResult startPollingCdpRuntimeParcelDownload(StackDtoDelegate stack, ApiClient apiClient, Long commandId,
@@ -319,7 +331,8 @@ public class ClouderaManagerPollingServiceProvider {
         LOGGER.debug("Waiting for Cloudera Manager to download CDP Runtime Parcel. [Server address: {}]", stack.getClusterManagerIp());
         return pollCommandWithTimeListener(stack, apiClient, commandId,
                 clouderaManagerUpgradePollingTimeoutProvider.getParcelDownloadTimeout(stack.getCloudPlatform()),
-                new ClouderaManagerUpgradeParcelDownloadListenerTask(clouderaManagerApiPojoFactory, clusterEventService, parcelResource));
+                new ClouderaManagerUpgradeParcelDownloadListenerTask(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard,
+                        parcelResource));
     }
 
     public ExtendedPollingResult startPollingCdpRuntimeParcelDistribute(StackDtoDelegate stack, ApiClient apiClient, Long commandId,
@@ -327,7 +340,8 @@ public class ClouderaManagerPollingServiceProvider {
         LOGGER.debug("Waiting for Cloudera Manager to distribute CDP Runtime Parcel. [Server address: {}]", stack.getClusterManagerIp());
         return pollCommandWithTimeListener(stack, apiClient, commandId,
                 clouderaManagerUpgradePollingTimeoutProvider.getParcelDistributeTimeout(stack.getCloudPlatform()),
-                new ClouderaManagerUpgradeParcelDistributeListenerTask(clouderaManagerApiPojoFactory, clusterEventService, parcelResource));
+                new ClouderaManagerUpgradeParcelDistributeListenerTask(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard,
+                        parcelResource));
     }
 
     public ExtendedPollingResult startPollingCmGenerateCredentials(StackDtoDelegate stack, ApiClient apiClient, Long commandId) {
@@ -340,29 +354,33 @@ public class ClouderaManagerPollingServiceProvider {
 
     public ExtendedPollingResult startPollingZookeeperToKraftMigration(StackDtoDelegate stack, ApiClient apiClient, Long commandId) {
         return pollCommandWithTimeListener(stack, apiClient, commandId, POLL_FOR_10_MINUTES,
-                new ClouderaManagerDefaultListenerTask(clouderaManagerApiPojoFactory, clusterEventService, "Zookeeper to KRaft migration"));
+                new ClouderaManagerDefaultListenerTask(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard,
+                        "Zookeeper to KRaft migration"));
     }
 
     public ExtendedPollingResult startPollingFinalizeZookeeperToKraftMigration(StackDtoDelegate stack, ApiClient apiClient, Long commandId) {
         return pollCommandWithTimeListener(stack, apiClient, commandId, POLL_FOR_10_MINUTES,
-                new ClouderaManagerDefaultListenerTask(clouderaManagerApiPojoFactory, clusterEventService, "Finalize Zookeeper to KRaft migration"));
+                new ClouderaManagerDefaultListenerTask(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard,
+                        "Finalize Zookeeper to KRaft migration"));
     }
 
     public ExtendedPollingResult startPollingRollbackZookeeperToKraftMigration(StackDtoDelegate stack, ApiClient apiClient, Long commandId) {
         return pollCommandWithTimeListener(stack, apiClient, commandId, POLL_FOR_10_MINUTES,
-                new ClouderaManagerDefaultListenerTask(clouderaManagerApiPojoFactory, clusterEventService, "Rollback Zookeeper to KRaft migration"));
+                new ClouderaManagerDefaultListenerTask(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard,
+                        "Rollback Zookeeper to KRaft migration"));
     }
 
     public ExtendedPollingResult startPollingRemoveHostsFromCluster(StackDtoDelegate stack, ApiClient apiClient, Long commandId) {
         LOGGER.debug("Waiting for Cloudera Manager to finish removal of hosts from cluster. [Server address: {}]", stack.getClusterManagerIp());
         return pollCommandWithTimeListener(stack, apiClient, commandId, ClouderaManagerPollingTimeoutProvider.getRemoveHostsTimeout(stack.getCloudPlatform()),
-                new ClouderaManagerDefaultListenerTask(clouderaManagerApiPojoFactory, clusterEventService, "Remove hosts from cluster"));
+                new ClouderaManagerDefaultListenerTask(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard,
+                        "Remove hosts from cluster"));
     }
 
     public ExtendedPollingResult startPollingCommandList(StackDtoDelegate stack, ApiClient apiClient, List<Long> commandIds, String commandName) {
         LOGGER.debug("Waiting for Cloudera Manager to finish the following commands: {}. [Server address: {}]", commandIds, stack.getClusterManagerIp());
         return pollCommandListWithTimeListener(stack, apiClient, commandIds, ClouderaManagerPollingTimeoutProvider.getDefaultTimeout(stack.getCloudPlatform()),
-                new ClouderaManagerBatchCommandsListenerTask(clouderaManagerApiPojoFactory, clusterEventService, commandName));
+                new ClouderaManagerBatchCommandsListenerTask(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard, commandName));
     }
 
     public ExtendedPollingResult checkSyncApiCommandId(StackDtoDelegate stack, ApiClient apiClient, String commandName, Long recentCommandId,

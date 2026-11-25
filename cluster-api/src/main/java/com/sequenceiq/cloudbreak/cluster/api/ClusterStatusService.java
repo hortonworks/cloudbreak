@@ -31,6 +31,11 @@ public interface ClusterStatusService {
 
     boolean isClusterManagerRunning();
 
+    /**
+     * Like {@link #isClusterManagerRunning()}, but a cluster manager that does not respond in time while its server process is running counts as running.
+     */
+    boolean isClusterManagerRunningOrBusy();
+
     boolean isClusterManagerRunningQuickCheck();
 
     boolean isServiceRunningByType(String clusterName, String serviceType);

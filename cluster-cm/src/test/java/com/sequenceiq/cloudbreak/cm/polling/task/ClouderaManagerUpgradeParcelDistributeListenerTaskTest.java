@@ -8,6 +8,7 @@ class ClouderaManagerUpgradeParcelDistributeListenerTaskTest
     @Override
     ClouderaManagerUpgradeParcelDistributeListenerTask setUpUnderTest() {
         ParcelResource parcelResource = new ParcelResource(CLUSTER_NAME, PRODUCT, VERSION);
-        return new ClouderaManagerUpgradeParcelDistributeListenerTask(clouderaManagerApiPojoFactory, clusterEventService, parcelResource);
+        return new ClouderaManagerUpgradeParcelDistributeListenerTask(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard,
+                parcelResource);
     }
 }

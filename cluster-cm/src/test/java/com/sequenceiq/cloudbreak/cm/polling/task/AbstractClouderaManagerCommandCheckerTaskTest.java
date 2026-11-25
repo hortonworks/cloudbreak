@@ -30,6 +30,7 @@ import com.sequenceiq.cloudbreak.api.endpoint.v4.common.Status;
 import com.sequenceiq.cloudbreak.cluster.service.ClusterEventService;
 import com.sequenceiq.cloudbreak.cm.client.ClouderaManagerApiPojoFactory;
 import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerOperationFailedException;
+import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerBusyPollingGuard;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerCommandPollerObject;
 import com.sequenceiq.cloudbreak.domain.stack.Stack;
 import com.sequenceiq.cloudbreak.domain.stack.StackStatus;
@@ -53,8 +54,10 @@ class AbstractClouderaManagerCommandCheckerTaskTest {
 
     private final ClusterEventService clusterEventService = mock(ClusterEventService.class);
 
+    private final ClouderaManagerBusyPollingGuard clouderaManagerBusyPollingGuard = mock(ClouderaManagerBusyPollingGuard.class);
+
     private final AbstractClouderaManagerCommandCheckerTask<ClouderaManagerCommandPollerObject> underTest
-            = new ClouderaManagerDefaultListenerTask(clouderaManagerApiPojoFactory, clusterEventService, "Decommission host");
+            = new ClouderaManagerDefaultListenerTask(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard, "Decommission host");
 
     @BeforeEach
     void setup() {

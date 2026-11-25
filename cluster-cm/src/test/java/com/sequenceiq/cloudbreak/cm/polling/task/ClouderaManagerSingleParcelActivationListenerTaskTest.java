@@ -22,6 +22,7 @@ class ClouderaManagerSingleParcelActivationListenerTaskTest
         product.setName(PRODUCT);
         product.setVersion(VERSION);
 
-        return new ClouderaManagerSingleParcelActivationListenerTask(clouderaManagerApiPojoFactory, clusterEventService, product);
+        return new ClouderaManagerSingleParcelActivationListenerTask(clouderaManagerApiPojoFactory, clusterEventService,
+                clouderaManagerBusyPollingGuard, product);
     }
 }

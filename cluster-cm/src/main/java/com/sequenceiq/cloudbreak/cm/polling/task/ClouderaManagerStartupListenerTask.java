@@ -14,6 +14,7 @@ import com.cloudera.api.swagger.client.ApiException;
 import com.cloudera.api.swagger.model.ApiEcho;
 import com.sequenceiq.cloudbreak.cluster.service.ClusterEventService;
 import com.sequenceiq.cloudbreak.cm.client.ClouderaManagerApiPojoFactory;
+import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerBusyPollingGuard;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerPollerObject;
 
 public class ClouderaManagerStartupListenerTask extends AbstractClouderaManagerApiCheckerTask<ClouderaManagerPollerObject> {
@@ -25,8 +26,8 @@ public class ClouderaManagerStartupListenerTask extends AbstractClouderaManagerA
     private static final String[] CONNECTION_MESSAGES = {"Connection refused", "connect timed out", "Connection reset"};
 
     public ClouderaManagerStartupListenerTask(ClouderaManagerApiPojoFactory clouderaManagerApiPojoFactory,
-            ClusterEventService clusterEventService) {
-        super(clouderaManagerApiPojoFactory, clusterEventService);
+            ClusterEventService clusterEventService, ClouderaManagerBusyPollingGuard clouderaManagerBusyPollingGuard) {
+        super(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard);
     }
 
     @Override
@@ -44,12 +45,16 @@ public class ClouderaManagerStartupListenerTask extends AbstractClouderaManagerA
         } catch (ApiException e) {
             String errorMessage = e.getMessage();
             if (ArrayUtils.contains(ERROR_CODES, e.getCode()) || Arrays.stream(CONNECTION_MESSAGES).anyMatch(msg -> containsIgnoreCase(errorMessage, msg))) {
-                LOGGER.debug("Cloudera Manager is not running.");
-                return false;
+                return handleClouderaManagerNotAvailable(pollerObject, e);
             } else {
                 throw e;
             }
         }
+    }
+
+    protected boolean handleClouderaManagerNotAvailable(ClouderaManagerPollerObject pollerObject, ApiException e) {
+        LOGGER.debug("Cloudera Manager is not running.");
+        return false;
     }
 
     @Override

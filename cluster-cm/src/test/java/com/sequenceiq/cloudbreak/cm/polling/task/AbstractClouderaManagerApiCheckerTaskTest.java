@@ -11,6 +11,7 @@ import com.cloudera.api.swagger.client.ApiException;
 import com.sequenceiq.cloudbreak.cluster.service.ClusterEventService;
 import com.sequenceiq.cloudbreak.cm.client.ClouderaManagerApiPojoFactory;
 import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerOperationFailedException;
+import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerBusyPollingGuard;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerCommandPollerObject;
 
 class AbstractClouderaManagerApiCheckerTaskTest {
@@ -20,7 +21,8 @@ class AbstractClouderaManagerApiCheckerTaskTest {
     @Test
     public void testCheckStatus() {
         AbstractClouderaManagerApiCheckerTask<ClouderaManagerCommandPollerObject> abstractClouderaManagerApiCheckerTask =
-                new AbstractClouderaManagerApiCheckerTask<>(mock(ClouderaManagerApiPojoFactory.class), mock(ClusterEventService.class)) {
+                new AbstractClouderaManagerApiCheckerTask<>(mock(ClouderaManagerApiPojoFactory.class), mock(ClusterEventService.class),
+                        mock(ClouderaManagerBusyPollingGuard.class)) {
                     @Override
                     protected boolean doStatusCheck(ClouderaManagerCommandPollerObject pollerObject) throws ApiException {
                         throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR.value(), "something went wrong");

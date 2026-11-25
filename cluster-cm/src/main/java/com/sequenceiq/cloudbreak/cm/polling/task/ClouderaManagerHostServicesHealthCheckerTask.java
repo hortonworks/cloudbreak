@@ -12,6 +12,7 @@ import com.sequenceiq.cloudbreak.cluster.service.ClusterEventService;
 import com.sequenceiq.cloudbreak.cluster.status.ExtendedHostStatuses;
 import com.sequenceiq.cloudbreak.cm.ClouderaManagerHealthService;
 import com.sequenceiq.cloudbreak.cm.client.ClouderaManagerApiPojoFactory;
+import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerBusyPollingGuard;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerPollerObject;
 
 public class ClouderaManagerHostServicesHealthCheckerTask extends AbstractClouderaManagerApiCheckerTask<ClouderaManagerPollerObject>  {
@@ -23,8 +24,9 @@ public class ClouderaManagerHostServicesHealthCheckerTask extends AbstractCloude
     private Optional<String> runtimeVersion;
 
     public ClouderaManagerHostServicesHealthCheckerTask(ClouderaManagerApiPojoFactory clouderaManagerApiPojoFactory, ClusterEventService clusterEventService,
+            ClouderaManagerBusyPollingGuard clouderaManagerBusyPollingGuard,
             ClouderaManagerHealthService clouderaManagerHealthService, Optional<String> runtimeVersion) {
-        super(clouderaManagerApiPojoFactory, clusterEventService);
+        super(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard);
         this.clouderaManagerHealthService = clouderaManagerHealthService;
         this.runtimeVersion = runtimeVersion;
     }

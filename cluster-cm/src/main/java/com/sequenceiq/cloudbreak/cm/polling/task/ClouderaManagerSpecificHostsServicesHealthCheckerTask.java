@@ -14,6 +14,7 @@ import com.sequenceiq.cloudbreak.cluster.service.ClusterEventService;
 import com.sequenceiq.cloudbreak.cluster.status.ExtendedHostStatuses;
 import com.sequenceiq.cloudbreak.cm.ClouderaManagerHealthService;
 import com.sequenceiq.cloudbreak.cm.client.ClouderaManagerApiPojoFactory;
+import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerBusyPollingGuard;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerPollerObject;
 import com.sequenceiq.cloudbreak.view.InstanceMetadataView;
 
@@ -32,9 +33,10 @@ public class ClouderaManagerSpecificHostsServicesHealthCheckerTask extends Abstr
     private final Set<Long> failedHostPrivateIds = new HashSet<>();
 
     public ClouderaManagerSpecificHostsServicesHealthCheckerTask(ClouderaManagerApiPojoFactory clouderaManagerApiPojoFactory,
-            ClusterEventService clusterEventService, ClouderaManagerHealthService clouderaManagerHealthService,
+            ClusterEventService clusterEventService,
+            ClouderaManagerBusyPollingGuard clouderaManagerBusyPollingGuard, ClouderaManagerHealthService clouderaManagerHealthService,
             Optional<String> runtimeVersion, Set<InstanceMetadataView> hostsToCheckFor) {
-        super(clouderaManagerApiPojoFactory, clusterEventService);
+        super(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard);
         this.clouderaManagerHealthService = clouderaManagerHealthService;
         this.runtimeVersion = runtimeVersion;
         this.hostsToCheckFor = hostsToCheckFor;

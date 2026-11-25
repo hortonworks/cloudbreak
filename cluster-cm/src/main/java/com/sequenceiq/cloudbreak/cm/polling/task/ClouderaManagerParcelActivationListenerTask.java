@@ -18,6 +18,7 @@ import com.sequenceiq.cloudbreak.cluster.model.ParcelStatus;
 import com.sequenceiq.cloudbreak.cluster.service.ClusterEventService;
 import com.sequenceiq.cloudbreak.cm.client.ClouderaManagerApiPojoFactory;
 import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerParcelActivationTimeoutException;
+import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerBusyPollingGuard;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerCommandPollerObject;
 import com.sequenceiq.cloudbreak.dto.StackDtoDelegate;
 import com.sequenceiq.cloudbreak.event.ResourceEvent;
@@ -29,8 +30,8 @@ public class ClouderaManagerParcelActivationListenerTask extends AbstractClouder
     private final List<ClouderaManagerProduct> products;
 
     public ClouderaManagerParcelActivationListenerTask(ClouderaManagerApiPojoFactory clouderaManagerApiPojoFactory,
-            ClusterEventService clusterEventService, List<ClouderaManagerProduct> products) {
-        super(clouderaManagerApiPojoFactory, clusterEventService);
+            ClusterEventService clusterEventService, ClouderaManagerBusyPollingGuard clouderaManagerBusyPollingGuard, List<ClouderaManagerProduct> products) {
+        super(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard);
         this.products = products;
     }
 
@@ -55,6 +56,7 @@ public class ClouderaManagerParcelActivationListenerTask extends AbstractClouder
         if (additionalTimeoutErrorMessage().isPresent()) {
             timeoutErrorMessage = StringUtils.appendIfMissing(timeoutErrorMessage, additionalTimeoutErrorMessage().get());
         }
+        timeoutErrorMessage += getBusyClusterManagerTimeoutDetails().orElse("");
         throw new ClouderaManagerParcelActivationTimeoutException(timeoutErrorMessage);
     }
 

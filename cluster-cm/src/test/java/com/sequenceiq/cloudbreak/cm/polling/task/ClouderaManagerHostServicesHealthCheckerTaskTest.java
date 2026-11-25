@@ -23,6 +23,7 @@ import com.sequenceiq.cloudbreak.cluster.service.ClusterEventService;
 import com.sequenceiq.cloudbreak.cluster.status.ExtendedHostStatuses;
 import com.sequenceiq.cloudbreak.cm.ClouderaManagerHealthService;
 import com.sequenceiq.cloudbreak.cm.client.ClouderaManagerApiPojoFactory;
+import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerBusyPollingGuard;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerPollerObject;
 import com.sequenceiq.cloudbreak.common.type.HealthCheck;
 import com.sequenceiq.cloudbreak.common.type.HealthCheckType;
@@ -40,6 +41,9 @@ class ClouderaManagerHostServicesHealthCheckerTaskTest {
     private ClusterEventService clusterEventService;
 
     @Mock
+    private ClouderaManagerBusyPollingGuard clouderaManagerBusyPollingGuard;
+
+    @Mock
     private ClouderaManagerHealthService clouderaManagerHealthService;
 
     @Mock
@@ -50,8 +54,8 @@ class ClouderaManagerHostServicesHealthCheckerTaskTest {
 
     @BeforeEach
     void setUp() {
-        underTest = new ClouderaManagerHostServicesHealthCheckerTask(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerHealthService,
-                Optional.of("7.3.1"));
+        underTest = new ClouderaManagerHostServicesHealthCheckerTask(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard,
+                clouderaManagerHealthService, Optional.of("7.3.1"));
     }
 
     @Test

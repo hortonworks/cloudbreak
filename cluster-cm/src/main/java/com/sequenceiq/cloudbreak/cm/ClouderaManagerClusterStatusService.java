@@ -60,6 +60,7 @@ import com.sequenceiq.cloudbreak.cm.client.retry.ClouderaManagerApiFactory;
 import com.sequenceiq.cloudbreak.cm.commands.SyncApiCommandRetriever;
 import com.sequenceiq.cloudbreak.cm.converter.ApiClusterTemplateToCmTemplateConverter;
 import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerOperationFailedException;
+import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerBusyPollingGuard;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerPollingServiceProvider;
 import com.sequenceiq.cloudbreak.common.json.JsonUtil;
 import com.sequenceiq.cloudbreak.common.metrics.MetricService;
@@ -121,6 +122,9 @@ public class ClouderaManagerClusterStatusService implements ClusterStatusService
 
     @Inject
     private RetryTemplate cmApiRetryTemplate;
+
+    @Inject
+    private ClouderaManagerBusyPollingGuard clouderaManagerBusyPollingGuard;
 
     @Inject
     private SyncApiCommandRetriever syncApiCommandRetriever;
@@ -345,12 +349,25 @@ public class ClouderaManagerClusterStatusService implements ClusterStatusService
 
     @Override
     public boolean isClusterManagerRunning() {
+        return isClusterManagerRunning(false);
+    }
+
+    @Override
+    public boolean isClusterManagerRunningOrBusy() {
+        return isClusterManagerRunning(true);
+    }
+
+    private boolean isClusterManagerRunning(boolean busyCountsAsRunning) {
         try {
             cmApiRetryTemplate.execute(context -> clouderaManagerApiFactory.getClouderaManagerResourceApi(client).getVersion());
             return true;
         } catch (ApiException e) {
-            LOGGER.info("Failed to get version from CM", e);
-            return false;
+            if (busyCountsAsRunning && clouderaManagerBusyPollingGuard.isBusyButRunning(stack, e)) {
+                return true;
+            } else {
+                LOGGER.info("Failed to get version from CM", e);
+                return false;
+            }
         }
     }
 

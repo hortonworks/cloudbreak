@@ -6,6 +6,7 @@ import java.util.concurrent.TimeUnit;
 
 import com.sequenceiq.cloudbreak.cluster.service.ClusterEventService;
 import com.sequenceiq.cloudbreak.cm.client.ClouderaManagerApiPojoFactory;
+import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerBusyPollingGuard;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerCommandPollerObject;
 import com.sequenceiq.cloudbreak.event.ResourceEvent;
 import com.sequenceiq.cloudbreak.polling.AbsolutTimeBasedTimeoutChecker;
@@ -19,8 +20,9 @@ public class ClouderaManagerDecommissionWarningListenerTask extends ClouderaMana
     private boolean warningSent;
 
     public ClouderaManagerDecommissionWarningListenerTask(
-            ClouderaManagerApiPojoFactory clouderaManagerApiPojoFactory, ClusterEventService clusterEventService, String commandName) {
-        super(clouderaManagerApiPojoFactory, clusterEventService, commandName);
+            ClouderaManagerApiPojoFactory clouderaManagerApiPojoFactory, ClusterEventService clusterEventService,
+            ClouderaManagerBusyPollingGuard clouderaManagerBusyPollingGuard, String commandName) {
+        super(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard, commandName);
     }
 
     @Override

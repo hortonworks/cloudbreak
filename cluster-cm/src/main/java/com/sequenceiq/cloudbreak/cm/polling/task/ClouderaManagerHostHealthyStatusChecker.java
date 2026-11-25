@@ -20,6 +20,7 @@ import com.cloudera.api.swagger.model.ApiHostList;
 import com.google.common.annotations.VisibleForTesting;
 import com.sequenceiq.cloudbreak.cluster.service.ClusterEventService;
 import com.sequenceiq.cloudbreak.cm.client.ClouderaManagerApiPojoFactory;
+import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerBusyPollingGuard;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerPollerObject;
 import com.sequenceiq.cloudbreak.view.InstanceMetadataView;
 
@@ -50,8 +51,9 @@ public class ClouderaManagerHostHealthyStatusChecker extends AbstractClouderaMan
     final Set<InstanceMetadataView> hostsToCheckFor;
 
     public ClouderaManagerHostHealthyStatusChecker(ClouderaManagerApiPojoFactory clouderaManagerApiPojoFactory,
-            ClusterEventService clusterEventService, Set<InstanceMetadataView> hostsToCheckFor) {
-        super(clouderaManagerApiPojoFactory, clusterEventService);
+            ClusterEventService clusterEventService, ClouderaManagerBusyPollingGuard clouderaManagerBusyPollingGuard,
+            Set<InstanceMetadataView> hostsToCheckFor) {
+        super(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard);
         // TODO CB-15132: Introduce a threshold on this polling. Return hosts which have moved into a good state within a time window.
         start = Instant.now();
         this.hostnamesToCheckFor = new HashSet<>(hostsToCheckFor.stream().map(InstanceMetadataView::getDiscoveryFQDN).collect(Collectors.toUnmodifiableSet()));

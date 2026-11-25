@@ -17,6 +17,7 @@ import com.sequenceiq.cloudbreak.cm.client.ClouderaManagerApiPojoFactory;
 import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerOperationFailedException;
 import com.sequenceiq.cloudbreak.cm.exception.CommandDetails;
 import com.sequenceiq.cloudbreak.cm.exception.CommandDetailsFormatter;
+import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerBusyPollingGuard;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerCommandPollerObject;
 import com.sequenceiq.cloudbreak.cm.util.ClouderaManagerCommandUtil;
 import com.sequenceiq.cloudbreak.event.ResourceEvent;
@@ -25,8 +26,8 @@ public abstract class AbstractClouderaManagerCommandCheckerTask<T extends Cloude
     private static final Logger LOGGER = LoggerFactory.getLogger(AbstractClouderaManagerCommandCheckerTask.class);
 
     protected AbstractClouderaManagerCommandCheckerTask(ClouderaManagerApiPojoFactory clouderaManagerApiPojoFactory,
-            ClusterEventService clusterEventService) {
-        super(clouderaManagerApiPojoFactory, clusterEventService);
+            ClusterEventService clusterEventService, ClouderaManagerBusyPollingGuard clouderaManagerBusyPollingGuard) {
+        super(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard);
     }
 
     protected boolean doStatusCheck(T pollerObject) throws ApiException {
@@ -55,8 +56,8 @@ public abstract class AbstractClouderaManagerCommandCheckerTask<T extends Cloude
         String timeoutInfo = pollerObject.getTimeoutInSeconds() != ClouderaManagerCommandPollerObject.TIMEOUT_UNKNOWN
                 ? String.format(" Timeout limit: %d minutes.", TimeUnit.SECONDS.toMinutes(pollerObject.getTimeoutInSeconds()))
                 : "";
-        String msg = String.format("Operation timed out. Failed to execute command %s (command id: %d).%s",
-                getCommandName().toLowerCase(Locale.ROOT), pollerObject.getId(), timeoutInfo);
+        String msg = String.format("Operation timed out. Failed to execute command %s (command id: %d).%s%s",
+                getCommandName().toLowerCase(Locale.ROOT), pollerObject.getId(), timeoutInfo, getBusyClusterManagerTimeoutDetails().orElse(""));
         try {
             CommandsResourceApi commandsResourceApi = clouderaManagerApiPojoFactory.getCommandsResourceApi(pollerObject.getApiClient());
             ApiCommand apiCommand = commandsResourceApi.readCommand(pollerObject.getId());

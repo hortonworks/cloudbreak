@@ -24,6 +24,11 @@ public class CmdRunSaltResponse implements SaltResponse {
 
     public static final String NINE_HUNDRED_MB = "943718400";
 
+    // Keep in sync with ClouderaManagerBusyPollingGuard#CM_SERVER_STATE_COMMAND in cluster-cm
+    public static final String CM_SERVER_STATE_COMMAND = "systemctl show -p ActiveState -p MainPID cloudera-scm-server";
+
+    public static final String CM_SERVER_RUNNING_STATE = "ActiveState=active\nMainPID=1234";
+
     @Inject
     private ClouderaManagerStoreService clouderaManagerStoreService;
 
@@ -58,7 +63,9 @@ public class CmdRunSaltResponse implements SaltResponse {
                 () -> {
                     ClouderaManagerDto cmDto = clouderaManagerStoreService.read(mockUuid);
                     addDataToAllHost(cmDto, result, ONE_HUNDRED_MB);
-                }
+                },
+                CM_SERVER_STATE_COMMAND,
+                () -> result.put(host, new TextNode(CM_SERVER_RUNNING_STATE))
         );
 
         if (!CollectionUtils.isEmpty(args)) {

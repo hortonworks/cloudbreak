@@ -14,6 +14,7 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.OffsetDateTime;
@@ -29,6 +30,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.retry.RetryCallback;
 import org.springframework.retry.support.RetryTemplate;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -61,6 +63,7 @@ import com.sequenceiq.cloudbreak.cm.client.ClouderaManagerClientInitException;
 import com.sequenceiq.cloudbreak.cm.client.retry.ClouderaManagerApiFactory;
 import com.sequenceiq.cloudbreak.cm.commands.SyncApiCommandRetriever;
 import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerOperationFailedException;
+import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerBusyPollingGuard;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerPollingServiceProvider;
 import com.sequenceiq.cloudbreak.common.metrics.MetricService;
 import com.sequenceiq.cloudbreak.domain.stack.Stack;
@@ -119,6 +122,9 @@ public class ClouderaManagerClusterStatusServiceTest {
     @Mock
     private ClouderaManagerPollingServiceProvider clouderaManagerPollingServiceProvider;
 
+    @Mock
+    private ClouderaManagerBusyPollingGuard clouderaManagerBusyPollingGuard;
+
     private Stack stack;
 
     private Cluster cluster;
@@ -143,6 +149,7 @@ public class ClouderaManagerClusterStatusServiceTest {
         ReflectionTestUtils.setField(subject, "metricService", metricService);
         ReflectionTestUtils.setField(subject, "clouderaManagerHealthService", clouderaManagerHealthService);
         ReflectionTestUtils.setField(subject, "clouderaManagerPollingServiceProvider", clouderaManagerPollingServiceProvider);
+        ReflectionTestUtils.setField(subject, "clouderaManagerBusyPollingGuard", clouderaManagerBusyPollingGuard);
         when(okHttpClient.newBuilder()).thenReturn(new OkHttpClient.Builder());
         when(client.getHttpClient()).thenReturn(okHttpClient);
         when(clouderaManagerApiClientProvider.getV31Client(stack.getGatewayPort(), cluster.getCloudbreakClusterManagerUser(),
@@ -414,6 +421,83 @@ public class ClouderaManagerClusterStatusServiceTest {
         assertEquals(expectedResult, result);
         verify(clouderaManagerPollingServiceProvider).startPollingCmSpecificHostsServicesHealthy(eq(stack), eq(client),
                 eq(clouderaManagerHealthService), eq(runtimeVersion), eq(hosts));
+    }
+
+    @Test
+    void testIsClusterManagerRunningIfVersionIsReturned() throws ApiException {
+        cmApiCallSucceeds();
+
+        assertTrue(subject.isClusterManagerRunning());
+
+        verify(clouderaManagerResourceApi).getVersion();
+        verifyNoInteractions(clouderaManagerBusyPollingGuard);
+    }
+
+    @Test
+    void testIsClusterManagerNotRunningIfGatewayTimeoutWithoutProbingTheServerProcess() throws ApiException {
+        cmApiCallFails(new ApiException(504, "Gateway Timeout"));
+
+        assertFalse(subject.isClusterManagerRunning());
+
+        verifyNoInteractions(clouderaManagerBusyPollingGuard);
+    }
+
+    @Test
+    void testIsClusterManagerNotRunningIfOtherErrorWithoutProbingTheServerProcess() throws ApiException {
+        cmApiCallFails(new ApiException(500, "Internal Server Error"));
+
+        assertFalse(subject.isClusterManagerRunning());
+
+        verifyNoInteractions(clouderaManagerBusyPollingGuard);
+    }
+
+    @Test
+    void testIsClusterManagerRunningOrBusyIfVersionIsReturned() throws ApiException {
+        cmApiCallSucceeds();
+
+        assertTrue(subject.isClusterManagerRunningOrBusy());
+
+        verify(clouderaManagerResourceApi).getVersion();
+        verifyNoInteractions(clouderaManagerBusyPollingGuard);
+    }
+
+    @Test
+    void testIsClusterManagerRunningOrBusyIfBusyButRunning() throws ApiException {
+        ApiException apiException = new ApiException(504, "Gateway Timeout");
+        cmApiCallFails(apiException);
+        when(clouderaManagerBusyPollingGuard.isBusyButRunning(stack, apiException)).thenReturn(true);
+
+        assertTrue(subject.isClusterManagerRunningOrBusy());
+
+        verify(clouderaManagerBusyPollingGuard).isBusyButRunning(stack, apiException);
+    }
+
+    @Test
+    void testIsClusterManagerRunningOrBusyIsFalseIfNotBusyButRunning() throws ApiException {
+        ApiException apiException = new ApiException(504, "Gateway Timeout");
+        cmApiCallFails(apiException);
+        when(clouderaManagerBusyPollingGuard.isBusyButRunning(stack, apiException)).thenReturn(false);
+
+        assertFalse(subject.isClusterManagerRunningOrBusy());
+
+        verify(clouderaManagerBusyPollingGuard).isBusyButRunning(stack, apiException);
+    }
+
+    private void cmApiCallSucceeds() throws ApiException {
+        when(clouderaManagerResourceApi.getVersion()).thenReturn(new ApiVersionInfo());
+        try {
+            when(retryTemplate.execute(any())).thenAnswer(invocation -> invocation.<RetryCallback<?, ?>>getArgument(0).doWithRetry(null));
+        } catch (Throwable t) {
+            throw new ApiException(t);
+        }
+    }
+
+    private void cmApiCallFails(ApiException apiException) throws ApiException {
+        try {
+            when(retryTemplate.execute(any())).thenThrow(apiException);
+        } catch (Throwable t) {
+            throw new ApiException(t);
+        }
     }
 
     private ApiRoleRef roleRef(String serviceName, ApiHealthSummary apiHealthSummary) {

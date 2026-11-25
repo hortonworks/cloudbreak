@@ -41,7 +41,7 @@ public class ClusterStopHandler implements EventHandler<ClusterStopRequest> {
         ClusterStopResult result;
         try {
             Stack stack = stackService.getByIdWithListsInTransaction(request.getResourceId());
-            boolean clusterManagerRunning = apiConnectors.getConnector(stack).clusterStatusService().isClusterManagerRunning();
+            boolean clusterManagerRunning = apiConnectors.getConnector(stack).clusterStatusService().isClusterManagerRunningOrBusy();
             if (clusterManagerRunning) {
                 apiConnectors.getConnector(stack).stopCluster(true);
             } else {

@@ -12,6 +12,7 @@ import com.sequenceiq.cloudbreak.cluster.service.ClusterEventService;
 import com.sequenceiq.cloudbreak.cm.client.ClouderaManagerApiPojoFactory;
 import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerOperationFailedException;
 import com.sequenceiq.cloudbreak.cm.model.ParcelResource;
+import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerBusyPollingGuard;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerCommandPollerObject;
 
 public class ClouderaManagerUpgradeParcelDownloadListenerTask extends AbstractClouderaManagerParcelListenerTask {
@@ -27,8 +28,8 @@ public class ClouderaManagerUpgradeParcelDownloadListenerTask extends AbstractCl
     private final ParcelResource parcelResource;
 
     public ClouderaManagerUpgradeParcelDownloadListenerTask(ClouderaManagerApiPojoFactory clouderaManagerApiPojoFactory,
-            ClusterEventService clusterEventService, ParcelResource parcelResource) {
-        super(clouderaManagerApiPojoFactory, clusterEventService);
+            ClusterEventService clusterEventService, ClouderaManagerBusyPollingGuard clouderaManagerBusyPollingGuard, ParcelResource parcelResource) {
+        super(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard);
         this.parcelResource = parcelResource;
     }
 
@@ -56,7 +57,7 @@ public class ClouderaManagerUpgradeParcelDownloadListenerTask extends AbstractCl
     public void handleTimeout(ClouderaManagerCommandPollerObject pollerObject) {
         //when downloading, progress and totalProgress will show the current number of bytes downloaded
         // and the total number of bytes needed to be downloaded respectively.
-        String baseMessage = "Operation timed out. Failed to download parcel in time.";
+        String baseMessage = "Operation timed out. Failed to download parcel in time." + getBusyClusterManagerTimeoutDetails().orElse("");
         try {
             ApiParcel apiParcel = getApiParcel(pollerObject, parcelResource.getClusterName(), parcelResource.getProduct(), parcelResource.getVersion());
             ApiParcelState parcelState = apiParcel.getState();

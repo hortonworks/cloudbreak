@@ -760,6 +760,10 @@ cb:
     kerberos.encryption.type: "aes256-cts"
     healthcheck:
       stoppedservices.enabled: false
+    poll:
+      # How long to wait for a running but unresponsive (Gateway Timeout) Cloudera Manager before the polling failures are counted
+      # (the polling fails about 10-15 minutes later); 0 or less means until the polling timeout
+      busy.max.minutes: 60
     client:
       cluster.proxy.timeout: 120000
       connect.timeout.seconds: 125

@@ -5,6 +5,7 @@ import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 
 import com.cloudera.api.swagger.ServicesResourceApi;
 import com.cloudera.api.swagger.client.ApiClient;
@@ -15,6 +16,7 @@ import com.sequenceiq.cloudbreak.cluster.service.ClusterEventService;
 import com.sequenceiq.cloudbreak.cm.DataView;
 import com.sequenceiq.cloudbreak.cm.client.ClouderaManagerApiPojoFactory;
 import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerOperationFailedException;
+import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerBusyPollingGuard;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerPollerObject;
 import com.sequenceiq.cloudbreak.dto.StackDtoDelegate;
 
@@ -25,8 +27,8 @@ public class ClouderaManagerServiceDeletionListenerTask extends AbstractCloudera
     private final String serviceType;
 
     public ClouderaManagerServiceDeletionListenerTask(ClouderaManagerApiPojoFactory clouderaManagerApiPojoFactory,
-            ClusterEventService clusterEventService, String serviceType) {
-        super(clouderaManagerApiPojoFactory, clusterEventService);
+            ClusterEventService clusterEventService, ClouderaManagerBusyPollingGuard clouderaManagerBusyPollingGuard, String serviceType) {
+        super(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard);
         this.serviceType = serviceType;
     }
 
@@ -49,7 +51,7 @@ public class ClouderaManagerServiceDeletionListenerTask extends AbstractCloudera
         return "Service deletion";
     }
 
-    private Optional<ApiService> findServiceOnCluster(String clusterName, String serviceName, ApiClient apiClient) {
+    private Optional<ApiService> findServiceOnCluster(String clusterName, String serviceName, ApiClient apiClient) throws ApiException {
         try {
             LOGGER.debug("Looking for service of name {} in cluster {}", serviceName, clusterName);
             ServicesResourceApi servicesResourceApi = clouderaManagerApiPojoFactory.getServicesResourceApi(apiClient);
@@ -58,9 +60,13 @@ public class ClouderaManagerServiceDeletionListenerTask extends AbstractCloudera
                     .filter(service -> serviceName.equals(service.getName()))
                     .findFirst();
         } catch (ApiException e) {
-            String errorMessage = String.format("Failed to get %s service name from Cloudera Manager.", serviceName);
-            LOGGER.debug(errorMessage, e);
-            throw new ClouderaManagerOperationFailedException(errorMessage, e);
+            if (e.getCode() == HttpStatus.GATEWAY_TIMEOUT.value()) {
+                throw e;
+            } else {
+                String errorMessage = String.format("Failed to get %s service name from Cloudera Manager.", serviceName);
+                LOGGER.debug(errorMessage, e);
+                throw new ClouderaManagerOperationFailedException(errorMessage, e);
+            }
         }
     }
 

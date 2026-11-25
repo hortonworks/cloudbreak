@@ -27,6 +27,7 @@ import com.cloudera.api.swagger.model.ApiHost;
 import com.cloudera.api.swagger.model.ApiHostList;
 import com.sequenceiq.cloudbreak.cluster.service.ClusterEventService;
 import com.sequenceiq.cloudbreak.cm.client.ClouderaManagerApiPojoFactory;
+import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerBusyPollingGuard;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerCommandPollerObject;
 import com.sequenceiq.cloudbreak.domain.stack.Stack;
 import com.sequenceiq.cloudbreak.domain.stack.instance.InstanceMetaData;
@@ -44,6 +45,9 @@ class ClouderaManagerHostHealthyStatusCheckerTest {
     private ClusterEventService clusterEventService;
 
     @Mock
+    private ClouderaManagerBusyPollingGuard clouderaManagerBusyPollingGuard;
+
+    @Mock
     private HostsResourceApi hostsResourceApi;
 
     private ClouderaManagerHostHealthyStatusChecker underTest;
@@ -56,7 +60,8 @@ class ClouderaManagerHostHealthyStatusCheckerTest {
     @Test
     void testSingleGoodHostOnFirstInvocation() throws ApiException {
         Set<InstanceMetadataView> instanceMetadatas = Set.of(constructInstanceMetadata("h1", 1L));
-        underTest = new ClouderaManagerHostHealthyStatusChecker(clouderaManagerApiPojoFactory, clusterEventService, instanceMetadatas);
+        underTest = new ClouderaManagerHostHealthyStatusChecker(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard,
+                instanceMetadatas);
 
         ApiHostList apiHostList = new ApiHostList().items(List.of(
                 constructApiHost("h1", underTest.start.plusMillis(1), ApiHealthSummary.GOOD, false, ApiCommissionState.COMMISSIONED)));
@@ -69,7 +74,8 @@ class ClouderaManagerHostHealthyStatusCheckerTest {
     @Test
     void testHostNotMarkedAsGood() throws ApiException {
         Set<InstanceMetadataView> instanceMetadatas = Set.of(constructInstanceMetadata("h1", 1L));
-        underTest = new ClouderaManagerHostHealthyStatusChecker(clouderaManagerApiPojoFactory, clusterEventService, instanceMetadatas);
+        underTest = new ClouderaManagerHostHealthyStatusChecker(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard,
+                instanceMetadatas);
 
         ApiHostList apiHostList;
         boolean result;
@@ -103,7 +109,8 @@ class ClouderaManagerHostHealthyStatusCheckerTest {
     @Test
     void testHostMarkedAsGoodDespiteMaintenanceCommissionState() throws ApiException {
         Set<InstanceMetadataView> instanceMetadatas = Set.of(constructInstanceMetadata("h1", 1L));
-        underTest = new ClouderaManagerHostHealthyStatusChecker(clouderaManagerApiPojoFactory, clusterEventService, instanceMetadatas);
+        underTest = new ClouderaManagerHostHealthyStatusChecker(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard,
+                instanceMetadatas);
 
         ApiHostList apiHostList;
         boolean result;
@@ -138,7 +145,8 @@ class ClouderaManagerHostHealthyStatusCheckerTest {
         Set<InstanceMetadataView> instanceMetadatas = Set.of(constructInstanceMetadata("h1", 1L),
                 constructInstanceMetadata("h2", 2L),
                 constructInstanceMetadata("h3", 3L));
-        underTest = new ClouderaManagerHostHealthyStatusChecker(clouderaManagerApiPojoFactory, clusterEventService, instanceMetadatas);
+        underTest = new ClouderaManagerHostHealthyStatusChecker(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard,
+                instanceMetadatas);
         ApiHostList apiHostList;
         boolean result;
 
@@ -186,7 +194,8 @@ class ClouderaManagerHostHealthyStatusCheckerTest {
         Set<InstanceMetadataView> instanceMetadatas = Set.of(constructInstanceMetadata("h1", 1L),
                 constructInstanceMetadata("h2", 2L),
                 constructInstanceMetadata("h3", 3L));
-        underTest = new ClouderaManagerHostHealthyStatusChecker(clouderaManagerApiPojoFactory, clusterEventService, instanceMetadatas);
+        underTest = new ClouderaManagerHostHealthyStatusChecker(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard,
+                instanceMetadatas);
         ApiHostList apiHostList;
         boolean result;
 
@@ -237,7 +246,8 @@ class ClouderaManagerHostHealthyStatusCheckerTest {
         Set<InstanceMetadataView> instanceMetadatas = Set.of(constructInstanceMetadata("h1", 1L),
                 constructInstanceMetadata("h2", 2L),
                 constructInstanceMetadata("h3", 3L));
-        underTest = new ClouderaManagerHostHealthyStatusChecker(clouderaManagerApiPojoFactory, clusterEventService, instanceMetadatas);
+        underTest = new ClouderaManagerHostHealthyStatusChecker(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard,
+                instanceMetadatas);
         ApiHostList apiHostList;
         boolean result;
 
