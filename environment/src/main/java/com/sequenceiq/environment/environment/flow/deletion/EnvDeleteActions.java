@@ -20,6 +20,7 @@ import static com.sequenceiq.environment.environment.flow.deletion.event.EnvDele
 import static com.sequenceiq.environment.environment.flow.deletion.event.EnvDeleteHandlerSelectors.DELETE_ENVIRONMENT_RESOURCE_ENCRYPTION_EVENT;
 import static com.sequenceiq.environment.environment.flow.deletion.event.EnvDeleteHandlerSelectors.DELETE_FREEIPA_EVENT;
 import static com.sequenceiq.environment.environment.flow.deletion.event.EnvDeleteHandlerSelectors.DELETE_IDBROKER_MAPPINGS_EVENT;
+import static com.sequenceiq.environment.environment.flow.deletion.event.EnvDeleteHandlerSelectors.DELETE_MAINTENANCE_WINDOW_SCHEDULE_EVENT;
 import static com.sequenceiq.environment.environment.flow.deletion.event.EnvDeleteHandlerSelectors.DELETE_NETWORK_EVENT;
 import static com.sequenceiq.environment.environment.flow.deletion.event.EnvDeleteHandlerSelectors.DELETE_PUBLICKEY_EVENT;
 import static com.sequenceiq.environment.environment.flow.deletion.event.EnvDeleteHandlerSelectors.DELETE_RDBMS_EVENT;
@@ -234,6 +235,19 @@ public class EnvDeleteActions {
         };
     }
 
+    @Bean(name = "MAINTENANCE_WINDOW_SCHEDULE_DELETE_STARTED_STATE")
+    public Action<?, ?> maintenanceWindowScheduleDeleteState() {
+        return new AbstractEnvDeleteAction<>(EnvDeleteEvent.class) {
+            @Override
+            protected void doExecute(CommonContext context, EnvDeleteEvent payload, Map<Object, Object> variables) {
+                LOGGER.debug("{} flow step is initiated.", EnvDeleteState.MAINTENANCE_WINDOW_SCHEDULE_DELETE_STARTED_STATE.name());
+                // Best-effort maintenance window schedule cleanup (no status change); the handler clears the schedule and
+                // advances to finish. The payload already carries everything the handler needs, so no environment load.
+                sendEvent(context, DELETE_MAINTENANCE_WINDOW_SCHEDULE_EVENT.selector(), createEnvironmentDeletionDto(payload));
+            }
+        };
+    }
+
     @Bean(name = "ENV_DELETE_FINISHED_STATE")
     public Action<?, ?> finishedAction() {
         return new AbstractEnvDeleteAction<>(ResourceCrnPayload.class) {
@@ -282,6 +296,14 @@ public class EnvDeleteActions {
                 sendEvent(context, HANDLED_FAILED_ENV_DELETE_EVENT.event(), payload);
             }
         };
+    }
+
+    private EnvironmentDeletionDto createEnvironmentDeletionDto(EnvDeleteEvent payload) {
+        EnvironmentDto envDto = new EnvironmentDto();
+        envDto.setId(payload.getResourceId());
+        envDto.setResourceCrn(payload.getResourceCrn());
+        envDto.setName(payload.getResourceName());
+        return createEnvironmentDeletionDto(envDto, payload.isForceDelete(), payload.getResourceId());
     }
 
     private EnvironmentDeletionDto createEnvironmentDeletionDto(EnvironmentDto envDto, boolean forceDelete, Long resourceId) {

@@ -1,7 +1,7 @@
 package com.sequenceiq.environment.environment.flow.deletion.handler;
 
 import static com.sequenceiq.environment.environment.flow.deletion.event.EnvDeleteHandlerSelectors.DELETE_DISTRIBUTION_LIST;
-import static com.sequenceiq.environment.environment.flow.deletion.event.EnvDeleteStateSelectors.FINISH_ENV_DELETE_EVENT;
+import static com.sequenceiq.environment.environment.flow.deletion.event.EnvDeleteStateSelectors.START_MAINTENANCE_WINDOW_SCHEDULE_DELETE_EVENT;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -40,7 +40,7 @@ public class DistributionListsDeleteHandler extends ExceptionCatcherEventHandler
                 .withResourceCrn(environmentDto.getResourceCrn())
                 .withResourceName(environmentDto.getName())
                 .withForceDelete(event.getData().isForceDelete())
-                .withSelector(FINISH_ENV_DELETE_EVENT.selector())
+                .withSelector(START_MAINTENANCE_WINDOW_SCHEDULE_DELETE_EVENT.selector())
                 .build();
     }
 
@@ -59,7 +59,7 @@ public class DistributionListsDeleteHandler extends ExceptionCatcherEventHandler
                 .withResourceCrn(environmentDto.getResourceCrn())
                 .withResourceName(environmentDto.getName())
                 .withForceDelete(environmentDeletionDto.isForceDelete())
-                .withSelector(FINISH_ENV_DELETE_EVENT.selector())
+                .withSelector(START_MAINTENANCE_WINDOW_SCHEDULE_DELETE_EVENT.selector())
                 .build();
     }
 }

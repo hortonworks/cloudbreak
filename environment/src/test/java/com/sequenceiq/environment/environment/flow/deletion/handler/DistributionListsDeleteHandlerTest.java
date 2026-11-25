@@ -1,7 +1,7 @@
 package com.sequenceiq.environment.environment.flow.deletion.handler;
 
 import static com.sequenceiq.environment.environment.flow.deletion.event.EnvDeleteHandlerSelectors.DELETE_DISTRIBUTION_LIST;
-import static com.sequenceiq.environment.environment.flow.deletion.event.EnvDeleteStateSelectors.FINISH_ENV_DELETE_EVENT;
+import static com.sequenceiq.environment.environment.flow.deletion.event.EnvDeleteStateSelectors.START_MAINTENANCE_WINDOW_SCHEDULE_DELETE_EVENT;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -70,7 +70,7 @@ class DistributionListsDeleteHandlerTest {
         Selectable result = underTest.doAccept(handlerEvent);
 
         assertNotNull(result);
-        assertEquals(FINISH_ENV_DELETE_EVENT.selector(), result.getSelector());
+        assertEquals(START_MAINTENANCE_WINDOW_SCHEDULE_DELETE_EVENT.selector(), result.getSelector());
         verify(distributionListManagementService).deleteDistributionList(ENV_CRN);
 
         EnvDeleteEvent envDeleteEvent = (EnvDeleteEvent) result;
@@ -89,7 +89,7 @@ class DistributionListsDeleteHandlerTest {
         Selectable result = underTest.doAccept(handlerEvent);
 
         assertNotNull(result);
-        assertEquals(FINISH_ENV_DELETE_EVENT.selector(), result.getSelector());
+        assertEquals(START_MAINTENANCE_WINDOW_SCHEDULE_DELETE_EVENT.selector(), result.getSelector());
         verify(distributionListManagementService).deleteDistributionList(ENV_CRN);
 
         EnvDeleteEvent envDeleteEvent = (EnvDeleteEvent) result;
@@ -110,7 +110,7 @@ class DistributionListsDeleteHandlerTest {
         Selectable result = underTest.doAccept(handlerEvent);
 
         assertNotNull(result);
-        assertEquals(FINISH_ENV_DELETE_EVENT.selector(), result.getSelector());
+        assertEquals(START_MAINTENANCE_WINDOW_SCHEDULE_DELETE_EVENT.selector(), result.getSelector());
         verify(distributionListManagementService).deleteDistributionList(ENV_CRN);
 
         EnvDeleteEvent envDeleteEvent = (EnvDeleteEvent) result;
@@ -130,7 +130,7 @@ class DistributionListsDeleteHandlerTest {
         assertEquals(ENV_NAME, envDeleteEvent.getResourceName());
         assertEquals(ENV_CRN, envDeleteEvent.getResourceCrn());
         assertEquals(FORCE_DELETE, envDeleteEvent.isForceDelete());
-        assertEquals(FINISH_ENV_DELETE_EVENT.selector(), envDeleteEvent.getSelector());
+        assertEquals(START_MAINTENANCE_WINDOW_SCHEDULE_DELETE_EVENT.selector(), envDeleteEvent.getSelector());
     }
 
     @Test
@@ -159,7 +159,7 @@ class DistributionListsDeleteHandlerTest {
         Selectable result = underTest.doAccept(handlerEvent);
 
         assertNotNull(result);
-        assertEquals(FINISH_ENV_DELETE_EVENT.selector(), result.getSelector());
+        assertEquals(START_MAINTENANCE_WINDOW_SCHEDULE_DELETE_EVENT.selector(), result.getSelector());
         verify(distributionListManagementService, times(1)).deleteDistributionList(anyString());
     }
 
@@ -171,6 +171,6 @@ class DistributionListsDeleteHandlerTest {
 
         assertNotNull(result);
         verify(distributionListManagementService, times(1)).deleteDistributionList(ENV_CRN);
-        assertEquals(FINISH_ENV_DELETE_EVENT.selector(), result.getSelector());
+        assertEquals(START_MAINTENANCE_WINDOW_SCHEDULE_DELETE_EVENT.selector(), result.getSelector());
     }
 }

@@ -134,6 +134,41 @@ class EnvironmentMaintenanceWindowScheduleServiceTest {
     }
 
     @Test
+    void deleteEnvironmentScheduleQuietlyDeletesViaInternalEndpointUnderInternalActor() {
+        ThreadBasedUserCrnProvider.doAs(USER_CRN, () -> underTest.deleteEnvironmentScheduleQuietly(ENV_CRN));
+
+        // account id is derived from the environment CRN; the initiator user is captured before switching to the internal actor
+        verify(maintenanceWindowScheduleInternalEndpoint).delete(ACCOUNT_ID, USER_CRN, MaintenanceScopeType.ENVIRONMENT.name(), ENV_CRN);
+        verify(maintenanceWindowScheduleEndpoint, never()).delete(any(), any());
+    }
+
+    @Test
+    void deleteEnvironmentScheduleQuietlyNoOpsWhenEnvironmentHasNoSchedule() {
+        // Maintenance service is configured, but this environment has no schedule -> internal delete returns 404.
+        doThrow(notFound()).when(maintenanceWindowScheduleInternalEndpoint)
+                .delete(ACCOUNT_ID, USER_CRN, MaintenanceScopeType.ENVIRONMENT.name(), ENV_CRN);
+
+        assertThatCode(() -> ThreadBasedUserCrnProvider.doAs(USER_CRN, () -> underTest.deleteEnvironmentScheduleQuietly(ENV_CRN)))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    void deleteEnvironmentScheduleQuietlySwallowsServiceError() {
+        doThrow(new WebApplicationException(Response.status(503).build())).when(maintenanceWindowScheduleInternalEndpoint)
+                .delete(ACCOUNT_ID, USER_CRN, MaintenanceScopeType.ENVIRONMENT.name(), ENV_CRN);
+
+        assertThatCode(() -> ThreadBasedUserCrnProvider.doAs(USER_CRN, () -> underTest.deleteEnvironmentScheduleQuietly(ENV_CRN)))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    void deleteEnvironmentScheduleQuietlySkipsWhenCrnBlank() {
+        underTest.deleteEnvironmentScheduleQuietly(" ");
+
+        verify(maintenanceWindowScheduleInternalEndpoint, never()).delete(any(), any(), any(), any());
+    }
+
+    @Test
     void getEnvironmentScheduleReturnsEmptyOnNotFound() {
         when(maintenanceWindowScheduleEndpoint.get(MaintenanceScopeType.ENVIRONMENT.name(), ENV_CRN))
                 .thenThrow(notFound());

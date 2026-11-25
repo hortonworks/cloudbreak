@@ -14,6 +14,7 @@ import static com.sequenceiq.environment.environment.flow.deletion.EnvDeleteStat
 import static com.sequenceiq.environment.environment.flow.deletion.EnvDeleteState.FREEIPA_DELETE_STARTED_STATE;
 import static com.sequenceiq.environment.environment.flow.deletion.EnvDeleteState.IDBROKER_MAPPINGS_DELETE_STARTED_STATE;
 import static com.sequenceiq.environment.environment.flow.deletion.EnvDeleteState.INIT_STATE;
+import static com.sequenceiq.environment.environment.flow.deletion.EnvDeleteState.MAINTENANCE_WINDOW_SCHEDULE_DELETE_STARTED_STATE;
 import static com.sequenceiq.environment.environment.flow.deletion.EnvDeleteState.NETWORK_DELETE_STARTED_STATE;
 import static com.sequenceiq.environment.environment.flow.deletion.EnvDeleteState.PUBLICKEY_DELETE_STARTED_STATE;
 import static com.sequenceiq.environment.environment.flow.deletion.EnvDeleteState.RDBMS_DELETE_STARTED_STATE;
@@ -28,6 +29,7 @@ import static com.sequenceiq.environment.environment.flow.deletion.event.EnvDele
 import static com.sequenceiq.environment.environment.flow.deletion.event.EnvDeleteStateSelectors.START_EVENT_CLEANUP_EVENT;
 import static com.sequenceiq.environment.environment.flow.deletion.event.EnvDeleteStateSelectors.START_FREEIPA_DELETE_EVENT;
 import static com.sequenceiq.environment.environment.flow.deletion.event.EnvDeleteStateSelectors.START_IDBROKER_MAPPINGS_DELETE_EVENT;
+import static com.sequenceiq.environment.environment.flow.deletion.event.EnvDeleteStateSelectors.START_MAINTENANCE_WINDOW_SCHEDULE_DELETE_EVENT;
 import static com.sequenceiq.environment.environment.flow.deletion.event.EnvDeleteStateSelectors.START_NETWORK_DELETE_EVENT;
 import static com.sequenceiq.environment.environment.flow.deletion.event.EnvDeleteStateSelectors.START_PUBLICKEY_DELETE_EVENT;
 import static com.sequenceiq.environment.environment.flow.deletion.event.EnvDeleteStateSelectors.START_RDBMS_DELETE_EVENT;
@@ -86,7 +88,10 @@ public class EnvDeleteFlowConfig extends AbstractFlowConfiguration<EnvDeleteStat
             .from(EVENT_CLEANUP_STARTED_STATE).to(DISTRIBUTION_LIST_DELETE_STATE)
             .event(START_DISTRIBUTION_LIST_DELETE_EVENT).defaultFailureEvent()
 
-            .from(DISTRIBUTION_LIST_DELETE_STATE).to(ENV_DELETE_FINISHED_STATE)
+            .from(DISTRIBUTION_LIST_DELETE_STATE).to(MAINTENANCE_WINDOW_SCHEDULE_DELETE_STARTED_STATE)
+            .event(START_MAINTENANCE_WINDOW_SCHEDULE_DELETE_EVENT).defaultFailureEvent()
+
+            .from(MAINTENANCE_WINDOW_SCHEDULE_DELETE_STARTED_STATE).to(ENV_DELETE_FINISHED_STATE)
             .event(FINISH_ENV_DELETE_EVENT).defaultFailureEvent()
 
             .from(ENV_DELETE_FINISHED_STATE).to(FINAL_STATE)

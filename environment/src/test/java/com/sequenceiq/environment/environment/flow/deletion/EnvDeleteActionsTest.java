@@ -2,6 +2,7 @@ package com.sequenceiq.environment.environment.flow.deletion;
 
 import static com.sequenceiq.environment.environment.flow.deletion.event.EnvDeleteHandlerSelectors.DELETE_ENVIRONMENT_RESOURCE_ENCRYPTION_EVENT;
 import static com.sequenceiq.environment.environment.flow.deletion.event.EnvDeleteHandlerSelectors.DELETE_IDBROKER_MAPPINGS_EVENT;
+import static com.sequenceiq.environment.environment.flow.deletion.event.EnvDeleteHandlerSelectors.DELETE_MAINTENANCE_WINDOW_SCHEDULE_EVENT;
 import static com.sequenceiq.environment.environment.flow.deletion.event.EnvDeleteHandlerSelectors.DELETE_PUBLICKEY_EVENT;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -163,6 +164,26 @@ class EnvDeleteActionsTest {
         testDeleteActionHappyPath(underTest::resourceEncryptionDeleteAction, DELETE_ENVIRONMENT_RESOURCE_ENCRYPTION_EVENT.selector(),
                 EnvironmentStatus.ENVIRONMENT_RESOURCE_ENCRYPTION_DELETE_IN_PROGRESS, ResourceEvent.ENVIRONMENT_RESOURCE_ENCRYPTION_DELETION_STARTED,
                 EnvDeleteState.ENVIRONMENT_RESOURCE_ENCRYPTION_DELETE_STARTED_STATE);
+    }
+
+    @Test
+    void maintenanceWindowScheduleDeleteStateSendsDeleteEventBuiltFromPayload() {
+        Action<?, ?> action = configureAction(underTest::maintenanceWindowScheduleDeleteState);
+
+        action.execute(stateContext);
+
+        verify(eventBus).notify(selectorArgumentCaptor.capture(), eventArgumentCaptor.capture());
+        verify(reactorEventFactory).createEvent(headersArgumentCaptor.capture(), payloadArgumentCaptor.capture());
+        assertThat(selectorArgumentCaptor.getValue()).isEqualTo(DELETE_MAINTENANCE_WINDOW_SCHEDULE_EVENT.selector());
+        Object payload = payloadArgumentCaptor.getValue();
+        assertThat(payload).isInstanceOf(EnvironmentDeletionDto.class);
+        EnvironmentDeletionDto environmentDeletionDto = (EnvironmentDeletionDto) payload;
+        // The DTO is built straight from the EnvDeleteEvent payload - no environment load.
+        assertThat(environmentDeletionDto.getEnvironmentDto().getResourceCrn()).isEqualTo(ENVIRONMENT_CRN);
+        assertThat(environmentDeletionDto.getEnvironmentDto().getResourceId()).isEqualTo(ENVIRONMENT_ID);
+        assertThat(environmentDeletionDto.getEnvironmentDto().getName()).isEqualTo(ENVIRONMENT_NAME);
+        assertThat(environmentDeletionDto.isForceDelete()).isEqualTo(FORCE_DELETE_ENABLED);
+        assertThat(environmentDeletionDto.getResourceId()).isEqualTo(ENVIRONMENT_ID);
     }
 
     private void testDeleteActionHappyPath(Supplier<Action<?, ?>> deleteAction,

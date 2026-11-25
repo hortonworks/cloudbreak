@@ -13,10 +13,12 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.stereotype.Service;
 
 import com.sequenceiq.cloudbreak.auth.ThreadBasedUserCrnProvider;
+import com.sequenceiq.cloudbreak.auth.crn.Crn;
 import com.sequenceiq.environment.api.v1.environment.model.request.EnvironmentMaintenanceWindowScheduleEditRequest;
 import com.sequenceiq.environment.api.v1.environment.model.request.EnvironmentMaintenanceWindowScheduleRequest;
 import com.sequenceiq.maintenance.api.internal.schedule.endpoint.MaintenanceWindowScheduleInternalEndpoint;
 import com.sequenceiq.maintenance.api.model.MaintenanceScopeType;
+import com.sequenceiq.maintenance.api.util.MaintenanceNotFoundExceptions;
 import com.sequenceiq.maintenance.api.v1.schedule.endpoint.MaintenanceWindowScheduleEndpoint;
 import com.sequenceiq.maintenance.api.v1.schedule.model.request.MaintenanceWindowScheduleRequest;
 import com.sequenceiq.maintenance.api.v1.schedule.model.response.MaintenanceWindowScheduleResponse;
@@ -29,8 +31,6 @@ import com.sequenceiq.maintenance.api.v1.schedule.model.response.MaintenanceWind
 public class EnvironmentMaintenanceWindowScheduleService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(EnvironmentMaintenanceWindowScheduleService.class);
-
-    private static final int HTTP_NOT_FOUND = Response.Status.NOT_FOUND.getStatusCode();
 
     private final MaintenanceWindowScheduleEndpoint maintenanceWindowScheduleEndpoint;
 
@@ -100,8 +100,39 @@ public class EnvironmentMaintenanceWindowScheduleService {
             LOGGER.info("Deleting ENVIRONMENT maintenance window schedule");
             maintenanceWindowScheduleEndpoint.delete(MaintenanceScopeType.ENVIRONMENT.name(), environmentCrn);
         } catch (RuntimeException e) {
-            if (!isNotFound(e)) {
+            if (!MaintenanceNotFoundExceptions.isNotFound(e)) {
                 throw e;
+            }
+        }
+    }
+
+    /**
+     * Best-effort removal of the ENVIRONMENT-scoped schedule when the environment is deleted, invoked from the deletion
+     * flow. This is a service-to-service call, so it runs as the internal actor against the internal endpoint (no public
+     * UMS check) - consistent with the describe ({@code get}) and compensation ({@code restore}) paths; the account id is
+     * derived from the environment (scope) CRN. Unlike create/edit (which fail the request and compensate), this never
+     * throws: a maintenance-service problem must not block an otherwise-complete environment deletion, and a missing
+     * schedule (404) is a no-op.
+     */
+    public void deleteEnvironmentScheduleQuietly(String environmentCrn) {
+        if (StringUtils.isBlank(environmentCrn)) {
+            return;
+        }
+        try {
+            String accountId = Crn.safeFromString(environmentCrn).getAccountId();
+            // Captured before switching to the internal actor so the deletion's audit reflects the real user performing
+            // the environment delete, not the internal actor the call runs as.
+            String initiatorUserCrn = ThreadBasedUserCrnProvider.getUserCrn();
+            LOGGER.info("Deleting ENVIRONMENT maintenance window schedule on environment delete for {}", environmentCrn);
+            ThreadBasedUserCrnProvider.doAsInternalActor(
+                    () -> maintenanceWindowScheduleInternalEndpoint.delete(
+                            accountId, initiatorUserCrn, MaintenanceScopeType.ENVIRONMENT.name(), environmentCrn),
+                    accountId);
+        } catch (RuntimeException e) {
+            if (MaintenanceNotFoundExceptions.isNotFound(e)) {
+                LOGGER.info("No ENVIRONMENT maintenance window schedule to delete for {}", environmentCrn);
+            } else {
+                LOGGER.warn("Failed to delete ENVIRONMENT maintenance window schedule on environment delete for {}; continuing", environmentCrn, e);
             }
         }
     }
@@ -113,7 +144,7 @@ public class EnvironmentMaintenanceWindowScheduleService {
         try {
             return Optional.of(maintenanceWindowScheduleEndpoint.get(MaintenanceScopeType.ENVIRONMENT.name(), environmentCrn));
         } catch (RuntimeException e) {
-            if (isNotFound(e)) {
+            if (MaintenanceNotFoundExceptions.isNotFound(e)) {
                 return Optional.empty();
             }
             throw e;
@@ -134,7 +165,7 @@ public class EnvironmentMaintenanceWindowScheduleService {
                             accountId, MaintenanceScopeType.ENVIRONMENT.name(), environmentCrn),
                     accountId));
         } catch (RuntimeException e) {
-            if (isNotFound(e)) {
+            if (MaintenanceNotFoundExceptions.isNotFound(e)) {
                 return Optional.empty();
             }
             LOGGER.warn("Failed to load ENVIRONMENT maintenance window schedule for describe; omitting schedule field", e);
@@ -164,15 +195,5 @@ public class EnvironmentMaintenanceWindowScheduleService {
             builder.entity(response.readEntity(String.class));
         }
         return new WebApplicationException(builder.build());
-    }
-
-    private static boolean isNotFound(Throwable throwable) {
-        for (Throwable current = throwable; current != null; current = current.getCause()) {
-            if (current instanceof WebApplicationException webApplicationException
-                    && webApplicationException.getResponse().getStatus() == HTTP_NOT_FOUND) {
-                return true;
-            }
-        }
-        return false;
     }
 }
