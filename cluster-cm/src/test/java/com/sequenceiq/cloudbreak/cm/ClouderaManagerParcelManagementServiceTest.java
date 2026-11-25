@@ -129,8 +129,11 @@ class ClouderaManagerParcelManagementServiceTest {
 
     @Test
     void testGetParcelsInStatusShouldThrowExceptionWhenUnableToReadTheParcelsFromCm() throws ApiException {
-        when(parcelsResourceApi.readParcels(STACK_NAME, VIEW)).thenThrow(new ApiException("Failed to read parcels"));
-        assertThrows(ClouderaManagerOperationFailedException.class, () -> underTest.getParcelsInStatus(parcelsResourceApi, STACK_NAME, DOWNLOADED));
+        when(parcelsResourceApi.readParcels(STACK_NAME, VIEW))
+                .thenThrow(new ApiException("Bad Request", 400, null, "{\"message\":\"Cluster 'stack' not found\"}"));
+        ClouderaManagerOperationFailedException exception = assertThrows(ClouderaManagerOperationFailedException.class,
+                () -> underTest.getParcelsInStatus(parcelsResourceApi, STACK_NAME, DOWNLOADED));
+        assertEquals("Unable to fetch the list of downloaded parcels due to: Cluster 'stack' not found", exception.getMessage());
     }
 
     @Test
@@ -188,6 +191,18 @@ class ClouderaManagerParcelManagementServiceTest {
 
         verify(clouderaManagerResourceApi).refreshParcelRepos();
         verify(clouderaManagerPollingServiceProvider).startPollingCmParcelRepositoryRefresh(stack, apiClient, apiCommand.getId());
+    }
+
+    @Test
+    void testRefreshParcelReposFailureKeepsTheCmMessage() throws ApiException {
+        ApiException cmError = new ApiException("Bad Request", 400, null, "{\"message\":\"Command RefreshParcelRepos is not currently available\"}");
+        when(clouderaManagerResourceApi.refreshParcelRepos()).thenThrow(cmError);
+
+        ClouderaManagerOperationFailedException exception = assertThrows(ClouderaManagerOperationFailedException.class,
+                () -> underTest.refreshParcelRepos(clouderaManagerResourceApi, stack, apiClient));
+
+        assertEquals("Command RefreshParcelRepos is not currently available", exception.getMessage());
+        assertEquals(cmError, exception.getCause());
     }
 
     @Test

@@ -33,6 +33,7 @@ import com.cloudera.api.swagger.model.ApiVersionInfo;
 import com.google.common.base.Joiner;
 import com.sequenceiq.cloudbreak.cm.client.retry.ClouderaManagerApiFactory;
 import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerOperationFailedException;
+import com.sequenceiq.cloudbreak.cm.util.ClouderaManagerApiExceptionUtil;
 import com.sequenceiq.cloudbreak.common.exception.NotFoundException;
 import com.sequenceiq.cloudbreak.common.type.Versioned;
 import com.sequenceiq.cloudbreak.service.CloudbreakException;
@@ -108,7 +109,7 @@ public class ClouderaManagerConfigService {
                 servicesResourceApi.updateServiceConfig(clusterName, serviceName, apiServiceConfig, "");
             } catch (ApiException e) {
                 LOGGER.error("Failed to set configs {} for service {}", config, serviceName, e);
-                throw new ClouderaManagerOperationFailedException(e.getMessage(), e);
+                throw new ClouderaManagerOperationFailedException(e);
             }
         };
     }
@@ -163,7 +164,8 @@ public class ClouderaManagerConfigService {
         } catch (ApiException | NotFoundException e) {
             LOGGER.error("Failed to update role config for cluster {}, roleType {}, serviceType {}", clusterName, roleType, serviceType, e);
             throw new CloudbreakException(
-                    String.format("Failed to update role config for roleType %s in service %s: %s", roleType, serviceType, e.getMessage()), e);
+                    String.format("Failed to update role config for roleType %s in service %s: %s", roleType, serviceType,
+                            ClouderaManagerApiExceptionUtil.extractMessage(e)), e);
         }
     }
 
@@ -191,7 +193,7 @@ public class ClouderaManagerConfigService {
             return false;
         } catch (ApiException e) {
             LOGGER.debug("Failed to get role name for cluster {}, roleType {}, and serviceType {}", clusterName, roleType, serviceType, e);
-            throw new ClouderaManagerOperationFailedException(e.getMessage(), e);
+            throw new ClouderaManagerOperationFailedException(e);
         }
     }
 
@@ -219,7 +221,7 @@ public class ClouderaManagerConfigService {
             return servicesResourceApi.readServiceConfig(clusterName, serviceName, DataView.SUMMARY.name());
         } catch (ApiException e) {
             LOGGER.error("Failed to get service config for service {} from Cloudera Manager.", serviceName, e);
-            throw new ClouderaManagerOperationFailedException(e.getMessage(), e);
+            throw new ClouderaManagerOperationFailedException(e);
         }
     }
 
@@ -250,7 +252,7 @@ public class ClouderaManagerConfigService {
             return roleConfigGroupsResourceApi.readRoleConfigGroups(clusterName, serviceName);
         } catch (ApiException e) {
             LOGGER.error("Failed to get role config groups for service {} from Cloudera Manager.", serviceName, e);
-            throw new ClouderaManagerOperationFailedException(e.getMessage(), e);
+            throw new ClouderaManagerOperationFailedException(e);
         }
     }
 
@@ -265,7 +267,7 @@ public class ClouderaManagerConfigService {
             servicesResourceApi.updateServiceConfig(clusterName, serviceName, apiServiceConfig, "");
         } catch (ApiException e) {
             LOGGER.error("Failed to set configs [{}] for service {}.", Joiner.on(",").withKeyValueSeparator("=").join(config), serviceName, e);
-            throw new ClouderaManagerOperationFailedException(e.getMessage(), e);
+            throw new ClouderaManagerOperationFailedException(e);
         }
     }
 
@@ -284,7 +286,7 @@ public class ClouderaManagerConfigService {
             // only the keys are logged, the values (e.g. safety valves) may contain sensitive data
             LOGGER.error("Failed to update role group configs [{}] for role group {} of service {}",
                     Joiner.on(",").join(config.keySet()), roleConfigGroupName, serviceName, e);
-            throw new ClouderaManagerOperationFailedException(e.getMessage(), e);
+            throw new ClouderaManagerOperationFailedException(e);
         }
     }
 
@@ -310,7 +312,7 @@ public class ClouderaManagerConfigService {
                         apiConfigList, "Modifying role based config for service " + serviceName);
             } catch (ApiException e) {
                 LOGGER.error("Failed to set configs {} for service {}", config, serviceName, e);
-                throw new ClouderaManagerOperationFailedException(e.getMessage(), e);
+                throw new ClouderaManagerOperationFailedException(e);
             }
         });
     }

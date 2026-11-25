@@ -69,6 +69,7 @@ import com.sequenceiq.cloudbreak.cm.client.retry.ClouderaManagerApiFactory;
 import com.sequenceiq.cloudbreak.cm.error.mapper.ClouderaManagerStorageErrorMapper;
 import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerOperationFailedException;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerPollingServiceProvider;
+import com.sequenceiq.cloudbreak.cm.util.ClouderaManagerApiExceptionUtil;
 import com.sequenceiq.cloudbreak.cm.util.ClouderaManagerConstants;
 import com.sequenceiq.cloudbreak.cmtemplate.CMRepositoryVersionUtil;
 import com.sequenceiq.cloudbreak.cmtemplate.CentralCmTemplateUpdater;
@@ -614,7 +615,8 @@ public class ClouderaManagerSetupService implements ClusterSetupService {
             return cdpResourceApi.postRemoteContext(apiRemoteDataContext).getEndPointId();
         } catch (ApiException | ClouderaManagerClientInitException e) {
             LOGGER.info("Error while creating data context using: {}", sdxContext, e);
-            throw new ClouderaManagerOperationFailedException(String.format("Error while creating data context: %s", e.getMessage()), e);
+            throw new ClouderaManagerOperationFailedException(
+                    String.format("Error while creating data context: %s", ClouderaManagerApiExceptionUtil.extractMessage(e)), e);
         } catch (IOException e) {
             LOGGER.info("Failed to parse Data Lake context to CM API object.", e);
             throw new ClouderaManagerOperationFailedException(String.format("Failed to parse Data Lake context to CM API object: %s", e.getMessage()), e);

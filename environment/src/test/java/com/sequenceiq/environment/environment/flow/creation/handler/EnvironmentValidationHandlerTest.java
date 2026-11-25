@@ -13,6 +13,9 @@ import static org.mockito.Mockito.when;
 import java.util.Optional;
 import java.util.Set;
 
+import jakarta.ws.rs.ClientErrorException;
+import jakarta.ws.rs.core.Response;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -23,7 +26,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.sequenceiq.cloudbreak.cloud.model.base.ResponseStatus;
 import com.sequenceiq.cloudbreak.cloud.model.objectstorage.ObjectStorageValidateResponse;
-import com.sequenceiq.cloudbreak.common.exception.WebApplicationExceptionMessageExtractor;
 import com.sequenceiq.cloudbreak.event.ResourceEvent;
 import com.sequenceiq.cloudbreak.eventbus.Event;
 import com.sequenceiq.cloudbreak.eventbus.EventBus;
@@ -55,9 +57,6 @@ class EnvironmentValidationHandlerTest {
 
     @Mock
     private EventSender eventSender;
-
-    @Mock
-    private WebApplicationExceptionMessageExtractor webApplicationExceptionMessageExtractor;
 
     @Mock
     private EnvironmentFlowValidatorService validatorService;
@@ -138,6 +137,23 @@ class EnvironmentValidationHandlerTest {
         verify(eventBus, times(1)).notify(eq(EnvCreationStateSelectors.FAILED_ENV_CREATION_EVENT.name()), failureEventCaptor.capture());
         EnvCreationFailureEvent envCreationFailureEvent = failureEventCaptor.getValue().getData();
         assertEquals("Validation failed.", envCreationFailureEvent.getException().getMessage());
+    }
+
+    @Test
+    void sendFailureEventWithEnrichedMessageWhenClientCallFails() {
+        EnvironmentValidationDto environmentValidationDto = createEnvironmentValidationDto();
+        Environment environment = new Environment();
+        String enrichedMessage = "HTTP 400 Bad Request: Error message: \"Subnet is not available\"";
+        ClientErrorException clientError = new ClientErrorException(enrichedMessage, Response.Status.BAD_REQUEST);
+        when(environmentService.findEnvironmentById(anyLong())).thenReturn(Optional.of(environment));
+        when(validatorService.validateRegionsAndLocation(any(), any(), eq(environment), any())).thenThrow(clientError);
+
+        underTest.accept(Event.wrap(environmentValidationDto));
+
+        verify(eventBus, times(1)).notify(eq(EnvCreationStateSelectors.FAILED_ENV_CREATION_EVENT.name()), failureEventCaptor.capture());
+        EnvCreationFailureEvent envCreationFailureEvent = failureEventCaptor.getValue().getData();
+        assertEquals(enrichedMessage, envCreationFailureEvent.getException().getMessage());
+        assertEquals(clientError, envCreationFailureEvent.getException().getCause());
     }
 
     @Test

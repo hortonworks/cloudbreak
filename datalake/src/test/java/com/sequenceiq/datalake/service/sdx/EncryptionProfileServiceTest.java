@@ -14,7 +14,9 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import jakarta.ws.rs.ClientErrorException;
 import jakarta.ws.rs.ForbiddenException;
+import jakarta.ws.rs.core.Response;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -29,6 +31,7 @@ import com.sequenceiq.cloudbreak.api.endpoint.v4.common.Status;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.response.StackV4Response;
 import com.sequenceiq.cloudbreak.auth.altus.EntitlementService;
 import com.sequenceiq.cloudbreak.common.exception.BadRequestException;
+import com.sequenceiq.cloudbreak.common.exception.CloudbreakServiceException;
 import com.sequenceiq.cloudbreak.common.exception.NotFoundException;
 import com.sequenceiq.cloudbreak.common.exception.WebApplicationExceptionMessageExtractor;
 import com.sequenceiq.cloudbreak.exception.FlowsAlreadyRunningException;
@@ -45,6 +48,10 @@ import com.sequenceiq.sdx.api.model.SdxClusterRequest;
 class EncryptionProfileServiceTest {
 
     private static final String DATALAKE_CRN = "crn:cdp:datalake:us-west-1:tenant:datalake:abc";
+
+    private static final String ENCRYPTION_PROFILE_CRN = "crn:cdp:environments:us-west-1:tenant:encryptionProfile:ep-123";
+
+    private static final String ENRICHED_ERROR_MSG = "HTTP 400 Bad Request: Error message: \"Invalid encryption profile\"";
 
     @Mock
     private EncryptionProfileEndpoint encryptionProfileEndpoint;
@@ -365,6 +372,28 @@ class EncryptionProfileServiceTest {
         assertThatThrownBy(() -> underTest.disableEncryptionProfile(DATALAKE_CRN))
                 .isInstanceOf(ForbiddenException.class)
                 .hasMessageContaining("Disable encryption profile is not granted to the account");
+    }
+
+    @Test
+    void testGetByCrnFailureKeepsTheStatusAndTheResponseBodyMessage() {
+        ClientErrorException cause = new ClientErrorException(ENRICHED_ERROR_MSG, Response.Status.BAD_REQUEST);
+        when(encryptionProfileEndpoint.getByCrn(ENCRYPTION_PROFILE_CRN)).thenThrow(cause);
+
+        assertThatThrownBy(() -> underTest.getByCrn(ENCRYPTION_PROFILE_CRN))
+                .isInstanceOf(CloudbreakServiceException.class)
+                .hasMessage("Failed to GET encryption profile by CRN: " + ENCRYPTION_PROFILE_CRN + ", due to: " + ENRICHED_ERROR_MSG + ".")
+                .hasCause(cause);
+    }
+
+    @Test
+    void testGetByNameFailureKeepsTheStatusAndTheResponseBodyMessage() {
+        ClientErrorException cause = new ClientErrorException(ENRICHED_ERROR_MSG, Response.Status.BAD_REQUEST);
+        when(encryptionProfileEndpoint.getByName("ep")).thenThrow(cause);
+
+        assertThatThrownBy(() -> underTest.getByName("ep"))
+                .isInstanceOf(CloudbreakServiceException.class)
+                .hasMessage("Failed to GET encryption profile by name: ep, due to: " + ENRICHED_ERROR_MSG + ".")
+                .hasCause(cause);
     }
 
     private SdxCluster sdxCluster() {

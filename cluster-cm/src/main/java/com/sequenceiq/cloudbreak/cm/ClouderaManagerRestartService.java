@@ -46,6 +46,7 @@ import com.sequenceiq.cloudbreak.cm.client.retry.ClouderaManagerApiFactory;
 import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerOperationFailedException;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerPollingServiceProvider;
 import com.sequenceiq.cloudbreak.cm.polling.PollingResultErrorHandler;
+import com.sequenceiq.cloudbreak.cm.util.ClouderaManagerApiExceptionUtil;
 import com.sequenceiq.cloudbreak.dto.StackDtoDelegate;
 import com.sequenceiq.cloudbreak.polling.ExtendedPollingResult;
 import com.sequenceiq.cloudbreak.service.CloudbreakException;
@@ -123,7 +124,7 @@ public class ClouderaManagerRestartService {
             }
         } catch (ApiException | CloudbreakException e) {
             LOGGER.info("Could not restart services", e);
-            throw new ClouderaManagerOperationFailedException(e.getMessage(), e);
+            throw new ClouderaManagerOperationFailedException(ClouderaManagerApiExceptionUtil.extractMessage(e), e);
         }
     }
 
@@ -150,7 +151,7 @@ public class ClouderaManagerRestartService {
             }
         } catch (ApiException | CloudbreakException e) {
             LOGGER.info("Could not rolling restart {} role types for {} service type.", roleTypes, serviceType, e);
-            throw new ClouderaManagerOperationFailedException(e.getMessage(), e);
+            throw new ClouderaManagerOperationFailedException(ClouderaManagerApiExceptionUtil.extractMessage(e), e);
         }
     }
 
@@ -172,7 +173,7 @@ public class ClouderaManagerRestartService {
             }
         } catch (ApiException | CloudbreakException e) {
             LOGGER.warn("Could not deploy client configuration for '{}' service type in cluster '{}'.", serviceType, stack.getName(), e);
-            throw new ClouderaManagerOperationFailedException(e.getMessage(), e);
+            throw new ClouderaManagerOperationFailedException(ClouderaManagerApiExceptionUtil.extractMessage(e), e);
         }
     }
 
@@ -214,7 +215,7 @@ public class ClouderaManagerRestartService {
                     .collect(Collectors.toSet());
         } catch (ApiException e) {
             LOGGER.info("Could not read {} role types for {} service type.", roleTypeDescription, serviceType, e);
-            throw new ClouderaManagerOperationFailedException(e.getMessage(), e);
+            throw new ClouderaManagerOperationFailedException(e);
         }
     }
 

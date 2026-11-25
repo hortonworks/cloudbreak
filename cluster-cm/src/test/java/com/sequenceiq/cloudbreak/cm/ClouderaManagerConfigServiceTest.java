@@ -330,10 +330,13 @@ public class ClouderaManagerConfigServiceTest {
     @Test
     public void testReadServiceConfigFailure() throws ApiException {
         when(clouderaManagerApiFactory.getServicesResourceApi(any())).thenReturn(servicesResourceApi);
-        when(servicesResourceApi.readServiceConfig(any(), any(), any())).thenThrow(new ApiException("something"));
+        when(servicesResourceApi.readServiceConfig(any(), any(), any()))
+                .thenThrow(new ApiException("Bad Request", 400, null, "{\"message\":\"Service 'service' not found\"}"));
 
-        assertThrows(ClouderaManagerOperationFailedException.class, () ->
+        ClouderaManagerOperationFailedException exception = assertThrows(ClouderaManagerOperationFailedException.class, () ->
                 underTest.readServiceConfig(API_CLIENT, "cluster", "service"));
+
+        assertEquals("Service 'service' not found", exception.getMessage());
 
         verify(servicesResourceApi).readServiceConfig(any(), any(), any());
     }

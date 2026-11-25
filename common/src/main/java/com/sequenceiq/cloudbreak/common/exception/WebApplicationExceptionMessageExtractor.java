@@ -30,23 +30,27 @@ public class WebApplicationExceptionMessageExtractor {
             if (response.hasEntity()) {
                 String errorResponse = response.readEntity(String.class);
                 LOGGER.info("Client error response is {}", errorResponse);
-                try {
-                    JsonNode jsonNode = JsonUtil.readTree(errorResponse);
-                    if (jsonNode.has("validationErrors")) {
-                        return "Validation error: " + jsonNode.get("validationErrors");
-                    }
-                    if (jsonNode.has("message")) {
-                        return "Error message: " + jsonNode.get("message");
-                    }
-                    return errorResponse;
-                } catch (IOException e) {
-                    LOGGER.error("Can not parse response to json node", e);
-                    return errorResponse;
-                }
+                return getErrorMessageFromResponseBody(errorResponse);
             }
         } catch (Exception e) {
             LOGGER.warn("Cannot extract error response", e);
         }
         return exception.getMessage();
+    }
+
+    public static String getErrorMessageFromResponseBody(String errorResponse) {
+        try {
+            JsonNode jsonNode = JsonUtil.readTree(errorResponse);
+            if (jsonNode.has("validationErrors")) {
+                return "Validation error: " + jsonNode.get("validationErrors");
+            }
+            if (jsonNode.has("message")) {
+                return "Error message: " + jsonNode.get("message");
+            }
+            return errorResponse;
+        } catch (IOException e) {
+            LOGGER.error("Can not parse response to json node", e);
+            return errorResponse;
+        }
     }
 }

@@ -308,7 +308,8 @@ class ClouderaManagerModificationServiceTest extends ClouderaManagerModification
 
         when(clouderaManagerPollingServiceProvider.checkCmStatus(stack, v31Client)).thenReturn(success);
         when(clouderaManagerApiFactory.getClustersResourceApi(eq(v31Client))).thenReturn(clustersResourceApi);
-        when(clustersResourceApi.stopCommand(stack.getName())).thenThrow(new ApiException("api exception"));
+        when(clustersResourceApi.stopCommand(stack.getName()))
+                .thenThrow(new ApiException("Bad Request", 400, null, "{\"message\":\"Command Stop is not currently available for execution\"}"));
         List<ApiService> services = List.of(
                 new ApiService().type("RANGER_RAZ").serviceState(ApiServiceState.STOPPED),
                 new ApiService().type("ATLAS").serviceState(ApiServiceState.STARTED),
@@ -317,7 +318,7 @@ class ClouderaManagerModificationServiceTest extends ClouderaManagerModification
         when(servicesResourceApi.readServices(anyString(), anyString())).thenReturn(new ApiServiceList().items(services));
 
         ClouderaManagerOperationFailedException exception = assertThrows(ClouderaManagerOperationFailedException.class, () -> underTest.stopCluster(true));
-        assertEquals("api exception", exception.getMessage());
+        assertEquals("Command Stop is not currently available for execution", exception.getMessage());
     }
 
     @Test
@@ -585,6 +586,26 @@ class ClouderaManagerModificationServiceTest extends ClouderaManagerModification
     }
 
     @Test
+    void testRollingRestartFallbackFailureKeepsTheRollingRestartFailure() throws Exception {
+        ClouderaManagerOperationFailedException rollingRestartFailure =
+                new ClouderaManagerOperationFailedException("Command Rolling Restart is not currently available for execution");
+        ApiException restartFailure = new ApiException("Bad Request", 400, null, "{\"message\":\"Command Restart is not currently available for execution\"}");
+        doThrow(rollingRestartFailure)
+                .when(clouderaManagerRestartService)
+                .doRestartServicesIfNeeded(any(), any(), eq(true), eq(false), any());
+        doThrow(restartFailure)
+                .when(clouderaManagerRestartService)
+                .doRestartServicesIfNeeded(any(), any(), eq(false), eq(false), any());
+
+        ClouderaManagerOperationFailedException exception = assertThrows(ClouderaManagerOperationFailedException.class,
+                () -> underTest.rollingRestartServices(false));
+
+        assertEquals("Command Restart is not currently available for execution", exception.getMessage());
+        assertEquals(restartFailure, exception.getCause());
+        assertThat(exception.getSuppressed()).containsExactly(rollingRestartFailure);
+    }
+
+    @Test
     public void testReadServices() throws ApiException {
         List<ApiService> services = List.of(
                 new ApiService().name("RANGER_RAZ").serviceState(ApiServiceState.STOPPED),
@@ -600,6 +621,23 @@ class ClouderaManagerModificationServiceTest extends ClouderaManagerModification
         assertEquals("STOPPED", results.get("ATLAS"));
         assertEquals("STOPPING", results.get("HDFS"));
         assertEquals("NA", results.get("TEZ"));
+    }
+
+    @Test
+    public void testStartClusterFailureKeepsTheCmMessage() throws Exception {
+        ApiException cmError = new ApiException("Bad Request", 400, null, "{\"message\":\"Command Start is not currently available for execution\"}");
+        when(clouderaManagerApiFactory.getClustersResourceApi(any())).thenReturn(clustersResourceApi);
+        when(clouderaManagerApiFactory.getServicesResourceApi(any())).thenReturn(servicesResourceApi);
+        ApiService service = new ApiService();
+        service.setServiceState(ApiServiceState.STOPPED);
+        when(servicesResourceApi.readServices(any(), any())).thenReturn(new ApiServiceList().addItemsItem(service));
+        when(clusterCommandService.findTopByClusterIdAndClusterCommandType(anyLong(), eq(ClusterCommandType.START_CLUSTER))).thenReturn(Optional.empty());
+        when(clustersResourceApi.startCommand(STACK_NAME)).thenThrow(cmError);
+
+        ClouderaManagerOperationFailedException exception = assertThrows(ClouderaManagerOperationFailedException.class, () -> underTest.startCluster(true));
+
+        assertEquals("Command Start is not currently available for execution", exception.getMessage());
+        assertEquals(cmError, exception.getCause());
     }
 
     @Test

@@ -25,6 +25,7 @@ import com.google.common.collect.Sets;
 import com.sequenceiq.cloudbreak.cloud.scheduler.CancellationException;
 import com.sequenceiq.cloudbreak.cm.client.retry.ClouderaManagerApiFactory;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerPollingServiceProvider;
+import com.sequenceiq.cloudbreak.cm.util.ClouderaManagerApiExceptionUtil;
 import com.sequenceiq.cloudbreak.common.exception.CloudbreakServiceException;
 import com.sequenceiq.cloudbreak.domain.stack.cluster.host.HostGroup;
 import com.sequenceiq.cloudbreak.domain.stack.instance.InstanceMetaData;
@@ -62,7 +63,7 @@ public class ClouderaManagerCommissioner {
             hostRefList = hostsResourceApi.readHosts(null, null, SUMMARY_REQUEST_VIEW);
         } catch (ApiException e) {
             LOGGER.error("Failed to communicate with Cloudera Manager", e);
-            throw new CloudbreakServiceException(e.getMessage(), e);
+            throw new CloudbreakServiceException(ClouderaManagerApiExceptionUtil.extractMessage(e), e);
         }
         LOGGER.trace("Target recommissionNodes: count={}, hosts=[{}]", hostsToRecommission.size(), hostsToRecommission.keySet());
         LOGGER.debug("hostsAvailableFromCM: count={}, hosts=[{}]", hostRefList.getItems().size(),
@@ -129,7 +130,7 @@ public class ClouderaManagerCommissioner {
             // TODO CB-15132: Evaluate whether it is possible to figure out if a partial commission succeeded.
             //  Retry / STOP other nodes where it may have failed.
             LOGGER.error("Failed to recommission hosts: {}", hostsToRecommission, e);
-            throw new CloudbreakServiceException(e.getMessage(), e);
+            throw new CloudbreakServiceException(ClouderaManagerApiExceptionUtil.extractMessage(e), e);
         }
     }
 
@@ -174,7 +175,7 @@ public class ClouderaManagerCommissioner {
         } catch (ApiException e) {
             // TODO: CB-14929: This exception has to be handled properly. Situations where CM communications fails. There's no retries here right now.
             LOGGER.error("Failed to get host list for cluster: {}", stack.getName(), e);
-            throw new CloudbreakServiceException(e.getMessage(), e);
+            throw new CloudbreakServiceException(ClouderaManagerApiExceptionUtil.extractMessage(e), e);
         }
     }
 

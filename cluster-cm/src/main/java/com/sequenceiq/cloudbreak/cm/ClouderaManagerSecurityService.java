@@ -48,6 +48,7 @@ import com.sequenceiq.cloudbreak.cm.client.retry.ClouderaManagerApiFactory;
 import com.sequenceiq.cloudbreak.cm.deregister.ClouderaManagerDeregisterService;
 import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerOperationFailedException;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerPollingServiceProvider;
+import com.sequenceiq.cloudbreak.cm.util.ClouderaManagerApiExceptionUtil;
 import com.sequenceiq.cloudbreak.common.json.Json;
 import com.sequenceiq.cloudbreak.dto.LdapView;
 import com.sequenceiq.cloudbreak.dto.StackDtoDelegate;
@@ -180,7 +181,7 @@ public class ClouderaManagerSecurityService implements ClusterSecurityService {
             }
         } catch (ApiException | ClouderaManagerClientInitException e) {
             LOGGER.info("Can't replace original admin user due to: ", e);
-            throw new CloudbreakException("Can't replace original admin user due to: " + e.getMessage());
+            throw new CloudbreakException("Can't replace original admin user due to: " + ClouderaManagerApiExceptionUtil.extractMessage(e), e);
         }
     }
 
@@ -205,7 +206,7 @@ public class ClouderaManagerSecurityService implements ClusterSecurityService {
             }
         } catch (ApiException | ClouderaManagerClientInitException e) {
             LOGGER.info("Can't replace admin password due to: ", e);
-            throw new CloudbreakException("Can't replace admin password due to: " + e.getMessage());
+            throw new CloudbreakException("Can't replace admin password due to: " + ClouderaManagerApiExceptionUtil.extractMessage(e), e);
         }
     }
 
@@ -249,7 +250,7 @@ public class ClouderaManagerSecurityService implements ClusterSecurityService {
             removeDefaultAdminUser(ldapConfigured, Optional.ofNullable(cluster.getUserName()));
         } catch (ApiException | ClusterClientInitException | ClouderaManagerClientInitException e) {
             LOGGER.info("Can't replace original admin user due to: ", e);
-            throw new CloudbreakException("Can't replace original admin user due to: " + e.getMessage());
+            throw new CloudbreakException("Can't replace original admin user due to: " + ClouderaManagerApiExceptionUtil.extractMessage(e), e);
         }
     }
 
@@ -282,7 +283,7 @@ public class ClouderaManagerSecurityService implements ClusterSecurityService {
                 return createClientWithNewPassword();
             }
             LOGGER.debug("Cloudera Manager is not running.", e);
-            throw new CloudbreakException("Cloudera Manager is not running. " + e.getMessage());
+            throw new CloudbreakException("Cloudera Manager is not running. " + ClouderaManagerApiExceptionUtil.extractMessage(e), e);
         }
     }
 
@@ -324,7 +325,7 @@ public class ClouderaManagerSecurityService implements ClusterSecurityService {
         try {
             ldapService.setupLdap(stack.getStack(), stack.getCluster(), clientConfig, ldapConfig, virtualGroupRequest);
         } catch (ApiException | ClouderaManagerClientInitException e) {
-            throw new CloudbreakException(e);
+            throw new CloudbreakException(ClouderaManagerApiExceptionUtil.extractMessage(e), e);
         }
     }
 
@@ -411,7 +412,7 @@ public class ClouderaManagerSecurityService implements ClusterSecurityService {
             processHostCertsBatchResponse(client, apiBatchResponse);
         } catch (ApiException | ClouderaManagerClientInitException e) {
             LOGGER.warn("Can't rotate the host certificates", e);
-            throw new CloudbreakException("Can't rotate the host certificates due to: " + e.getMessage());
+            throw new CloudbreakException("Can't rotate the host certificates due to: " + ClouderaManagerApiExceptionUtil.extractMessage(e), e);
         }
     }
 

@@ -462,7 +462,7 @@ public class ClouderaManagerModificationService implements ClusterModificationSe
             LOGGER.debug("Tagging successful for host: [{}] with [{}]", hostname, tag);
         } catch (ApiException e) {
             LOGGER.error("Error while tagging host: [{}]", hostname, e);
-            throw new ClouderaManagerOperationFailedException(e.getMessage(), e);
+            throw new ClouderaManagerOperationFailedException(e);
         }
     }
 
@@ -475,7 +475,7 @@ public class ClouderaManagerModificationService implements ClusterModificationSe
             clouderaManagerParcelManagementService.refreshParcelRepos(clouderaManagerResourceApi, stack, v31Client);
         } catch (ApiException e) {
             LOGGER.error("Error during updating parcel settings!", e);
-            throw new ClouderaManagerOperationFailedException(e.getMessage(), e);
+            throw new ClouderaManagerOperationFailedException(e);
         }
     }
 
@@ -488,7 +488,7 @@ public class ClouderaManagerModificationService implements ClusterModificationSe
             downloadParcels(products, parcelResourceApi, parcelsResourceApi);
         } catch (ApiException e) {
             LOGGER.error("Error during downloading parcels!", e);
-            throw new ClouderaManagerOperationFailedException(e.getMessage(), e);
+            throw new ClouderaManagerOperationFailedException(e);
         }
     }
 
@@ -501,7 +501,7 @@ public class ClouderaManagerModificationService implements ClusterModificationSe
             distributeParcels(products, parcelResourceApi, parcelsResourceApi);
         } catch (ApiException e) {
             LOGGER.error("Error during distributing parcels!", e);
-            throw new ClouderaManagerOperationFailedException(e.getMessage(), e);
+            throw new ClouderaManagerOperationFailedException(e);
         }
     }
 
@@ -1040,7 +1040,7 @@ public class ClouderaManagerModificationService implements ClusterModificationSe
             }
         } catch (ApiException e) {
             LOGGER.info("Couldn't stop Cloudera Manager services", e);
-            throw new ClouderaManagerOperationFailedException(e.getMessage(), e);
+            throw new ClouderaManagerOperationFailedException(e);
         }
     }
 
@@ -1095,7 +1095,7 @@ public class ClouderaManagerModificationService implements ClusterModificationSe
             restartServices(rollingRestart, false);
         } catch (ApiException e) {
             LOGGER.info("Couldn't start Cloudera Manager services", e);
-            throw new ClouderaManagerOperationFailedException(e.getMessage(), e);
+            throw new ClouderaManagerOperationFailedException(e);
         }
     }
 
@@ -1115,7 +1115,7 @@ public class ClouderaManagerModificationService implements ClusterModificationSe
             startServices();
         } catch (ApiException e) {
             LOGGER.info("Couldn't start Cloudera Manager services", e);
-            throw new ClouderaManagerOperationFailedException(e.getMessage(), e);
+            throw new ClouderaManagerOperationFailedException(e);
         }
     }
 
@@ -1126,7 +1126,7 @@ public class ClouderaManagerModificationService implements ClusterModificationSe
             configureCMMemoryThreasholdOnAllHosts();
         } catch (ApiException e) {
             LOGGER.warn("Couldn't Configure CM memory settings", e);
-            throw new ClouderaManagerOperationFailedException(e.getMessage(), e);
+            throw new ClouderaManagerOperationFailedException(e);
         }
     }
 
@@ -1159,7 +1159,7 @@ public class ClouderaManagerModificationService implements ClusterModificationSe
             return availableParcels;
         } catch (ApiException e) {
             LOGGER.error("Error during retrieving parcels!", e);
-            throw new ClouderaManagerOperationFailedException(e.getMessage(), e);
+            throw new ClouderaManagerOperationFailedException(e);
         }
     }
 
@@ -1170,7 +1170,7 @@ public class ClouderaManagerModificationService implements ClusterModificationSe
             removeUnusedParcelVersions(parcelResourceApi, products);
         } catch (ApiException e) {
             LOGGER.error("Error during removing unused parcel versions", e);
-            throw new ClouderaManagerOperationFailedException(e.getMessage(), e);
+            throw new ClouderaManagerOperationFailedException(e);
         }
     }
 
@@ -1225,7 +1225,7 @@ public class ClouderaManagerModificationService implements ClusterModificationSe
             }
         } catch (ApiException | CloudbreakException e) {
             LOGGER.info("Could not restart services", e);
-            throw new ClouderaManagerOperationFailedException(e.getMessage(), e);
+            throw new ClouderaManagerOperationFailedException(ClouderaManagerApiExceptionUtil.extractMessage(e), e);
         }
     }
 
@@ -1260,7 +1260,7 @@ public class ClouderaManagerModificationService implements ClusterModificationSe
             restartServices(false, restartStaleServices);
         } catch (ApiException | CloudbreakException e) {
             LOGGER.info("Could not restart services", e);
-            throw new ClouderaManagerOperationFailedException(e.getMessage(), e);
+            throw new ClouderaManagerOperationFailedException(ClouderaManagerApiExceptionUtil.extractMessage(e), e);
         }
     }
 
@@ -1422,16 +1422,20 @@ public class ClouderaManagerModificationService implements ClusterModificationSe
             }
         } catch (ApiException | CloudbreakException e) {
             LOGGER.warn("Could not perform rolling restart services", e);
-            throw new ClouderaManagerOperationFailedException(e.getMessage(), e);
+            throw new ClouderaManagerOperationFailedException(ClouderaManagerApiExceptionUtil.extractMessage(e), e);
         }
     }
 
-    private void tryWithoutRollingRestartCommand(ClouderaManagerOperationFailedException e) {
+    private void tryWithoutRollingRestartCommand(ClouderaManagerOperationFailedException rollingRestartFailure) {
         try {
             restartServices(false, false);
         } catch (ApiException | CloudbreakException ex) {
-            LOGGER.warn("Could not perform rolling restart services", e);
-            throw new ClouderaManagerOperationFailedException(e.getMessage(), e);
+            LOGGER.warn("Could not restart services after falling back from the rolling restart command, which failed with: {}",
+                    rollingRestartFailure.getMessage(), ex);
+            ClouderaManagerOperationFailedException restartFailure = new ClouderaManagerOperationFailedException(
+                    ClouderaManagerApiExceptionUtil.extractMessage(ex), ex);
+            restartFailure.addSuppressed(rollingRestartFailure);
+            throw restartFailure;
         }
     }
 
@@ -1545,7 +1549,7 @@ public class ClouderaManagerModificationService implements ClusterModificationSe
             LOGGER.info("Successfully updated cluster service configurations in Cloudera Manager.");
         } catch (ApiException e) {
             LOGGER.warn("Failed to update cluster service configurations in Cloudera Manager", e);
-            throw new ClouderaManagerOperationFailedException(e.getMessage(), e);
+            throw new ClouderaManagerOperationFailedException(e);
         }
     }
 }

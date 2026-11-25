@@ -40,7 +40,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.sequenceiq.cloudbreak.common.exception.CloudbreakServiceException;
-import com.sequenceiq.cloudbreak.common.exception.WebApplicationExceptionMessageExtractor;
 import com.sequenceiq.cloudbreak.structuredevent.event.cdp.CDPStructuredEvent;
 import com.sequenceiq.cloudbreak.structuredevent.event.cdp.CDPStructuredNotificationEvent;
 import com.sequenceiq.flow.api.model.FlowIdentifier;
@@ -67,7 +66,7 @@ class RedbeamsClientServiceTest {
 
     private static final String SECRET = "secret";
 
-    private static final String REMOTE_REASON = "There is already a failed secret rotation for this database server.";
+    private static final String REMOTE_REASON = "HTTP 400 Bad Request: Error message: \"There is already a failed secret rotation for this database server.\"";
 
     @Mock
     private DatabaseServerV4Endpoint redbeamsServerEndpoint;
@@ -77,9 +76,6 @@ class RedbeamsClientServiceTest {
 
     @Mock
     private SupportV4Endpoint supportV4Endpoint;
-
-    @Mock
-    private WebApplicationExceptionMessageExtractor webApplicationExceptionMessageExtractor;
 
     @Mock
     private RedbeamsEventV4Endpoint redbeamsEventV4Endpoint;
@@ -166,15 +162,14 @@ class RedbeamsClientServiceTest {
 
     @Test
     void rotateSecretShouldThrowCloudbreakServiceExceptionWithRemoteReasonWhenClientCallFails() {
-        when(redbeamsServerEndpoint.rotateSecret(any(), any())).thenThrow(new BadRequestException("bad request"));
-        when(webApplicationExceptionMessageExtractor.getErrorMessage(any(WebApplicationException.class))).thenReturn(REMOTE_REASON);
+        when(redbeamsServerEndpoint.rotateSecret(any(), any())).thenThrow(new BadRequestException(REMOTE_REASON));
         RotateDatabaseServerSecretV4Request request = new RotateDatabaseServerSecretV4Request();
         request.setSecret(SECRET);
         request.setCrn(DATABASE_SERVER_CRN);
         CloudbreakServiceException cloudbreakServiceException = assertThrows(CloudbreakServiceException.class,
                 () -> underTest.rotateSecret(request));
         assertEquals(String.format(
-                "Failed to rotate DatabaseServer secret %s with CRN %s due to error: %s. %s.", SECRET, DATABASE_SERVER_CRN, "bad request", REMOTE_REASON),
+                "Failed to rotate DatabaseServer secret %s with CRN %s due to error: %s.", SECRET, DATABASE_SERVER_CRN, REMOTE_REASON),
                 cloudbreakServiceException.getMessage());
         verify(redbeamsServerEndpoint, times(1)).rotateSecret(eq(request), any());
     }

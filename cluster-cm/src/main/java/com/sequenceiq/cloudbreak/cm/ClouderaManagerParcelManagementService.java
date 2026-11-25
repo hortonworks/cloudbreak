@@ -33,6 +33,7 @@ import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerOperationFailedExce
 import com.sequenceiq.cloudbreak.cm.model.ParcelResource;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerPollingServiceProvider;
 import com.sequenceiq.cloudbreak.cm.polling.PollingResultErrorHandler;
+import com.sequenceiq.cloudbreak.cm.util.ClouderaManagerApiExceptionUtil;
 import com.sequenceiq.cloudbreak.dto.StackDtoDelegate;
 import com.sequenceiq.cloudbreak.event.ResourceEvent;
 import com.sequenceiq.cloudbreak.polling.ExtendedPollingResult;
@@ -64,7 +65,7 @@ class ClouderaManagerParcelManagementService {
             return parcelResponse;
         } catch (ApiException e) {
             String errorMessage = String.format("Unable to fetch the list of %s parcels due to: %s",
-                    parcelStatus.name().toLowerCase(Locale.ROOT), e.getMessage());
+                    parcelStatus.name().toLowerCase(Locale.ROOT), ClouderaManagerApiExceptionUtil.extractMessage(e));
             LOGGER.error(errorMessage, e);
             throw new ClouderaManagerOperationFailedException(errorMessage, e);
         }
@@ -105,7 +106,7 @@ class ClouderaManagerParcelManagementService {
             clouderaManagerPollingServiceProvider.startPollingCmParcelRepositoryRefresh(stack, apiClient, apiCommand.getId());
         } catch (ApiException e) {
             LOGGER.info("Unable to refresh parcel repo", e);
-            throw new ClouderaManagerOperationFailedException(e.getMessage(), e);
+            throw new ClouderaManagerOperationFailedException(e);
         }
     }
 

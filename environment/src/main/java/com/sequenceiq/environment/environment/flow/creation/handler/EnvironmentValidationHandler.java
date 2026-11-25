@@ -6,8 +6,6 @@ import static org.apache.commons.lang3.StringUtils.isNotBlank;
 
 import java.util.Set;
 
-import jakarta.ws.rs.WebApplicationException;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -17,7 +15,6 @@ import com.sequenceiq.cloudbreak.cloud.model.CloudRegions;
 import com.sequenceiq.cloudbreak.cloud.model.base.ResponseStatus;
 import com.sequenceiq.cloudbreak.cloud.model.objectstorage.ObjectStorageValidateResponse;
 import com.sequenceiq.cloudbreak.common.exception.BadRequestException;
-import com.sequenceiq.cloudbreak.common.exception.WebApplicationExceptionMessageExtractor;
 import com.sequenceiq.cloudbreak.event.ResourceEvent;
 import com.sequenceiq.cloudbreak.eventbus.Event;
 import com.sequenceiq.cloudbreak.eventbus.EventBus;
@@ -46,8 +43,6 @@ public class EnvironmentValidationHandler extends EventSenderAwareHandler<Enviro
 
     private static final Logger LOGGER = LoggerFactory.getLogger(EnvironmentValidationHandler.class);
 
-    private final WebApplicationExceptionMessageExtractor webApplicationExceptionMessageExtractor;
-
     private final EnvironmentFlowValidatorService validatorService;
 
     private final EnvironmentService environmentService;
@@ -66,7 +61,6 @@ public class EnvironmentValidationHandler extends EventSenderAwareHandler<Enviro
             EventSender eventSender,
             EnvironmentService environmentService,
             EnvironmentFlowValidatorService validatorService,
-            WebApplicationExceptionMessageExtractor messageExtractor,
             EventBus eventBus,
             EventSenderService eventSenderService,
             CloudStorageValidator cloudStorageValidator,
@@ -75,7 +69,6 @@ public class EnvironmentValidationHandler extends EventSenderAwareHandler<Enviro
         super(eventSender);
         this.validatorService = validatorService;
         this.environmentService = environmentService;
-        this.webApplicationExceptionMessageExtractor = messageExtractor;
         this.eventBus = eventBus;
         this.eventSenderService = eventSenderService;
         this.cloudStorageValidator = cloudStorageValidator;
@@ -96,10 +89,8 @@ public class EnvironmentValidationHandler extends EventSenderAwareHandler<Enviro
                                 LOGGER.debug("Validate cloud storage related data.");
                                 validateCloudStorage(environmentDto);
                                 goToNextState(environmentDtoEvent, environmentDto);
-                            } catch (WebApplicationException e) {
-                                String responseMessage = webApplicationExceptionMessageExtractor.getErrorMessage(e);
-                                goToFailedStateWithException(environmentDtoEvent, e.getMessage() + ". " + responseMessage, e);
                             } catch (Exception e) {
+                                // the message of a WebApplicationException from an internal client already contains the reason from the response body
                                 goToFailedStateWithException(environmentDtoEvent, e.getMessage(), e);
                             }
                         }, () -> goToFailedState(environmentDtoEvent, String.format("Environment was not found with id '%s'.", environmentDto.getId()))

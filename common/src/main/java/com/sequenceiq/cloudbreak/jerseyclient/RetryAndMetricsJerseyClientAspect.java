@@ -68,9 +68,10 @@ public class RetryAndMetricsJerseyClientAspect {
             incrementMetricCounter(invokedApi, invokedMethod, nFE);
             throw nFE;
         } catch (Exception e) {
-            LOGGER.error("Failed to execute REST API call with retries.", e);
-            incrementMetricCounter(invokedApi, invokedMethod, e);
-            throw e;
+            Exception enriched = WebApplicationExceptionEnricher.enrich(e);
+            LOGGER.error("Failed to execute REST API call with retries.", enriched);
+            incrementMetricCounter(invokedApi, invokedMethod, enriched);
+            throw enriched;
         }
     }
 

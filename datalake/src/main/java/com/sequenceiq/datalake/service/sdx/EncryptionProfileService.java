@@ -66,8 +66,7 @@ public class EncryptionProfileService {
                     () -> encryptionProfileEndpoint.getByCrn(crn));
 
         } catch (WebApplicationException e) {
-            String errorMessage = webApplicationExceptionMessageExtractor.getErrorMessage(e);
-            String message = String.format("Failed to GET encryption profile by CRN: %s, due to: %s. %s.", crn, e.getMessage(), errorMessage);
+            String message = String.format("Failed to GET encryption profile by CRN: %s, due to: %s.", crn, e.getMessage());
             LOGGER.error(message, e);
             throw new CloudbreakServiceException(message, e);
         } catch (Exception e) {
@@ -83,8 +82,7 @@ public class EncryptionProfileService {
                     () -> encryptionProfileEndpoint.getByName(name));
 
         } catch (WebApplicationException e) {
-            String errorMessage = webApplicationExceptionMessageExtractor.getErrorMessage(e);
-            String message = String.format("Failed to GET encryption profile by name: %s, due to: %s. %s.", name, e.getMessage(), errorMessage);
+            String message = String.format("Failed to GET encryption profile by name: %s, due to: %s.", name, e.getMessage());
             LOGGER.error(message, e);
             throw new CloudbreakServiceException(message, e);
         } catch (Exception e) {

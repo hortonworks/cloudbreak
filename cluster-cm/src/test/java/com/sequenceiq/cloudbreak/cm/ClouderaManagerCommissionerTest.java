@@ -191,6 +191,33 @@ public class ClouderaManagerCommissionerTest extends BaseClouderaManagerCommDeco
         verify(commandsResourceApi).abortCommand(eq(Long.valueOf(1)));
     }
 
+    @Test
+    public void testRecommissionNodesFailureKeepsTheCmMessage() throws ApiException {
+        ApiException cmError = new ApiException("Bad Request", 400, null, "{\"message\":\"Host is not in maintenance mode\"}");
+        when(clouderaManagerApiFactory.getHostsResourceApi(client)).thenReturn(hostsResourceApi);
+        when(hostsResourceApi.readHosts(null, null, "SUMMARY")).thenThrow(cmError);
+
+        CloudbreakServiceException exception = assertThrows(CloudbreakServiceException.class,
+                () -> underTest.recommissionNodes(getStack(), Map.of(), client));
+
+        assertEquals("Host is not in maintenance mode", exception.getMessage());
+        assertEquals(cmError, exception.getCause());
+    }
+
+    @Test
+    public void testCollectHostsToCommissionFailureKeepsTheCmMessage() throws ApiException {
+        Set<String> hostNames = createHostnames(1);
+        ApiException cmError = new ApiException("Bad Request", 400, null, "{\"message\":\"Cluster 'stack' not found\"}");
+        when(clouderaManagerApiFactory.getHostsResourceApi(client)).thenReturn(hostsResourceApi);
+        when(hostsResourceApi.readHosts(null, null, "SUMMARY")).thenThrow(cmError);
+
+        CloudbreakServiceException exception = assertThrows(CloudbreakServiceException.class,
+                () -> underTest.collectHostsToCommission(getStack(), createHostGroup(hostNames), hostNames, client));
+
+        assertEquals("Cluster 'stack' not found", exception.getMessage());
+        assertEquals(cmError, exception.getCause());
+    }
+
     // TODO CB-15132: As error handling is improved, add tests to include
     //  1. hosts which are not in the desired state.
     //  2. Exceptions when communicating with CM endpoints.

@@ -3,6 +3,7 @@ package com.sequenceiq.cloudbreak.cm;
 import static com.cloudera.api.swagger.model.ApiServiceState.STARTED;
 import static com.cloudera.api.swagger.model.ApiServiceState.STOPPED;
 import static com.sequenceiq.cloudbreak.cm.util.ClouderaManagerConstants.SUMMARY;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -108,9 +109,13 @@ class ClouderaManagerServiceManagementServiceTest {
     @Test
     public void testReadServicesFailure() throws ApiException {
         when(clouderaManagerApiFactory.getServicesResourceApi(any())).thenReturn(servicesResourceApi);
-        when(servicesResourceApi.readServices(any(), any())).thenThrow(new ApiException("something"));
+        when(servicesResourceApi.readServices(any(), any()))
+                .thenThrow(new ApiException("Bad Request", 400, null, "{\"message\":\"Cluster 'cluster' not found\"}"));
 
-        assertThrows(ClouderaManagerOperationFailedException.class, () -> underTest.readServices(apiClient, "cluster"));
+        ClouderaManagerOperationFailedException exception = assertThrows(ClouderaManagerOperationFailedException.class,
+                () -> underTest.readServices(apiClient, "cluster"));
+
+        assertEquals("Cluster 'cluster' not found", exception.getMessage());
 
         verify(servicesResourceApi).readServices(any(), any());
     }

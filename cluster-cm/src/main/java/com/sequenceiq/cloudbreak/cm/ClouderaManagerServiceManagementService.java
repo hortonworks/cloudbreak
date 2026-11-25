@@ -82,7 +82,7 @@ public class ClouderaManagerServiceManagementService {
             return servicesResourceApi.readServices(clusterName, DataView.SUMMARY.name());
         } catch (ApiException e) {
             LOGGER.error("Failed to get services from Cloudera Manager.", e);
-            throw new ClouderaManagerOperationFailedException(e.getMessage(), e);
+            throw new ClouderaManagerOperationFailedException(e);
         }
     }
 

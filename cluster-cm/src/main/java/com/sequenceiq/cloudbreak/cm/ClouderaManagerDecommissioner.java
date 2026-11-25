@@ -66,6 +66,7 @@ import com.sequenceiq.cloudbreak.cluster.status.HostServiceStatuses;
 import com.sequenceiq.cloudbreak.cluster.util.ResourceAttributeUtil;
 import com.sequenceiq.cloudbreak.cm.client.retry.ClouderaManagerApiFactory;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerPollingServiceProvider;
+import com.sequenceiq.cloudbreak.cm.util.ClouderaManagerApiExceptionUtil;
 import com.sequenceiq.cloudbreak.common.exception.CloudbreakServiceException;
 import com.sequenceiq.cloudbreak.dto.InstanceGroupDto;
 import com.sequenceiq.cloudbreak.dto.StackDtoDelegate;
@@ -163,7 +164,7 @@ public class ClouderaManagerDecommissioner {
             return apiHostList.getItems();
         } catch (ApiException e) {
             LOGGER.info("Failed to get hosts from CM", e);
-            throw new RuntimeException("Failed to get hosts from CM due to: " + e.getMessage(), e);
+            throw new RuntimeException("Failed to get hosts from CM due to: " + ClouderaManagerApiExceptionUtil.extractMessage(e), e);
         }
     }
 
@@ -219,7 +220,7 @@ public class ClouderaManagerDecommissioner {
             return instancesToRemove;
         } catch (ApiException e) {
             LOGGER.error("Failed to get host list for cluster: {}", stack.getName(), e);
-            throw new CloudbreakServiceException(e.getMessage(), e);
+            throw new CloudbreakServiceException(ClouderaManagerApiExceptionUtil.extractMessage(e), e);
         }
     }
 
@@ -296,7 +297,7 @@ public class ClouderaManagerDecommissioner {
             return hostsToRemove;
         } catch (ApiException e) {
             LOGGER.error("Failed to get host list for cluster: {}", stack.getName(), e);
-            throw new CloudbreakServiceException(e.getMessage(), e);
+            throw new CloudbreakServiceException(ClouderaManagerApiExceptionUtil.extractMessage(e), e);
         }
     }
 
@@ -330,7 +331,7 @@ public class ClouderaManagerDecommissioner {
                     successCount, hostList == null ? 0 : hostList.size(), availableHostsIdsFromCm == null ? "null" : availableHostsIdsFromCm);
         } catch (ApiException e) {
             LOGGER.error("Failed while putting a node into maintenance mode. nodeId={}, successCount={}", currentHostId, successCount, e);
-            throw new CloudbreakServiceException(e.getMessage(), e);
+            throw new CloudbreakServiceException(ClouderaManagerApiExceptionUtil.extractMessage(e), e);
         }
     }
 
@@ -378,7 +379,7 @@ public class ClouderaManagerDecommissioner {
                     .collect(Collectors.toSet());
         } catch (ApiException e) {
             LOGGER.error("Failed to decommission hosts: {}", hostsToRemove.keySet(), e);
-            throw new CloudbreakServiceException(e.getMessage(), e);
+            throw new CloudbreakServiceException(ClouderaManagerApiExceptionUtil.extractMessage(e), e);
         }
     }
 
@@ -420,7 +421,7 @@ public class ClouderaManagerDecommissioner {
                     .collect(Collectors.toSet());
         } catch (ApiException e) {
             LOGGER.error("Failed to decommission hosts: {}", hostsToRemove.keySet(), e);
-            throw new CloudbreakServiceException(e.getMessage(), e);
+            throw new CloudbreakServiceException(ClouderaManagerApiExceptionUtil.extractMessage(e), e);
         }
     }
 
@@ -454,7 +455,7 @@ public class ClouderaManagerDecommissioner {
                     apiServiceConfig.getItems().stream().filter(apiConfig -> "dfs_replication".equals(apiConfig.getName())).findFirst();
             return dfsReplicationConfig.map(rc -> Integer.parseInt(StringUtils.isEmpty(rc.getValue()) ? rc.getDefault() : rc.getValue())).orElse(0);
         } catch (ApiException ex) {
-            throw new CloudbreakServiceException(ex.getMessage(), ex);
+            throw new CloudbreakServiceException(ClouderaManagerApiExceptionUtil.extractMessage(ex), ex);
         }
     }
 
@@ -508,7 +509,7 @@ public class ClouderaManagerDecommissioner {
             clouderaManagerPollingServiceProvider.startPollingCmKerberosJob(stack, client, command.getId());
         } catch (ApiException e) {
             LOGGER.error("Failed to delete unused credentials", e);
-            throw new CloudbreakServiceException(e.getMessage(), e);
+            throw new CloudbreakServiceException(ClouderaManagerApiExceptionUtil.extractMessage(e), e);
         }
     }
 
@@ -540,7 +541,7 @@ public class ClouderaManagerDecommissioner {
             }
         } catch (ApiException e) {
             LOGGER.error("Failed to remove hosts: {}", Joiner.on(",").join(hosts), e);
-            throw new CloudbreakServiceException(e.getMessage(), e);
+            throw new CloudbreakServiceException(ClouderaManagerApiExceptionUtil.extractMessage(e), e);
         }
     }
 
@@ -562,7 +563,7 @@ public class ClouderaManagerDecommissioner {
             }
         } catch (ApiException e) {
             LOGGER.error("Failed to delete host: {}", data.getDiscoveryFQDN(), e);
-            throw new CloudbreakServiceException(e.getMessage(), e);
+            throw new CloudbreakServiceException(ClouderaManagerApiExceptionUtil.extractMessage(e), e);
         }
     }
 
@@ -581,7 +582,7 @@ public class ClouderaManagerDecommissioner {
                     .forEach(deleteServiceRole(stack, rolesResourceApi));
         } catch (ApiException e) {
             LOGGER.error("Failed to read services", e);
-            throw new CloudbreakServiceException(e.getMessage(), e);
+            throw new CloudbreakServiceException(ClouderaManagerApiExceptionUtil.extractMessage(e), e);
         }
     }
 
@@ -593,7 +594,7 @@ public class ClouderaManagerDecommissioner {
             mgmtServiceResourceApi.deleteCMS();
         } catch (ApiException e) {
             LOGGER.error("Failed to stop management services.", e);
-            throw new CloudbreakServiceException(e.getMessage(), e);
+            throw new CloudbreakServiceException(ClouderaManagerApiExceptionUtil.extractMessage(e), e);
         }
     }
 
@@ -695,7 +696,7 @@ public class ClouderaManagerDecommissioner {
                 rolesResourceApi.deleteRole(stack.getName(), role.getName(), serviceName);
             } catch (ApiException e) {
                 LOGGER.error("Failed to delete role: service: {} role: {}", serviceName, role.getName(), e);
-                throw new CloudbreakServiceException(e.getMessage(), e);
+                throw new CloudbreakServiceException(ClouderaManagerApiExceptionUtil.extractMessage(e), e);
             }
         };
     }
@@ -706,7 +707,7 @@ public class ClouderaManagerDecommissioner {
                 return rolesResourceApi.readRoles(stack.getName(), serviceName, filter, SUMMARY_REQUEST_VIEW).getItems().stream();
             } catch (ApiException e) {
                 LOGGER.error("Failed to read roles: service: {} filter: {}", serviceName, filter, e);
-                throw new CloudbreakServiceException(e.getMessage(), e);
+                throw new CloudbreakServiceException(ClouderaManagerApiExceptionUtil.extractMessage(e), e);
             }
         };
     }

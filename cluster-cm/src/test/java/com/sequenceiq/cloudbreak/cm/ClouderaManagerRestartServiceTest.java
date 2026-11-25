@@ -316,7 +316,7 @@ class ClouderaManagerRestartServiceTest {
         when(servicesResourceApi.listActiveCommands(eq(stack.getName()), eq(serviceName), eq("RollingRestart"), anyString())).thenReturn(apiCommandList);
         when(apiCommandList.getItems()).thenReturn(Collections.emptyList());
         when(servicesResourceApi.rollingRestart(eq(stack.getName()), eq(serviceName), any(ApiRollingRestartArgs.class)))
-                .thenThrow(new ApiException(errorMessage));
+                .thenThrow(new ApiException("Bad Request", 400, null, "{\"message\":\"" + errorMessage + "\"}"));
 
         ClouderaManagerOperationFailedException exception = assertThrows(ClouderaManagerOperationFailedException.class, () -> underTest
                 .rollingRestartServiceRolesByType(stack, apiClient, "KAFKA", List.of("KAFKA_BROKER"), false));

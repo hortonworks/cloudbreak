@@ -70,6 +70,7 @@ import com.sequenceiq.cloudbreak.cluster.service.NotEnoughNodeException;
 import com.sequenceiq.cloudbreak.cluster.util.ResourceAttributeUtil;
 import com.sequenceiq.cloudbreak.cm.client.retry.ClouderaManagerApiFactory;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerPollingServiceProvider;
+import com.sequenceiq.cloudbreak.common.exception.CloudbreakServiceException;
 import com.sequenceiq.cloudbreak.common.json.Json;
 import com.sequenceiq.cloudbreak.domain.Resource;
 import com.sequenceiq.cloudbreak.domain.stack.Stack;
@@ -1114,6 +1115,59 @@ public class ClouderaManagerDecommissionerTest {
         underTest.enterMaintenanceMode(hostList, v51Client);
 
         verify(hostsResourceApi, times(0)).enterMaintenanceMode(any());
+    }
+
+    @Test
+    public void testEnterMaintenanceModeFailureKeepsTheCmMessage() throws ApiException {
+        ApiException cmError = cmBadRequest("Host host1Id is already in maintenance mode");
+        when(clouderaManagerApiFactory.getHostsResourceApi(v51Client)).thenReturn(hostsResourceApi);
+        when(hostsResourceApi.readHosts(null, null, "SUMMARY")).thenThrow(cmError);
+
+        CloudbreakServiceException exception = assertThrows(CloudbreakServiceException.class,
+                () -> underTest.enterMaintenanceMode(Set.of("host1"), v51Client));
+
+        assertThat(exception).hasMessage("Host host1Id is already in maintenance mode").hasCause(cmError);
+    }
+
+    @Test
+    public void testDecommissionNodesStopStartFailureKeepsTheCmMessage() throws ApiException {
+        ApiException cmError = cmBadRequest("Command Decommission is not currently available for execution");
+        when(clouderaManagerApiFactory.getHostsResourceApi(v51Client)).thenReturn(hostsResourceApi);
+        when(hostsResourceApi.readHosts(null, null, "SUMMARY")).thenThrow(cmError);
+
+        CloudbreakServiceException exception = assertThrows(CloudbreakServiceException.class,
+                () -> underTest.decommissionNodesStopStart(stack, Map.of(), v51Client, 1L));
+
+        assertThat(exception).hasMessage("Command Decommission is not currently available for execution").hasCause(cmError);
+    }
+
+    @Test
+    public void testDecommissionNodesFailureKeepsTheCmMessage() throws ApiException {
+        ApiException cmError = cmBadRequest("Command Decommission is not currently available for execution");
+        when(clouderaManagerApiFactory.getHostsResourceApi(v51Client)).thenReturn(hostsResourceApi);
+        when(hostsResourceApi.readHosts(null, null, "SUMMARY")).thenThrow(cmError);
+
+        CloudbreakServiceException exception = assertThrows(CloudbreakServiceException.class,
+                () -> underTest.decommissionNodes(stack, Map.of(), v51Client));
+
+        assertThat(exception).hasMessage("Command Decommission is not currently available for execution").hasCause(cmError);
+    }
+
+    @Test
+    public void testCollectDownscaleCandidatesFailureKeepsTheCmMessage() throws ApiException {
+        ApiException cmError = cmBadRequest("Cluster 'stack' not found");
+        when(stack.getName()).thenReturn("stack");
+        when(clouderaManagerApiFactory.getHostTemplatesResourceApi(v51Client)).thenReturn(hostTemplatesResourceApi);
+        when(hostTemplatesResourceApi.readHostTemplates("stack")).thenThrow(cmError);
+
+        CloudbreakServiceException exception = assertThrows(CloudbreakServiceException.class,
+                () -> underTest.collectDownscaleCandidates(v51Client, stack, "worker", -1, Set.of()));
+
+        assertThat(exception).hasMessage("Cluster 'stack' not found").hasCause(cmError);
+    }
+
+    private ApiException cmBadRequest(String cmMessage) {
+        return new ApiException("Bad Request", 400, null, "{\"message\":\"" + cmMessage + "\"}");
     }
 
     private boolean matchExpectedHosts(Set<String> removableHosts, List<String> expectedHosts) {

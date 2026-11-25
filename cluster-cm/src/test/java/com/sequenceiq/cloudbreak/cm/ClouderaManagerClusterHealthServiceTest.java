@@ -3,6 +3,7 @@ package com.sequenceiq.cloudbreak.cm;
 import static com.sequenceiq.cloudbreak.cloud.model.HostName.hostName;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -823,6 +824,28 @@ class ClouderaManagerClusterHealthServiceTest {
 
         assertThat(underTest.getFailedRoles()).isEmpty();
         verify(rolesResourceApi, never()).readRoles(eq(STACK_NAME), anyString(), any(), eq(FULL_WITH_HEALTH_CHECK_EXPLANATION));
+    }
+
+    @Test
+    void testReadHostsFailureKeepsTheCmMessage() throws ApiException {
+        ApiException cmError = new ApiException("Bad Request", 400, null, "{\"message\":\"Invalid view: full_with_health_check_explanation\"}");
+        when(hostsResourceApi.readHosts(null, null, FULL_WITH_HEALTH_CHECK_EXPLANATION)).thenThrow(cmError);
+
+        RuntimeException exception = assertThrows(RuntimeException.class, () -> underTest.getDetailedHostStatuses(Optional.empty()));
+
+        assertThat(exception).hasMessage("Invalid view: full_with_health_check_explanation").hasCause(cmError);
+    }
+
+    @Test
+    void testReadRolesFailureKeepsTheCmMessage() throws ApiException {
+        underTest = spy(underTest);
+        doReturn("yarn").when(underTest).extractYarnServiceNameFromBlueprint(any(StackDtoDelegate.class));
+        ApiException cmError = new ApiException("Bad Request", 400, null, "{\"message\":\"Service 'yarn' not found\"}");
+        when(rolesResourceApi.readRoles(eq(STACK_NAME), eq("yarn"), any(), eq(FULL_WITH_HEALTH_CHECK_EXPLANATION))).thenThrow(cmError);
+
+        RuntimeException exception = assertThrows(RuntimeException.class, () -> underTest.getDisconnectedNodeManagers());
+
+        assertThat(exception).hasMessage("Service 'yarn' not found").hasCause(cmError);
     }
 
     private void mockHosts(ApiHost... apiHosts) throws ApiException {

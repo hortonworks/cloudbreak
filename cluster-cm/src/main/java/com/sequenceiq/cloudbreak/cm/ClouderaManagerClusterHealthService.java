@@ -70,6 +70,7 @@ import com.sequenceiq.cloudbreak.cm.client.ClouderaManagerClientInitException;
 import com.sequenceiq.cloudbreak.cm.client.retry.ClouderaManagerApiFactory;
 import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerRoleLogFetcher;
 import com.sequenceiq.cloudbreak.cm.exception.RoleLogTarget;
+import com.sequenceiq.cloudbreak.cm.util.ClouderaManagerApiExceptionUtil;
 import com.sequenceiq.cloudbreak.cmtemplate.CMRepositoryVersionUtil;
 import com.sequenceiq.cloudbreak.cmtemplate.CmTemplateProcessor;
 import com.sequenceiq.cloudbreak.cmtemplate.CmTemplateProcessorFactory;
@@ -168,7 +169,7 @@ public class ClouderaManagerClusterHealthService implements ClusterHealthService
             return componentWithHealthCheck;
         } catch (ApiException e) {
             LOGGER.error("Error when reading services from CM", e);
-            throw new CloudbreakServiceException(e.getMessage(), e);
+            throw new CloudbreakServiceException(ClouderaManagerApiExceptionUtil.extractMessage(e), e);
         }
     }
 
@@ -364,7 +365,7 @@ public class ClouderaManagerClusterHealthService implements ClusterHealthService
             return apiHostList.getItems();
         } catch (ApiException e) {
             LOGGER.error("Error when reading hosts from CM", e);
-            throw new RuntimeException(e);
+            throw new RuntimeException(ClouderaManagerApiExceptionUtil.extractMessage(e), e);
         }
     }
 
@@ -377,7 +378,7 @@ public class ClouderaManagerClusterHealthService implements ClusterHealthService
             return roles.getItems();
         } catch (ApiException e) {
             LOGGER.error("Error when reading roles from CM", e);
-            throw new RuntimeException(e);
+            throw new RuntimeException(ClouderaManagerApiExceptionUtil.extractMessage(e), e);
         }
     }
 

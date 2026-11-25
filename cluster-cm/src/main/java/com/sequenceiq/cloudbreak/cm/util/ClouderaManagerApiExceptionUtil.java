@@ -17,11 +17,6 @@ public class ClouderaManagerApiExceptionUtil {
     private ClouderaManagerApiExceptionUtil() {
     }
 
-    /**
-     * Extracts a human-readable message from a Cloudera Manager {@link ApiException}. CM returns the meaningful detail in the response body (typically a JSON
-     * object with a {@code message} field), while {@link ApiException#getMessage()} only carries the HTTP reason phrase (e.g. "Bad Request"). This prefers the
-     * response body's {@code message} field, then the raw response body, and finally falls back to the HTTP message.
-     */
     public static String extractMessage(ApiException apiException) {
         if (StringUtils.isEmpty(apiException.getResponseBody())) {
             return apiException.getMessage();
@@ -39,5 +34,9 @@ public class ClouderaManagerApiExceptionUtil {
             LOGGER.debug("Failed to parse Cloudera Manager API response body as JSON", e);
         }
         return apiException.getResponseBody();
+    }
+
+    public static String extractMessage(Exception exception) {
+        return exception instanceof ApiException apiException ? extractMessage(apiException) : exception.getMessage();
     }
 }

@@ -16,7 +16,6 @@ import org.springframework.stereotype.Service;
 import com.sequenceiq.cloudbreak.auth.ThreadBasedUserCrnProvider;
 import com.sequenceiq.cloudbreak.common.exception.BadRequestException;
 import com.sequenceiq.cloudbreak.common.exception.CloudbreakServiceException;
-import com.sequenceiq.cloudbreak.common.exception.WebApplicationExceptionMessageExtractor;
 import com.sequenceiq.cloudbreak.view.StackView;
 import com.sequenceiq.environment.api.v1.environment.endpoint.EnvironmentEndpoint;
 import com.sequenceiq.environment.api.v1.environment.model.response.DetailedEnvironmentResponse;
@@ -30,15 +29,11 @@ public class EnvironmentService {
     @Inject
     private EnvironmentEndpoint environmentEndpoint;
 
-    @Inject
-    private WebApplicationExceptionMessageExtractor webApplicationExceptionMessageExtractor;
-
     public DetailedEnvironmentResponse getByName(String name) {
         try {
             return environmentEndpoint.getByName(name);
         } catch (WebApplicationException e) {
-            String errorMessage = webApplicationExceptionMessageExtractor.getErrorMessage(e);
-            String message = String.format("Failed to GET Environment by name: %s, due to: %s. %s.", name, e.getMessage(), errorMessage);
+            String message = String.format("Failed to GET Environment by name: %s, due to: %s.", name, e.getMessage());
             LOGGER.error(message, e);
             throw new CloudbreakServiceException(message, e);
         } catch (ProcessingException | IllegalStateException e) {
@@ -52,8 +47,7 @@ public class EnvironmentService {
         try {
             return environmentEndpoint.getByCrn(crn);
         } catch (WebApplicationException e) {
-            String errorMessage = webApplicationExceptionMessageExtractor.getErrorMessage(e);
-            String message = String.format("Failed to GET Environment by crn: %s, due to: %s. %s.", crn, e.getMessage(), errorMessage);
+            String message = String.format("Failed to GET Environment by crn: %s, due to: %s.", crn, e.getMessage());
             LOGGER.error(message, e);
             throw new CloudbreakServiceException(message, e);
         } catch (ProcessingException | IllegalStateException e) {
@@ -67,8 +61,7 @@ public class EnvironmentService {
         try {
             return environmentEndpoint.list(null);
         } catch (WebApplicationException e) {
-            String errorMessage = webApplicationExceptionMessageExtractor.getErrorMessage(e);
-            String message = String.format("Failed to LIST Environment due to: %s. %s.", e.getMessage(), errorMessage);
+            String message = String.format("Failed to LIST Environment due to: %s.", e.getMessage());
             LOGGER.error(message, e);
             throw new CloudbreakServiceException(message, e);
         } catch (ProcessingException | IllegalStateException e) {
@@ -82,8 +75,7 @@ public class EnvironmentService {
         try {
             return environmentEndpoint.getCrnByName(environmentName).getEnvironmentCrn();
         } catch (WebApplicationException e) {
-            String errorMessage = webApplicationExceptionMessageExtractor.getErrorMessage(e);
-            String message = String.format("Failed to GET environmentCrn by name due to: %s. %s.", e.getMessage(), errorMessage);
+            String message = String.format("Failed to GET environmentCrn by name due to: %s.", e.getMessage());
             LOGGER.error(message, e);
             throw new CloudbreakServiceException(message, e);
         } catch (ProcessingException | IllegalStateException e) {

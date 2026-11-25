@@ -61,4 +61,18 @@ class ClouderaManagerApiExceptionUtilTest {
 
         assertEquals("HTTP 400 Bad Request", ClouderaManagerApiExceptionUtil.extractMessage(apiException));
     }
+
+    @Test
+    void extractMessageOfExceptionReturnsJsonMessageFieldForApiException() {
+        Exception exception = new ApiException("Bad Request", 400, null, "{\"message\":\"Host is not in maintenance mode\"}");
+
+        assertEquals("Host is not in maintenance mode", ClouderaManagerApiExceptionUtil.extractMessage(exception));
+    }
+
+    @Test
+    void extractMessageOfExceptionReturnsOwnMessageForOtherException() {
+        Exception exception = new IllegalStateException("Polling timed out");
+
+        assertEquals("Polling timed out", ClouderaManagerApiExceptionUtil.extractMessage(exception));
+    }
 }

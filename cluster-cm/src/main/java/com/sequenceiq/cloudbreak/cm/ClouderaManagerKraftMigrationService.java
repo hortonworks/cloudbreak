@@ -33,6 +33,7 @@ import com.sequenceiq.cloudbreak.cm.client.retry.ClouderaManagerApiFactory;
 import com.sequenceiq.cloudbreak.cm.commands.SyncApiCommandRetriever;
 import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerOperationFailedException;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerPollingServiceProvider;
+import com.sequenceiq.cloudbreak.cm.util.ClouderaManagerApiExceptionUtil;
 import com.sequenceiq.cloudbreak.dto.StackDtoDelegate;
 import com.sequenceiq.cloudbreak.polling.ExtendedPollingResult;
 import com.sequenceiq.cloudbreak.service.CloudbreakException;
@@ -112,7 +113,7 @@ public class ClouderaManagerKraftMigrationService {
                             METADATA_LOG_DIR_PROPERTY, METADATA_LOG_DIR_VALUE));
         } catch (ApiException e) {
             LOGGER.debug("Error when retrieving {} for service {} in cluster {}.", KRAFT_ROLE_TYPE, serviceName, clusterName, e);
-            throw new ClouderaManagerOperationFailedException(e.getMessage(), e);
+            throw new ClouderaManagerOperationFailedException(e);
         }
     }
 
@@ -137,7 +138,7 @@ public class ClouderaManagerKraftMigrationService {
             executeKraftMigrationCommand(client, kafkaServiceName, stackDtoDelegate, command);
         } catch (ApiException | CloudbreakException e) {
             LOGGER.error("Failed to {}", command.operationDescription(), e);
-            throw new ClouderaManagerOperationFailedException(e.getMessage(), e);
+            throw new ClouderaManagerOperationFailedException(ClouderaManagerApiExceptionUtil.extractMessage(e), e);
         }
     }
 
@@ -320,7 +321,7 @@ public class ClouderaManagerKraftMigrationService {
             throw new CloudbreakException(e);
         } catch (ApiException e) {
             LOGGER.warn("Exception occurred during communicating with CM - {}", e.getMessage(), e);
-            throw new CloudbreakException(e);
+            throw new CloudbreakException(ClouderaManagerApiExceptionUtil.extractMessage(e), e);
         }
     }
 
@@ -334,7 +335,7 @@ public class ClouderaManagerKraftMigrationService {
                     .orElseThrow(() -> new ClouderaManagerOperationFailedException(String.format("Service of type: %s is not found", serviceType)));
         } catch (ApiException e) {
             LOGGER.debug("Failed to get {} service name from Cloudera Manager.", serviceType, e);
-            throw new ClouderaManagerOperationFailedException(e.getMessage(), e);
+            throw new ClouderaManagerOperationFailedException(e);
         }
     }
 

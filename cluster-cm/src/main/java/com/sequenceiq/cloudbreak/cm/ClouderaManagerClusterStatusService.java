@@ -62,6 +62,7 @@ import com.sequenceiq.cloudbreak.cm.converter.ApiClusterTemplateToCmTemplateConv
 import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerOperationFailedException;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerBusyPollingGuard;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerPollingServiceProvider;
+import com.sequenceiq.cloudbreak.cm.util.ClouderaManagerApiExceptionUtil;
 import com.sequenceiq.cloudbreak.common.json.JsonUtil;
 import com.sequenceiq.cloudbreak.common.metrics.MetricService;
 import com.sequenceiq.cloudbreak.domain.stack.Stack;
@@ -279,7 +280,7 @@ public class ClouderaManagerClusterStatusService implements ClusterStatusService
                     .collect(toList());
         } catch (ApiException e) {
             LOGGER.info("Failed to get hosts from CM", e);
-            throw new RuntimeException("Failed to get hosts from CM due to: " + e.getMessage(), e);
+            throw new RuntimeException("Failed to get hosts from CM due to: " + ClouderaManagerApiExceptionUtil.extractMessage(e), e);
         }
     }
 

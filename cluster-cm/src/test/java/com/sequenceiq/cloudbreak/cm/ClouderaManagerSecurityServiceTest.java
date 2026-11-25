@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -572,11 +573,23 @@ public class ClouderaManagerSecurityServiceTest {
         BatchResourceApi batchResourceApi = mock(BatchResourceApi.class);
         when(clouderaManagerApiFactory.getHostsResourceApi(apiClient)).thenReturn(hostsResourceApi);
         when(clouderaManagerApiFactory.getBatchResourceApi(apiClient)).thenReturn(batchResourceApi);
-        when(hostsResourceApi.readHosts(null, null, "SUMMARY")).thenThrow(new ApiException("Serious problem"));
+        ApiException cmError = new ApiException("Bad Request", 400, null, "{\"message\":\"Serious problem\"}");
+        when(hostsResourceApi.readHosts(null, null, "SUMMARY")).thenThrow(cmError);
         // WHEN
         CloudbreakException exception = assertThrows(CloudbreakException.class, () -> underTest.rotateHostCertificates(null, null, null));
         // THEN exception
-        assertThat(exception).hasMessage("Can't rotate the host certificates due to: Serious problem");
+        assertThat(exception).hasMessage("Can't rotate the host certificates due to: Serious problem").hasCause(cmError);
+    }
+
+    @Test
+    void testSetupLdapAndSSOFailureKeepsTheCmMessage() throws ClouderaManagerClientInitException, ApiException {
+        initTestInput("user");
+        ApiException cmError = new ApiException("Bad Request", 400, null, "{\"message\":\"Invalid LDAP URL\"}");
+        doThrow(cmError).when(ldapService).setupLdap(any(), any(), any(), any(), any());
+
+        CloudbreakException exception = assertThrows(CloudbreakException.class, () -> underTest.setupLdapAndSSO(null, null, null));
+
+        assertThat(exception).hasMessage("Invalid LDAP URL").hasCause(cmError);
     }
 
     @Test

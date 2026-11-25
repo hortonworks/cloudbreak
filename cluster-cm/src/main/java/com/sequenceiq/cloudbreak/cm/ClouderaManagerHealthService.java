@@ -37,6 +37,7 @@ import com.sequenceiq.cloudbreak.cluster.status.ExtendedHostStatuses;
 import com.sequenceiq.cloudbreak.cluster.status.ExtendedHostStatusesFactory;
 import com.sequenceiq.cloudbreak.cm.client.retry.ClouderaManagerApiFactory;
 import com.sequenceiq.cloudbreak.cm.healthcheck.ClouderaManagerHostHealthCheck;
+import com.sequenceiq.cloudbreak.cm.util.ClouderaManagerApiExceptionUtil;
 import com.sequenceiq.cloudbreak.cm.util.ClouderaManagerConstants;
 import com.sequenceiq.cloudbreak.common.type.HealthCheck;
 import com.sequenceiq.cloudbreak.common.type.HealthCheckType;
@@ -101,7 +102,7 @@ public class ClouderaManagerHealthService {
             return apiHostList.getItems();
         } catch (ApiException e) {
             LOGGER.info("Failed to get hosts from CM", e);
-            throw new RuntimeException("Failed to get hosts from CM due to: " + e.getMessage(), e);
+            throw new RuntimeException("Failed to get hosts from CM due to: " + ClouderaManagerApiExceptionUtil.extractMessage(e), e);
         }
     }
 
@@ -123,7 +124,7 @@ public class ClouderaManagerHealthService {
             return apiServiceList.getItems();
         } catch (ApiException e) {
             LOGGER.info("Failed to get services from CM for cluster {}", clusterName, e);
-            throw new RuntimeException("Failed to get services from CM due to: " + e.getMessage(), e);
+            throw new RuntimeException("Failed to get services from CM due to: " + ClouderaManagerApiExceptionUtil.extractMessage(e), e);
         }
     }
 
@@ -156,7 +157,7 @@ public class ClouderaManagerHealthService {
                     .collect(toMap(Pair::getLeft, Pair::getRight));
         } catch (ApiException e) {
             LOGGER.info("Failed to get hosts from CM", e);
-            throw new RuntimeException("Failed to get hosts from CM due to: " + e.getMessage(), e);
+            throw new RuntimeException("Failed to get hosts from CM due to: " + ClouderaManagerApiExceptionUtil.extractMessage(e), e);
         }
     }
 }

@@ -8,6 +8,7 @@ import static com.sequenceiq.cloudbreak.cm.ClouderaManagerHealthService.HOST_AGE
 import static com.sequenceiq.cloudbreak.cm.util.ClouderaManagerHostHealthUtil.HOST_SCM_HEALTH;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
@@ -94,6 +95,17 @@ class ClouderaManagerHealthServiceTest {
         lenient().when(clouderaManagerApiFactory.getServicesResourceApi(client)).thenReturn(servicesResourceApi);
         lenient().when(servicesResourceApi.readServices(CLUSTER_NAME, ClouderaManagerConstants.SUMMARY)).thenReturn(apiServiceList);
         lenient().when(extendedHostStatusesFactory.create(any())).thenAnswer(invocation -> new ExtendedHostStatuses(invocation.getArgument(0)));
+    }
+
+    @Test
+    public void readHostsFailureKeepsTheCmMessage() throws ApiException {
+        ApiException cmError = new ApiException("Bad Request", 400, null, "{\"message\":\"Invalid view: full_with_health_check_explanation\"}");
+        when(hostsResourceApi.readHosts(null, null, FULL_WITH_EXPLANATION_VIEW)).thenThrow(cmError);
+
+        RuntimeException exception = assertThrows(RuntimeException.class, () -> underTest.getExtendedHostStatuses(client, Optional.empty()));
+
+        assertEquals("Failed to get hosts from CM due to: Invalid view: full_with_health_check_explanation", exception.getMessage());
+        assertEquals(cmError, exception.getCause());
     }
 
     @Test

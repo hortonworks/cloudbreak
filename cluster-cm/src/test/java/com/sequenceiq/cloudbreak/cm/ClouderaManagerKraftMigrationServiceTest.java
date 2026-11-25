@@ -172,7 +172,7 @@ class ClouderaManagerKraftMigrationServiceTest {
                 .thenReturn(kafkaServiceList(KAFKA_SERVICE_NAME));
         when(configService.getRoleConfigGroupNameByTypeAndServiceName(eq(KRAFT_ROLE_TYPE), eq(STACK_NAME),
                 eq(KAFKA_SERVICE_NAME), eq(roleConfigGroupsResourceApi)))
-                .thenThrow(new ApiException(errorMessage));
+                .thenThrow(new ApiException("Bad Request", 400, null, "{\"message\":\"" + errorMessage + "\"}"));
 
         Exception expectedException = assertThrows(ClouderaManagerOperationFailedException.class,
                 () -> underTest.configureZookeeperToKraftMigration(apiClient, stack));

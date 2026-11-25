@@ -17,7 +17,6 @@ import com.sequenceiq.cloudbreak.auth.ThreadBasedUserCrnProvider;
 import com.sequenceiq.cloudbreak.auth.crn.Crn;
 import com.sequenceiq.cloudbreak.auth.crn.RegionAwareInternalCrnGeneratorUtil;
 import com.sequenceiq.cloudbreak.common.exception.CloudbreakServiceException;
-import com.sequenceiq.cloudbreak.common.exception.WebApplicationExceptionMessageExtractor;
 import com.sequenceiq.flow.api.model.FlowCheckResponse;
 import com.sequenceiq.flow.api.model.FlowIdentifier;
 import com.sequenceiq.flow.api.model.FlowLogResponse;
@@ -46,9 +45,6 @@ public class FreeipaClientService {
     @Inject
     private UtilV1Endpoint utilV1Endpoint;
 
-    @Inject
-    private WebApplicationExceptionMessageExtractor webApplicationExceptionMessageExtractor;
-
     public DescribeFreeIpaResponse getByEnvironmentCrn(String environmentCrn) {
         try {
             if (RegionAwareInternalCrnGeneratorUtil.isInternalCrn(ThreadBasedUserCrnProvider.getUserCrn())) {
@@ -58,12 +54,7 @@ public class FreeipaClientService {
             } else {
                 return freeIpaV1Endpoint.describe(environmentCrn);
             }
-        } catch (WebApplicationException e) {
-            String errorMessage = webApplicationExceptionMessageExtractor.getErrorMessage(e);
-            String message = String.format("Failed to GET FreeIPA by environment CRN: %s, due to: %s. %s.", environmentCrn, e.getMessage(), errorMessage);
-            LOGGER.error(message, e);
-            throw new CloudbreakServiceException(message, e);
-        } catch (ProcessingException | IllegalStateException e) {
+        } catch (WebApplicationException | ProcessingException | IllegalStateException e) {
             String message = String.format("Failed to GET FreeIPA by environment CRN: %s, due to: %s.", environmentCrn, e.getMessage());
             LOGGER.error(message, e);
             throw new CloudbreakServiceException(message, e);
@@ -81,12 +72,7 @@ public class FreeipaClientService {
         } catch (NotFoundException e) {
             LOGGER.info("FreeIPA is not found for env: {}", environmentCrn, e);
             return Optional.empty();
-        } catch (WebApplicationException e) {
-            String errorMessage = webApplicationExceptionMessageExtractor.getErrorMessage(e);
-            String message = String.format("Failed to GET FreeIPA by environment CRN: %s, due to: %s. %s.", environmentCrn, e.getMessage(), errorMessage);
-            LOGGER.error(message, e);
-            throw new CloudbreakServiceException(message, e);
-        } catch (ProcessingException | IllegalStateException e) {
+        } catch (WebApplicationException | ProcessingException | IllegalStateException e) {
             String message = String.format("Failed to GET FreeIPA by environment CRN: %s, due to: %s.", environmentCrn, e.getMessage());
             LOGGER.error(message, e);
             throw new CloudbreakServiceException(message, e);
@@ -96,13 +82,8 @@ public class FreeipaClientService {
     public List<ListFreeIpaResponse> list() {
         try {
             return freeIpaV1Endpoint.list();
-        } catch (WebApplicationException e) {
-            String errorMessage = webApplicationExceptionMessageExtractor.getErrorMessage(e);
-            String message = String.format("Failed to LIST FreeIPA due to: %s. %s.", e.getMessage(), errorMessage);
-            LOGGER.error(message, e);
-            throw new CloudbreakServiceException(message, e);
-        } catch (ProcessingException | IllegalStateException e) {
-            String message = String.format("Failed to LIST FreeIPA due to: %s. ", e.getMessage());
+        } catch (WebApplicationException | ProcessingException | IllegalStateException e) {
+            String message = String.format("Failed to LIST FreeIPA due to: %s.", e.getMessage());
             LOGGER.error(message, e);
             throw new CloudbreakServiceException(message, e);
         }
@@ -121,13 +102,7 @@ public class FreeipaClientService {
             } else {
                 return freeIpaV1Endpoint.getRootCertificate(environmentCrn);
             }
-        } catch (WebApplicationException e) {
-            String errorMessage = webApplicationExceptionMessageExtractor.getErrorMessage(e);
-            String message = String.format("Failed to GET FreeIPA root certificate by environment CRN: %s, due to: %s. %s.", environmentCrn, e.getMessage(),
-                    errorMessage);
-            LOGGER.error(message, e);
-            throw new CloudbreakServiceException(message, e);
-        } catch (ProcessingException | IllegalStateException e) {
+        } catch (WebApplicationException | ProcessingException | IllegalStateException e) {
             String message = String.format("Failed to GET FreeIPA root certificate by environment CRN: %s, due to: %s.", environmentCrn, e.getMessage());
             LOGGER.error(message, e);
             throw new CloudbreakServiceException(message, e);
@@ -138,13 +113,7 @@ public class FreeipaClientService {
         try {
             return ThreadBasedUserCrnProvider.doAsInternalActor(
                     () -> freeIpaRotationV1Endpoint.rotateSecretsByCrn(envirionmentCrn, request));
-        } catch (WebApplicationException e) {
-            String errorMessage = webApplicationExceptionMessageExtractor.getErrorMessage(e);
-            String message = String.format("Failed to rotate FreeIPA secret by environment CRN: %s, due to: %s. %s.", envirionmentCrn, e.getMessage(),
-                    errorMessage);
-            LOGGER.error(message, e);
-            throw new CloudbreakServiceException(message, e);
-        } catch (ProcessingException | IllegalStateException e) {
+        } catch (WebApplicationException | ProcessingException | IllegalStateException e) {
             String message = String.format("Failed to rotate FreeIPA secret by environment CRN: %s, due to: %s.", envirionmentCrn, e.getMessage());
             LOGGER.error(message, e);
             throw new CloudbreakServiceException(message, e);
