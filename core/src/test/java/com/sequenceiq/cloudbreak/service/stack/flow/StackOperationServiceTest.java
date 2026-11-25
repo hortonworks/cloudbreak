@@ -68,6 +68,7 @@ import com.sequenceiq.cloudbreak.api.endpoint.v4.dto.NameOrCrn;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.rotation.requests.StackDatabaseServerCertificateStatusV4Request;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.rotation.response.StackDatabaseServerCertificateStatusV4Response;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.rotation.response.StackDatabaseServerCertificateStatusV4Responses;
+import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.base.InstanceStatus;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.base.StatusRequest;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.DiskModificationRequest;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.DiskType;
@@ -925,6 +926,90 @@ class StackOperationServiceTest {
         assertEquals("Disk downsizing is not supported. Requested: 50GB, Current: 100GB.", thrown.getMessage());
         verify(verticalScalingValidatorService, never()).validateAddVolumesRequest(any(), anyList(), any(), any(), any(), anyInt());
         verify(flowManager, never()).triggerStackUpdateDisks(any(), any(), anyBoolean());
+    }
+
+    @Test
+    void testStackUpdateDisksThrowsWhenGroupHasZombieInstance() {
+        StackDto stack = mock(StackDto.class);
+        mockStackByName(stack);
+        stubGroupWithInstances(stack, "TEST",
+                instance("reachable.example.com", "i-1", InstanceStatus.SERVICES_HEALTHY),
+                instance("zombie.example.com", "i-2", InstanceStatus.ZOMBIE));
+        DiskUpdateRequest updateRequest = new DiskUpdateRequest();
+        updateRequest.setGroup("TEST");
+
+        BadRequestException thrown = assertThrows(BadRequestException.class,
+                () -> underTest.stackUpdateDisks(NameOrCrn.ofName("Test"), updateRequest, "TEST"));
+
+        assertEquals("Disk update requires every instance in group 'TEST' to be reachable, because the disks are resized on "
+                + "each instance of the group. Unreachable instances: zombie.example.com (ZOMBIE). Repair or restart these instances and try again.",
+                thrown.getMessage());
+        verify(diskUpdateService, never()).getAttachedVolumesToUpdate(any(), any(), anyInt(), any(), any());
+        verify(flowManager, never()).triggerStackUpdateDisks(any(), any(), anyBoolean());
+    }
+
+    @Test
+    void testValidateStackDiskUpdateThrowsWhenGroupHasStoppedInstance() {
+        StackDto stack = mock(StackDto.class);
+        mockStackByName(stack);
+        stubGroupWithInstances(stack, "TEST",
+                instance("stopped.example.com", "i-1", InstanceStatus.STOPPED));
+        DiskUpdateRequest updateRequest = new DiskUpdateRequest();
+        updateRequest.setGroup("TEST");
+
+        BadRequestException thrown = assertThrows(BadRequestException.class,
+                () -> underTest.validateStackDiskUpdate(NameOrCrn.ofName("Test"), updateRequest, "TEST"));
+
+        assertThat(thrown.getMessage()).contains("Unreachable instances: stopped.example.com (STOPPED).");
+        verify(flowManager, never()).triggerStackUpdateDisks(any(), any(), anyBoolean());
+    }
+
+    @Test
+    void testStackUpdateDisksFallsBackToInstanceIdWhenFqdnMissing() {
+        StackDto stack = mock(StackDto.class);
+        mockStackByName(stack);
+        stubGroupWithInstances(stack, "TEST",
+                instance(null, "i-orchestration-failed", InstanceStatus.ORCHESTRATION_FAILED));
+        DiskUpdateRequest updateRequest = new DiskUpdateRequest();
+        updateRequest.setGroup("TEST");
+
+        BadRequestException thrown = assertThrows(BadRequestException.class,
+                () -> underTest.stackUpdateDisks(NameOrCrn.ofName("Test"), updateRequest, "TEST"));
+
+        assertThat(thrown.getMessage()).contains("Unreachable instances: i-orchestration-failed (ORCHESTRATION_FAILED).");
+    }
+
+    @Test
+    void testStackUpdateDisksIgnoresTerminatedAndDeletedOnProviderInstancesInReachabilityCheck() {
+        StackDto stack = mock(StackDto.class);
+        mockStackByName(stack);
+        when(stack.getInstanceGroupByInstanceGroupName("TEST")).thenReturn(new InstanceGroupDto(mock(InstanceGroupView.class), List.of(
+                instance("terminated.example.com", "i-1", InstanceStatus.TERMINATED),
+                instance("deleted.example.com", "i-2", InstanceStatus.DELETED_ON_PROVIDER_SIDE),
+                instance("reachable.example.com", "i-3", InstanceStatus.SERVICES_HEALTHY))));
+        stubDiskUpdateValidationPasses(stack, "TEST");
+        DiskUpdateRequest updateRequest = new DiskUpdateRequest();
+        updateRequest.setGroup("TEST");
+
+        underTest.stackUpdateDisks(NameOrCrn.ofName("Test"), updateRequest, "TEST");
+
+        verify(flowManager).triggerStackUpdateDisks(eq(stack), eq(updateRequest), eq(false));
+    }
+
+    // Real InstanceGroupDto + InstanceMetaData, so the test exercises the production instance filtering and reachability rules.
+    private void stubGroupWithInstances(StackDto stack, String requestedGroup, InstanceMetadataView... instances) {
+        when(stack.getCloudPlatform()).thenReturn("AWS");
+        when(diskUpdateService.isDiskTypeChangeSupported("AWS")).thenReturn(true);
+        when(stack.getInstanceGroupByInstanceGroupName(requestedGroup))
+                .thenReturn(new InstanceGroupDto(mock(InstanceGroupView.class), List.of(instances)));
+    }
+
+    private InstanceMetadataView instance(String fqdn, String instanceId, InstanceStatus status) {
+        InstanceMetaData instance = new InstanceMetaData();
+        instance.setDiscoveryFQDN(fqdn);
+        instance.setInstanceId(instanceId);
+        instance.setInstanceStatus(status);
+        return instance;
     }
 
     @Test

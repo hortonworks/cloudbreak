@@ -682,6 +682,7 @@ public class StackOperationService {
             throw new BadRequestException(String.format("Disk Type Change / Resize not supported for the %s platform", cloudPlatform));
         }
         rejectUnknownGroup(stack, group);
+        rejectUnreachableInstances(stack, group);
         String diskType = updateRequest.getDiskType() == null ? null : updateRequest.getDiskType().name();
         List<VolumeSetAttributes.Volume> attachedVolumesToUpdate = diskUpdateService.getAttachedVolumesToUpdate(stack, group,
                 updateRequest.getSize(), updateRequest.getVolumeType(), diskType);
@@ -709,6 +710,21 @@ public class StackOperationService {
         if (stack.getInstanceGroupByInstanceGroupName(group) == null) {
             LOGGER.warn("Rejecting disk update: unknown instance group {}.", group);
             throw new BadRequestException("Unknown Instance Group: Instance Group provided in the request is not present on Stack.");
+        }
+    }
+
+    private void rejectUnreachableInstances(StackDto stack, String group) {
+        List<String> unreachableInstances = stack.getInstanceGroupByInstanceGroupName(group).getNotDeletedInstanceMetaData().stream()
+                .filter(instance -> !instance.isReachable())
+                .map(instance -> String.format("%s (%s)",
+                        Optional.ofNullable(instance.getDiscoveryFQDN()).orElse(instance.getInstanceId()), instance.getInstanceStatus()))
+                .sorted()
+                .toList();
+        if (!unreachableInstances.isEmpty()) {
+            LOGGER.warn("Rejecting disk update for group {}: unreachable instances {}", group, unreachableInstances);
+            throw new BadRequestException(String.format("Disk update requires every instance in group '%s' to be reachable, because the "
+                    + "disks are resized on each instance of the group. Unreachable instances: %s. Repair or restart these "
+                    + "instances and try again.", group, String.join(", ", unreachableInstances)));
         }
     }
 
