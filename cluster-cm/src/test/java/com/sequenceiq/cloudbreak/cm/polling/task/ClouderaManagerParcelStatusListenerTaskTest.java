@@ -20,6 +20,7 @@ import com.google.common.collect.Multimap;
 import com.sequenceiq.cloudbreak.cluster.model.ParcelStatus;
 import com.sequenceiq.cloudbreak.cluster.service.ClusterEventService;
 import com.sequenceiq.cloudbreak.cm.client.ClouderaManagerApiPojoFactory;
+import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerRoleLogFetcher;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerBusyPollingGuard;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerCommandPollerObject;
 import com.sequenceiq.cloudbreak.dto.StackDtoDelegate;
@@ -42,6 +43,9 @@ class ClouderaManagerParcelStatusListenerTaskTest {
     private ClouderaManagerBusyPollingGuard clouderaManagerBusyPollingGuard;
 
     @Mock
+    private ClouderaManagerRoleLogFetcher clouderaManagerRoleLogFetcher;
+
+    @Mock
     private Multimap<String, String> parcelVersions;
 
     @Mock
@@ -58,7 +62,7 @@ class ClouderaManagerParcelStatusListenerTaskTest {
     @BeforeEach
     void before() {
         underTest = new ClouderaManagerParcelStatusListenerTask(clouderaManagerApiPojoFactory,
-                clusterEventService, clouderaManagerBusyPollingGuard, parcelVersions, ParcelStatus.ACTIVATED);
+                clusterEventService, clouderaManagerBusyPollingGuard, clouderaManagerRoleLogFetcher, parcelVersions, ParcelStatus.ACTIVATED);
         when(pollerObject.getApiClient()).thenReturn(apiClient);
         when(pollerObject.getStack()).thenReturn(stack);
         when(stack.getName()).thenReturn(STACK_NAME);

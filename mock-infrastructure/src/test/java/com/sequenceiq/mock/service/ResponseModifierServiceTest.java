@@ -3,6 +3,7 @@ package com.sequenceiq.mock.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Collections;
 import java.util.HashSet;
@@ -205,6 +206,33 @@ public class ResponseModifierServiceTest {
 
         String response = underTest.evaluateResponse("get_/path", String.class, () -> "DEFAULT_RESPONSE", List.of("TESTbody-filter1TEST"));
         assertEquals("DEFAULT_RESPONSE", response);
+    }
+
+    @Test
+    public void testEvaluateResponseWhenDelayConfiguredThenResponseIsDelayed() throws Throwable {
+        MockResponse mockResponse = createMockResponse(0, 200, "/path1", "get", null, "result");
+        mockResponse.setDelayMillis(200);
+        underTest.addResponse(mockResponse);
+
+        long start = System.nanoTime();
+        String response = underTest.evaluateResponse("get_/path1", String.class, () -> "OK", Collections.emptyList());
+        long elapsedMillis = (System.nanoTime() - start) / 1_000_000L;
+
+        assertEquals("result", response);
+        assertTrue(elapsedMillis >= 200, "Expected the response to be delayed by at least 200 ms but was " + elapsedMillis + " ms");
+    }
+
+    @Test
+    public void testEvaluateResponseWhenNoDelayConfiguredThenResponseIsImmediate() throws Throwable {
+        MockResponse mockResponse = createMockResponse(0, 200, "/path1", "get", null, "result");
+        underTest.addResponse(mockResponse);
+
+        long start = System.nanoTime();
+        String response = underTest.evaluateResponse("get_/path1", String.class, () -> "OK", Collections.emptyList());
+        long elapsedMillis = (System.nanoTime() - start) / 1_000_000L;
+
+        assertEquals("result", response);
+        assertTrue(elapsedMillis < 200, "Expected the response not to be delayed but took " + elapsedMillis + " ms");
     }
 
     private void assertException(String path, String message, HttpStatus httpStatus) {

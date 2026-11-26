@@ -6,6 +6,7 @@ import java.util.concurrent.TimeUnit;
 
 import com.sequenceiq.cloudbreak.cluster.service.ClusterEventService;
 import com.sequenceiq.cloudbreak.cm.client.ClouderaManagerApiPojoFactory;
+import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerRoleLogFetcher;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerBusyPollingGuard;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerCommandPollerObject;
 import com.sequenceiq.cloudbreak.event.ResourceEvent;
@@ -21,8 +22,8 @@ public class ClouderaManagerDecommissionWarningListenerTask extends ClouderaMana
 
     public ClouderaManagerDecommissionWarningListenerTask(
             ClouderaManagerApiPojoFactory clouderaManagerApiPojoFactory, ClusterEventService clusterEventService,
-            ClouderaManagerBusyPollingGuard clouderaManagerBusyPollingGuard, String commandName) {
-        super(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard, commandName);
+            ClouderaManagerBusyPollingGuard clouderaManagerBusyPollingGuard, ClouderaManagerRoleLogFetcher clouderaManagerRoleLogFetcher, String commandName) {
+        super(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard, clouderaManagerRoleLogFetcher, commandName);
     }
 
     @Override

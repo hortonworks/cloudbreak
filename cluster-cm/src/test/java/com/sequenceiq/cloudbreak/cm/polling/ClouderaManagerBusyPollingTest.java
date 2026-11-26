@@ -29,6 +29,7 @@ import com.sequenceiq.cloudbreak.cloud.store.InMemoryStateStore;
 import com.sequenceiq.cloudbreak.cluster.service.ClusterEventService;
 import com.sequenceiq.cloudbreak.cm.client.ClouderaManagerApiPojoFactory;
 import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerOperationFailedException;
+import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerRoleLogFetcher;
 import com.sequenceiq.cloudbreak.cm.polling.task.ClouderaManagerDefaultListenerTask;
 import com.sequenceiq.cloudbreak.common.exception.CloudbreakServiceException;
 import com.sequenceiq.cloudbreak.domain.stack.Stack;
@@ -68,6 +69,9 @@ class ClouderaManagerBusyPollingTest {
     private ClouderaManagerBusyPollingGuard clouderaManagerBusyPollingGuard;
 
     @Mock
+    private ClouderaManagerRoleLogFetcher clouderaManagerRoleLogFetcher;
+
+    @Mock
     private ApiClient apiClient;
 
     @Mock
@@ -90,7 +94,8 @@ class ClouderaManagerBusyPollingTest {
         InMemoryStateStore.putStack(STACK_ID, PollGroup.POLLABLE);
         InMemoryStateStore.putCluster(CLUSTER_ID, PollGroup.POLLABLE);
         pollerObject = new ClouderaManagerCommandPollerObject(stack, apiClient, COMMAND_ID, TIMEOUT_SECONDS);
-        underTest = new ClouderaManagerDefaultListenerTask(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard, COMMAND_NAME);
+        underTest = new ClouderaManagerDefaultListenerTask(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard,
+                clouderaManagerRoleLogFetcher, COMMAND_NAME);
         when(clouderaManagerApiPojoFactory.getCommandsResourceApi(apiClient)).thenReturn(commandsResourceApi);
     }
 

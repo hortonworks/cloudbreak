@@ -7,12 +7,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.cloudera.api.swagger.CommandsResourceApi;
+import com.cloudera.api.swagger.client.ApiClient;
 import com.cloudera.api.swagger.client.ApiException;
 import com.cloudera.api.swagger.model.ApiCommand;
 import com.sequenceiq.cloudbreak.cluster.service.ClusterEventService;
 import com.sequenceiq.cloudbreak.cm.client.ClouderaManagerApiPojoFactory;
 import com.sequenceiq.cloudbreak.cm.error.mapper.ClouderaManagerErrorMapperService;
 import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerOperationFailedException;
+import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerRoleLogFetcher;
 import com.sequenceiq.cloudbreak.cm.exception.CommandDetails;
 import com.sequenceiq.cloudbreak.cm.exception.CommandDetailsFormatter;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerBusyPollingGuard;
@@ -36,8 +38,8 @@ public class ClouderaManagerTemplateInstallationChecker extends AbstractCloudera
 
     public ClouderaManagerTemplateInstallationChecker(ClouderaManagerApiPojoFactory clouderaManagerApiPojoFactory,
             ClusterEventService clusterEventService, ClouderaManagerBusyPollingGuard clouderaManagerBusyPollingGuard,
-            ClouderaManagerErrorMapperService clouderaManagerErrorMapperService) {
-        super(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard);
+            ClouderaManagerRoleLogFetcher clouderaManagerRoleLogFetcher, ClouderaManagerErrorMapperService clouderaManagerErrorMapperService) {
+        super(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard, clouderaManagerRoleLogFetcher);
         this.clouderaManagerErrorMapperService = clouderaManagerErrorMapperService;
     }
 
@@ -51,7 +53,7 @@ public class ClouderaManagerTemplateInstallationChecker extends AbstractCloudera
         } else if (apiCommand.isSuccess()) {
             return true;
         } else {
-            fail("", apiCommand, commandsResourceApi, pollerObject.getStack());
+            fail("", apiCommand, commandsResourceApi, pollerObject.getStack(), pollerObject.getApiClient());
         }
         return false;
     }
@@ -63,7 +65,7 @@ public class ClouderaManagerTemplateInstallationChecker extends AbstractCloudera
         try {
             CommandsResourceApi commandsResourceApi = clouderaManagerApiPojoFactory.getCommandsResourceApi(pollerObject.getApiClient());
             ApiCommand apiCommand = commandsResourceApi.readCommand(pollerObject.getId());
-            fail(msg, apiCommand, commandsResourceApi, pollerObject.getStack());
+            fail(msg, apiCommand, commandsResourceApi, pollerObject.getStack(), pollerObject.getApiClient());
         } catch (ApiException e) {
             LOGGER.info("Cloudera Manager had run into a timeout, and we were unable to determine the failure reason", e);
         }
@@ -75,11 +77,14 @@ public class ClouderaManagerTemplateInstallationChecker extends AbstractCloudera
         return "Template install";
     }
 
-    private void fail(String messagePrefix, ApiCommand apiCommand, CommandsResourceApi commandsResourceApi, StackDtoDelegate stack) {
+    private void fail(String messagePrefix, ApiCommand apiCommand, CommandsResourceApi commandsResourceApi, StackDtoDelegate stack, ApiClient apiClient) {
         List<CommandDetails> failedCommands = ClouderaManagerCommandUtil.getFailedOrActiveCommands(apiCommand, commandsResourceApi);
         String msg = messagePrefix + "Installation of CDP with Cloudera Manager has failed. " + CommandDetailsFormatter.formatFailedCommands(failedCommands);
         LOGGER.debug("Top level command {}. Failed or active commands: {}", CommandDetails.fromApiCommand(apiCommand), failedCommands);
-        throw new ClouderaManagerOperationFailedException(clouderaManagerErrorMapperService.map(stack, failedCommands, msg));
+        // Append the role stderr after error mapping so a mapper that replaces the message cannot drop the suffix.
+        String mappedMessage = clouderaManagerErrorMapperService.map(stack, failedCommands, msg);
+        throw new ClouderaManagerOperationFailedException(
+                appendRoleStderrOnce(apiCommand.getId(), mappedMessage, apiClient, failedCommands));
     }
 
 }

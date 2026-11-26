@@ -6,6 +6,7 @@ import java.util.Set;
 import com.sequenceiq.cloudbreak.cluster.model.ParcelStatus;
 import com.sequenceiq.cloudbreak.cluster.service.ClusterEventService;
 import com.sequenceiq.cloudbreak.cm.client.ClouderaManagerApiPojoFactory;
+import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerRoleLogFetcher;
 import com.sequenceiq.cloudbreak.cm.model.ParcelResource;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerBusyPollingGuard;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerCommandPollerObject;
@@ -21,8 +22,9 @@ public class ClouderaManagerUpgradeParcelDistributeListenerTask extends Abstract
     private final ParcelResource parcelResource;
 
     public ClouderaManagerUpgradeParcelDistributeListenerTask(ClouderaManagerApiPojoFactory clouderaManagerApiPojoFactory,
-            ClusterEventService clusterEventService, ClouderaManagerBusyPollingGuard clouderaManagerBusyPollingGuard, ParcelResource parcelResource) {
-        super(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard);
+            ClusterEventService clusterEventService, ClouderaManagerBusyPollingGuard clouderaManagerBusyPollingGuard,
+            ClouderaManagerRoleLogFetcher clouderaManagerRoleLogFetcher, ParcelResource parcelResource) {
+        super(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard, clouderaManagerRoleLogFetcher);
         this.parcelResource = parcelResource;
     }
 

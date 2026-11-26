@@ -101,6 +101,11 @@ public final class ClouderaManagerEndpoints<T extends CloudbreakTestDto> {
                 EndpointProxyFactory.create(CommandsApplyHostTemplate.class, testDto, mockedTestContext);
     }
 
+    public CmV31Api.ClustersByClusterName.Services.ByServiceName.Roles.ByRoleName.StdErr<T> clustersServicesRolesStdErr() {
+        return (CmV31Api.ClustersByClusterName.Services.ByServiceName.Roles.ByRoleName.StdErr<T>) EndpointProxyFactory.create(
+                CmV31Api.ClustersByClusterName.Services.ByServiceName.Roles.ByRoleName.StdErr.class, testDto, mockedTestContext);
+    }
+
     public T profile(String profile, int times) {
         mockedTestContext.getExecuteQueryToMockInfrastructure().execute(testDto.getCrn() + "/profile/" + profile + "/" + times, r -> r);
         return testDto;
@@ -261,6 +266,11 @@ public final class ClouderaManagerEndpoints<T extends CloudbreakTestDto> {
 
                         interface ByRoleName<T extends CloudbreakTestDto> extends VerificationEndpoint<T> {
                             DefaultResponseConfigure<T, ApiRole> delete();
+
+                            @MockUri(url = "/logs/stderr")
+                            interface StdErr<T extends CloudbreakTestDto> extends VerificationEndpoint<T> {
+                                DefaultResponseConfigure<T, String> get();
+                            }
                         }
                     }
                 }

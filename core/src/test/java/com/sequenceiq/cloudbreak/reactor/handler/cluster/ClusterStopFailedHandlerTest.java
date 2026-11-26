@@ -44,6 +44,6 @@ class ClusterStopFailedHandlerTest {
         assertThat(selectable).isInstanceOf(StackEvent.class);
         assertThat(selectable.getSelector()).isEqualTo(ClusterStopEvent.FINALIZED_EVENT.event());
         verify(conclusionCheckerService, times(1)).runConclusionChecker(anyLong(), anyString(), any(),
-                eq(ConclusionCheckerType.DEFAULT));
+                eq(ConclusionCheckerType.CLUSTER_STOP));
     }
 }

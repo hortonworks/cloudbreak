@@ -773,6 +773,15 @@ cb:
       rdc.read.timeout.seconds: 30
       syncCommandPoller:
         interrupt.timeout.seconds: 120
+    role:
+      # Best-effort fetch of a failed role's stderr to enrich CM failure messages (CB-35612).
+      stderr.fetch.enabled: false
+      stderr.fetch.max.roles: 3
+      stderr.fetch.timeout.seconds: 10
+      stderr.fetch.pool.size: 4
+      stderr.fetch.queue.capacity: 20
+      # Overall time budget for the N+1 failed-role discovery scan (CB-35614).
+      failure.discovery.timeout.seconds: 30
 
   kerberos:
     secret:

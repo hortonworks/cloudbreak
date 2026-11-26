@@ -18,6 +18,8 @@ public class MockResponse {
 
     private String clss;
 
+    private int delayMillis;
+
     private Set<String> requestMatchers;
 
     public MockResponse(Object response, String httpMethod, String path, String clss) {
@@ -97,5 +99,13 @@ public class MockResponse {
 
     public void setRequestMatchers(Set<String> requestMatchers) {
         this.requestMatchers = requestMatchers;
+    }
+
+    public int getDelayMillis() {
+        return delayMillis;
+    }
+
+    public void setDelayMillis(int delayMillis) {
+        this.delayMillis = delayMillis;
     }
 }

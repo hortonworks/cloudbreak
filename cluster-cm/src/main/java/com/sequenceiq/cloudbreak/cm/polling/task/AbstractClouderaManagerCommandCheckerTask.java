@@ -3,18 +3,22 @@ package com.sequenceiq.cloudbreak.cm.polling.task;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.cloudera.api.swagger.CommandsResourceApi;
+import com.cloudera.api.swagger.client.ApiClient;
 import com.cloudera.api.swagger.client.ApiException;
 import com.cloudera.api.swagger.model.ApiCommand;
 import com.sequenceiq.cloudbreak.cluster.service.ClusterEventService;
 import com.sequenceiq.cloudbreak.cm.client.ClouderaManagerApiPojoFactory;
 import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerOperationFailedException;
+import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerRoleLogFetcher;
 import com.sequenceiq.cloudbreak.cm.exception.CommandDetails;
 import com.sequenceiq.cloudbreak.cm.exception.CommandDetailsFormatter;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerBusyPollingGuard;
@@ -25,9 +29,27 @@ import com.sequenceiq.cloudbreak.event.ResourceEvent;
 public abstract class AbstractClouderaManagerCommandCheckerTask<T extends ClouderaManagerCommandPollerObject> extends AbstractClouderaManagerApiCheckerTask<T> {
     private static final Logger LOGGER = LoggerFactory.getLogger(AbstractClouderaManagerCommandCheckerTask.class);
 
+    private final ClouderaManagerRoleLogFetcher clouderaManagerRoleLogFetcher;
+
+    // Caches the enriched failure message per command id so the best-effort stderr fetch runs at most once per failed
+    // command: PollingService retries a throwing doStatusCheck up to maxConsecutiveFailures times against this same
+    // task instance (one instance per poll operation), and the command id is stable across those retries.
+    private final Map<Long, String> enrichedMessageByCommandId = new ConcurrentHashMap<>();
+
     protected AbstractClouderaManagerCommandCheckerTask(ClouderaManagerApiPojoFactory clouderaManagerApiPojoFactory,
-            ClusterEventService clusterEventService, ClouderaManagerBusyPollingGuard clouderaManagerBusyPollingGuard) {
+            ClusterEventService clusterEventService, ClouderaManagerBusyPollingGuard clouderaManagerBusyPollingGuard,
+            ClouderaManagerRoleLogFetcher clouderaManagerRoleLogFetcher) {
         super(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard);
+        this.clouderaManagerRoleLogFetcher = clouderaManagerRoleLogFetcher;
+    }
+
+    protected ClouderaManagerRoleLogFetcher getClouderaManagerRoleLogFetcher() {
+        return clouderaManagerRoleLogFetcher;
+    }
+
+    protected String appendRoleStderrOnce(Long commandId, String message, ApiClient apiClient, List<CommandDetails> failedCommands) {
+        return enrichedMessageByCommandId.computeIfAbsent(commandId,
+                id -> clouderaManagerRoleLogFetcher.appendRoleStderr(message, apiClient, failedCommands));
     }
 
     protected boolean doStatusCheck(T pollerObject) throws ApiException {
@@ -42,7 +64,8 @@ public abstract class AbstractClouderaManagerCommandCheckerTask<T extends Cloude
             List<CommandDetails> commandDetails = ClouderaManagerCommandUtil.getFailedOrActiveCommands(apiCommand, commandsResourceApi);
             String message = CommandDetailsFormatter.formatFailedCommands(commandDetails);
             LOGGER.debug("Top level command {}. Failed or active commands: {}", CommandDetails.fromApiCommand(apiCommand), commandDetails);
-            throw new ClouderaManagerOperationFailedException(message);
+            throw new ClouderaManagerOperationFailedException(
+                    appendRoleStderrOnce(pollerObject.getId(), message, pollerObject.getApiClient(), commandDetails));
         }
     }
 
@@ -66,6 +89,7 @@ public abstract class AbstractClouderaManagerCommandCheckerTask<T extends Cloude
             if (!commandDetails.isEmpty()) {
                 msg += " " + CommandDetailsFormatter.formatFailedCommands(commandDetails);
             }
+            msg = appendRoleStderrOnce(pollerObject.getId(), msg, pollerObject.getApiClient(), commandDetails);
         } catch (ApiException e) {
             LOGGER.info("Unable to fetch command details for timed out command [{}] with id [{}]", getCommandName(), pollerObject.getId(), e);
         }

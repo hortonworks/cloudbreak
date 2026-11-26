@@ -27,6 +27,11 @@ public class RolesResourceV31Controller implements RolesResourceApi {
     }
 
     @Override
+    public ResponseEntity<String> getStandardError(String mockUuid, String clusterName, String roleName, String serviceName) {
+        return rolesResourceOperation.getStandardError(mockUuid, clusterName, roleName, serviceName);
+    }
+
+    @Override
     public ResponseEntity<ApiRoleList> readRoles(String mockUuid, String clusterName, String serviceName, String filter, String view) {
         return rolesResourceOperation.readRoles(mockUuid, clusterName, serviceName, filter, view);
     }

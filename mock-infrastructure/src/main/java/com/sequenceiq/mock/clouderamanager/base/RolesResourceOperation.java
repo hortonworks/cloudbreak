@@ -35,6 +35,24 @@ public class RolesResourceOperation {
         return responseCreatorComponent.exec(new ApiRole().name(roleName));
     }
 
+    public ResponseEntity<String> getStandardError(String mockUuid, String clusterName, String roleName, String serviceName) {
+        return responseCreatorComponent.exec(buildRoleStderr(serviceName, roleName));
+    }
+
+    /**
+     * Builds a deterministic, role-aware standard error log. The service and role names are embedded so that a caller
+     * fetching stderr for several roles gets a distinct body per role, while a realistic Java stack trace ending in a
+     * {@code Caused by: ... Address already in use} line is preserved so the stderr-extraction assertions keep working.
+     */
+    static String buildRoleStderr(String serviceName, String roleName) {
+        return "2026-11-23 10:15:42,001 ERROR org.apache.hadoop.hdfs.server.namenode.NameNode: "
+                + "Failed to start role " + serviceName + "/" + roleName + ".\n"
+                + "java.io.IOException: Failed on local exception\n"
+                + "\tat org.apache.hadoop.ipc.Server.start(Server.java:1234)\n"
+                + "Caused by: java.net.BindException: Address already in use by " + serviceName + "/" + roleName + "\n"
+                + "\tat sun.nio.ch.Net.bind0(Native Method)\n";
+    }
+
     public ResponseEntity<ApiRoleList> readRoles(String mockUuid, String clusterName, String serviceName, @Valid String filter, @Valid String view) {
         Optional<ApiClusterTemplateService> serviceOpt = clouderaManagerStoreService.getService(mockUuid, serviceName);
         ApiRoleList roleList = new ApiRoleList();

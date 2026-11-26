@@ -32,6 +32,7 @@ import com.sequenceiq.cloudbreak.api.endpoint.v4.common.StackType;
 import com.sequenceiq.cloudbreak.cm.client.ClouderaManagerApiPojoFactory;
 import com.sequenceiq.cloudbreak.cm.error.mapper.ClouderaManagerErrorMapperService;
 import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerOperationFailedException;
+import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerRoleLogFetcher;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerCommandPollerObject;
 import com.sequenceiq.cloudbreak.domain.stack.Stack;
 import com.sequenceiq.cloudbreak.structuredevent.event.CloudbreakEventService;
@@ -77,6 +78,9 @@ class ClouderaManagerTemplateInstallationCheckerTest {
     @Mock
     private ClouderaManagerErrorMapperService clouderaManagerErrorMapperService;
 
+    @Mock
+    private ClouderaManagerRoleLogFetcher clouderaManagerRoleLogFetcher;
+
     @InjectMocks
     private ClouderaManagerTemplateInstallationChecker underTest;
 
@@ -92,6 +96,8 @@ class ClouderaManagerTemplateInstallationCheckerTest {
         stack.setType(StackType.DATALAKE);
         pollerObject = new ClouderaManagerCommandPollerObject(stack, apiClient, TEMPLATE_INSTALL_ID);
         lenient().when(clouderaManagerErrorMapperService.map(eq(stack), any(), any())).thenAnswer(i -> i.getArgument(2));
+        lenient().when(clouderaManagerRoleLogFetcher.appendRoleStderr(any(), any(), any()))
+                .thenAnswer(i -> i.getArgument(0));
     }
 
     @Test

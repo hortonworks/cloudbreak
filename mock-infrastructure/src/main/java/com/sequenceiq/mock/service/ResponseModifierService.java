@@ -90,6 +90,7 @@ public class ResponseModifierService {
             LOGGER.debug("{} could not be found in args {}", mockResponse.getRequestMatchers(), args);
             return defaultResponse.get();
         }
+        handleDelay(path, mockResponse);
 
         return parseStatusCode(returnType, mockResponse);
     }
@@ -109,6 +110,19 @@ public class ResponseModifierService {
                 }
             } else {
                 called.put(calledKey, call);
+            }
+        }
+    }
+
+    private void handleDelay(String path, MockResponse mockResponse) {
+        int delayMillis = mockResponse.getDelayMillis();
+        if (delayMillis > 0) {
+            LOGGER.debug("Delaying mock response for path {} by {} ms", path, delayMillis);
+            try {
+                Thread.sleep(delayMillis);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                LOGGER.warn("Interrupted while delaying mock response for path {}", path, e);
             }
         }
     }

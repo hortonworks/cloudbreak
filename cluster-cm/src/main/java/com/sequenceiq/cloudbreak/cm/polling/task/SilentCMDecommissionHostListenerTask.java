@@ -5,6 +5,7 @@ import org.slf4j.LoggerFactory;
 
 import com.sequenceiq.cloudbreak.cluster.service.ClusterEventService;
 import com.sequenceiq.cloudbreak.cm.client.ClouderaManagerApiPojoFactory;
+import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerRoleLogFetcher;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerBusyPollingGuard;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerCommandPollerObject;
 
@@ -13,8 +14,9 @@ public class SilentCMDecommissionHostListenerTask extends ClouderaManagerDefault
     private static final Logger LOGGER = LoggerFactory.getLogger(SilentCMDecommissionHostListenerTask.class);
 
     public SilentCMDecommissionHostListenerTask(ClouderaManagerApiPojoFactory clouderaManagerApiPojoFactory,
-            ClusterEventService clusterEventService, ClouderaManagerBusyPollingGuard clouderaManagerBusyPollingGuard) {
-        super(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard, "Decommission host");
+            ClusterEventService clusterEventService, ClouderaManagerBusyPollingGuard clouderaManagerBusyPollingGuard,
+            ClouderaManagerRoleLogFetcher clouderaManagerRoleLogFetcher) {
+        super(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard, clouderaManagerRoleLogFetcher, "Decommission host");
     }
 
     @Override

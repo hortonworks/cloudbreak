@@ -27,6 +27,18 @@ class ClouderaManagerRoleLogSanitizerTest {
         assertThat(underTest.sanitize(input)).isEmpty();
     }
 
+    @Test
+    void redactReturnsEmptyStringForNull() {
+        assertThat(underTest.redact(null)).isEmpty();
+    }
+
+    @Test
+    void redactMasksSecretsWithTheSamePatternsAsSanitize() {
+        String redacted = underTest.redact("jdbc connect password=supersecret done");
+
+        assertThat(redacted).contains("password=****").doesNotContain("supersecret");
+    }
+
     @ParameterizedTest(name = "[{index}] {0}")
     @MethodSource("redactionCases")
     void sanitizeRedactsSecrets(String description, String input, String secret, String expectedPresent) {
@@ -161,7 +173,7 @@ class ClouderaManagerRoleLogSanitizerTest {
     }
 
     @Test
-    void extractPrefersLastCausedBy() {
+    void extractKeepsCausedByLinesAsErrorLines() {
         String input = "Caused by: java.lang.IllegalStateException: first cause\n"
                 + "\tat com.example.Foo.bar(Foo.java:1)\n"
                 + "Caused by: java.io.IOException: second cause\n"
@@ -169,7 +181,77 @@ class ClouderaManagerRoleLogSanitizerTest {
 
         SanitizedRoleLog result = underTest.sanitize(input).orElseThrow();
 
-        assertThat(result.extract()).isEqualTo("Caused by: java.io.IOException: second cause");
+        assertThat(result.extract()).isEqualTo(
+                "Caused by: java.lang.IllegalStateException: first cause\nCaused by: java.io.IOException: second cause");
+    }
+
+    @Test
+    void extractKeepsEightDigitGlogErrorAndFatalLines() {
+        String input = "starting impala\n"
+                + "E20261124 15:56:28.316476 16807 thrift-server.cc:156] ThriftServer 'CatalogService' exited: Address already in use\n"
+                + "F20261124 15:56:28.316588 16460 catalogd-main.cc:105] ThriftServer 'CatalogService' did not start correctly";
+
+        SanitizedRoleLog result = underTest.sanitize(input).orElseThrow();
+
+        assertThat(result.extract())
+                .contains("E20261124 15:56:28.316476")
+                .contains("F20261124 15:56:28.316588")
+                .doesNotContain("starting impala");
+    }
+
+    @Test
+    void extractKeepsFourDigitGlogErrorLine() {
+        String input = "starting impala\nE1124 10:00:00.000000 16807 thrift-server.cc:156] bind failed on port 26000";
+
+        SanitizedRoleLog result = underTest.sanitize(input).orElseThrow();
+
+        assertThat(result.extract()).isEqualTo("E1124 10:00:00.000000 16807 thrift-server.cc:156] bind failed on port 26000");
+    }
+
+    @Test
+    void extractUsesOnlyLastStartAttemptAndDedupesRepeatedLines() {
+        String attempt = "[24/Nov/2026 15:55:54 +0000] 8835 MainThread redactor INFO Started launcher: /opt/cloudera/cm-agent/service/impala/impala.sh impalad\n"
+                + "booting impalad\n"
+                + "E1124 10:00:00.000000 16807 thrift-server.cc:156] Could not bind: Address already in use\n";
+        String input = attempt + attempt + attempt;
+
+        SanitizedRoleLog result = underTest.sanitize(input).orElseThrow();
+
+        assertThat(result.extract()).isEqualTo("E1124 10:00:00.000000 16807 thrift-server.cc:156] Could not bind: Address already in use");
+    }
+
+    @Test
+    void extractDedupesRepeatedErrorLinesWithinSingleAttempt() {
+        String input = "E1124 10:00:00.000000 1 a.cc:1] boom\nE1124 10:00:00.000000 1 a.cc:1] boom\nE1124 10:00:00.000000 1 a.cc:1] boom";
+
+        SanitizedRoleLog result = underTest.sanitize(input).orElseThrow();
+
+        assertThat(result.extract()).isEqualTo("E1124 10:00:00.000000 1 a.cc:1] boom");
+    }
+
+    @Test
+    void extractIsOnlyRedirectNoiseReportsTrueForRedirectOnlyExtract() {
+        String input = "[24/Nov/2026 15:55:54 +0000] 8835 MainThread redactor INFO Started launcher: /opt/cloudera/cm-agent/service/impala/impala.sh\n"
+                + "Redirecting stderr to /var/log/catalogd/catalogd.master0.impala.log.ERROR.20261124-155558.15534";
+
+        SanitizedRoleLog result = underTest.sanitize(input).orElseThrow();
+
+        assertThat(result.extract()).startsWith("Redirecting stderr to ");
+        assertThat(underTest.extractIsOnlyRedirectNoise(result.extract())).isTrue();
+    }
+
+    @Test
+    void extractIsOnlyRedirectNoiseReportsTrueForBlankOrNull() {
+        assertThat(underTest.extractIsOnlyRedirectNoise(null)).isTrue();
+        assertThat(underTest.extractIsOnlyRedirectNoise("   ")).isTrue();
+        assertThat(underTest.extractIsOnlyRedirectNoise(
+                "Redirecting stderr to /var/log/a.log\nRedirecting stdout to /var/log/b.log")).isTrue();
+    }
+
+    @Test
+    void extractIsOnlyRedirectNoiseReportsFalseWhenARealErrorLineIsPresent() {
+        assertThat(underTest.extractIsOnlyRedirectNoise("Redirecting stderr to /var/log/a.log\nE1124 10:00:00 1 a.cc:1] boom")).isFalse();
+        assertThat(underTest.extractIsOnlyRedirectNoise("disk full")).isFalse();
     }
 
     @Test
@@ -195,7 +277,7 @@ class ClouderaManagerRoleLogSanitizerTest {
     }
 
     @Test
-    void extractFallsBackToLastNonBlankLineForNonJavaOutput() {
+    void extractTakesLastNonNoiseLinesWhenNoErrorLines() {
         String input = "first plain line\n"
                 + "the meaningful last line of output\n"
                 + "\n"
@@ -203,19 +285,42 @@ class ClouderaManagerRoleLogSanitizerTest {
 
         SanitizedRoleLog result = underTest.sanitize(input).orElseThrow();
 
-        assertThat(result.extract()).isEqualTo("the meaningful last line of output");
+        assertThat(result.extract()).isEqualTo("first plain line\nthe meaningful last line of output");
     }
 
     @Test
-    void extractIsCappedWithEllipsis() {
-        String longTail = "x".repeat(300);
+    void extractTakesAtMostFiveLastNonNoiseLinesWhenNoErrorLines() {
+        String input = "line1\nline2\nline3\nline4\nline5\nline6\nline7";
+
+        SanitizedRoleLog result = underTest.sanitize(input).orElseThrow();
+
+        assertThat(result.extract()).isEqualTo("line3\nline4\nline5\nline6\nline7");
+    }
+
+    @Test
+    void extractPerLineIsCappedWithEllipsis() {
+        String longTail = "x".repeat(400);
         String input = "Caused by: java.lang.RuntimeException: " + longTail;
+
+        SanitizedRoleLog result = underTest.sanitize(input).orElseThrow();
+
+        assertThat(result.extract()).hasSize(ClouderaManagerRoleLogSanitizer.MAX_EXTRACT_LINE_LENGTH + 3);
+        assertThat(result.extract()).endsWith("...");
+        assertThat(result.extract()).startsWith("Caused by: java.lang.RuntimeException:");
+    }
+
+    @Test
+    void extractWholeIsCappedWithEllipsis() {
+        // Three distinct error lines (distinct so dedup keeps all three), each just under the per-line cap, join to
+        // more than MAX_EXTRACT_LENGTH.
+        String line = "x".repeat(ClouderaManagerRoleLogSanitizer.MAX_EXTRACT_LINE_LENGTH - 10);
+        String input = "ERROR a" + line + "\nERROR b" + line + "\nERROR c" + line;
 
         SanitizedRoleLog result = underTest.sanitize(input).orElseThrow();
 
         assertThat(result.extract()).hasSize(ClouderaManagerRoleLogSanitizer.MAX_EXTRACT_LENGTH + 3);
         assertThat(result.extract()).endsWith("...");
-        assertThat(result.extract()).startsWith("Caused by: java.lang.RuntimeException:");
+        assertThat(result.extract()).startsWith("ERROR ");
     }
 
     @Test
@@ -359,6 +464,29 @@ class ClouderaManagerRoleLogSanitizerTest {
         });
     }
 
+    @Test
+    void redactDoesNotThrowOrHangOnPathologicalCapSizedInput() {
+        // redact bounds to INPUT_CAP (64 KB) and runs the same non-linear AnonymizerUtil patterns (e.g.
+        // "ldapmodify .* -w '") as sanitize. Build a larger-than-INPUT_CAP input of many repeated lines that each start
+        // an un-terminated ldapmodify and carry near-matching password/token/secret runs, with a real secret planted at
+        // the very end so it survives bounding and must still be masked.
+        int cap = ClouderaManagerRoleLogSanitizer.INPUT_CAP;
+        StringBuilder builder = new StringBuilder(cap + 1024);
+        while (builder.length() < cap) {
+            builder.append("ldapmodify -x -D cn=directory manager -w \n");
+            builder.append("password=notasecret token=abc123def secret=alsohere key=val credential=zzz\n");
+        }
+        String input = builder + "password=PlantedSecret123";
+        assertThat(input.length()).isGreaterThan(cap);
+
+        // The INPUT_CAP bound keeps the non-linear patterns well within the 5 s preemptive cap, so redact stays bounded
+        // (and interruptible) just like sanitize.
+        assertTimeoutPreemptively(Duration.ofSeconds(5), () -> {
+            String redacted = underTest.redact(input);
+            assertThat(redacted).doesNotContain("PlantedSecret123");
+        });
+    }
+
     @ParameterizedTest(name = "[{index}] {0}")
     @MethodSource("hugeSingleLineSplitMarkerCases")
     void sanitizeDoesNotLeakWhenHugeSingleLineCutSplitsSecretMarker(
@@ -480,5 +608,73 @@ class ClouderaManagerRoleLogSanitizerTest {
 
         assertThat(result.extract()).doesNotContain(secret);
         assertThat(result.tail()).doesNotContain(secret);
+    }
+
+    @Test
+    void extractFromRealClouderaManagerStderrKeepsErrorLines() {
+        String input = "/opt/cloudera/cm-agent/lib/python3.12/site-packages/supervisor/options.py:38: UserWarning: pkg_resources is "
+                + "deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html.\n"
+                + "  import pkg_resources\n"
+                + "[24/Nov/2026 15:00:30 +0000] 14916 MainThread redactor     INFO     Started launcher: /opt/cloudera/cm-agent/"
+                + "service/impala/impala.sh catalogd catalogserver_flags false\n"
+                + "[24/Nov/2026 15:00:30 +0000] 14916 MainThread redactor     INFO     Re-exec watcher: /opt/cloudera/cm-agent/bin/cm proc_watcher 14948\n"
+                + "[24/Nov/2026 15:00:30 +0000] 14949 MainThread redactor     INFO     Started redactor\n"
+                + "+ date\n"
+                + "+ date\n"
+                + "Tue Nov 24 03:00:30 PM UTC 2026\n"
+                + "+ '[' catalogd = catalogd ']'\n"
+                + "+ set +x\n"
+                + "E1124 10:00:00.000000 23456 catalogd-main.cc:88] Failed to initialize catalog: Unable to connect to Hive "
+                + "Metastore at thrift://hms.internal:9083 after 10 attempts\n"
+                + "Using credentials password=LOG-REDACTED for metastore user hive\n"
+                + "F1124 10:00:00.000001 23456 catalogd-main.cc:89] Check failed: CB-35612 injected catalogd startup failure\n";
+
+        SanitizedRoleLog result = underTest.sanitize(input).orElseThrow();
+
+        assertThat(result.extract()).isEqualTo(
+                "E1124 10:00:00.000000 23456 catalogd-main.cc:88] Failed to initialize catalog: Unable to connect to Hive "
+                        + "Metastore at thrift://hms.internal:9083 after 10 attempts"
+                        + "\nF1124 10:00:00.000001 23456 catalogd-main.cc:89] Check failed: CB-35612 injected catalogd startup failure");
+    }
+
+    @Test
+    void extractPreservesGlogLineGluedToLogRedactedMarkerWithoutLeaking() {
+        String input = "starting impala\n"
+                + "Using credentials jdbc:postgresql://host:5432/db?user=impala&password=LOG-REDACTEDF1124 10:00:00.000001 "
+                + "12345 impalad-main.cc:95] Check failed: CB-35612 injected impalad startup failure\n";
+
+        SanitizedRoleLog result = underTest.sanitize(input).orElseThrow();
+
+        assertThat(result.extract()).isEqualTo(
+                "F1124 10:00:00.000001 12345 impalad-main.cc:95] Check failed: CB-35612 injected impalad startup failure");
+        assertThat(result.tail())
+                .doesNotContain("LOG-REDACTEDF1124")
+                .contains("password=****")
+                .contains("F1124 10:00:00.000001 12345 impalad-main.cc:95] Check failed: CB-35612 injected impalad startup failure");
+    }
+
+    @Test
+    void extractMasksSecretOnSelectedErrorLine() {
+        String input = "E1124 10:00:00.000000 12345 foo.cc:1] auth failed using password=topSecretPw42 for user hdfs";
+
+        SanitizedRoleLog result = underTest.sanitize(input).orElseThrow();
+
+        assertThat(result.extract())
+                .startsWith("E1124 ")
+                .doesNotContain("topSecretPw42")
+                .contains("password=****");
+    }
+
+    @Test
+    void extractFallsBackToLastNonBlankLineWhenOnlyNoiseRemains() {
+        String input = "/opt/cloudera/cm-agent/lib/python3.12/options.py:38: UserWarning: pkg_resources is deprecated as an API.\n"
+                + "  import pkg_resources\n"
+                + "[24/Nov/2026 15:00:30 +0000] 14949 MainThread redactor     INFO     Started redactor\n"
+                + "+ date\n"
+                + "Tue Nov 24 03:00:30 PM UTC 2026\n";
+
+        SanitizedRoleLog result = underTest.sanitize(input).orElseThrow();
+
+        assertThat(result.extract()).isEqualTo("Tue Nov 24 03:00:30 PM UTC 2026");
     }
 }

@@ -50,6 +50,20 @@ class ConclusionMessage {
 
     public static final String PROVIDER_NOT_RUNNING_VMS_FOUND_DETAILS = "conclusion.provider.not.running.vms.found.details";
 
+    public static final String CM_FAILED_ROLES_FOUND = "conclusion.cm.failed.roles.found";
+
+    public static final String CM_FAILED_ROLES_FOUND_DETAILS = "conclusion.cm.failed.roles.found.details";
+
+    public static final String CM_FAILED_ROLE_ENTRY = "conclusion.cm.failed.role.entry";
+
+    public static final String CM_FAILED_ROLE_ENTRY_WITH_STDERR = "conclusion.cm.failed.role.entry.with.stderr";
+
+    public static final String CM_FAILED_ROLE_ENTRY_NO_HOST = "conclusion.cm.failed.role.entry.no.host";
+
+    public static final String CM_FAILED_ROLE_ENTRY_NO_HOST_WITH_STDERR = "conclusion.cm.failed.role.entry.no.host.with.stderr";
+
+    public static final String CM_FAILED_ROLES_MORE = "conclusion.cm.failed.roles.more";
+
     private ConclusionMessage() {
     }
 

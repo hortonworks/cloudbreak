@@ -18,6 +18,8 @@ public class MockResponse {
 
     private String clss;
 
+    private int delayMillis;
+
     private Set<String> requestMatchers;
 
     public String getPath() {
@@ -84,6 +86,14 @@ public class MockResponse {
         this.requestMatchers = requestMatchers;
     }
 
+    public int getDelayMillis() {
+        return delayMillis;
+    }
+
+    public void setDelayMillis(int delayMillis) {
+        this.delayMillis = delayMillis;
+    }
+
     @Override
     public String toString() {
         return "MockResponse{" +
@@ -94,6 +104,7 @@ public class MockResponse {
                 ", times=" + times +
                 ", statusCode=" + statusCode +
                 ", clss='" + clss + '\'' +
+                ", delayMillis=" + delayMillis +
                 '}';
     }
 }

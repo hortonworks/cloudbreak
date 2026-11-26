@@ -8,7 +8,8 @@
 #this value changed 2023.11.15 from 5.1 to 5.5 (new test was added: Cloudera runtime 7.3.0 introduced)
 #this value changed 2026.01.22 from 5.5 to 5.7 (new test was added: MockSdxPemTests)
 #this value changed 2026.04.13 from 5.7 to 6.0 (organic growth; traffic at threshold across recent PRs)
-: ${INTEGRATIONTEST_MAX_PG_NETWORK_OUTPUT:="6.0GB"}
+#this value changed 2026.11.30 from 6.0 to 6.3 (CM service role tests added)
+: ${INTEGRATIONTEST_MAX_PG_NETWORK_OUTPUT:="6.3GB"}
 
 # Track each check independently so the final banner can name what actually failed
 tests_failed=0

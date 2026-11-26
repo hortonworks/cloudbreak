@@ -34,6 +34,7 @@ import com.sequenceiq.cloudbreak.cloud.model.ClouderaManagerProduct;
 import com.sequenceiq.cloudbreak.cluster.service.ClusterEventService;
 import com.sequenceiq.cloudbreak.cm.client.ClouderaManagerApiPojoFactory;
 import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerParcelActivationTimeoutException;
+import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerRoleLogFetcher;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerBusyPollingGuard;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerCommandPollerObject;
 import com.sequenceiq.cloudbreak.cm.util.TestUtil;
@@ -70,6 +71,9 @@ class ClouderaManagerParcelActivationListenerTaskTest {
     @Mock
     private ClouderaManagerBusyPollingGuard clouderaManagerBusyPollingGuard;
 
+    @Mock
+    private ClouderaManagerRoleLogFetcher clouderaManagerRoleLogFetcher;
+
     private ClouderaManagerParcelActivationListenerTask underTest;
 
     private Stack stack;
@@ -79,7 +83,7 @@ class ClouderaManagerParcelActivationListenerTaskTest {
     @BeforeEach
     void setUp() {
         underTest = new ClouderaManagerParcelActivationListenerTask(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard,
-                createProducts());
+                clouderaManagerRoleLogFetcher, createProducts());
         stack = new Stack();
         cluster = new Cluster();
         stack.setCluster(cluster);

@@ -48,6 +48,8 @@ public class DefaultResponseConfigure<T extends CloudbreakTestDto, R> {
 
     private boolean crnless;
 
+    private int delayMillis;
+
     public DefaultResponseConfigure(Method method, String path, T testDto, ExecuteQueryToMockInfrastructure executeQuery) {
         this.method = method;
         this.path = path;
@@ -179,8 +181,20 @@ public class DefaultResponseConfigure<T extends CloudbreakTestDto, R> {
                     v -> ((TextBodyContainsVerification) v).getValue()).collect(Collectors.toSet());
         }
         MockResponse body = new MockResponse(retValue, message, getMethod().getHttpMethod().name(), getPath(), times, statusCode, retType, requestMatchers);
+        body.setDelayMillis(delayMillis);
         executeQuery.executeConfigure(pathVariables(), body);
         return testDto;
+    }
+
+    /**
+     * Configures the mock to wait the given number of milliseconds before responding. Useful for exercising client-side read timeouts/fetch budgets.
+     *
+     * @param millis the delay in milliseconds applied before the configured response is returned
+     * @return this configurer for chaining
+     */
+    public DefaultResponseConfigure<T, R> withDelay(int millis) {
+        this.delayMillis = millis;
+        return this;
     }
 
     public T thenReturn(R retValue) {

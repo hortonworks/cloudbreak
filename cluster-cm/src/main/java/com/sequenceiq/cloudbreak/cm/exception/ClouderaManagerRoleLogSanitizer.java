@@ -1,9 +1,14 @@
 package com.sequenceiq.cloudbreak.cm.exception;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.slf4j.Logger;
@@ -22,8 +27,10 @@ import com.sequenceiq.cloudbreak.common.anonymizer.AnonymizerUtil;
  * {@code AnonymizerUtil}'s, so it cannot split a marker from its value either.
  * <p>
  * The class is stateless and its own patterns are precompiled and linear in cost. Some {@code AnonymizerUtil} patterns
- * are not linear (e.g. {@code ldapmodify .* -w '}), but {@link #INPUT_CAP} bounds their cost too, which is acceptable
- * on this failure-only path. {@link #sanitize(String)} never throws; on any problem it logs and returns an empty result.
+ * are not linear (e.g. {@code ldapmodify .* -w '}), but the input is always bounded to {@link #INPUT_CAP} before they
+ * run &mdash; on both the {@link #sanitize(String)} path and the {@link #redact(String)} path &mdash; which bounds their
+ * cost too, acceptable on this failure-only path and small enough that a future cancellation can interrupt a running
+ * regex in good time. {@link #sanitize(String)} never throws; on any problem it logs and returns an empty result.
  * <p>
  * This is a security sanitizer, so it deliberately errs on the side of over-masking rather than leaking: any key whose
  * name ends in a secret word (e.g. {@code password}, {@code secret}, {@code token}, or anything ending in {@code key})
@@ -49,9 +56,20 @@ public class ClouderaManagerRoleLogSanitizer {
     static final int MAX_TAIL_LENGTH = 4096;
 
     /**
-     * Maximum length of the redacted {@code extract}.
+     * Maximum length of the whole redacted {@code extract} (several lines, one per line).
      */
-    static final int MAX_EXTRACT_LENGTH = 200;
+    static final int MAX_EXTRACT_LENGTH = 500;
+
+    // Maximum length of a single line inside the extract before it is abbreviated with ELLIPSIS.
+    static final int MAX_EXTRACT_LINE_LENGTH = 300;
+
+    // At most this many error-level lines are kept (the last ones, in original order) when any exist.
+    private static final int MAX_ERROR_LINES = 3;
+
+    // At most this many trailing non-noise lines are kept when there are no error-level lines.
+    private static final int MAX_FALLBACK_LINES = 5;
+
+    private static final String EXTRACT_SEPARATOR = "\n";
 
     // Capping the scanned length keeps the exception regex linear on pathological word-char runs.
     private static final int MAX_EXCEPTION_LINE_SCAN = 2048;
@@ -112,10 +130,38 @@ public class ClouderaManagerRoleLogSanitizer {
                     AWS_ACCESS_KEY_ID),
             AnonymizerUtil.getPatterns().stream()).toList();
 
+    // CM's redactor sometimes eats the newline after a value it masked to the literal marker LOG-REDACTED, gluing the
+    // next (glog) line onto it, e.g. "password=LOG-REDACTEDF1124 10:00:...". Treating LOG-REDACTED as a complete value
+    // by re-inserting the newline before a following glog severity prefix keeps that line intact and still masked.
+    private static final Pattern LOG_REDACTED_BEFORE_GLOG = Pattern.compile("LOG-REDACTED(?=[IWEF]\\d{4}(?:\\d{4})? )");
+
     private static final Pattern NEW_LINE = Pattern.compile("\\r?\\n");
 
     private static final Pattern JAVA_EXCEPTION_LINE = Pattern.compile(
             "^\\s*([a-zA-Z_$][\\w$]*\\.)+[A-Z][\\w$]*(Exception|Error)(:.*)?$");
+
+    // Noise lines produced by the CM agent wrapper around the role's own output, dropped before selecting the extract.
+    private static final Pattern CM_AGENT_LOG_LINE = Pattern.compile(
+            "^\\[\\d{1,2}/\\w{3}/\\d{4} [\\d:]+ [+-]\\d{4}\\] \\d+ \\S+ (?:redactor|launcher|proc_watcher)\\b.*");
+
+    // The bare output of a `date` invocation, e.g. "Tue Nov 24 03:00:30 PM UTC 2026".
+    private static final Pattern DATE_OUTPUT_LINE = Pattern.compile("^\\w{3} \\w{3} \\s?\\d{1,2} .*\\d{4}$");
+
+    // A glog line at ERROR (E) or FATAL (F) severity. The date is 4 digits in older glog ("E1124 ...") or the full
+    // 8 digits in newer builds ("E20261124 ..."), so both widths are accepted.
+    private static final Pattern GLOG_ERROR_LINE = Pattern.compile("^[EF]\\d{4}(?:\\d{4})? ");
+
+    // A CM agent wrapper line that announces the start of a role's process, e.g.
+    // "[24/Nov/2026 15:55:54 +0000] 8835 MainThread redactor INFO Started launcher: /opt/.../impala.sh ...".
+    // The supervisor retries a failed start by appending to the same stderr.log, so each such line begins a new attempt.
+    private static final Pattern STARTED_LAUNCHER_MARKER = Pattern.compile("Started launcher:");
+
+    // Impala/Kudu redirect their process stderr into a glog file, so stderr.log carries only lines like
+    // "Redirecting stderr to /var/log/catalogd/catalogd...log.ERROR.20261124-155558.15534" and no real error.
+    private static final Pattern REDIRECT_LINE = Pattern.compile("^Redirecting std(?:err|out) to\\b");
+
+    // ERROR or FATAL as a standalone word (case-sensitive, to avoid matching e.g. "errorCount").
+    private static final Pattern ERROR_WORD = Pattern.compile("\\b(?:ERROR|FATAL)\\b");
 
     public Optional<SanitizedRoleLog> sanitize(String rawLog) {
         try {
@@ -123,8 +169,8 @@ public class ClouderaManagerRoleLogSanitizer {
                 return Optional.empty();
             }
             String redacted = rawLog.length() > INPUT_CAP
-                    ? dropLeadingPartialLine(redact(bound(rawLog)))
-                    : redact(rawLog);
+                    ? dropLeadingPartialLine(redactPatterns(bound(rawLog)))
+                    : redactPatterns(rawLog);
             String tail = buildTail(redacted);
             String extract = buildExtract(redacted);
             return Optional.of(new SanitizedRoleLog(extract, tail));
@@ -159,10 +205,33 @@ public class ClouderaManagerRoleLogSanitizer {
         return newCut;
     }
 
-    private String redact(String input) {
+    /**
+     * Redacts secrets from an arbitrary piece of text with exactly the same patterns {@link #sanitize(String)} applies
+     * to a role log, so a caller can redact another string (e.g. a failure reason) and compare it against a sanitized
+     * extract on equal footing. Never throws: on any error it returns {@value #MASK} rather than risk leaking a secret.
+     *
+     * @return the redacted text, {@code ""} for {@code null}, or {@value #MASK} if redaction failed
+     */
+    public String redact(String rawText) {
+        if (rawText == null) {
+            return "";
+        }
+        try {
+            String input = rawText.length() > INPUT_CAP ? bound(rawText) : rawText;
+            return redactPatterns(input);
+        } catch (RuntimeException e) {
+            LOGGER.warn("Failed to redact text, returning a fully masked value to avoid leaking secrets", e);
+            return MASK;
+        }
+    }
+
+    private String redactPatterns(String input) {
+        // Re-break CM's glued "LOG-REDACTED<glog line>" before anything else, so the glued-on glog line survives as its
+        // own line and the bare-value pattern below masks only the LOG-REDACTED marker rather than eating into it.
+        String redacted = LOG_REDACTED_BEFORE_GLOG.matcher(input).replaceAll("LOG-REDACTED\n");
         // Mask structured (quoted / bare) secrets first, so a whole value is masked as one unit before AnonymizerUtil's
         // bare-word patterns would otherwise mask only up to the first whitespace and leak a space-separated value.
-        String redacted = SECRET_VALUE_ESCAPED_DOUBLE_QUOTED.matcher(input).replaceAll("$1\\\\\"" + MASK + "\\\\\"");
+        redacted = SECRET_VALUE_ESCAPED_DOUBLE_QUOTED.matcher(redacted).replaceAll("$1\\\\\"" + MASK + "\\\\\"");
         redacted = SECRET_VALUE_DOUBLE_QUOTED.matcher(redacted).replaceAll("$1\"" + MASK + "\"");
         redacted = SECRET_VALUE_SINGLE_QUOTED.matcher(redacted).replaceAll("$1'" + MASK + "'");
         redacted = SECRET_VALUE_BARE.matcher(redacted).replaceAll("$1" + MASK);
@@ -184,39 +253,98 @@ public class ClouderaManagerRoleLogSanitizer {
         return tail.strip();
     }
 
+    // Selects the meaningful lines of the redacted log: after dropping CM-wrapper noise, the last few error-level lines
+    // if any exist, otherwise the last few remaining lines. Each kept line is bounded and they are joined into one
+    // short, redacted extract. Falls back to the last non-blank original line so a log with content never yields empty.
     private String buildExtract(String redacted) {
-        String[] lines = NEW_LINE.split(redacted);
-        String selected = selectCausedBy(lines);
-        if (selected == null) {
-            selected = selectExceptionLine(lines);
-        }
-        if (selected == null) {
-            selected = selectLastNonBlankLine(lines);
-        }
-        if (selected == null) {
-            return "";
-        }
-        return cut(selected.strip());
-    }
-
-    private String selectCausedBy(String[] lines) {
-        for (int i = lines.length - 1; i >= 0; i--) {
-            if (lines[i].contains("Caused by:")) {
-                return lines[i];
+        // A supervisor that retries a failed start appends every attempt to the same stderr.log; only the last attempt
+        // is relevant, so when a "Started launcher:" marker exists keep only the lines after the last one.
+        String[] lines = linesOfLastStartAttempt(NEW_LINE.split(redacted));
+        List<String> kept = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (String line : lines) {
+            // Dedupe identical kept lines (after redaction) so a line repeated within the attempt is listed only once.
+            if (!isNoise(line) && seen.add(line.strip())) {
+                kept.add(line);
             }
         }
-        return null;
+        if (kept.isEmpty()) {
+            String fallback = selectLastNonBlankLine(lines);
+            return fallback == null ? "" : cutLine(fallback.strip());
+        }
+        List<String> errorLines = kept.stream().filter(this::isErrorLine).toList();
+        List<String> selected = errorLines.isEmpty()
+                ? lastLines(kept, MAX_FALLBACK_LINES)
+                : lastLines(errorLines, MAX_ERROR_LINES);
+        String joined = selected.stream()
+                .map(line -> cutLine(line.strip()))
+                .collect(Collectors.joining(EXTRACT_SEPARATOR));
+        return abbreviate(joined, MAX_EXTRACT_LENGTH);
     }
 
-    private String selectExceptionLine(String[] lines) {
-        for (int i = lines.length - 1; i >= 0; i--) {
-            String line = lines[i];
-            if (line.strip().startsWith("Exception in thread")
-                    || (line.length() <= MAX_EXCEPTION_LINE_SCAN && JAVA_EXCEPTION_LINE.matcher(line).matches())) {
-                return line;
+    private List<String> lastLines(List<String> lines, int max) {
+        int from = Math.max(0, lines.size() - max);
+        return lines.subList(from, lines.size());
+    }
+
+    // Returns the lines of the last start attempt: everything after the last "Started launcher:" CM agent line, or the
+    // whole input if no such marker exists. The marker line itself is CM-wrapper noise and is excluded from the slice.
+    private String[] linesOfLastStartAttempt(String[] lines) {
+        int lastMarker = -1;
+        for (int i = 0; i < lines.length; i++) {
+            if (isStartedLauncherLine(lines[i])) {
+                lastMarker = i;
             }
         }
-        return null;
+        return lastMarker < 0 ? lines : Arrays.copyOfRange(lines, lastMarker + 1, lines.length);
+    }
+
+    private boolean isStartedLauncherLine(String line) {
+        return STARTED_LAUNCHER_MARKER.matcher(line).find() && CM_AGENT_LOG_LINE.matcher(line).matches();
+    }
+
+    /**
+     * Tells whether an extract carries no real failure information, i.e. it is blank or every one of its joined
+     * segments is only a "Redirecting stderr/stdout to ..." line. Impala and Kudu redirect their process stderr into a
+     * glog file, so their stderr.log yields such an extract and the caller should fall back to the role's full log.
+     *
+     * @return {@code true} when the extract is blank or contains only redirect lines, {@code false} otherwise
+     */
+    public boolean extractIsOnlyRedirectNoise(String extract) {
+        if (extract == null || extract.isBlank()) {
+            return true;
+        }
+        for (String segment : extract.split(Pattern.quote(EXTRACT_SEPARATOR))) {
+            String stripped = segment.strip();
+            if (!stripped.isEmpty() && !REDIRECT_LINE.matcher(stripped).find()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean isNoise(String line) {
+        if (line.isBlank()) {
+            return true;
+        }
+        String stripped = line.strip();
+        return line.contains("UserWarning: pkg_resources")
+                || "import pkg_resources".equals(stripped)
+                || line.startsWith("+ ")
+                || CM_AGENT_LOG_LINE.matcher(line).matches()
+                || DATE_OUTPUT_LINE.matcher(stripped).matches();
+    }
+
+    private boolean isErrorLine(String line) {
+        return GLOG_ERROR_LINE.matcher(line.strip()).find()
+                || line.contains("Caused by:")
+                || isExceptionLine(line)
+                || ERROR_WORD.matcher(line).find();
+    }
+
+    private boolean isExceptionLine(String line) {
+        return line.strip().startsWith("Exception in thread")
+                || (line.length() <= MAX_EXCEPTION_LINE_SCAN && JAVA_EXCEPTION_LINE.matcher(line).matches());
     }
 
     private String selectLastNonBlankLine(String[] lines) {
@@ -249,17 +377,23 @@ public class ClouderaManagerRoleLogSanitizer {
         return -1;
     }
 
-    private String cut(String line) {
-        if (line.length() > MAX_EXTRACT_LENGTH) {
-            return line.substring(0, MAX_EXTRACT_LENGTH) + ELLIPSIS;
+    // Each kept line is emitted on its own line in the extract, so any embedded carriage return (a lone \r that
+    // NEW_LINE did not split on) or stray newline is removed first to guarantee the line stays single-line.
+    private String cutLine(String line) {
+        return abbreviate(line.replace("\r", "").replace("\n", ""), MAX_EXTRACT_LINE_LENGTH);
+    }
+
+    private String abbreviate(String text, int max) {
+        if (text.length() > max) {
+            return text.substring(0, max) + ELLIPSIS;
         }
-        return line;
+        return text;
     }
 
     /**
      * Immutable result of sanitizing a role log.
      *
-     * @param extract one short, redacted line suitable for appending to a failure message
+     * @param extract a short, redacted set of the most meaningful lines (one per line) to append to a failure message
      * @param tail    the redacted last part of the log, suitable for logging
      */
     public record SanitizedRoleLog(String extract, String tail) {

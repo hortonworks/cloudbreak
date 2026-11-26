@@ -18,6 +18,7 @@ import com.sequenceiq.cloudbreak.cluster.model.ParcelStatus;
 import com.sequenceiq.cloudbreak.cluster.service.ClusterEventService;
 import com.sequenceiq.cloudbreak.cm.client.ClouderaManagerApiPojoFactory;
 import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerOperationFailedException;
+import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerRoleLogFetcher;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerBusyPollingGuard;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerCommandPollerObject;
 
@@ -26,8 +27,8 @@ public abstract class AbstractClouderaManagerParcelListenerTask extends Abstract
     private static final Logger LOGGER = LoggerFactory.getLogger(AbstractClouderaManagerParcelListenerTask.class);
 
     protected AbstractClouderaManagerParcelListenerTask(ClouderaManagerApiPojoFactory clouderaManagerApiPojoFactory, ClusterEventService clusterEventService,
-            ClouderaManagerBusyPollingGuard clouderaManagerBusyPollingGuard) {
-        super(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard);
+            ClouderaManagerBusyPollingGuard clouderaManagerBusyPollingGuard, ClouderaManagerRoleLogFetcher clouderaManagerRoleLogFetcher) {
+        super(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard, clouderaManagerRoleLogFetcher);
     }
 
     protected abstract String getClusterName(ClouderaManagerCommandPollerObject pollerObject);

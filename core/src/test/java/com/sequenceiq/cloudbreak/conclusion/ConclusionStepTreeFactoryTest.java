@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 import org.junit.jupiter.api.Test;
 
+import com.sequenceiq.cloudbreak.conclusion.step.CmRoleFailureConclusionStep;
 import com.sequenceiq.cloudbreak.conclusion.step.CmStatusCheckerConclusionStep;
 import com.sequenceiq.cloudbreak.conclusion.step.InfoCollectorConclusionStep;
 import com.sequenceiq.cloudbreak.conclusion.step.NetworkCheckerConclusionStep;
@@ -44,11 +45,56 @@ class ConclusionStepTreeFactoryTest {
         assertNotNull(nodeServicesCheckerStepNode);
         assertEquals(NodeServicesCheckerConclusionStep.class, nodeServicesCheckerStepNode.getStepClass());
         assertNull(nodeServicesCheckerStepNode.getFailureNode());
-        ConclusionStepNode networkCheckerStopNode2 = nodeServicesCheckerStepNode.getSuccessNode();
+        ConclusionStepNode cmRoleFailureStepNode = nodeServicesCheckerStepNode.getSuccessNode();
+        assertNotNull(cmRoleFailureStepNode);
+        assertEquals(CmRoleFailureConclusionStep.class, cmRoleFailureStepNode.getStepClass());
+        ConclusionStepNode networkCheckerStopNode2 = cmRoleFailureStepNode.getSuccessNode();
         assertNotNull(networkCheckerStopNode2);
         assertEquals(NetworkCheckerConclusionStep.class, networkCheckerStopNode2.getStepClass());
         assertNull(networkCheckerStopNode2.getFailureNode());
         assertNull(networkCheckerStopNode2.getSuccessNode());
+        ConclusionStepNode networkCheckerFailureNode = cmRoleFailureStepNode.getFailureNode();
+        assertNotNull(networkCheckerFailureNode);
+        assertEquals(NetworkCheckerConclusionStep.class, networkCheckerFailureNode.getStepClass());
+        assertNull(networkCheckerFailureNode.getFailureNode());
+        assertNull(networkCheckerFailureNode.getSuccessNode());
+    }
+
+    @Test
+    public void testGetConclusionStepTreeWhenClusterStopConclusionCheckerType() {
+        ConclusionStepNode rootNode = ConclusionStepTreeFactory.getConclusionStepTree(ConclusionCheckerType.CLUSTER_STOP);
+
+        assertNotNull(rootNode);
+        assertNull(rootNode.getFailureNode());
+        assertEquals(InfoCollectorConclusionStep.class, rootNode.getStepClass());
+        ConclusionStepNode saltCheckerStepNode = rootNode.getSuccessNode();
+        assertNotNull(saltCheckerStepNode);
+        assertEquals(SaltCheckerConclusionStep.class, saltCheckerStepNode.getStepClass());
+
+        ConclusionStepNode cmStatusCheckerStepNode = saltCheckerStepNode.getFailureNode();
+        assertNotNull(cmStatusCheckerStepNode);
+        assertEquals(CmStatusCheckerConclusionStep.class, cmStatusCheckerStepNode.getStepClass());
+        ConclusionStepNode vmStatusCheckerStepNode = cmStatusCheckerStepNode.getFailureNode();
+        assertNotNull(vmStatusCheckerStepNode);
+        assertEquals(VmStatusCheckerConclusionStep.class, vmStatusCheckerStepNode.getStepClass());
+        assertNull(vmStatusCheckerStepNode.getFailureNode());
+        assertNull(vmStatusCheckerStepNode.getSuccessNode());
+        ConclusionStepNode networkCheckerStepNode1 = cmStatusCheckerStepNode.getSuccessNode();
+        assertNotNull(networkCheckerStepNode1);
+        assertEquals(NetworkCheckerConclusionStep.class, networkCheckerStepNode1.getStepClass());
+        assertNull(networkCheckerStepNode1.getFailureNode());
+        assertNull(networkCheckerStepNode1.getSuccessNode());
+
+        ConclusionStepNode nodeServicesCheckerStepNode = saltCheckerStepNode.getSuccessNode();
+        assertNotNull(nodeServicesCheckerStepNode);
+        assertEquals(NodeServicesCheckerConclusionStep.class, nodeServicesCheckerStepNode.getStepClass());
+        assertNull(nodeServicesCheckerStepNode.getFailureNode());
+        // The failed-role step is intentionally absent for stop flows, so NodeServicesChecker goes straight to the network checker.
+        ConclusionStepNode networkCheckerStepNode2 = nodeServicesCheckerStepNode.getSuccessNode();
+        assertNotNull(networkCheckerStepNode2);
+        assertEquals(NetworkCheckerConclusionStep.class, networkCheckerStepNode2.getStepClass());
+        assertNull(networkCheckerStepNode2.getFailureNode());
+        assertNull(networkCheckerStepNode2.getSuccessNode());
     }
 
     @Test

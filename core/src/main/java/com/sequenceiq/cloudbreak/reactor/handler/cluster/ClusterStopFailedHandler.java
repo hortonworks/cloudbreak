@@ -42,7 +42,7 @@ public class ClusterStopFailedHandler extends ExceptionCatcherEventHandler<Clust
     protected Selectable doAccept(HandlerEvent<ClusterStopFailedRequest> event) {
         ClusterStopFailedRequest request = event.getData();
         LOGGER.info("Handle ClusterStopFailedRequest, stackId: {}", request.getResourceId());
-        conclusionCheckerService.runConclusionChecker(request.getResourceId(), STOP_FAILED.name(), CLUSTER_STOP_FAILED, ConclusionCheckerType.DEFAULT);
+        conclusionCheckerService.runConclusionChecker(request.getResourceId(), STOP_FAILED.name(), CLUSTER_STOP_FAILED, ConclusionCheckerType.CLUSTER_STOP);
         return new StackEvent(ClusterStopEvent.FINALIZED_EVENT.event(), request.getResourceId());
     }
 }

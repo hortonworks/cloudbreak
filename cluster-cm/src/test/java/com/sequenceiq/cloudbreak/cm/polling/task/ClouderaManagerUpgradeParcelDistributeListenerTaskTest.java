@@ -9,6 +9,6 @@ class ClouderaManagerUpgradeParcelDistributeListenerTaskTest
     ClouderaManagerUpgradeParcelDistributeListenerTask setUpUnderTest() {
         ParcelResource parcelResource = new ParcelResource(CLUSTER_NAME, PRODUCT, VERSION);
         return new ClouderaManagerUpgradeParcelDistributeListenerTask(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard,
-                parcelResource);
+                clouderaManagerRoleLogFetcher, parcelResource);
     }
 }

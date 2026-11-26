@@ -4,6 +4,7 @@ import java.util.Optional;
 
 import org.apache.commons.lang3.StringUtils;
 
+import com.cloudera.api.swagger.model.ApiClusterRef;
 import com.cloudera.api.swagger.model.ApiCommand;
 import com.cloudera.api.swagger.model.ApiHostRef;
 import com.cloudera.api.swagger.model.ApiRoleRef;
@@ -19,6 +20,8 @@ public class CommandDetails {
 
     private final Optional<String> reason;
 
+    private final Optional<String> clusterName;
+
     private final Optional<String> serviceName;
 
     private final Optional<String> roleName;
@@ -32,10 +35,22 @@ public class CommandDetails {
             Optional<String> serviceName,
             Optional<String> roleName,
             Optional<String> hostName) {
+        this(id, name, commandStatus, reason, Optional.empty(), serviceName, roleName, hostName);
+    }
+
+    public CommandDetails(
+            Long id,
+            String name,
+            CommandStatus commandStatus, Optional<String> reason,
+            Optional<String> clusterName,
+            Optional<String> serviceName,
+            Optional<String> roleName,
+            Optional<String> hostName) {
         this.id = id;
         this.name = name;
         this.commandStatus = commandStatus;
         this.reason = reason;
+        this.clusterName = clusterName;
         this.serviceName = serviceName;
         this.roleName = roleName;
         this.hostName = hostName;
@@ -56,10 +71,19 @@ public class CommandDetails {
                 commandStatus,
                 Optional.ofNullable(apiCommand.getResultMessage())
                         .flatMap(r -> StringUtils.isNotEmpty(r) ? Optional.of(r) : Optional.empty()),
+                resolveClusterName(apiCommand),
                 Optional.ofNullable(apiCommand.getServiceRef()).map(ApiServiceRef::getServiceName),
                 Optional.ofNullable(apiCommand.getRoleRef()).map(ApiRoleRef::getRoleName),
                 Optional.ofNullable(apiCommand.getHostRef()).map(ApiHostRef::getHostname)
         );
+    }
+
+    // Role- and service-level commands come back from CM without a clusterRef; the cluster name is only on their roleRef/serviceRef.
+    private static Optional<String> resolveClusterName(ApiCommand apiCommand) {
+        return Optional.ofNullable(apiCommand.getClusterRef()).map(ApiClusterRef::getClusterName)
+                .or(() -> Optional.ofNullable(apiCommand.getRoleRef()).map(ApiRoleRef::getClusterName))
+                .or(() -> Optional.ofNullable(apiCommand.getServiceRef()).map(ApiServiceRef::getClusterName))
+                .filter(StringUtils::isNotBlank);
     }
 
     public Long getId() {
@@ -76,6 +100,10 @@ public class CommandDetails {
 
     public String getReason() {
         return reason.orElse("");
+    }
+
+    public Optional<String> getClusterName() {
+        return clusterName;
     }
 
     public Optional<String> getServiceName() {
@@ -97,6 +125,7 @@ public class CommandDetails {
                 ", name='" + name + '\'' +
                 ", commandStatus=" + commandStatus +
                 reason.map(r -> ", reason=" + r).orElse("") +
+                clusterName.map(r -> ", clusterName=" + r).orElse("") +
                 serviceName.map(r -> ", serviceName=" + r).orElse("") +
                 roleName.map(r -> ", roleName=" + r).orElse("") +
                 hostName.map(r -> ", hostName=" + r).orElse("") +

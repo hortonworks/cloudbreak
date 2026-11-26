@@ -26,6 +26,7 @@ import com.sequenceiq.cloudbreak.cluster.model.ParcelStatus;
 import com.sequenceiq.cloudbreak.cluster.service.ClusterEventService;
 import com.sequenceiq.cloudbreak.cm.client.ClouderaManagerApiPojoFactory;
 import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerOperationFailedException;
+import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerRoleLogFetcher;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerBusyPollingGuard;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerCommandPollerObject;
 
@@ -46,6 +47,9 @@ abstract class AbstractClouderaManagerParcelListenerTaskTest<T extends AbstractC
 
     @Mock
     ClouderaManagerBusyPollingGuard clouderaManagerBusyPollingGuard;
+
+    @Mock
+    ClouderaManagerRoleLogFetcher clouderaManagerRoleLogFetcher;
 
     @Mock
     ParcelResourceApi parcelResourceApi;

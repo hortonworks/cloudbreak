@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -30,6 +31,7 @@ import com.sequenceiq.cloudbreak.api.endpoint.v4.common.Status;
 import com.sequenceiq.cloudbreak.cluster.service.ClusterEventService;
 import com.sequenceiq.cloudbreak.cm.client.ClouderaManagerApiPojoFactory;
 import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerOperationFailedException;
+import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerRoleLogFetcher;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerBusyPollingGuard;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerCommandPollerObject;
 import com.sequenceiq.cloudbreak.domain.stack.Stack;
@@ -56,12 +58,17 @@ class AbstractClouderaManagerCommandCheckerTaskTest {
 
     private final ClouderaManagerBusyPollingGuard clouderaManagerBusyPollingGuard = mock(ClouderaManagerBusyPollingGuard.class);
 
+    private final ClouderaManagerRoleLogFetcher clouderaManagerRoleLogFetcher = mock(ClouderaManagerRoleLogFetcher.class);
+
     private final AbstractClouderaManagerCommandCheckerTask<ClouderaManagerCommandPollerObject> underTest
-            = new ClouderaManagerDefaultListenerTask(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard, "Decommission host");
+            = new ClouderaManagerDefaultListenerTask(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard,
+                    clouderaManagerRoleLogFetcher, "Decommission host");
 
     @BeforeEach
     void setup() {
         when(clouderaManagerApiPojoFactory.getCommandsResourceApi(apiClient)).thenReturn(commandsResourceApi);
+        lenient().when(clouderaManagerRoleLogFetcher.appendRoleStderr(any(), any(), any()))
+                .thenAnswer(invocation -> invocation.getArgument(0));
     }
 
     @Test
@@ -219,5 +226,41 @@ class AbstractClouderaManagerCommandCheckerTaskTest {
                 .contains("command id: " + ID)
                 .contains("Timeout limit: 60 minutes")
                 .doesNotContain("Please find more details");
+    }
+
+    @Test
+    void doStatusCheckAppendsRoleStderrSuffixToFailureMessage() throws ApiException {
+        Stack stack = new Stack();
+        Long id = ID;
+        ClouderaManagerCommandPollerObject pollerObject = new ClouderaManagerCommandPollerObject(stack, apiClient, id);
+        ApiCommand apiCommand = new ApiCommand().active(false).success(false).id(id).resultMessage("Decommission failed");
+        when(commandsResourceApi.readCommand(id)).thenReturn(apiCommand);
+        when(clouderaManagerRoleLogFetcher.appendRoleStderr(any(), any(), any()))
+                .thenAnswer(invocation -> invocation.getArgument(0) + "\n\nRole stderr:\nsvc/role:\ndisk full");
+
+        ClouderaManagerOperationFailedException ex = assertThrows(ClouderaManagerOperationFailedException.class,
+                () -> underTest.doStatusCheck(pollerObject));
+
+        assertThat(ex.getMessage())
+                .startsWith("Please find more details on Cloudera Manager UI.")
+                .contains("Decommission failed")
+                .endsWith("\n\nRole stderr:\nsvc/role:\ndisk full");
+    }
+
+    @Test
+    void doStatusCheckFetchesRoleStderrOnlyOnceAcrossRepeatedFailedPolls() throws ApiException {
+        // PollingService retries a throwing doStatusCheck against the same task instance; the enriched message must be
+        // memoized per command id so the best-effort stderr fetch runs at most once for the failed command.
+        Stack stack = new Stack();
+        Long id = ID;
+        ClouderaManagerCommandPollerObject pollerObject = new ClouderaManagerCommandPollerObject(stack, apiClient, id);
+        ApiCommand apiCommand = new ApiCommand().active(false).success(false).id(id).resultMessage("Decommission failed");
+        when(commandsResourceApi.readCommand(id)).thenReturn(apiCommand);
+
+        assertThrows(ClouderaManagerOperationFailedException.class, () -> underTest.doStatusCheck(pollerObject));
+        assertThrows(ClouderaManagerOperationFailedException.class, () -> underTest.doStatusCheck(pollerObject));
+        assertThrows(ClouderaManagerOperationFailedException.class, () -> underTest.doStatusCheck(pollerObject));
+
+        verify(clouderaManagerRoleLogFetcher, times(1)).appendRoleStderr(any(), any(), any());
     }
 }

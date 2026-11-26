@@ -38,6 +38,7 @@ import com.sequenceiq.cloudbreak.cluster.service.ClusterEventService;
 import com.sequenceiq.cloudbreak.cm.client.ClouderaManagerApiPojoFactory;
 import com.sequenceiq.cloudbreak.cm.error.mapper.ClouderaManagerErrorMapperService;
 import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerOperationFailedException;
+import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerRoleLogFetcher;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerBusyPollingGuard;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerCommandListPollerObject;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerCommandPollerObject;
@@ -72,6 +73,9 @@ class AbstractClouderaManagerApiCheckerTaskGatewayTimeoutTest {
     private ClouderaManagerBusyPollingGuard clouderaManagerBusyPollingGuard;
 
     @Mock
+    private ClouderaManagerRoleLogFetcher clouderaManagerRoleLogFetcher;
+
+    @Mock
     private ApiClient apiClient;
 
     @Mock
@@ -86,8 +90,11 @@ class AbstractClouderaManagerApiCheckerTaskGatewayTimeoutTest {
     @BeforeEach
     void setUp() {
         pollerObject = new ClouderaManagerCommandPollerObject(stack, apiClient, COMMAND_ID);
-        underTest = new ClouderaManagerDefaultListenerTask(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard, COMMAND_NAME);
+        underTest = new ClouderaManagerDefaultListenerTask(clouderaManagerApiPojoFactory, clusterEventService, clouderaManagerBusyPollingGuard,
+                clouderaManagerRoleLogFetcher, COMMAND_NAME);
         lenient().when(clouderaManagerApiPojoFactory.getCommandsResourceApi(apiClient)).thenReturn(commandsResourceApi);
+        lenient().when(clouderaManagerRoleLogFetcher.appendRoleStderr(any(), any(), any()))
+                .thenAnswer(invocation -> invocation.getArgument(0));
     }
 
     @Test
@@ -560,7 +567,7 @@ class AbstractClouderaManagerApiCheckerTaskGatewayTimeoutTest {
     @Test
     void testTemplateInstallationTimeoutAfterGatewayTimeoutMentionsThatClouderaManagerDidNotRespond() throws ApiException {
         ClouderaManagerTemplateInstallationChecker templateChecker = new ClouderaManagerTemplateInstallationChecker(clouderaManagerApiPojoFactory,
-                clusterEventService, clouderaManagerBusyPollingGuard, mock(ClouderaManagerErrorMapperService.class));
+                clusterEventService, clouderaManagerBusyPollingGuard, clouderaManagerRoleLogFetcher, mock(ClouderaManagerErrorMapperService.class));
         when(commandsResourceApi.readCommand(COMMAND_ID)).thenThrow(gatewayTimeout());
         when(clouderaManagerBusyPollingGuard.probe(stack)).thenReturn(Optional.of(RUNNING_PID_1));
         assertFalse(templateChecker.checkStatus(pollerObject));
@@ -577,7 +584,7 @@ class AbstractClouderaManagerApiCheckerTaskGatewayTimeoutTest {
     @Test
     void testTemplateInstallationTimeoutWithoutGatewayTimeoutDoesNotMentionThatClouderaManagerDidNotRespond() throws ApiException {
         ClouderaManagerTemplateInstallationChecker templateChecker = new ClouderaManagerTemplateInstallationChecker(clouderaManagerApiPojoFactory,
-                clusterEventService, clouderaManagerBusyPollingGuard, mock(ClouderaManagerErrorMapperService.class));
+                clusterEventService, clouderaManagerBusyPollingGuard, clouderaManagerRoleLogFetcher, mock(ClouderaManagerErrorMapperService.class));
         when(commandsResourceApi.readCommand(COMMAND_ID)).thenThrow(new ApiException("CM unreachable"));
 
         ClouderaManagerOperationFailedException exception = assertThrows(ClouderaManagerOperationFailedException.class,
@@ -591,7 +598,7 @@ class AbstractClouderaManagerApiCheckerTaskGatewayTimeoutTest {
     @Test
     void testBatchCommandsTimeoutAfterGatewayTimeoutMentionsThatClouderaManagerDidNotRespond() throws ApiException {
         ClouderaManagerBatchCommandsListenerTask batchTask = new ClouderaManagerBatchCommandsListenerTask(clouderaManagerApiPojoFactory,
-                clusterEventService, clouderaManagerBusyPollingGuard, "Restart");
+                clusterEventService, clouderaManagerBusyPollingGuard, clouderaManagerRoleLogFetcher, "Restart");
         ClouderaManagerCommandListPollerObject listPollerObject = new ClouderaManagerCommandListPollerObject(stack, apiClient, List.of(1L, 2L));
         when(commandsResourceApi.readCommand(1L)).thenThrow(gatewayTimeout());
         when(clouderaManagerBusyPollingGuard.probe(stack)).thenReturn(Optional.of(RUNNING_PID_1));
@@ -609,7 +616,7 @@ class AbstractClouderaManagerApiCheckerTaskGatewayTimeoutTest {
     @Test
     void testBatchCommandsTimeoutWithoutGatewayTimeoutDoesNotMentionThatClouderaManagerDidNotRespond() {
         ClouderaManagerBatchCommandsListenerTask batchTask = new ClouderaManagerBatchCommandsListenerTask(clouderaManagerApiPojoFactory,
-                clusterEventService, clouderaManagerBusyPollingGuard, "Restart");
+                clusterEventService, clouderaManagerBusyPollingGuard, clouderaManagerRoleLogFetcher, "Restart");
         ClouderaManagerCommandListPollerObject listPollerObject = new ClouderaManagerCommandListPollerObject(stack, apiClient, List.of(1L, 2L));
 
         ClouderaManagerOperationFailedException exception = assertThrows(ClouderaManagerOperationFailedException.class,
