@@ -11,14 +11,18 @@ import jakarta.inject.Inject;
 
 import org.apache.commons.lang3.NotImplementedException;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.tuple.Pair;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.base.parameter.network.GcpNetworkV4Parameters;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.base.parameter.stack.GcpStackV4Parameters;
+import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.StackV4Request;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.authentication.StackAuthenticationV4Request;
+import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.instancegroup.InstanceGroupV4Request;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.instancegroup.network.InstanceGroupNetworkV4Request;
+import com.sequenceiq.cloudbreak.cloud.gcp.conf.GcpInstanceTypeHyperDiskConfig;
 import com.sequenceiq.cloudbreak.common.mappable.CloudPlatform;
 import com.sequenceiq.common.api.cloudstorage.old.GcsCloudStorageV1Parameters;
 import com.sequenceiq.common.api.telemetry.request.LoggingRequest;
@@ -60,6 +64,7 @@ import com.sequenceiq.it.cloudbreak.dto.environment.EnvironmentSecurityAccessTes
 import com.sequenceiq.it.cloudbreak.dto.environment.EnvironmentTestDto;
 import com.sequenceiq.it.cloudbreak.dto.sdx.SdxCloudStorageTestDto;
 import com.sequenceiq.it.cloudbreak.dto.sdx.SdxInternalTestDto;
+import com.sequenceiq.it.cloudbreak.dto.sdx.SdxTestDto;
 import com.sequenceiq.it.cloudbreak.dto.stack.StackTestDtoBase;
 import com.sequenceiq.it.cloudbreak.dto.telemetry.TelemetryTestDto;
 import com.sequenceiq.it.cloudbreak.dto.verticalscale.VerticalScalingTestDto;
@@ -75,11 +80,16 @@ public class GcpCloudProvider extends AbstractCloudProvider {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(GcpCloudProvider.class);
 
+    private static final String IDBROKER_GROUP = "idbroker";
+
     @Inject
     private GcpProperties gcpProperties;
 
     @Inject
     private GcpCloudFunctionality gcpCloudFunctionality;
+
+    @Inject
+    private GcpInstanceTypeHyperDiskConfig hyperDiskConfig;
 
     @Override
     public VerticalScalingTestDto freeIpaVerticalScalingTestDto(VerticalScalingTestDto verticalScalingTestDto) {
@@ -156,18 +166,54 @@ public class GcpCloudProvider extends AbstractCloudProvider {
         return result;
     }
 
-    private AttachedFreeIpaRequest getAttachedFreeIpaRequest() {
+    AttachedFreeIpaRequest getAttachedFreeIpaRequest() {
         AttachedFreeIpaRequest attachedFreeIpaRequest = new AttachedFreeIpaRequest();
         GcpFreeIpaParameters gcpFreeIpaParameters = new GcpFreeIpaParameters();
         attachedFreeIpaRequest.setGcp(gcpFreeIpaParameters);
         attachedFreeIpaRequest.setEnableMultiAz(isMultiAZ());
+        String freeIpaInstanceType = getFreeIpaInstanceType();
+        if (StringUtils.isNotBlank(freeIpaInstanceType)) {
+            attachedFreeIpaRequest.setInstanceType(freeIpaInstanceType);
+        }
         return attachedFreeIpaRequest;
     }
 
     @Override
+    protected SdxTestDto customizeSdx(SdxTestDto sdx) {
+        String idbrokerInstanceType = getDatalakeInstanceType(IDBROKER_GROUP);
+        if (StringUtils.isNotBlank(idbrokerInstanceType)) {
+            sdx.withCustomInstanceGroup(IDBROKER_GROUP, idbrokerInstanceType);
+        }
+        return sdx;
+    }
+
+    @Override
     public SdxInternalTestDto sdxInternal(SdxInternalTestDto sdxInternal) {
-        sdxInternal.getRequest().getStackV4Request().setNetwork(null);
+        StackV4Request stackV4Request = sdxInternal.getRequest().getStackV4Request();
+        stackV4Request.setNetwork(null);
+        alignIdbrokerVolumeType(stackV4Request);
         return sdxInternal;
+    }
+
+    void alignIdbrokerVolumeType(StackV4Request stackV4Request) {
+        if (stackV4Request.getInstanceGroups() == null) {
+            return;
+        }
+        stackV4Request.getInstanceGroups().stream()
+                .filter(group -> IDBROKER_GROUP.equals(group.getName()))
+                .map(InstanceGroupV4Request::getTemplate)
+                .filter(template -> template != null && template.getAttachedVolumes() != null)
+                .filter(template -> isHyperdiskOnly(template.getInstanceType()))
+                .forEach(template -> template.getAttachedVolumes()
+                        .forEach(volume -> volume.setType(gcpProperties.getInstance().getHyperDiskBalanced())));
+    }
+
+    private boolean isHyperdiskOnly(String instanceType) {
+        if (StringUtils.isBlank(instanceType)) {
+            return false;
+        }
+        Pair<Boolean, Boolean> support = hyperDiskConfig.isHyperdiskBalancedSupportedForAllInstanceType(List.of(instanceType));
+        return support.getLeft() && !support.getRight();
     }
 
     @Override

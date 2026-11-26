@@ -291,6 +291,10 @@ public abstract class AbstractCloudProvider implements CloudProvider {
     @Override
     public final SdxTestDto sdx(SdxTestDto sdx) {
         sdx.withTags(commonCloudProperties.getTags());
+        return customizeSdx(sdx);
+    }
+
+    protected SdxTestDto customizeSdx(SdxTestDto sdx) {
         return sdx;
     }
 
