@@ -20,6 +20,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.Test;
@@ -31,13 +32,17 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.cloudera.api.swagger.ClouderaManagerResourceApi;
 import com.cloudera.api.swagger.RoleConfigGroupsResourceApi;
+import com.cloudera.api.swagger.RolesResourceApi;
 import com.cloudera.api.swagger.ServicesResourceApi;
 import com.cloudera.api.swagger.client.ApiClient;
 import com.cloudera.api.swagger.client.ApiException;
 import com.cloudera.api.swagger.model.ApiConfig;
 import com.cloudera.api.swagger.model.ApiConfigList;
+import com.cloudera.api.swagger.model.ApiRole;
 import com.cloudera.api.swagger.model.ApiRoleConfigGroup;
 import com.cloudera.api.swagger.model.ApiRoleConfigGroupList;
+import com.cloudera.api.swagger.model.ApiRoleConfigGroupRef;
+import com.cloudera.api.swagger.model.ApiRoleList;
 import com.cloudera.api.swagger.model.ApiService;
 import com.cloudera.api.swagger.model.ApiServiceConfig;
 import com.cloudera.api.swagger.model.ApiServiceList;
@@ -567,5 +572,31 @@ public class ClouderaManagerConfigServiceTest {
 
         verify(roleConfigGroupsResourceApi, times(1)).updateConfig(eq(TEST_CLUSTER_NAME), eq(roleName),
                 eq(yarnName), eq(apiConfigList), eq("Modifying role based config for service yarn-1"));
+    }
+
+    @Test
+    public void testGetRoleConfigGroupNamesWithRoles() throws ApiException {
+        RolesResourceApi rolesResourceApi = mock(RolesResourceApi.class);
+        ApiRoleList roles = new ApiRoleList()
+                .addItemsItem(new ApiRole().roleConfigGroupRef(new ApiRoleConfigGroupRef().roleConfigGroupName("kafka-KAFKA_BROKER-BASE")))
+                .addItemsItem(new ApiRole().roleConfigGroupRef(new ApiRoleConfigGroupRef().roleConfigGroupName("kafka-KAFKA_BROKER-BASE")))
+                .addItemsItem(new ApiRole().roleConfigGroupRef(new ApiRoleConfigGroupRef().roleConfigGroupName("kafka-KAFKA_BROKER-CUSTOM")))
+                .addItemsItem(new ApiRole().roleConfigGroupRef(new ApiRoleConfigGroupRef()))
+                .addItemsItem(new ApiRole());
+        when(rolesResourceApi.readRoles(TEST_CLUSTER_NAME, "kafka", "type==KAFKA_BROKER", DataView.FULL.name())).thenReturn(roles);
+
+        Set<String> result = underTest.getRoleConfigGroupNamesWithRoles(TEST_CLUSTER_NAME, "kafka", "KAFKA_BROKER", rolesResourceApi);
+
+        assertEquals(Set.of("kafka-KAFKA_BROKER-BASE", "kafka-KAFKA_BROKER-CUSTOM"), result);
+    }
+
+    @Test
+    public void testGetRoleConfigGroupNamesWithRolesWhenNoRoles() throws ApiException {
+        RolesResourceApi rolesResourceApi = mock(RolesResourceApi.class);
+        when(rolesResourceApi.readRoles(TEST_CLUSTER_NAME, "kafka", "type==KAFKA_BROKER", DataView.FULL.name())).thenReturn(new ApiRoleList().items(null));
+
+        Set<String> result = underTest.getRoleConfigGroupNamesWithRoles(TEST_CLUSTER_NAME, "kafka", "KAFKA_BROKER", rolesResourceApi);
+
+        assertTrue(result.isEmpty());
     }
 }

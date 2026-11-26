@@ -11,12 +11,14 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -75,9 +77,30 @@ class MigrateZookeeperToKraftConfigurationValidationHandlerTest {
 
         Selectable result = underTest.doAccept(event);
 
-        verify(kraftAclValidationOrchestratorService).validateKraftAcls(stackDto);
+        InOrder inOrder = inOrder(kraftAclValidationOrchestratorService, kraftMigrationService);
+        inOrder.verify(kraftAclValidationOrchestratorService).validateKraftAcls(stackDto);
+        inOrder.verify(kraftMigrationService).alignKafkaBrokerMetadataStore(stackDto);
         assertInstanceOf(MigrateZookeeperToKraftConfigurationEvent.class, result);
         assertEquals(START_MIGRATE_ZOOKEEPER_TO_KRAFT_INSTALLATION_EVENT.name(), result.getSelector());
+    }
+
+    @Test
+    void testDoAcceptFailureWhenTheKafkaBrokerMetadataStoreAlignmentFails() {
+        StackDto stackDto = new StackDto();
+        MigrateZookeeperToKraftConfigurationEvent request =
+                new MigrateZookeeperToKraftConfigurationEvent(MIGRATE_ZOOKEEPER_TO_KRAFT_CONFIGURATION_VALIDATION_EVENT.selector(), STACK_ID,
+                        NO_KRAFT_INSTALL_NEEDED);
+        HandlerEvent<MigrateZookeeperToKraftConfigurationEvent> event = new HandlerEvent<>(new Event<>(request));
+        when(stackDtoService.getById(STACK_ID)).thenReturn(stackDto);
+        KraftMigrationStatus kraftMigrationStatus = KraftMigrationStatus.ZOOKEEPER_INSTALLED;
+        when(kraftMigrationService.getKraftMigrationStatus(stackDto)).thenReturn(kraftMigrationStatus);
+        doThrow(new CloudbreakServiceException("CM is not reachable")).when(kraftMigrationService).alignKafkaBrokerMetadataStore(stackDto);
+
+        Selectable result = underTest.doAccept(event);
+
+        verify(kraftAclValidationOrchestratorService).validateKraftAcls(stackDto);
+        assertInstanceOf(MigrateZookeeperToKraftConfigurationFailureEvent.class, result);
+        assertEquals(FAILED_MIGRATE_ZOOKEEPER_TO_KRAFT_CONFIGURATION_EVENT.name(), result.getSelector());
     }
 
     @Test
@@ -96,6 +119,7 @@ class MigrateZookeeperToKraftConfigurationValidationHandlerTest {
 
         Selectable result = underTest.doAccept(event);
 
+        verify(kraftMigrationService, never()).alignKafkaBrokerMetadataStore(any());
         assertInstanceOf(MigrateZookeeperToKraftConfigurationFailureEvent.class, result);
         assertEquals(FAILED_MIGRATE_ZOOKEEPER_TO_KRAFT_CONFIGURATION_EVENT.name(), result.getSelector());
     }
@@ -116,6 +140,7 @@ class MigrateZookeeperToKraftConfigurationValidationHandlerTest {
         String expectedMessage = "Skipping Zookeeper to KRaft migration because cluster is already migrated to KRaft";
         verify(flowMessageService).fireEventAndLog(STACK_ID, AVAILABLE.name(), CLUSTER_KRAFT_MIGRATION_SKIPPED_EVENT, expectedMessage);
         verify(kraftAclValidationOrchestratorService, never()).validateKraftAcls(any());
+        verify(kraftMigrationService, never()).alignKafkaBrokerMetadataStore(any());
         assertInstanceOf(MigrateZookeeperToKraftConfigurationEvent.class, result);
         assertEquals(FINISH_MIGRATE_ZOOKEEPER_TO_KRAFT_CONFIGURATION_EVENT.name(), result.getSelector());
     }
@@ -154,6 +179,7 @@ class MigrateZookeeperToKraftConfigurationValidationHandlerTest {
 
         Selectable result = underTest.doAccept(event);
 
+        verify(kraftMigrationService, never()).alignKafkaBrokerMetadataStore(any());
         assertInstanceOf(MigrateZookeeperToKraftConfigurationFailureEvent.class, result);
         assertEquals(FAILED_MIGRATE_ZOOKEEPER_TO_KRAFT_CONFIGURATION_EVENT.name(), result.getSelector());
     }

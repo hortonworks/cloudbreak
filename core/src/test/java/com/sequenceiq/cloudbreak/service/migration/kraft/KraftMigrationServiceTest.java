@@ -43,6 +43,7 @@ import com.sequenceiq.cloudbreak.auth.altus.EntitlementService;
 import com.sequenceiq.cloudbreak.cloud.model.ClouderaManagerProduct;
 import com.sequenceiq.cloudbreak.cluster.api.ClusterApi;
 import com.sequenceiq.cloudbreak.cluster.api.ClusterKraftMigrationStatusService;
+import com.sequenceiq.cloudbreak.cluster.api.ClusterModificationService;
 import com.sequenceiq.cloudbreak.cluster.service.ClouderaManagerProductsProvider;
 import com.sequenceiq.cloudbreak.cluster.status.KraftMigrationAction;
 import com.sequenceiq.cloudbreak.cluster.status.KraftMigrationStatus;
@@ -173,6 +174,19 @@ class KraftMigrationServiceTest {
 
         assertEquals(KraftMigrationStatus.NOT_APPLICABLE, underTest.getKraftMigrationStatus(stack));
         verifyNoInteractions(clusterApiConnectors);
+    }
+
+    @Test
+    void testAlignKafkaBrokerMetadataStoreDelegatesToTheClusterModificationService() {
+        StackDto stack = setupStack(STACK_ID, Status.UPDATE_IN_PROGRESS);
+        ClusterApi clusterApi = mock(ClusterApi.class);
+        ClusterModificationService clusterModificationService = mock(ClusterModificationService.class);
+        when(clusterApiConnectors.getConnector(stack)).thenReturn(clusterApi);
+        when(clusterApi.clusterModificationService()).thenReturn(clusterModificationService);
+
+        underTest.alignKafkaBrokerMetadataStore(stack);
+
+        verify(clusterModificationService).alignKafkaBrokerMetadataStore(stack);
     }
 
     @Test
