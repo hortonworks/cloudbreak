@@ -160,7 +160,7 @@ public class EnvironmentCreationService {
                     getIfNotNull(creationDto.getNetwork(), NetworkDto::getSubnetMetas),
                     getIfNotNull(creationDto.getNetwork(), NetworkDto::getEndpointGatewaySubnetMetas));
             createAndSetParameters(environment, creationDto.getParameters());
-            environmentService.save(environment);
+            environment = environmentService.save(environment);
             flowIdentifier = reactorFlowManager.triggerCreationFlow(
                     environment.getId(), environment.getName(), creationDto.getCreator(), scheduleEnvironmentCrn);
         } catch (Exception e) {

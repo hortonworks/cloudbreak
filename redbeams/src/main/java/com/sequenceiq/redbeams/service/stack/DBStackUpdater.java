@@ -10,6 +10,7 @@ import java.util.stream.Collectors;
 import jakarta.inject.Inject;
 
 import org.slf4j.Logger;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 
 import com.sequenceiq.cloudbreak.cloud.context.CloudContext;
@@ -98,22 +99,28 @@ public class DBStackUpdater {
         }
     }
 
-    public void updateUserDefinedTags(DBStack stack, Map<String, String> userDefinedTags) {
-        LOGGER.info("Modifying user defined tags for {}", stack.getResourceCrn());
-        StackTags stackTags = stack.getTags().getUnchecked(StackTags.class);
-        stackTags.updateUserDefinedTags(userDefinedTags);
-        stack.setTags(new Json(stackTags));
-        dbStackService.save(stack);
+    public void modifyUserDefinedTags(Long dbStackId, Map<String, String> userDefinedTags, Set<String> tagKeysToRemove) {
+        boolean hasTagsToUpdate = userDefinedTags != null && !userDefinedTags.isEmpty();
+        boolean hasTagsToRemove = tagKeysToRemove != null && !tagKeysToRemove.isEmpty();
+        if (hasTagsToUpdate || hasTagsToRemove) {
+            try {
+                doModifyUserDefinedTags(dbStackId, userDefinedTags, tagKeysToRemove);
+            } catch (ObjectOptimisticLockingFailureException e) {
+                LOGGER.warn("Modifying user defined tags of DB stack [{}] failed due to a concurrent update [{}]. Retrying with refetching DB stack",
+                        dbStackId, e.getMessage(), e);
+                doModifyUserDefinedTags(dbStackId, userDefinedTags, tagKeysToRemove);
+            }
+        }
     }
 
-    public void removeUserDefinedTags(DBStack stack, Set<String> tagKeys) {
-        if (tagKeys != null && !tagKeys.isEmpty()) {
-            LOGGER.info("Removing user defined tags {} for {}", tagKeys, stack.getResourceCrn());
-            StackTags stackTags = stack.getTags().getUnchecked(StackTags.class);
-            stackTags.removeUserDefinedTags(tagKeys);
-            stack.setTags(new Json(stackTags));
-            dbStackService.save(stack);
-        }
+    private void doModifyUserDefinedTags(Long dbStackId, Map<String, String> userDefinedTags, Set<String> tagKeysToRemove) {
+        DBStack stack = dbStackService.getById(dbStackId);
+        LOGGER.info("Modifying user defined tags for {}, updating {}, removing {}", stack.getResourceCrn(), userDefinedTags, tagKeysToRemove);
+        StackTags stackTags = stack.getTags().getUnchecked(StackTags.class);
+        stackTags.updateUserDefinedTags(userDefinedTags);
+        stackTags.removeUserDefinedTags(tagKeysToRemove);
+        stack.setTags(new Json(stackTags));
+        dbStackService.save(stack);
     }
 
     public void updateInstanceTypeAndStorageSize(Long dbStackId, String instanceType, Long storageSizeInGb) {

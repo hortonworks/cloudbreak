@@ -205,7 +205,7 @@ public interface EnvironmentRepository extends AccountAwareResourceRepository<En
     int updateEnvironmentStatusAndStatusReason(Long id, EnvironmentStatus status, String statusReason);
 
     @Modifying
-    @Query("UPDATE Environment e SET e.tags = :tags WHERE e.id = :id AND e.archived = false")
+    @Query("UPDATE Environment e SET e.tags = :tags, e.version = e.version + 1 WHERE e.id = :id AND e.archived = false")
     int updateTags(@Param("id") Long id, @Param("tags") Json tags);
 
     @Modifying

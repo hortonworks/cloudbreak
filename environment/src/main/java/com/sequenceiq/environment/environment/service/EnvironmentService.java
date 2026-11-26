@@ -148,7 +148,9 @@ public class EnvironmentService extends AbstractAccountAwareResourceService<Envi
     }
 
     /**
-     * Writes only the tags column, so a status set meanwhile by a running flow is not overwritten with the stale one of this entity.
+     * Writes only the tags column, so a status set meanwhile by a running flow is not overwritten with the stale one of this entity. The version is
+     * incremented explicitly because a bulk update bypasses the optimistic locking of Hibernate, and a writer that loaded the environment earlier
+     * would save the old tags back without a conflict otherwise.
      */
     public Environment updateTags(Environment environment, Json tags) {
         LOGGER.debug("Updating tags of environment with ID '{}'.", environment.getId());

@@ -1,12 +1,14 @@
 package com.sequenceiq.environment.environment.service.externalizedcompute;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -40,6 +42,7 @@ import com.sequenceiq.environment.environment.service.EnvironmentService;
 import com.sequenceiq.environment.environment.validation.EnvironmentFlowValidatorService;
 import com.sequenceiq.environment.exception.EnvironmentServiceException;
 import com.sequenceiq.environment.exception.ExternalizedComputeOperationFailedException;
+import com.sequenceiq.environment.exception.ExternalizedComputeValidationFailedException;
 import com.sequenceiq.environment.util.PollingConfig;
 import com.sequenceiq.externalizedcompute.api.model.ExternalizedComputeClusterApiStatus;
 import com.sequenceiq.externalizedcompute.api.model.ExternalizedComputeClusterCredentialValidationResponse;
@@ -234,6 +237,29 @@ class ExternalizedComputeServiceTest {
     }
 
     @Test
+    void awaitComputeClusterCreationClearsPropertiesOnRefetchedEnvironmentWhenValidationFails() {
+        when(computeClusterPollingService.pollWithTimeout(
+                any(ComputeClusterCreationRetrievalTask.class),
+                any(ComputeClusterPollerObject.class),
+                anyLong(),
+                anyInt(),
+                anyInt()))
+                .thenThrow(new IllegalStateException(new ExternalizedComputeValidationFailedException("validation failed")));
+        Environment staleEnvironment = environmentWithComputeClusterToCreate();
+        Environment freshEnvironment = environmentWithComputeClusterToCreate();
+        when(environmentService.findEnvironmentByIdOrThrow(1L)).thenReturn(freshEnvironment);
+
+        ExternalizedComputeOperationFailedException exception = assertThrows(ExternalizedComputeOperationFailedException.class,
+                () -> underTest.awaitComputeClusterCreation(staleEnvironment, "computecluster"));
+
+        assertEquals("validation failed", exception.getMessage());
+        verify(environmentService).save(freshEnvironment);
+        verify(environmentService, never()).save(staleEnvironment);
+        assertFalse(freshEnvironment.getDefaultComputeCluster().isCreate());
+        assertTrue(staleEnvironment.getDefaultComputeCluster().isCreate());
+    }
+
+    @Test
     public void testUpdateDefaultComputeClusterProperties() {
         Environment environment = new Environment();
         environment.setStatus(EnvironmentStatus.AVAILABLE);
@@ -323,4 +349,13 @@ class ExternalizedComputeServiceTest {
         verify(externalizedComputeClientService, times(1)).validateCredential(envCrn, credential, region);
     }
 
+    private Environment environmentWithComputeClusterToCreate() {
+        Environment environment = new Environment();
+        environment.setId(1L);
+        environment.setResourceCrn("crn");
+        DefaultComputeCluster defaultComputeCluster = new DefaultComputeCluster();
+        defaultComputeCluster.setCreate(true);
+        environment.setDefaultComputeCluster(defaultComputeCluster);
+        return environment;
+    }
 }

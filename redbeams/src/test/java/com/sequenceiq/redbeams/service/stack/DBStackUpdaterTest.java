@@ -27,6 +27,7 @@ import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
 import com.sequenceiq.cloudbreak.cloud.context.CloudContext;
 import com.sequenceiq.cloudbreak.cloud.model.CloudCredential;
@@ -239,20 +240,58 @@ public class DBStackUpdaterTest {
     }
 
     @Test
-    void testUpdateUserDefinedTags() {
+    void testModifyUserDefinedTags() {
+        DBStack stack = stack();
+        when(dbStackService.getById(STACK_ID)).thenReturn(stack);
+
+        underTest.modifyUserDefinedTags(STACK_ID, Map.of("owner", "jane doe", "custom", "custom"), Set.of("toRemove"));
+
+        assertEquals(stackTags(Map.of("owner", "jane doe", "custom", "custom")), stack.getTags());
+        verify(dbStackService, times(1)).save(stack);
+    }
+
+    @Test
+    void testModifyUserDefinedTagsRetriesWithRefetchedStackOnConcurrentUpdate() {
+        DBStack staleStack = stack();
+        DBStack freshStack = stack();
+        when(dbStackService.getById(STACK_ID)).thenReturn(staleStack, freshStack);
+        when(dbStackService.save(staleStack)).thenThrow(new ObjectOptimisticLockingFailureException(DBStack.class, STACK_ID));
+
+        underTest.modifyUserDefinedTags(STACK_ID, Map.of("custom", "custom"), Set.of("toRemove"));
+
+        assertEquals(stackTags(Map.of("owner", "john doe", "custom", "custom")), freshStack.getTags());
+        verify(dbStackService).save(freshStack);
+    }
+
+    @Test
+    void testModifyUserDefinedTagsFailsWhenRetryAlsoConflicts() {
+        when(dbStackService.getById(STACK_ID)).thenReturn(stack(), stack());
+        when(dbStackService.save(any(DBStack.class))).thenThrow(new ObjectOptimisticLockingFailureException(DBStack.class, STACK_ID));
+
+        assertThrows(ObjectOptimisticLockingFailureException.class,
+                () -> underTest.modifyUserDefinedTags(STACK_ID, Map.of("custom", "custom"), Set.of()));
+
+        verify(dbStackService, times(2)).save(any(DBStack.class));
+    }
+
+    @Test
+    void testModifyUserDefinedTagsDoesNothingWithoutChanges() {
+        underTest.modifyUserDefinedTags(STACK_ID, Map.of(), Set.of());
+
+        verifyNoInteractions(dbStackService);
+    }
+
+    private DBStack stack() {
         DBStack stack = new DBStack();
-        String resourceCrn = "resourceCrn";
-        Map<String, String> userDefinedTags = new HashMap<>(Map.of("owner", "john doe"));
-        Map<String, String> applicationTags = new HashMap<>(Map.of("application", "app"));
-        Map<String, String> defaultTags = new HashMap<>(Map.of("owner", "john doe", "creation-timestamp", "1773042126"));
-        Map<String, String> updateTags = Map.of("owner", "jane doe", "custom", "custom");
-        stack.setTags(new Json(Map.of("userDefinedTags", userDefinedTags, "applicationTags", applicationTags, "defaultTags", defaultTags)));
-        Json expectedTags = new Json(Map.of("userDefinedTags", updateTags, "applicationTags", applicationTags, "defaultTags", defaultTags));
+        stack.setResourceCrn("resourceCrn");
+        stack.setTags(stackTags(Map.of("owner", "john doe", "toRemove", "value")));
+        return stack;
+    }
 
-        underTest.updateUserDefinedTags(stack, updateTags);
-
-        assertEquals(expectedTags, stack.getTags());
-        verify(dbStackService).save(stack);
+    private Json stackTags(Map<String, String> userDefinedTags) {
+        return new Json(Map.of("userDefinedTags", new HashMap<>(userDefinedTags),
+                "applicationTags", new HashMap<>(Map.of("application", "app")),
+                "defaultTags", new HashMap<>(Map.of("owner", "john doe", "creation-timestamp", "1773042126"))));
     }
 
     @Test

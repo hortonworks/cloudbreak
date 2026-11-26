@@ -238,7 +238,7 @@ public class ExternalizedComputeService {
             }
         } catch (Exception e) {
             if (ExceptionUtils.getRootCause(e) instanceof ExternalizedComputeValidationFailedException) {
-                clearDefaultComputeClusterProperties(environment);
+                clearDefaultComputeClusterProperties(environment.getId());
             }
             LOGGER.error("Compute cluster creation failed", e);
             throw new ExternalizedComputeOperationFailedException(ExceptionUtils.getRootCause(e).getMessage(), e);
@@ -252,7 +252,9 @@ public class ExternalizedComputeService {
         return validateCredentialResult;
     }
 
-    private void clearDefaultComputeClusterProperties(Environment environment) {
+    private void clearDefaultComputeClusterProperties(Long environmentId) {
+        // The polling can take hours, so the environment loaded before it may be stale by now
+        Environment environment = environmentService.findEnvironmentByIdOrThrow(environmentId);
         LOGGER.info("Clearing default compute cluster properties for environment: '{}'", environment.getName());
         environment.setDefaultComputeCluster(new DefaultComputeCluster());
         environmentService.save(environment);

@@ -20,6 +20,7 @@ import jakarta.persistence.OneToOne;
 import jakarta.persistence.SequenceGenerator;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import jakarta.persistence.Version;
 
 import com.sequenceiq.cloudbreak.auth.crn.Crn;
 import com.sequenceiq.cloudbreak.common.database.MajorVersion;
@@ -107,6 +108,9 @@ public class DBStack {
     @Column(name = "lowstorage", nullable = false, columnDefinition = "boolean default false")
     private boolean lowStorage;
 
+    @Version
+    private Long version;
+
     public Long getId() {
         return id;
     }
@@ -117,6 +121,14 @@ public class DBStack {
 
     public void setLowStorage(boolean lowStorage) {
         this.lowStorage = lowStorage;
+    }
+
+    public Long getVersion() {
+        return version;
+    }
+
+    public void setVersion(Long version) {
+        this.version = version;
     }
 
     public void setId(Long id) {
@@ -387,6 +399,8 @@ public class DBStack {
         clone.userName = userName;
         clone.dbStackStatus = dbStackStatus;
         clone.sslConfig = sslConfig;
+        clone.lowStorage = lowStorage;
+        clone.version = version;
         return clone;
     }
 
@@ -409,6 +423,7 @@ public class DBStack {
                 + "',environmentId='" + environmentId
                 + "',ownerCrn='" + (ownerCrn != null ? ownerCrn.toString() : "null")
                 + "',resourceCrn='" + (resourceCrn != null ? resourceCrn : "null")
+                + "',version=" + version
                 + '}';
     }
 }

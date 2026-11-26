@@ -18,6 +18,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.SequenceGenerator;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 import com.sequenceiq.cloudbreak.auth.security.AuthResource;
 import com.sequenceiq.cloudbreak.common.dal.model.AccountAwareResource;
@@ -217,10 +218,21 @@ public class Environment implements AuthResource, AccountAwareResource, MdcConte
     @Embedded
     private DefaultComputeCluster defaultComputeCluster;
 
+    @Version
+    private Long version;
+
     public Environment() {
         regions = new Json(new HashSet<Region>());
         tags = new Json(new EnvironmentTags(new HashMap<>(), new HashMap<>()));
         experimentalFeaturesJson = new Json(new ExperimentalFeatures());
+    }
+
+    public Long getVersion() {
+        return version;
+    }
+
+    public void setVersion(Long version) {
+        this.version = version;
     }
 
     public RegionWrapper getRegionWrapper() {
@@ -762,6 +774,7 @@ public class Environment implements AuthResource, AccountAwareResource, MdcConte
                 ", remoteEnvironmentCrn='" + remoteEnvironmentCrn + '\'' +
                 ", jumpgateEnvironmentCrn='" + jumpgateEnvironmentCrn + '\'' +
                 ", encryptionProfileCrn='" + encryptionProfileCrn + '\'' +
+                ", version=" + version +
                 '}';
     }
 
