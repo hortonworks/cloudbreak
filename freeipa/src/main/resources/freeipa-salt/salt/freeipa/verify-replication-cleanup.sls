@@ -11,6 +11,7 @@ verify_replication_cleanup:
     - name: /opt/salt/scripts/freeipa_check_replication_cleanup.sh 2>&1 | tee -a /var/log/freeipa_replication_cleanup.log && exit ${PIPESTATUS[0]}
     - env:
         - LDAP_URI: "ldap://localhost"
+        - REALM: "{{salt['pillar.get']('freeipa:realm')}}"
         - FPW: "{{salt['pillar.get']('freeipa:password')}}"
         - TARGET_HOSTS: "{{salt['pillar.get']('freeipa:replication_cleanup:removed_hosts', '')}}"
         - TIMEOUT_SECONDS: "{{salt['pillar.get']('freeipa:replication_cleanup:timeout_sec', 600)}}"

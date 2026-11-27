@@ -64,22 +64,6 @@ fi # uninstall gate end
 # keytab.
 rm -f /tmp/krb5cc_389
 
-if [ -x /opt/salt/scripts/freeipa_check_replication_cleanup.sh ]; then
-  echo "Waiting for FreeIPA replication cleanup on peer $FREEIPA_TO_REPLICATE before re-joining as $FQDN"
-  # Non-fatal on purpose. The cleanup script can only ldapdelete un-managed "meTo<host>" orphans;
-  # if a prior partial install left a topology-plugin-managed agreement, ldapdelete is refused
-  # (err=53) and the gate can never converge. That agreement is removed topology-correctly by the
-  # "ipa server-del $FQDN" below (after re-enrollment), so this gate must NOT abort the re-join.
-  # A short timeout keeps the common case (already-clean, or an un-managed orphan that deletes
-  # immediately) fast without burning the full window on an entry only server-del can fix.
-  if ! LDAP_URI="ldap://$FREEIPA_TO_REPLICATE" TARGET_HOSTS="$FQDN" FPW="$FPW" TIMEOUT_SECONDS=60 \
-       /opt/salt/scripts/freeipa_check_replication_cleanup.sh; then
-    echo "Pre-join replication cleanup did not fully converge (likely a topology-managed agreement); proceeding — 'ipa server-del $FQDN' below will remove it topology-correctly"
-  fi
-else
-  echo "Replication cleanup check script not present (cluster predates the feature); skipping cleanup gate before re-joining as $FQDN"
-fi
-
 ipa-client-install \
   --server "$FREEIPA_TO_REPLICATE" \
   --realm "$REALM" \
@@ -93,6 +77,29 @@ ipa-client-install \
   --force-join \
   --ssh-trust-dns \
   --no-ntp
+
+# This runs after ipa-client-install, which has written the IPA CA to /etc/ipa/ca.crt: the peer
+# is read over LDAPS, verified by that CA. A simple bind over plain LDAP would send the Directory
+# Manager password in clear text, and a peer that requires secure binds
+# (nsslapd-require-secure-binds) refuses it.
+if [ -x /opt/salt/scripts/freeipa_check_replication_cleanup.sh ]; then
+  echo "Waiting for FreeIPA replication cleanup on peer $FREEIPA_TO_REPLICATE before re-joining as $FQDN"
+  # Non-fatal on purpose. The cleanup script can only ldapdelete un-managed "meTo<host>" orphans;
+  # if a prior partial install left a topology-plugin-managed agreement, ldapdelete is refused
+  # (err=53) and the gate can never converge. That agreement is removed topology-correctly by the
+  # "ipa server-del $FQDN" below, so this gate must NOT abort the re-join.
+  # A short timeout (60 s; at most about 130 s when LDAP calls hang) keeps the common case
+  # (already-clean, or an un-managed orphan that deletes immediately) fast without burning the
+  # full window on an entry only server-del can fix.
+  # The RUV elements of $FQDN do not count: until that server-del, the peer's RUV may still list
+  # $FQDN by right. Cleans running on the peer still count.
+  if ! LDAP_URI="ldaps://$FREEIPA_TO_REPLICATE" LDAPTLS_CACERT=/etc/ipa/ca.crt TARGET_HOSTS="$FQDN" FPW="$FPW" \
+       TIMEOUT_SECONDS=60 CHECK_RUV=false /opt/salt/scripts/freeipa_check_replication_cleanup.sh; then
+    echo "Pre-join replication cleanup did not fully converge (a topology-managed agreement, a clean still running, or the peer could not be read over LDAPS; see the output above); proceeding — 'ipa server-del $FQDN' below will remove a topology-managed agreement topology-correctly"
+  fi
+else
+  echo "Replication cleanup check script not present (cluster predates the feature); skipping cleanup gate before re-joining as $FQDN"
+fi
 
 echo "$FPW" | kinit $ADMIN_USER
 # hostname is set to FQDN for FreeIPA server. We need the short one, without domain here
