@@ -70,7 +70,7 @@ public class ClusterServicesRestartFlowConfig extends StackStatusFinalizerAbstra
 
     @Override
     public String getDisplayName() {
-        return "Start cluster";
+        return "Restart cluster services";
     }
 
     @Override

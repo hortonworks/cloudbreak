@@ -34,6 +34,7 @@ import com.sequenceiq.cloudbreak.common.service.Clock;
 import com.sequenceiq.cloudbreak.common.service.TransactionService;
 import com.sequenceiq.cloudbreak.common.service.TransactionService.TransactionExecutionException;
 import com.sequenceiq.cloudbreak.ha.NodeConfig;
+import com.sequenceiq.cloudbreak.service.flowlog.FlowLogUtil;
 import com.sequenceiq.cloudbreak.util.Benchmark;
 import com.sequenceiq.flow.api.model.operation.OperationType;
 import com.sequenceiq.flow.core.ApplicationFlowInformation;
@@ -94,7 +95,7 @@ public class FlowLogDBService implements FlowLogService {
                 : OperationType.UNKNOWN);
         flowLog.setCloudbreakNodeId(nodeConfig.getId());
         if (payload.getException() != null) {
-            flowLog.setReason(payload.getException().getMessage());
+            flowLog.setReason(FlowLogUtil.getReason(payload.getException()));
         }
         return flowLogRepository.save(flowLog);
     }
@@ -245,7 +246,7 @@ public class FlowLogDBService implements FlowLogService {
         Optional.ofNullable(lastFlowLog)
                 .ifPresent(flowLog -> {
                     if (payload.getException() != null) {
-                        flowLog.setReason(payload.getException().getMessage());
+                        flowLog.setReason(FlowLogUtil.getReason(payload.getException()));
                     }
                     flowLog.setPayloadJackson(payloadJackson);
                     flowLog.setVariablesJackson(variablesJackson);

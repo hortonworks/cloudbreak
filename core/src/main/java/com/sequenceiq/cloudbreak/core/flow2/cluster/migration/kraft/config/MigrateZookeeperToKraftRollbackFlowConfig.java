@@ -91,7 +91,7 @@ public class MigrateZookeeperToKraftRollbackFlowConfig extends StackStatusFinali
 
     @Override
     public String getDisplayName() {
-        return "Finalize Zookeeper to KRaft migration";
+        return "Roll back Zookeeper to KRaft migration";
     }
 
     @Override

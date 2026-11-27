@@ -363,6 +363,38 @@ class Flow2HandlerTest {
     }
 
     @Test
+    void testExistingFlowFailurePayloadExceptionWithoutMessageRecordsItsClassAsFlowLogReason() {
+        FlowLog lastFlowLog = mock(FlowLog.class);
+        BDDMockito.<FlowConfiguration<?>>given(flowConfigurationMap.get(any())).willReturn(flowConfig);
+        given(lastFlowLog.getNextEvent()).willReturn("KEY");
+        given(runningFlows.get(anyString())).willReturn(flow);
+        given(flow.getCurrentState()).willReturn(flowState);
+        given(flow.getFlowId()).willReturn(FLOW_ID);
+        given(flow.sendEvent(any(FlowEventContext.class))).willReturn(true);
+        given(flowLogService.findFirstByFlowIdOrderByCreatedDesc(FLOW_ID)).willReturn(Optional.of(lastFlowLog));
+        given(failHandledEvents.contains("KEY")).willReturn(true);
+        Payload failurePayload = new Payload() {
+            @Override
+            public Long getResourceId() {
+                return 1L;
+            }
+
+            @Override
+            public Exception getException() {
+                return new IllegalStateException();
+            }
+        };
+        Map<String, Object> headers = new HashMap<>();
+        headers.put(FlowConstants.FLOW_ID, FLOW_ID);
+        Event<Payload> failureEvent = new Event<>(new Event.Headers(headers), failurePayload);
+        failureEvent.setKey("KEY");
+
+        underTest.accept(failureEvent);
+
+        verify(flowLogService).updateLastFlowLogStatus(lastFlowLog, true, IllegalStateException.class.getName());
+    }
+
+    @Test
     void testExistingFlowFailurePayloadExceptionMessageIsRecordedAsFlowLogReason() {
         FlowLog lastFlowLog = mock(FlowLog.class);
         BDDMockito.<FlowConfiguration<?>>given(flowConfigurationMap.get(any())).willReturn(flowConfig);

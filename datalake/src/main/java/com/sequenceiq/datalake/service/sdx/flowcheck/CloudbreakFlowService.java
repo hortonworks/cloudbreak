@@ -30,9 +30,6 @@ public class CloudbreakFlowService extends AbstractFlowService {
     @Inject
     private SdxClusterRepository sdxClusterRepository;
 
-    @Inject
-    private FlowCheckResponseToFlowStateConverter flowCheckResponseToFlowStateConverter;
-
     @Override
     protected FlowEndpoint flowEndpoint() {
         return flowEndpoint;
@@ -44,23 +41,31 @@ public class CloudbreakFlowService extends AbstractFlowService {
     }
 
     public FlowState getLastKnownFlowState(SdxCluster sdxCluster) {
+        return getLastKnownFlowCheckResult(sdxCluster).flowState();
+    }
+
+    /**
+     * Same as {@link #getLastKnownFlowState(SdxCluster)}, but also returns the flow check response, which carries the failure reason,
+     * the flow type and the failed state of a failed flow.
+     */
+    public FlowCheckResult getLastKnownFlowCheckResult(SdxCluster sdxCluster) {
         try {
             if (sdxCluster.getLastCbFlowChainId() != null) {
                 LOGGER.info("Checking cloudbreak {} {}", FlowType.FLOW_CHAIN, sdxCluster.getLastCbFlowChainId());
                 FlowCheckResponse flowCheckResponse = ThreadBasedUserCrnProvider.doAsInternalActor(
                         () -> flowEndpoint.hasFlowRunningByChainId(sdxCluster.getLastCbFlowChainId()));
                 logCbFlowChainStatus(sdxCluster.getLastCbFlowChainId(), flowCheckResponse.getHasActiveFlow());
-                return flowCheckResponseToFlowStateConverter.convert(flowCheckResponse);
+                return toFlowCheckResult(flowCheckResponse);
             } else if (sdxCluster.getLastCbFlowId() != null) {
-                return getLastKnownFlowStateByFlowId(sdxCluster.getLastCbFlowId());
+                return getLastKnownFlowCheckResultByFlowId(sdxCluster.getLastCbFlowId());
             }
-            return FlowState.UNKNOWN;
+            return FlowCheckResult.unknown();
         } catch (NotFoundException e) {
             LOGGER.error("Flow chain id or resource {} not found in CB: {}, so there is no active flow!", sdxCluster.getClusterName(), e.getMessage());
-            return FlowState.UNKNOWN;
+            return FlowCheckResult.unknown();
         } catch (Exception e) {
             LOGGER.error("Exception occurred during checking if there is a flow for cluster {} in CB: {}", sdxCluster.getClusterName(), e.getMessage());
-            return FlowState.UNKNOWN;
+            return FlowCheckResult.unknown();
         }
     }
 

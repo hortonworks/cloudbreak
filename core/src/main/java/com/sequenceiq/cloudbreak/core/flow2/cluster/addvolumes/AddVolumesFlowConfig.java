@@ -112,7 +112,7 @@ public class AddVolumesFlowConfig extends StackStatusFinalizerAbstractFlowConfig
 
     @Override
     public String getDisplayName() {
-        return "Resizing disks on the stack";
+        return "Adding disks to the cluster";
     }
 
     @Override

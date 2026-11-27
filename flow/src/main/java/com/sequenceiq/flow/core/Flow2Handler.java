@@ -483,8 +483,7 @@ public class Flow2Handler implements Consumer<Event<? extends Payload>> {
         } else {
             boolean failureEvent = failHandledEvents.contains(flowEventContext.getKey());
             LOGGER.debug("New flow state: {}, key: {}, failure event: {}", lastFlowLog, flowEventContext.getKey(), failureEvent);
-            String reason = payload.getException() != null ? payload.getException().getMessage() : null;
-            flowLogService.updateLastFlowLogStatus(lastFlowLog, failureEvent, reason);
+            flowLogService.updateLastFlowLogStatus(lastFlowLog, failureEvent, FlowLogUtil.getReason(payload.getException()));
             flowLogService.save(flowEventContext, flow.getVariables(), flow.getFlowConfigClass(), flow.getCurrentState());
         }
     }

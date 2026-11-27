@@ -25,6 +25,26 @@ import com.sequenceiq.flow.domain.StateStatus;
 class FlowLogUtilTest {
 
     @Test
+    void getReasonIsTheMessageOfTheException() {
+        assertEquals("Read timed out", FlowLogUtil.getReason(new IllegalStateException("Read timed out")));
+    }
+
+    @Test
+    void getReasonIsTheExceptionClassWhenTheExceptionHasNoMessage() {
+        assertEquals(IllegalStateException.class.getName(), FlowLogUtil.getReason(new IllegalStateException()));
+    }
+
+    @Test
+    void getReasonIsTheExceptionClassWhenTheExceptionHasABlankMessage() {
+        assertEquals(IllegalStateException.class.getName(), FlowLogUtil.getReason(new IllegalStateException(" ")));
+    }
+
+    @Test
+    void getReasonIsNullWithoutAnException() {
+        assertNull(FlowLogUtil.getReason(null));
+    }
+
+    @Test
     void getLastSuccessfulStateLog() {
         List<FlowLog> flowLogs = new ArrayList<>();
 

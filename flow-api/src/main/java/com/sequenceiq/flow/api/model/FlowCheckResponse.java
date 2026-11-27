@@ -21,9 +21,13 @@ public class FlowCheckResponse {
 
     private String flowType;
 
+    private String flowDisplayName;
+
     private String reason;
 
     private String failedState;
+
+    private String earlierAttemptReason;
 
     public String getFlowId() {
         return flowId;
@@ -89,6 +93,14 @@ public class FlowCheckResponse {
         this.flowType = flowType;
     }
 
+    public String getFlowDisplayName() {
+        return flowDisplayName;
+    }
+
+    public void setFlowDisplayName(String flowDisplayName) {
+        this.flowDisplayName = flowDisplayName;
+    }
+
     public String getReason() {
         return reason;
     }
@@ -105,18 +117,29 @@ public class FlowCheckResponse {
         this.failedState = failedState;
     }
 
+    public String getEarlierAttemptReason() {
+        return earlierAttemptReason;
+    }
+
+    public void setEarlierAttemptReason(String earlierAttemptReason) {
+        this.earlierAttemptReason = earlierAttemptReason;
+    }
+
+    @Override
     public String toString() {
         return "FlowCheckResponse{" +
                 "flowId='" + flowId + '\'' +
                 ", flowChainId='" + flowChainId + '\'' +
-                ", hasActiveFlow='" + hasActiveFlow + '\'' +
-                ", latestFlowFinalizedAndFailed='" + latestFlowFinalizedAndFailed + '\'' +
-                ", endTime='" + endTime + '\'' +
+                ", hasActiveFlow=" + hasActiveFlow +
+                ", latestFlowFinalizedAndFailed=" + latestFlowFinalizedAndFailed +
+                ", endTime=" + endTime +
                 ", currentState='" + currentState + '\'' +
-                ", nextEvent=" + nextEvent + '\'' +
-                ", flowType=" + flowType + '\'' +
-                ", reason=" + reason + '\'' +
-                ", failedState=" + failedState + '\'' +
+                ", nextEvent='" + nextEvent + '\'' +
+                ", flowType='" + flowType + '\'' +
+                ", flowDisplayName='" + flowDisplayName + '\'' +
+                ", reason='" + reason + '\'' +
+                ", failedState='" + failedState + '\'' +
+                ", earlierAttemptReason='" + earlierAttemptReason + '\'' +
                 '}';
     }
 }

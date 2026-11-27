@@ -37,6 +37,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import com.sequenceiq.cloudbreak.auth.crn.Crn;
 import com.sequenceiq.cloudbreak.common.exception.NotFoundException;
@@ -51,6 +52,7 @@ import com.sequenceiq.flow.core.FlowConstants;
 import com.sequenceiq.flow.core.ResourceIdProvider;
 import com.sequenceiq.flow.core.chain.FlowEventChainFactory;
 import com.sequenceiq.flow.core.config.FlowConfiguration;
+import com.sequenceiq.flow.core.helloworld.config.HelloWorldFlowConfig;
 import com.sequenceiq.flow.domain.ClassValue;
 import com.sequenceiq.flow.domain.FlowChainLog;
 import com.sequenceiq.flow.domain.FlowLog;
@@ -325,6 +327,7 @@ public class FlowServiceTest {
         assertEquals("CURRENT_STATE_FIRST", flowCheckResponse.getCurrentState());
         assertEquals("NEXT_EVENT_FIRST", flowCheckResponse.getNextEvent());
         assertEquals("FLOW_TYPE_FIRST", flowCheckResponse.getFlowType());
+        assertNull(flowCheckResponse.getFlowDisplayName());
     }
 
     @Test
@@ -352,6 +355,43 @@ public class FlowServiceTest {
         assertEquals("CURRENT_STATE_FIRST", flowCheckResponse.getCurrentState());
         assertEquals("NEXT_EVENT_FIRST", flowCheckResponse.getNextEvent());
         assertEquals("FLOW_TYPE_FIRST", flowCheckResponse.getFlowType());
+        assertNull(flowCheckResponse.getFlowDisplayName());
+    }
+
+    @Test
+    void testGetLatestKnownFlowCheckResponseSetsFlowDisplayNameByFlowChain() {
+        ReflectionTestUtils.setField(underTest, "flowConfigs", List.<FlowConfiguration<?>>of(new HelloWorldFlowConfig()));
+        FlowLogWithoutPayload latestFlowLog = latestFlowLogOfType(ClassValue.of(HelloWorldFlowConfig.class));
+        setUpFlowChain(flowChainLog(), false, List.of(latestFlowLog));
+
+        FlowCheckResponse flowCheckResponse = underTest.getFlowChainState(FLOW_CHAIN_ID);
+
+        assertEquals(HelloWorldFlowConfig.class.getName(), flowCheckResponse.getFlowType());
+        assertEquals("Hello world", flowCheckResponse.getFlowDisplayName());
+    }
+
+    @Test
+    void testGetLatestKnownFlowCheckResponseSetsFlowDisplayNameByFlow() {
+        ReflectionTestUtils.setField(underTest, "flowConfigs", List.<FlowConfiguration<?>>of(new HelloWorldFlowConfig()));
+        FlowLogWithoutPayload latestFlowLog = latestFlowLogOfType(ClassValue.of(HelloWorldFlowConfig.class));
+        setUpFlow(FLOW_ID, List.of(latestFlowLog));
+
+        FlowCheckResponse flowCheckResponse = underTest.getFlowState(FLOW_ID);
+
+        assertEquals(HelloWorldFlowConfig.class.getName(), flowCheckResponse.getFlowType());
+        assertEquals("Hello world", flowCheckResponse.getFlowDisplayName());
+    }
+
+    @Test
+    void testGetLatestKnownFlowCheckResponseLeavesFlowDisplayNameEmptyWhenNoFlowConfigMatches() {
+        ReflectionTestUtils.setField(underTest, "flowConfigs", List.<FlowConfiguration<?>>of(new HelloWorldFlowConfig()));
+        FlowLogWithoutPayload latestFlowLog = latestFlowLogOfType(ClassValue.ofUnknown("a.b.c.OtherFlowConfig"));
+        setUpFlow(FLOW_ID, List.of(latestFlowLog));
+
+        FlowCheckResponse flowCheckResponse = underTest.getFlowState(FLOW_ID);
+
+        assertEquals("a.b.c.OtherFlowConfig", flowCheckResponse.getFlowType());
+        assertNull(flowCheckResponse.getFlowDisplayName());
     }
 
     @Test
@@ -857,6 +897,93 @@ public class FlowServiceTest {
     }
 
     @Test
+    void testGetFlowStateOfRetriedFlowReportsTheReasonOfTheLatestAttemptAndOfTheEarlierOneSeparately() {
+        List<FlowLogWithoutPayload> flowLogs = new ArrayList<>(failedClusterSyncFlowLogs(FLOW_ID, 8));
+        flowLogs.addAll(failedClusterSyncFlowLogs(FLOW_ID, 4, "Older reason"));
+        setUpFlow(FLOW_ID, flowLogs);
+
+        FlowCheckResponse flowCheckResponse = underTest.getFlowState(FLOW_ID);
+
+        assertTrue(flowCheckResponse.getLatestFlowFinalizedAndFailed());
+        assertEquals(CLUSTER_SYNC_STATE, flowCheckResponse.getFailedState());
+        assertEquals(READ_TIMED_OUT, flowCheckResponse.getReason());
+        assertEquals("Older reason", flowCheckResponse.getEarlierAttemptReason());
+    }
+
+    @Test
+    void testGetFlowStateOfRetriedFlowWithoutReasonInTheLatestAttemptReportsOnlyTheEarlierReason() {
+        List<FlowLogWithoutPayload> flowLogs = new ArrayList<>(failedClusterSyncFlowLogs(FLOW_ID, 8, null));
+        flowLogs.addAll(failedClusterSyncFlowLogs(FLOW_ID, 4));
+        setUpFlow(FLOW_ID, flowLogs);
+
+        FlowCheckResponse flowCheckResponse = underTest.getFlowState(FLOW_ID);
+
+        assertTrue(flowCheckResponse.getLatestFlowFinalizedAndFailed());
+        assertEquals(CLUSTER_SYNC_STATE, flowCheckResponse.getFailedState());
+        assertNull(flowCheckResponse.getReason());
+        assertEquals(READ_TIMED_OUT, flowCheckResponse.getEarlierAttemptReason());
+    }
+
+    @Test
+    void testGetFlowStateOfRetriedFlowReportsAnyEarlierReasonWhenTheLastAttemptsHaveNone() {
+        List<FlowLogWithoutPayload> flowLogs = new ArrayList<>(failedClusterSyncFlowLogs(FLOW_ID, 12, null));
+        flowLogs.addAll(failedClusterSyncFlowLogs(FLOW_ID, 8, null));
+        flowLogs.addAll(failedClusterSyncFlowLogs(FLOW_ID, 4));
+        setUpFlow(FLOW_ID, flowLogs);
+
+        FlowCheckResponse flowCheckResponse = underTest.getFlowState(FLOW_ID);
+
+        assertNull(flowCheckResponse.getReason());
+        assertEquals(READ_TIMED_OUT, flowCheckResponse.getEarlierAttemptReason());
+    }
+
+    @Test
+    void testGetFlowStateOfRunningRetryReportsNoReason() {
+        List<FlowLogWithoutPayload> flowLogs = new ArrayList<>(List.of(
+                failureTestFlowLog(FLOW_ID, FlowConstants.INIT_STATE, NEXT_EVENT, 5, StateStatus.PENDING, false, null)));
+        flowLogs.addAll(failedClusterSyncFlowLogs(FLOW_ID, 4));
+        setUpFlow(FLOW_ID, flowLogs);
+
+        FlowCheckResponse flowCheckResponse = underTest.getFlowState(FLOW_ID);
+
+        assertTrue(flowCheckResponse.getHasActiveFlow());
+        assertNull(flowCheckResponse.getReason());
+        assertNull(flowCheckResponse.getEarlierAttemptReason());
+    }
+
+    @Test
+    void testGetFlowStateOfSucceededRetryReportsNoReason() {
+        List<FlowLogWithoutPayload> flowLogs = new ArrayList<>(List.of(
+                failureTestFlowLog(FLOW_ID, FlowConstants.FINISHED_STATE, NO_NEXT_EVENT, 7, StateStatus.SUCCESSFUL, true, null),
+                failureTestFlowLog(FLOW_ID, CLUSTER_SYNC_STATE, NEXT_EVENT, 6, StateStatus.SUCCESSFUL, true, null),
+                failureTestFlowLog(FLOW_ID, FlowConstants.INIT_STATE, NEXT_EVENT, 5, StateStatus.SUCCESSFUL, true, null)));
+        flowLogs.addAll(failedClusterSyncFlowLogs(FLOW_ID, 4));
+        setUpFlow(FLOW_ID, flowLogs);
+
+        FlowCheckResponse flowCheckResponse = underTest.getFlowState(FLOW_ID);
+
+        assertFalse(flowCheckResponse.getLatestFlowFinalizedAndFailed());
+        assertNull(flowCheckResponse.getReason());
+        assertNull(flowCheckResponse.getEarlierAttemptReason());
+    }
+
+    @Test
+    void testGetFlowStateKeepsTheReasonOfTheFinalLogInItsOwnAttempt() {
+        List<FlowLogWithoutPayload> flowLogs = new ArrayList<>(failedClusterSyncFlowLogs(FLOW_ID, 8, null));
+        flowLogs.addAll(List.of(
+                failureTestFlowLog(FLOW_ID, FlowConstants.FINISHED_STATE, NO_NEXT_EVENT, 4, StateStatus.SUCCESSFUL, true, "Final reason"),
+                failureTestFlowLog(FLOW_ID, CLUSTER_SYNC_FAILED_STATE, FAIL_HANDLED_NEXT_EVENT, 3, StateStatus.SUCCESSFUL, true, null),
+                failureTestFlowLog(FLOW_ID, CLUSTER_SYNC_STATE, CLUSTER_SYNC_ERROR_EVENT, 2, StateStatus.FAILED, true, null),
+                failureTestFlowLog(FLOW_ID, FlowConstants.INIT_STATE, NEXT_EVENT, 1, StateStatus.SUCCESSFUL, true, null)));
+        setUpFlow(FLOW_ID, flowLogs);
+
+        FlowCheckResponse flowCheckResponse = underTest.getFlowState(FLOW_ID);
+
+        assertNull(flowCheckResponse.getReason());
+        assertEquals("Final reason", flowCheckResponse.getEarlierAttemptReason());
+    }
+
+    @Test
     void testGetFlowChainStateFailedClusterSyncFlowSetsFailedStateAndReason() {
         setUpFlowChain(flowChainLog(), false, failedClusterSyncFlowLogs(FLOW_ID));
 
@@ -1031,6 +1158,15 @@ public class FlowServiceTest {
         assertEquals(READ_TIMED_OUT, flowCheckResponse.getReason());
     }
 
+    private FlowLogWithoutPayload latestFlowLogOfType(ClassValue flowType) {
+        FlowLogWithoutPayload latestFlowLog = mock(FlowLogWithoutPayload.class);
+        lenient().when(latestFlowLog.getCurrentState()).thenReturn("CURRENT_STATE_FIRST");
+        lenient().when(latestFlowLog.getNextEvent()).thenReturn("NEXT_EVENT_FIRST");
+        lenient().when(latestFlowLog.getFlowId()).thenReturn("FLOW_ID");
+        lenient().when(latestFlowLog.getFlowType()).thenReturn(flowType);
+        return latestFlowLog;
+    }
+
     private void setUpRunningFlow() {
         setUpFlow(false);
     }
@@ -1159,15 +1295,19 @@ public class FlowServiceTest {
     }
 
     /**
-     * Flow logs (created desc) of a ClusterSync flow that failed with a timeout: the failing step is marked FAILED without a reason, the reason
-     * is stored on the first (INIT) log.
+     * Flow logs (created desc) of a failed ClusterSync flow attempt: the failing step is marked FAILED without a reason, the reason (by default
+     * a timeout) is stored on the first (INIT) log.
      */
     private List<FlowLogWithoutPayload> failedClusterSyncFlowLogs(String flowId, long newestCreated) {
+        return failedClusterSyncFlowLogs(flowId, newestCreated, READ_TIMED_OUT);
+    }
+
+    private List<FlowLogWithoutPayload> failedClusterSyncFlowLogs(String flowId, long newestCreated, String reason) {
         return List.of(
                 failureTestFlowLog(flowId, FlowConstants.FINISHED_STATE, NO_NEXT_EVENT, newestCreated, StateStatus.SUCCESSFUL, true, null),
                 failureTestFlowLog(flowId, CLUSTER_SYNC_FAILED_STATE, FAIL_HANDLED_NEXT_EVENT, newestCreated - 1, StateStatus.SUCCESSFUL, true, null),
                 failureTestFlowLog(flowId, CLUSTER_SYNC_STATE, CLUSTER_SYNC_ERROR_EVENT, newestCreated - 2, StateStatus.FAILED, true, null),
-                failureTestFlowLog(flowId, FlowConstants.INIT_STATE, NEXT_EVENT, newestCreated - 3, StateStatus.SUCCESSFUL, true, READ_TIMED_OUT));
+                failureTestFlowLog(flowId, FlowConstants.INIT_STATE, NEXT_EVENT, newestCreated - 3, StateStatus.SUCCESSFUL, true, reason));
     }
 
     private FlowLogWithoutPayload failureTestFlowLog(String flowId, String currentState, String nextEvent, long created, StateStatus stateStatus,

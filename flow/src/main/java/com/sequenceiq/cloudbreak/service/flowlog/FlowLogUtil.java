@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -24,6 +25,14 @@ public class FlowLogUtil {
     private static final Logger LOGGER = LoggerFactory.getLogger(FlowLogUtil.class);
 
     private FlowLogUtil() {
+    }
+
+    /**
+     * @return the message of the exception, or its class name if it has no message, so a failure always records a reason; null without
+     *         an exception
+     */
+    public static String getReason(Exception exception) {
+        return exception == null ? null : StringUtils.defaultIfBlank(exception.getMessage(), exception.getClass().getName());
     }
 
     public static Optional<FlowLog> getFirstStateLog(List<FlowLog> flowLogs) {

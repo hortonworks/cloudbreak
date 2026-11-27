@@ -25,6 +25,7 @@ import com.sequenceiq.flow.api.FlowEndpoint;
 import com.sequenceiq.flow.api.model.FlowCheckResponse;
 import com.sequenceiq.flow.api.model.FlowIdentifier;
 import com.sequenceiq.flow.api.model.FlowType;
+import com.sequenceiq.flow.service.FlowFailureReasonBuilder;
 
 public abstract class AbstractFlowPoller {
 
@@ -33,7 +34,14 @@ public abstract class AbstractFlowPoller {
     @Inject
     private FlowCheckResponseToFlowStateConverter flowCheckResponseToFlowStateConverter;
 
+    @Inject
+    private FlowFailureReasonBuilder flowFailureReasonBuilder;
+
     protected abstract FlowEndpoint flowEndpoint();
+
+    protected FlowFailureReasonBuilder flowFailureReasonBuilder() {
+        return flowFailureReasonBuilder;
+    }
 
     public void pollFlowStateByFlowIdentifierUntilComplete(String process, FlowIdentifier flowIdentifier, Long sdxId, PollingConfig pollingConfig) {
         waitForFlowChainStateByFlowIdentifier(process, flowIdentifier, sdxId, pollingConfig, Sets.immutableEnumSet(FINISHED),
@@ -79,7 +87,11 @@ public abstract class AbstractFlowPoller {
         }
 
         FlowState flowState = flowCheckResponseToFlowStateConverter.convert(flowCheckResponse);
-        if (failedStates.contains(flowState)) {
+        if (FAILED.equals(flowState) && failedStates.contains(flowState)) {
+            String failureReason = flowFailureReasonBuilder.build(flowCheckResponse);
+            LOGGER.info("{} process had {} with pollable id {} fail: {}", process, flowIdentifier.getType(), flowIdentifier.getPollableId(), failureReason);
+            return AttemptResults.breakFor(String.format("%s failed: %s", process, failureReason));
+        } else if (failedStates.contains(flowState)) {
             String message = String.format("%s process had %s with pollable id %s fail with flow state: %s, reason: %s",
                     process, flowIdentifier.getType(), flowIdentifier.getPollableId(), flowState.name(), flowCheckResponse.getReason());
             return AttemptResults.breakFor(message);

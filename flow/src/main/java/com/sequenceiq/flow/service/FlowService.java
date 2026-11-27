@@ -23,6 +23,7 @@ import java.util.Set;
 import java.util.function.BinaryOperator;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import jakarta.annotation.Resource;
 import jakarta.inject.Inject;
@@ -62,6 +63,8 @@ import com.sequenceiq.flow.service.flowlog.FlowLogDBService;
 
 @Service
 public class FlowService {
+
+    private static final Set<String> FINAL_STATES = Set.of(FlowConstants.FINISHED_STATE, FlowConstants.CANCELLED_STATE, FlowConstants.TERMINATED_STATE);
 
     private static final Set<String> CANCELLED_TERMINATED_STATES = Sets.newHashSet(FlowConstants.CANCELLED_STATE, FlowConstants.TERMINATED_STATE);
 
@@ -176,7 +179,7 @@ public class FlowService {
             flowCheckResponse.setLatestFlowFinalizedAndFailed(isFlowInFailedState(relatedFlowLogs, failHandledEvents));
             setEndTimeOnFlowCheckResponse(flowCheckResponse, relatedFlowLogs);
             setStateEventFlowTypeOnFlowCheckResponse(flowCheckResponse, relatedFlowLogs, FlowConstants.FLOW_CHAIN, chainId);
-            flowCheckResponse.setReason(getLatestFlowReason(relatedFlowLogs));
+            setReasonOnFlowCheckResponse(flowCheckResponse, relatedFlowLogs);
             setFailedStateOnFlowCheckResponse(flowCheckResponse, relatedFlowLogs);
         } else {
             flowCheckResponse.setHasActiveFlow(Boolean.FALSE);
@@ -212,7 +215,7 @@ public class FlowService {
             validateResourceId(relatedFlowLogs, resourceIdList);
             flowCheckResponse.setHasActiveFlow(!completed(FlowConstants.FLOW_CHAIN, chainId, relatedChains, relatedFlowLogs));
             flowCheckResponse.setLatestFlowFinalizedAndFailed(isFlowInFailedState(relatedFlowLogs, failHandledEvents));
-            flowCheckResponse.setReason(getLatestFlowReason(relatedFlowLogs));
+            setReasonOnFlowCheckResponse(flowCheckResponse, relatedFlowLogs);
             setFailedStateOnFlowCheckResponse(flowCheckResponse, relatedFlowLogs);
         } else {
             flowCheckResponse.setHasActiveFlow(Boolean.FALSE);
@@ -236,7 +239,7 @@ public class FlowService {
         flowCheckResponse.setFlowId(flowId);
         flowCheckResponse.setHasActiveFlow(!completed(FlowConstants.FLOW, flowId, List.of(), allByFlowIdOrderByCreatedDesc));
         flowCheckResponse.setLatestFlowFinalizedAndFailed(isFlowInFailedState(allByFlowIdOrderByCreatedDesc, failHandledEvents));
-        flowCheckResponse.setReason(getLatestFlowReason(allByFlowIdOrderByCreatedDesc));
+        setReasonOnFlowCheckResponse(flowCheckResponse, allByFlowIdOrderByCreatedDesc);
         setFailedStateOnFlowCheckResponse(flowCheckResponse, allByFlowIdOrderByCreatedDesc);
         setStateEventFlowTypeOnFlowCheckResponse(flowCheckResponse, allByFlowIdOrderByCreatedDesc, FlowConstants.FLOW, flowId);
         return flowCheckResponse;
@@ -288,11 +291,15 @@ public class FlowService {
     }
 
     private String getNameFromFlowType(ClassValue flowType) {
-        return flowConfigs.stream()
-                .filter(flowConfiguration -> flowType.getName().equals(flowConfiguration.getClass().getName()))
-                .findFirst()
+        return findFlowConfiguration(flowType)
                 .map(FlowConfiguration::getOperationName)
                 .orElse(flowType.getSimpleName().replace("FlowConfig", ""));
+    }
+
+    private Optional<FlowConfiguration<?>> findFlowConfiguration(ClassValue flowType) {
+        return flowConfigs.stream()
+                .filter(flowConfiguration -> flowType.getName().equals(flowConfiguration.getClass().getName()))
+                .findFirst();
     }
 
     private OperationStatusResponse getOperationByFlowChainId(String operationId, Long resourceId, boolean returnRootFlowChain) {
@@ -351,12 +358,37 @@ public class FlowService {
         return OffsetDateTime.ofInstant(Instant.ofEpochMilli(created), ZoneOffset.UTC);
     }
 
-    private String getLatestFlowReason(List<FlowLogWithoutPayload> flowLogs) {
-        return getLatestFlowLogs(flowLogs).stream()
-                .filter(flowLog -> StringUtils.isNotBlank(flowLog.getReason()))
+    /**
+     * Sets the reason of the latest attempt of the latest flow. If that flow finalized as failed, also sets the reason of its earlier attempts,
+     * so a caller can still tell the customer something when the failed attempt recorded none.
+     */
+    private void setReasonOnFlowCheckResponse(FlowCheckResponse flowCheckResponse, List<FlowLogWithoutPayload> flowLogs) {
+        List<FlowLogWithoutPayload> latestFlowLogs = getLatestFlowLogs(flowLogs);
+        int earlierAttemptsStart = getEarlierAttemptsStart(latestFlowLogs);
+        flowCheckResponse.setReason(findReason(latestFlowLogs.subList(0, earlierAttemptsStart)).orElse(null));
+        if (Boolean.TRUE.equals(flowCheckResponse.getLatestFlowFinalizedAndFailed())) {
+            flowCheckResponse.setEarlierAttemptReason(findReason(latestFlowLogs.subList(earlierAttemptsStart, latestFlowLogs.size())).orElse(null));
+        }
+    }
+
+    /**
+     * A retried flow keeps its flow id, so its logs (newest first) hold every attempt, and every ended attempt closes with a final state log.
+     * The newest log can be the final log of the latest attempt itself, so the earlier attempts start at the next final state log.
+     *
+     * @return the index of the newest log of the earlier attempts, or the number of logs if the flow has not been retried
+     */
+    private int getEarlierAttemptsStart(List<FlowLogWithoutPayload> latestFlowLogs) {
+        return IntStream.range(1, latestFlowLogs.size())
+                .filter(i -> FINAL_STATES.contains(latestFlowLogs.get(i).getCurrentState()))
                 .findFirst()
+                .orElse(latestFlowLogs.size());
+    }
+
+    private Optional<String> findReason(List<FlowLogWithoutPayload> flowLogs) {
+        return flowLogs.stream()
                 .map(FlowLogWithoutPayload::getReason)
-                .orElse(null);
+                .filter(StringUtils::isNotBlank)
+                .findFirst();
     }
 
     private void setFailedStateOnFlowCheckResponse(FlowCheckResponse flowCheckResponse, List<FlowLogWithoutPayload> flowLogs) {
@@ -389,6 +421,9 @@ public class FlowService {
             flowCheckResponse.setNextEvent(latestFlowLog.getNextEvent());
             if (latestFlowLog.getFlowType() != null) {
                 flowCheckResponse.setFlowType(latestFlowLog.getFlowType().getName());
+                findFlowConfiguration(latestFlowLog.getFlowType())
+                        .map(FlowConfiguration::getDisplayName)
+                        .ifPresent(flowCheckResponse::setFlowDisplayName);
             }
         }
     }
@@ -494,7 +529,7 @@ public class FlowService {
                 relatedFlowLogs));
         flowCheckResponse.setLatestFlowFinalizedAndFailed(isFlowInFailedState(relatedFlowLogs, failHandledEvents));
         setEndTimeOnFlowCheckResponse(flowCheckResponse, relatedFlowLogs);
-        flowCheckResponse.setReason(getLatestFlowReason(relatedFlowLogs));
+        setReasonOnFlowCheckResponse(flowCheckResponse, relatedFlowLogs);
         setFailedStateOnFlowCheckResponse(flowCheckResponse, relatedFlowLogs);
         return flowCheckResponse;
     }

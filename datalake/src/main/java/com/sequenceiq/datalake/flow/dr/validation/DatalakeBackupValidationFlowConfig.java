@@ -72,7 +72,7 @@ public class DatalakeBackupValidationFlowConfig extends AbstractFlowConfiguratio
 
     @Override
     public String getDisplayName() {
-        return "Data Lake Database Backup";
+        return "Data Lake Backup Validation";
     }
 
     @Override

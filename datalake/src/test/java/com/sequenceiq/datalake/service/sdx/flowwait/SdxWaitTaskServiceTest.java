@@ -1,5 +1,7 @@
 package com.sequenceiq.datalake.service.sdx.flowwait;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mockStatic;
@@ -19,10 +21,13 @@ import com.dyngr.Polling;
 import com.dyngr.core.AttemptResult;
 import com.dyngr.core.AttemptResults;
 import com.dyngr.exception.PollerException;
+import com.dyngr.exception.PollerStoppedException;
+import com.dyngr.exception.UserBreakException;
 import com.sequenceiq.datalake.entity.SdxCluster;
 import com.sequenceiq.datalake.service.sdx.PollingConfig;
 import com.sequenceiq.datalake.service.sdx.SdxService;
 import com.sequenceiq.datalake.service.sdx.flowwait.exception.SdxWaitException;
+import com.sequenceiq.datalake.service.sdx.flowwait.exception.SdxWaitFlowFailedException;
 import com.sequenceiq.datalake.service.sdx.flowwait.task.SdxWaitTask;
 import com.sequenceiq.datalake.service.sdx.flowwait.task.SdxWaitTaskService;
 
@@ -77,6 +82,53 @@ public class SdxWaitTaskServiceTest {
             verify(pollingOptions).stopAfterDelay(DURATION, DURATION_TIME_UNIT);
             verify(pollingOptions).stopIfException(Boolean.TRUE);
             verify(pollingOptions).run(sdxWaitTask);
+        }
+    }
+
+    @Test
+    void testWaitForWithFlowFailedBreakUsesTheFailureReasonAsMessage() {
+        try (MockedStatic<Polling> polling = mockStatic(Polling.class)) {
+            SdxWaitTask<?> sdxWaitTask = new TestWaitTask(new SdxCluster(), POLLING_CONFIG, "My Data Lake task");
+            setupPolling(polling);
+            UserBreakException userBreakException = new UserBreakException("Flow 'cluster sync' failed: some reason",
+                    new SdxWaitFlowFailedException("Flow 'cluster sync' failed: some reason"));
+            doThrow(userBreakException).when(pollingOptions).run(sdxWaitTask);
+
+            SdxWaitException exception = assertThrows(SdxWaitException.class, () -> underTest.waitFor(sdxWaitTask));
+
+            assertEquals("Flow 'cluster sync' failed: some reason", exception.getMessage());
+            assertSame(userBreakException, exception.getCause());
+        }
+    }
+
+    @Test
+    void testWaitForWithOtherBreakKeepsTheDefaultMessage() {
+        try (MockedStatic<Polling> polling = mockStatic(Polling.class)) {
+            SdxWaitTask<?> sdxWaitTask = new TestWaitTask(new SdxCluster(), POLLING_CONFIG, "My Data Lake task");
+            setupPolling(polling);
+            UserBreakException userBreakException = new UserBreakException("Flow My Data Lake task was either not found or the cluster has no flows, "
+                    + "or some error happened.");
+            doThrow(userBreakException).when(pollingOptions).run(sdxWaitTask);
+
+            SdxWaitException exception = assertThrows(SdxWaitException.class, () -> underTest.waitFor(sdxWaitTask));
+
+            assertEquals("Polling of My Data Lake task reached an error state.", exception.getMessage());
+            assertSame(userBreakException, exception.getCause());
+        }
+    }
+
+    @Test
+    void testWaitForWithTimeoutKeepsTheDefaultMessage() {
+        try (MockedStatic<Polling> polling = mockStatic(Polling.class)) {
+            SdxWaitTask<?> sdxWaitTask = new TestWaitTask(new SdxCluster(), POLLING_CONFIG, "My Data Lake task");
+            setupPolling(polling);
+            PollerStoppedException pollerStoppedException = new PollerStoppedException("timed out");
+            doThrow(pollerStoppedException).when(pollingOptions).run(sdxWaitTask);
+
+            SdxWaitException exception = assertThrows(SdxWaitException.class, () -> underTest.waitFor(sdxWaitTask));
+
+            assertEquals("Polling of My Data Lake task reached an error state.", exception.getMessage());
+            assertSame(pollerStoppedException, exception.getCause());
         }
     }
 

@@ -5,12 +5,15 @@ import static java.lang.Boolean.FALSE;
 import static java.lang.Boolean.TRUE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import jakarta.ws.rs.NotFoundException;
@@ -128,6 +131,79 @@ public class CloudbreakFlowServiceTest {
                 .thenReturn(flowCheckResponse);
         assertEquals(FlowState.RUNNING, underTest.getLastKnownFlowState(cluster));
         verify(flowEndpoint).hasFlowRunningByFlowId(FLOW_ID);
+    }
+
+    @Test
+    void testGetLastKnownFlowCheckResultByFlowChainIdReturnsStateAndTheSameResponse() {
+        when(flowCheckResponseToFlowStatusConverter.convert(any())).thenCallRealMethod();
+        SdxCluster cluster = new SdxCluster();
+        cluster.setLastCbFlowChainId(FLOW_CHAIN_ID);
+        cluster.setClusterName(CLUSTER_NAME);
+        FlowCheckResponse flowCheckResponse = createFlowCheckResponse(FALSE, TRUE);
+        flowCheckResponse.setReason("flow failure reason");
+        when(flowEndpoint.hasFlowRunningByChainId(eq(FLOW_CHAIN_ID))).thenReturn(flowCheckResponse);
+
+        FlowCheckResult result = underTest.getLastKnownFlowCheckResult(cluster);
+
+        assertEquals(FAILED, result.flowState());
+        assertSame(flowCheckResponse, result.flowCheckResponse());
+        assertEquals("flow failure reason", result.flowCheckResponse().getReason());
+    }
+
+    @Test
+    void testGetLastKnownFlowCheckResultByFlowIdReturnsStateAndTheSameResponse() {
+        when(flowCheckResponseToFlowStatusConverter.convert(any())).thenCallRealMethod();
+        SdxCluster cluster = new SdxCluster();
+        cluster.setLastCbFlowId(FLOW_ID);
+        cluster.setClusterName(CLUSTER_NAME);
+        FlowCheckResponse flowCheckResponse = new FlowCheckResponse();
+        flowCheckResponse.setHasActiveFlow(FALSE);
+        flowCheckResponse.setLatestFlowFinalizedAndFailed(TRUE);
+        when(flowEndpoint.hasFlowRunningByFlowId(FLOW_ID)).thenReturn(flowCheckResponse);
+
+        FlowCheckResult result = underTest.getLastKnownFlowCheckResult(cluster);
+
+        assertEquals(FAILED, result.flowState());
+        assertSame(flowCheckResponse, result.flowCheckResponse());
+        verify(flowEndpoint, never()).hasFlowRunningByChainId(anyString());
+    }
+
+    @Test
+    void testGetLastKnownFlowCheckResultReturnsUnknownWhenExceptionOccurs() {
+        SdxCluster cluster = new SdxCluster();
+        cluster.setLastCbFlowChainId(FLOW_CHAIN_ID);
+        cluster.setClusterName(CLUSTER_NAME);
+        when(flowEndpoint.hasFlowRunningByChainId(eq(FLOW_CHAIN_ID))).thenThrow(new RuntimeException("something"));
+
+        FlowCheckResult result = underTest.getLastKnownFlowCheckResult(cluster);
+
+        assertEquals(FlowState.UNKNOWN, result.flowState());
+        assertNull(result.flowCheckResponse());
+    }
+
+    @Test
+    void testGetLastKnownFlowCheckResultReturnsUnknownWhenFlowNotFound() {
+        SdxCluster cluster = new SdxCluster();
+        cluster.setLastCbFlowId(FLOW_ID);
+        cluster.setClusterName(CLUSTER_NAME);
+        when(flowEndpoint.hasFlowRunningByFlowId(FLOW_ID)).thenThrow(new NotFoundException("something"));
+
+        FlowCheckResult result = underTest.getLastKnownFlowCheckResult(cluster);
+
+        assertEquals(FlowState.UNKNOWN, result.flowState());
+        assertNull(result.flowCheckResponse());
+    }
+
+    @Test
+    void testGetLastKnownFlowCheckResultReturnsUnknownWhenThereIsNoFlowId() {
+        SdxCluster cluster = new SdxCluster();
+        cluster.setClusterName(CLUSTER_NAME);
+
+        FlowCheckResult result = underTest.getLastKnownFlowCheckResult(cluster);
+
+        assertEquals(FlowState.UNKNOWN, result.flowState());
+        assertNull(result.flowCheckResponse());
+        verifyNoInteractions(flowEndpoint);
     }
 
     @Test

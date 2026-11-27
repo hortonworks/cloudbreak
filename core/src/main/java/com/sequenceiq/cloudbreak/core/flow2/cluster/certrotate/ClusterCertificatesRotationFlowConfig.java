@@ -77,7 +77,7 @@ public class ClusterCertificatesRotationFlowConfig
 
     @Override
     public String getDisplayName() {
-        return "Renew certificate of an existing cluster";
+        return "Renew (rotate) cluster internal (AutoTLS) certificates";
     }
 
     @Override

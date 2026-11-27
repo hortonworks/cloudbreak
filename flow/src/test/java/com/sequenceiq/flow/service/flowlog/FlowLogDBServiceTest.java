@@ -152,6 +152,30 @@ class FlowLogDBServiceTest {
     }
 
     @Test
+    void updateLastFlowLogPayloadRecordsTheExceptionClassAsReasonWhenTheExceptionHasNoMessage() {
+        FlowLog flowLog = new FlowLog();
+        flowLog.setId(ID);
+        flowLog.setReason("earlier reason");
+        Payload payload = new Payload() {
+            @Override
+            public Long getResourceId() {
+                return 1L;
+            }
+
+            @Override
+            public Exception getException() {
+                return new IllegalStateException();
+            }
+        };
+
+        underTest.updateLastFlowLogPayload(flowLog, payload, Map.of());
+
+        ArgumentCaptor<FlowLog> flowLogCaptor = ArgumentCaptor.forClass(FlowLog.class);
+        verify(flowLogRepository, times(1)).save(flowLogCaptor.capture());
+        assertEquals(IllegalStateException.class.getName(), flowLogCaptor.getValue().getReason());
+    }
+
+    @Test
     void updateLastFlowLogPayload() {
         FlowLog flowLog = new FlowLog();
         flowLog.setId(ID);

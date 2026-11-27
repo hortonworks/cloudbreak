@@ -41,13 +41,17 @@ public abstract class AbstractFlowService {
         return getLastFlowId(sdxCluster.getStackCrn());
     }
 
-    public FlowState getLastKnownFlowStateByFlowId(String flowId) {
+    public FlowCheckResult getLastKnownFlowCheckResultByFlowId(String flowId) {
         LOGGER.info("Checking {} {}", FlowType.FLOW, flowId);
         FlowCheckResponse flowCheckResponse = ThreadBasedUserCrnProvider.doAsInternalActor(
                 () -> flowEndpoint().hasFlowRunningByFlowId(flowId)
         );
         logFlowStatus(flowId, flowCheckResponse.getHasActiveFlow());
-        return flowCheckResponseToFlowStateConverter.convert(flowCheckResponse);
+        return toFlowCheckResult(flowCheckResponse);
+    }
+
+    protected FlowCheckResult toFlowCheckResult(FlowCheckResponse flowCheckResponse) {
+        return new FlowCheckResult(flowCheckResponseToFlowStateConverter.convert(flowCheckResponse), flowCheckResponse);
     }
 
     protected void logCbFlowChainStatus(String flowChainId, Boolean hasActiveFlow) {

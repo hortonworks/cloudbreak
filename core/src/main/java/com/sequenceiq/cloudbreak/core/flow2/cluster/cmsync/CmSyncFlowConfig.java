@@ -69,7 +69,7 @@ public class CmSyncFlowConfig extends StackStatusFinalizerAbstractFlowConfig<CmS
 
     @Override
     public String getDisplayName() {
-        return "Sync cluster";
+        return "Sync component versions from Cloudera Manager";
     }
 
     @Override
