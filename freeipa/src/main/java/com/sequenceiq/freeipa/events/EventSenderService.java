@@ -7,6 +7,7 @@ import static java.lang.String.format;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.Locale;
+import java.util.Optional;
 
 import jakarta.inject.Inject;
 
@@ -17,6 +18,7 @@ import org.springframework.stereotype.Service;
 
 import com.google.gson.Gson;
 import com.sequenceiq.cloudbreak.auth.ThreadBasedUserCrnProvider;
+import com.sequenceiq.cloudbreak.auth.crn.Crn;
 import com.sequenceiq.cloudbreak.common.dal.model.AccountAwareResource;
 import com.sequenceiq.cloudbreak.common.event.ResourceCrnPayload;
 import com.sequenceiq.cloudbreak.event.ResourceEvent;
@@ -142,7 +144,7 @@ public class EventSenderService {
                 resourceName,
                 nodeConfig.getId(),
                 serviceVersion,
-                null,
+                getAccountId(resourceCrn),
                 resourceCrn,
                 userCrn,
                 resourceCrn,
@@ -151,6 +153,14 @@ public class EventSenderService {
         CDPStructuredNotificationDetails notificationDetails = getNotificationDetails(resourceEvent, resourceCrn, resourceType, payload);
         String message = cloudbreakMessagesService.getMessage(resourceEvent.getMessage(), messageArgs);
         return new CDPStructuredNotificationEvent(operationDetails, notificationDetails, resourceEvent.name(), message);
+    }
+
+    private String getAccountId(String resourceCrn) {
+        return Optional.ofNullable(resourceCrn)
+                .filter(Crn::isCrn)
+                .map(Crn::safeFromString)
+                .map(Crn::getAccountId)
+                .orElse(null);
     }
 
     private CDPStructuredNotificationDetails getNotificationDetails(ResourceEvent resourceEvent, String resourceCrn, String resourceType,

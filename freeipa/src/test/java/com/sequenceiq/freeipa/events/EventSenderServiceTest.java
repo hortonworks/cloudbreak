@@ -162,7 +162,7 @@ class EventSenderServiceTest {
         assert operationDetails.getResourceId().equals(STACK_ID);
         assert operationDetails.getResourceName().equals(STACK_NAME);
         assert operationDetails.getResourceCrn().equals(RESOURCE_CRN);
-        assert operationDetails.getAccountId() == null;
+        assert operationDetails.getAccountId().equals("tenant");
     }
 
     @Test
@@ -279,7 +279,19 @@ class EventSenderServiceTest {
 
         assert operationDetails.getResourceType().equals("basenamedflowevent");
         assert operationDetails.getUserCrn().equals(USER_CRN);
-        assert operationDetails.getAccountId() == null;
+        assert operationDetails.getAccountId().equals("tenant");
+    }
+
+    @Test
+    void createStructureEventForMissingStackWhenResourceCrnIsNotACrn() {
+        BaseNamedFlowEvent flowEvent = new BaseNamedFlowEvent("selector", STACK_ID, STACK_NAME, "not-a-crn");
+        when(cloudbreakMessagesService.getMessage(any(), anyCollection())).thenReturn(MESSAGE);
+
+        underTest.sendEventAndNotificationWithoutStack(flowEvent, ResourceEvent.ENVIRONMENT_FREEIPA_CREATION_FAILED, USER_CRN);
+
+        ArgumentCaptor<CDPStructuredNotificationEvent> eventCaptor = ArgumentCaptor.forClass(CDPStructuredNotificationEvent.class);
+        verify(cdpDefaultStructuredEventClient).sendStructuredEvent(eventCaptor.capture());
+        assert eventCaptor.getValue().getOperation().getAccountId() == null;
     }
 
     @Test
