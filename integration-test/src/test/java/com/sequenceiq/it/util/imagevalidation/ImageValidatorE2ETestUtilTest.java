@@ -1,5 +1,6 @@
 package com.sequenceiq.it.util.imagevalidation;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -9,10 +10,13 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -29,8 +33,17 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.testng.xml.XmlSuite;
 import org.testng.xml.XmlTest;
 
+import com.sequenceiq.cloudbreak.api.endpoint.v4.imagecatalog.responses.ImageCatalogV4Response;
+import com.sequenceiq.cloudbreak.api.endpoint.v4.imagecatalog.responses.ImageV4Response;
+import com.sequenceiq.cloudbreak.api.endpoint.v4.imagecatalog.responses.ImagesV4Response;
 import com.sequenceiq.cloudbreak.common.mappable.CloudPlatform;
+import com.sequenceiq.it.cloudbreak.action.Action;
+import com.sequenceiq.it.cloudbreak.client.ImageCatalogTestClient;
 import com.sequenceiq.it.cloudbreak.cloud.v4.CommonCloudProperties;
+import com.sequenceiq.it.cloudbreak.cloud.v4.CommonCloudProperties.ImageValidation;
+import com.sequenceiq.it.cloudbreak.context.TestContext;
+import com.sequenceiq.it.cloudbreak.dto.imagecatalog.ImageCatalogTestDto;
+import com.sequenceiq.it.cloudbreak.microservice.CloudbreakClient;
 import com.sequenceiq.it.cloudbreak.testcase.e2e.imagevalidation.ImageContentValidatorE2ETest;
 import com.sequenceiq.it.cloudbreak.testcase.e2e.imagevalidation.PrewarmImageValidatorE2ETest;
 import com.sequenceiq.it.cloudbreak.testcase.e2e.java.ForceJavaVersionE2ETest;
@@ -40,11 +53,27 @@ import com.sequenceiq.it.util.TestNGUtil;
 @ExtendWith(MockitoExtension.class)
 class ImageValidatorE2ETestUtilTest {
 
+    private static final String IMAGE_UUID = "image-uuid";
+
+    private static final String CATALOG_NAME = "catalog-name";
+
     @Mock
     private TestNGUtil testNGUtil;
 
     @Mock
     private CommonCloudProperties commonCloudProperties;
+
+    @Mock
+    private ImageCatalogTestClient imageCatalogTestClient;
+
+    @Mock
+    private TestContext testContext;
+
+    @Mock
+    private ImageCatalogTestDto imageCatalogTestDto;
+
+    @Mock
+    private Action<ImageCatalogTestDto, CloudbreakClient> getImageCatalogAction;
 
     @InjectMocks
     private ImageValidatorE2ETestUtil underTest;
@@ -191,6 +220,103 @@ class ImageValidatorE2ETestUtilTest {
             assertTrue(testClassCaptor.getAllValues().contains(v));
             assertTrue(methodNameCaptor.getAllValues().contains(k));
         });
+    }
+
+    @Test
+    void getImageUnderValidationReturnsImageOnFirstAttempt() {
+        ReflectionTestUtils.setField(underTest, "imageValidationType", ImageValidationType.RUNTIME);
+        ReflectionTestUtils.setField(underTest, "imageLookupRetryIntervalInSeconds", 0);
+        ReflectionTestUtils.setField(underTest, "imageWaitTimeoutInMinutes", 15);
+        ImageV4Response image = new ImageV4Response();
+        image.setUuid(IMAGE_UUID);
+        ImagesV4Response images = new ImagesV4Response();
+        images.setBaseImages(List.of());
+        images.setCdhImages(List.of(image));
+        ImageCatalogV4Response response = new ImageCatalogV4Response();
+        response.setImages(images);
+        ImageValidation imageValidation = new ImageValidation();
+        imageValidation.setImageUuid(IMAGE_UUID);
+        imageValidation.setSourceCatalogName(CATALOG_NAME);
+        when(commonCloudProperties.getImageValidation()).thenReturn(imageValidation);
+        when(imageCatalogTestClient.getV4WithAllImages()).thenReturn(getImageCatalogAction);
+        when(imageCatalogTestDto.when(getImageCatalogAction)).thenReturn(imageCatalogTestDto);
+        when(imageCatalogTestDto.withName(any())).thenReturn(imageCatalogTestDto);
+        when(testContext.given(ImageCatalogTestDto.class)).thenReturn(imageCatalogTestDto);
+        when(testContext.get(ImageCatalogTestDto.class)).thenReturn(imageCatalogTestDto);
+        when(imageCatalogTestDto.getResponse()).thenReturn(response);
+
+        Optional<ImageV4Response> result = underTest.getImageUnderValidation(testContext);
+
+        assertThat(result).contains(image);
+        verify(imageCatalogTestDto, times(1)).validate();
+    }
+
+    @Test
+    void getImageUnderValidationRetriesUntilImageAppearsInCatalog() {
+        ReflectionTestUtils.setField(underTest, "imageValidationType", ImageValidationType.RUNTIME);
+        ReflectionTestUtils.setField(underTest, "imageLookupRetryIntervalInSeconds", 0);
+        ReflectionTestUtils.setField(underTest, "imageWaitTimeoutInMinutes", 15);
+        ImageV4Response cachedImage = new ImageV4Response();
+        cachedImage.setUuid("cached-image");
+        ImagesV4Response cachedImages = new ImagesV4Response();
+        cachedImages.setBaseImages(List.of());
+        cachedImages.setCdhImages(List.of(cachedImage));
+        ImageCatalogV4Response cachedResponse = new ImageCatalogV4Response();
+        cachedResponse.setImages(cachedImages);
+        ImageV4Response image = new ImageV4Response();
+        image.setUuid(IMAGE_UUID);
+        ImagesV4Response images = new ImagesV4Response();
+        images.setBaseImages(List.of());
+        images.setCdhImages(List.of(cachedImage, image));
+        ImageCatalogV4Response response = new ImageCatalogV4Response();
+        response.setImages(images);
+        ImageValidation imageValidation = new ImageValidation();
+        imageValidation.setImageUuid(IMAGE_UUID);
+        imageValidation.setSourceCatalogName(CATALOG_NAME);
+        when(commonCloudProperties.getImageValidation()).thenReturn(imageValidation);
+        when(imageCatalogTestClient.getV4WithAllImages()).thenReturn(getImageCatalogAction);
+        when(imageCatalogTestDto.when(getImageCatalogAction)).thenReturn(imageCatalogTestDto);
+        when(imageCatalogTestDto.withName(any())).thenReturn(imageCatalogTestDto);
+        when(testContext.given(ImageCatalogTestDto.class)).thenReturn(imageCatalogTestDto);
+        when(testContext.get(ImageCatalogTestDto.class)).thenReturn(imageCatalogTestDto);
+        when(imageCatalogTestDto.getResponse())
+                .thenReturn(cachedResponse)
+                .thenReturn(cachedResponse)
+                .thenReturn(response);
+
+        Optional<ImageV4Response> result = underTest.getImageUnderValidation(testContext);
+
+        assertThat(result).contains(image);
+        verify(imageCatalogTestDto, times(3)).validate();
+    }
+
+    @Test
+    void getImageUnderValidationReturnsEmptyAfterMaxAttempts() {
+        ReflectionTestUtils.setField(underTest, "imageValidationType", ImageValidationType.RUNTIME);
+        ReflectionTestUtils.setField(underTest, "imageLookupRetryIntervalInSeconds", 0);
+        ReflectionTestUtils.setField(underTest, "imageWaitTimeoutInMinutes", 15);
+        ImageV4Response cachedImage = new ImageV4Response();
+        cachedImage.setUuid("cached-image");
+        ImagesV4Response cachedImages = new ImagesV4Response();
+        cachedImages.setBaseImages(List.of());
+        cachedImages.setCdhImages(List.of(cachedImage));
+        ImageCatalogV4Response cachedResponse = new ImageCatalogV4Response();
+        cachedResponse.setImages(cachedImages);
+        ImageValidation imageValidation = new ImageValidation();
+        imageValidation.setImageUuid(IMAGE_UUID);
+        imageValidation.setSourceCatalogName(CATALOG_NAME);
+        when(commonCloudProperties.getImageValidation()).thenReturn(imageValidation);
+        when(imageCatalogTestClient.getV4WithAllImages()).thenReturn(getImageCatalogAction);
+        when(imageCatalogTestDto.when(getImageCatalogAction)).thenReturn(imageCatalogTestDto);
+        when(imageCatalogTestDto.withName(any())).thenReturn(imageCatalogTestDto);
+        when(testContext.given(ImageCatalogTestDto.class)).thenReturn(imageCatalogTestDto);
+        when(testContext.get(ImageCatalogTestDto.class)).thenReturn(imageCatalogTestDto);
+        when(imageCatalogTestDto.getResponse()).thenReturn(cachedResponse);
+
+        Optional<ImageV4Response> result = underTest.getImageUnderValidation(testContext);
+
+        assertThat(result).isEmpty();
+        verify(imageCatalogTestDto, times(ImageValidatorE2ETestUtil.IMAGE_LOOKUP_MAX_ATTEMPTS)).validate();
     }
 
     static Stream<Arguments> imageValidationTypeAndCloudPlatform() {

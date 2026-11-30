@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import jakarta.inject.Inject;
 
@@ -24,6 +26,9 @@ import org.testng.util.Strings;
 import org.testng.xml.XmlSuite;
 import org.testng.xml.XmlTest;
 
+import com.dyngr.Polling;
+import com.dyngr.core.AttemptResults;
+import com.dyngr.exception.PollerStoppedException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.common.annotations.VisibleForTesting;
@@ -52,6 +57,10 @@ import com.sequenceiq.it.util.TestNGUtil;
 
 @Component
 public class ImageValidatorE2ETestUtil {
+
+    // 1 initial attempt + 10 seconds retries (6 retrys/minutes) for up to 15 minutes to outlast the 15 minutes image catalog cache TTL
+    @VisibleForTesting
+    static final int IMAGE_LOOKUP_MAX_ATTEMPTS = 1 + 6 * 15;
 
     @VisibleForTesting
     static final Map<String, Class<?>> ALL_TESTS_FOR_FREEIPA = Map.of(
@@ -98,6 +107,12 @@ public class ImageValidatorE2ETestUtil {
     @Value("${integrationtest.imageValidation.runAdditionalTests:false}")
     private String runAdditionalTests;
 
+    @Value("${integrationtest.imageValidation.imageWait.timeoutInMinutes:15}")
+    private int imageWaitTimeoutInMinutes;
+
+    @Value("${integrationtest.imageValidation.imageLookup.retryIntervalInSeconds:10}")
+    private int imageLookupRetryIntervalInSeconds;
+
     public void setupTest(TestContext testContext) {
         createDefaultUser(testContext);
         testContext.getCloudProvider().getCloudFunctionality().cloudStorageInitialize();
@@ -140,7 +155,38 @@ public class ImageValidatorE2ETestUtil {
         return imageValidationType == ImageValidationType.FREEIPA;
     }
 
+    // TODO CB-35749 temporary workaround: retry while the image catalog cache still serves stale content without the new image
     public Optional<ImageV4Response> getImageUnderValidation(TestContext testContext) {
+        String imageUuid = getImageUuid();
+        if (!isImageValidation() || Strings.isNullOrEmpty(imageUuid)) {
+            return queryImageUnderValidation(testContext);
+        }
+        AtomicInteger attempt = new AtomicInteger();
+        try {
+            return Optional.of(Polling.waitPeriodly(imageLookupRetryIntervalInSeconds, TimeUnit.SECONDS)
+                    .stopAfterAttempt(IMAGE_LOOKUP_MAX_ATTEMPTS)
+                    .stopAfterDelay(imageWaitTimeoutInMinutes, TimeUnit.MINUTES)
+                    .stopIfException(true)
+                    .run(() -> queryImageUnderValidation(testContext)
+                            .map(AttemptResults::finishWith)
+                            .orElseGet(() -> {
+                                LOGGER.info("Image '{}' is not found in '{}' image catalog (attempt {}/{}), it might be served from a stale cache. "
+                                                + "Retrying in {} seconds.", imageUuid, getImageCatalogName(), attempt.incrementAndGet(),
+                                        IMAGE_LOOKUP_MAX_ATTEMPTS, imageLookupRetryIntervalInSeconds);
+                                return AttemptResults.justContinue();
+                            })));
+        } catch (PollerStoppedException e) {
+            if (e.getCause() instanceof RuntimeException cause) {
+                throw cause;
+            } else if (e.getCause() != null) {
+                throw new TestFailException("Failed to query image for validation!", e.getCause());
+            }
+            LOGGER.warn("Image '{}' is not found in '{}' image catalog after {} attempts.", imageUuid, getImageCatalogName(), IMAGE_LOOKUP_MAX_ATTEMPTS);
+            return Optional.empty();
+        }
+    }
+
+    private Optional<ImageV4Response> queryImageUnderValidation(TestContext testContext) {
 
         final String imageUuid = getImageUuid();
         ImagesV4Response imagesV4Response = null;
