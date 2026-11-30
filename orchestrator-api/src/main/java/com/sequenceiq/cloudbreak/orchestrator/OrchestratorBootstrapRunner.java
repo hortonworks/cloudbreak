@@ -165,13 +165,11 @@ public class OrchestratorBootstrapRunner implements Callable<Boolean> {
         long elapsedTimeRounded = Math.max(Math.round((double) retryCount * sleepTime / MS_IN_SEC / SEC_IN_MIN), MINIMUM_DISPLAYED_TIME_IN_MIN);
         if (actualException != null) {
             cause = actualException.getMessage();
-            messageTemplate = success == null
+            messageTemplate = actualException instanceof CloudbreakOrchestratorInProgressException
                     ? "Timeout: Orchestrator component failed to finish in %d min(s), last message: %s"
                     : "Failed: Orchestrator component went failed in %d min(s), message: %s";
         } else {
-            messageTemplate = success == null
-                    ? "Timeout: Orchestrator component failed to finish in %d min(s)"
-                    : "Failed: Orchestrator component went failed in %d min(s)";
+            messageTemplate = "Timeout: Orchestrator component failed to finish in %d min(s)";
         }
         String errorMessage = String.format(messageTemplate, elapsedTimeRounded, cause);
         LOGGER.info(errorMessage);

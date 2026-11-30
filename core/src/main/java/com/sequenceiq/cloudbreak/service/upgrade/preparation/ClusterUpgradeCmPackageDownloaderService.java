@@ -16,6 +16,8 @@ import com.sequenceiq.cloudbreak.core.bootstrap.service.ClusterDeletionBasedExit
 import com.sequenceiq.cloudbreak.core.bootstrap.service.host.ClusterHostServiceRunner;
 import com.sequenceiq.cloudbreak.dto.StackDto;
 import com.sequenceiq.cloudbreak.event.ResourceEvent;
+import com.sequenceiq.cloudbreak.orchestrator.exception.CloudbreakOrchestratorFailedException;
+import com.sequenceiq.cloudbreak.orchestrator.exception.CloudbreakOrchestratorTimeoutException;
 import com.sequenceiq.cloudbreak.orchestrator.host.HostOrchestrator;
 import com.sequenceiq.cloudbreak.orchestrator.host.OrchestratorStateParams;
 import com.sequenceiq.cloudbreak.orchestrator.model.SaltConfig;
@@ -72,8 +74,22 @@ public class ClusterUpgradeCmPackageDownloaderService {
             OrchestratorStateParams stateParams = createStateParams(stack);
             hostOrchestrator.saveCustomPillars(saltConfig, new ClusterDeletionBasedExitCriteriaModel(stackId, clusterId), stateParams);
             LOGGER.debug("Running CM package download with params {}", stateParams);
-            hostOrchestrator.runOrchestratorState(stateParams);
+            runOrchestratorState(stateParams);
             LOGGER.debug("CM package download finished");
+        }
+    }
+
+    private void runOrchestratorState(OrchestratorStateParams stateParams) throws CloudbreakOrchestratorFailedException {
+        try {
+            hostOrchestrator.runOrchestratorState(stateParams);
+        } catch (CloudbreakOrchestratorFailedException e) {
+            if (e.getCause() instanceof CloudbreakOrchestratorTimeoutException timeoutException) {
+                throw new CloudbreakOrchestratorFailedException(String.format("Downloading the Cloudera Manager packages did not finish in %d minute(s). "
+                        + "Check the network throughput between the nodes and the Cloudera Manager repository, including the proxy if the environment "
+                        + "uses one. Details: %s", timeoutException.getTimeoutMinutes(), timeoutException.getMessage()), e);
+            } else {
+                throw e;
+            }
         }
     }
 

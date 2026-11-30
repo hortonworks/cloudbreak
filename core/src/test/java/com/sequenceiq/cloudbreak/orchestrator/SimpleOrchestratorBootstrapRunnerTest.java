@@ -2,11 +2,14 @@ package com.sequenceiq.cloudbreak.orchestrator;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
 
+import com.sequenceiq.cloudbreak.orchestrator.exception.CloudbreakOrchestratorFailedException;
+import com.sequenceiq.cloudbreak.orchestrator.exception.CloudbreakOrchestratorInProgressException;
 import com.sequenceiq.cloudbreak.orchestrator.exception.CloudbreakOrchestratorTimeoutException;
 import com.sequenceiq.cloudbreak.orchestrator.state.ExitCriteria;
 import com.sequenceiq.cloudbreak.orchestrator.state.ExitCriteriaModel;
@@ -40,6 +43,49 @@ class SimpleOrchestratorBootstrapRunnerTest {
             assertTrue(exception.getMessage().contains(EXCEPTION_MESSAGE));
         }
         assertNull(result);
+    }
+
+    @Test
+    void bootstrapInProgressUntilRetryLimitIsReportedAsTimeout() {
+        OrchestratorBootstrapRunner runner = new OrchestratorBootstrapRunner(new AlwaysFailingBootstrap(new CloudbreakOrchestratorInProgressException(
+                EXCEPTION_MESSAGE)), new MockExitCriteria(), new MockExitCriteriaModel(), MDC.getCopyOfContextMap(), 2, 1, 2);
+
+        CloudbreakOrchestratorTimeoutException exception = assertThrows(CloudbreakOrchestratorTimeoutException.class, runner::call);
+
+        assertTrue(exception.getMessage().startsWith("Timeout: Orchestrator component failed to finish in"));
+        assertTrue(exception.getMessage().contains(EXCEPTION_MESSAGE));
+    }
+
+    @Test
+    void bootstrapFailureIsReportedAsFailed() {
+        OrchestratorBootstrapRunner runner = new OrchestratorBootstrapRunner(new AlwaysFailingBootstrap(new CloudbreakOrchestratorFailedException(
+                EXCEPTION_MESSAGE)), new MockExitCriteria(), new MockExitCriteriaModel(), MDC.getCopyOfContextMap(), 2, 1, 2, ex -> false);
+
+        CloudbreakOrchestratorFailedException exception = assertThrows(CloudbreakOrchestratorFailedException.class, runner::call);
+
+        assertTrue(exception.getMessage().startsWith("Failed: Orchestrator component went failed in"));
+        assertTrue(exception.getMessage().contains(EXCEPTION_MESSAGE));
+    }
+
+    private static class AlwaysFailingBootstrap implements OrchestratorBootstrap {
+
+        private final Exception exception;
+
+        private AlwaysFailingBootstrap(Exception exception) {
+            this.exception = exception;
+        }
+
+        @Override
+        public Boolean call() throws Exception {
+            throw exception;
+        }
+
+        @Override
+        public String toString() {
+            return "AlwaysFailingBootstrap{" +
+                    "exception=" + exception +
+                    '}';
+        }
     }
 
     private static class MockBootstrapRunner implements OrchestratorBootstrap {

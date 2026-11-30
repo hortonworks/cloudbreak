@@ -6,3 +6,4 @@
 - /opt/salt/scripts/check_db_connection.sh
 - /opt/salt/scripts/freeipa_replica_install.sh
 - /opt/salt/scripts/check_kraft_acls.sh
+- /opt/salt/scripts/cm_package_download_precheck.sh

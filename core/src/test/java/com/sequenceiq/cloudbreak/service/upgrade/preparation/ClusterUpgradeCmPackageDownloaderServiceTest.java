@@ -1,7 +1,11 @@
 package com.sequenceiq.cloudbreak.service.upgrade.preparation;
 
 import static com.sequenceiq.cloudbreak.api.endpoint.v4.common.Status.UPDATE_IN_PROGRESS;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -29,6 +33,8 @@ import com.sequenceiq.cloudbreak.core.bootstrap.service.host.ClusterHostServiceR
 import com.sequenceiq.cloudbreak.domain.stack.cluster.Cluster;
 import com.sequenceiq.cloudbreak.dto.StackDto;
 import com.sequenceiq.cloudbreak.event.ResourceEvent;
+import com.sequenceiq.cloudbreak.orchestrator.exception.CloudbreakOrchestratorFailedException;
+import com.sequenceiq.cloudbreak.orchestrator.exception.CloudbreakOrchestratorTimeoutException;
 import com.sequenceiq.cloudbreak.orchestrator.host.HostOrchestrator;
 import com.sequenceiq.cloudbreak.orchestrator.host.OrchestratorStateParams;
 import com.sequenceiq.cloudbreak.service.salt.SaltStateParamsService;
@@ -148,5 +154,42 @@ class ClusterUpgradeCmPackageDownloaderServiceTest {
         verify(clusterHostServiceRunner).redeployStates(stackDto);
         verify(hostOrchestrator).saveCustomPillars(any(), any(), any());
         verify(hostOrchestrator).runOrchestratorState(any(OrchestratorStateParams.class));
+    }
+
+    @Test
+    void testDownloadCmPackagesWhenOrchestratorTimesOut() throws Exception {
+        OrchestratorStateParams stateParams = mockDownloadPreparation();
+        CloudbreakOrchestratorTimeoutException timeout = new CloudbreakOrchestratorTimeoutException("poll limit reached", 17L);
+        CloudbreakOrchestratorFailedException orchestratorException = new CloudbreakOrchestratorFailedException(timeout.getMessage(), timeout);
+        doThrow(orchestratorException).when(hostOrchestrator).runOrchestratorState(stateParams);
+
+        CloudbreakOrchestratorFailedException exception = assertThrows(CloudbreakOrchestratorFailedException.class,
+                () -> underTest.downloadCmPackages(STACK_ID, properties("124")));
+
+        assertEquals("Downloading the Cloudera Manager packages did not finish in 17 minute(s). "
+                + "Check the network throughput between the nodes and the Cloudera Manager repository, including the proxy if the environment uses one. "
+                + "Details: poll limit reached", exception.getMessage());
+        assertSame(orchestratorException, exception.getCause());
+    }
+
+    @Test
+    void testDownloadCmPackagesRethrowsNonTimeoutFailureUnchanged() throws Exception {
+        OrchestratorStateParams stateParams = mockDownloadPreparation();
+        CloudbreakOrchestratorFailedException orchestratorException = new CloudbreakOrchestratorFailedException("Not enough free disk space");
+        doThrow(orchestratorException).when(hostOrchestrator).runOrchestratorState(stateParams);
+
+        CloudbreakOrchestratorFailedException exception = assertThrows(CloudbreakOrchestratorFailedException.class,
+                () -> underTest.downloadCmPackages(STACK_ID, properties("124")));
+
+        assertSame(orchestratorException, exception);
+    }
+
+    private OrchestratorStateParams mockDownloadPreparation() {
+        ClouderaManagerRepo currentRepo = new ClouderaManagerRepo().withBuildNumber("123");
+        when(clusterComponentConfigProvider.getClouderaManagerRepoDetails(STACK_ID)).thenReturn(currentRepo);
+        when(clusterManagerUpgradePreparationStateParamsProvider.createParamsForCmPackageDownload(any())).thenReturn(Map.of());
+        OrchestratorStateParams stateParams = mock(OrchestratorStateParams.class);
+        when(saltStateParamsService.createStateParamsForReachableNodes(stackDto, "cloudera/repo/upgrade-preparation", 200, 3)).thenReturn(stateParams);
+        return stateParams;
     }
 }
