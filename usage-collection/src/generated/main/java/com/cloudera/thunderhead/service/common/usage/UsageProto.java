@@ -170298,6 +170298,30 @@ public final class UsageProto {
        * <code>DISABLE_ENCRYPTION_PROFILE_FAILED = 99;</code>
        */
       DISABLE_ENCRYPTION_PROFILE_FAILED(99),
+      /**
+       * <pre>
+       * The status when ZooKeeper to KRaft migration has started.
+       * </pre>
+       *
+       * <code>KRAFT_MIGRATION_STARTED = 100;</code>
+       */
+      KRAFT_MIGRATION_STARTED(100),
+      /**
+       * <pre>
+       * The status when ZooKeeper to KRaft migration finalization has started.
+       * </pre>
+       *
+       * <code>KRAFT_MIGRATION_FINALIZATION_STARTED = 101;</code>
+       */
+      KRAFT_MIGRATION_FINALIZATION_STARTED(101),
+      /**
+       * <pre>
+       * The status when ZooKeeper to KRaft migration rollback has started.
+       * </pre>
+       *
+       * <code>KRAFT_MIGRATION_ROLLBACK_STARTED = 102;</code>
+       */
+      KRAFT_MIGRATION_ROLLBACK_STARTED(102),
       UNRECOGNIZED(-1),
       ;
 
@@ -171101,6 +171125,30 @@ public final class UsageProto {
        * <code>DISABLE_ENCRYPTION_PROFILE_FAILED = 99;</code>
        */
       public static final int DISABLE_ENCRYPTION_PROFILE_FAILED_VALUE = 99;
+      /**
+       * <pre>
+       * The status when ZooKeeper to KRaft migration has started.
+       * </pre>
+       *
+       * <code>KRAFT_MIGRATION_STARTED = 100;</code>
+       */
+      public static final int KRAFT_MIGRATION_STARTED_VALUE = 100;
+      /**
+       * <pre>
+       * The status when ZooKeeper to KRaft migration finalization has started.
+       * </pre>
+       *
+       * <code>KRAFT_MIGRATION_FINALIZATION_STARTED = 101;</code>
+       */
+      public static final int KRAFT_MIGRATION_FINALIZATION_STARTED_VALUE = 101;
+      /**
+       * <pre>
+       * The status when ZooKeeper to KRaft migration rollback has started.
+       * </pre>
+       *
+       * <code>KRAFT_MIGRATION_ROLLBACK_STARTED = 102;</code>
+       */
+      public static final int KRAFT_MIGRATION_ROLLBACK_STARTED_VALUE = 102;
 
 
       public final int getNumber() {
@@ -171227,6 +171275,9 @@ public final class UsageProto {
           case 97: return DISABLE_ENCRYPTION_PROFILE_STARTED;
           case 98: return DISABLE_ENCRYPTION_PROFILE_FINISHED;
           case 99: return DISABLE_ENCRYPTION_PROFILE_FAILED;
+          case 100: return KRAFT_MIGRATION_STARTED;
+          case 101: return KRAFT_MIGRATION_FINALIZATION_STARTED;
+          case 102: return KRAFT_MIGRATION_ROLLBACK_STARTED;
           default: return null;
         }
       }
@@ -232136,7 +232187,7 @@ public final class UsageProto {
      *
      * <code>int32 associatedDeploymentCount = 12 [deprecated = true];</code>
      * @deprecated usage.CDPDFSharedParameterGroupLifecycle.associatedDeploymentCount is deprecated.
-     *     See usage.proto;l=3531
+     *     See usage.proto;l=3538
      * @return The associatedDeploymentCount.
      */
     @java.lang.Deprecated int getAssociatedDeploymentCount();
@@ -232619,7 +232670,7 @@ public final class UsageProto {
      *
      * <code>int32 associatedDeploymentCount = 12 [deprecated = true];</code>
      * @deprecated usage.CDPDFSharedParameterGroupLifecycle.associatedDeploymentCount is deprecated.
-     *     See usage.proto;l=3531
+     *     See usage.proto;l=3538
      * @return The associatedDeploymentCount.
      */
     @java.lang.Override
@@ -234138,7 +234189,7 @@ public final class UsageProto {
        *
        * <code>int32 associatedDeploymentCount = 12 [deprecated = true];</code>
        * @deprecated usage.CDPDFSharedParameterGroupLifecycle.associatedDeploymentCount is deprecated.
-       *     See usage.proto;l=3531
+       *     See usage.proto;l=3538
        * @return The associatedDeploymentCount.
        */
       @java.lang.Override
@@ -234152,7 +234203,7 @@ public final class UsageProto {
        *
        * <code>int32 associatedDeploymentCount = 12 [deprecated = true];</code>
        * @deprecated usage.CDPDFSharedParameterGroupLifecycle.associatedDeploymentCount is deprecated.
-       *     See usage.proto;l=3531
+       *     See usage.proto;l=3538
        * @param value The associatedDeploymentCount to set.
        * @return This builder for chaining.
        */
@@ -234170,7 +234221,7 @@ public final class UsageProto {
        *
        * <code>int32 associatedDeploymentCount = 12 [deprecated = true];</code>
        * @deprecated usage.CDPDFSharedParameterGroupLifecycle.associatedDeploymentCount is deprecated.
-       *     See usage.proto;l=3531
+       *     See usage.proto;l=3538
        * @return This builder for chaining.
        */
       @java.lang.Deprecated public Builder clearAssociatedDeploymentCount() {
@@ -589732,8 +589783,8 @@ java.lang.String defaultValue) {
       "NCEL_TRUST_SETUP_FINISHED\020/\022\035\n\031CANCEL_TR" +
       "UST_SETUP_FAILED\0200\022\036\n\032MULTI_AZ_MIGRATION" +
       "_STARTED\0201\022\037\n\033MULTI_AZ_MIGRATION_FINISHE" +
-      "D\0202\022\035\n\031MULTI_AZ_MIGRATION_FAILED\0203\"\323\026\n\020C" +
-      "DPClusterStatus\"\276\026\n\005Value\022\t\n\005UNSET\020\000\022\022\n\016" +
+      "D\0202\022\035\n\031MULTI_AZ_MIGRATION_FAILED\0203\"\300\027\n\020C" +
+      "DPClusterStatus\"\253\027\n\005Value\022\t\n\005UNSET\020\000\022\022\n\016" +
       "CREATE_STARTED\020\001\022\023\n\017CREATE_FINISHED\020\002\022\021\n" +
       "\rCREATE_FAILED\020\003\022\022\n\016DELETE_STARTED\020\004\022\023\n\017" +
       "DELETE_FINISHED\020\005\022\021\n\rDELETE_FAILED\020\006\022\023\n\017" +
@@ -589805,1673 +589856,1676 @@ java.lang.String defaultValue) {
       "PROFILE_FAILED\020`\022&\n\"DISABLE_ENCRYPTION_P" +
       "ROFILE_STARTED\020a\022\'\n#DISABLE_ENCRYPTION_P" +
       "ROFILE_FINISHED\020b\022%\n!DISABLE_ENCRYPTION_" +
-      "PROFILE_FAILED\020c\"h\n\034OnPremisesControlPla" +
-      "neStatus\"H\n\005Value\022\t\n\005UNSET\020\000\022\r\n\tINITIATE" +
-      "D\020\001\022\n\n\006ACTIVE\020\002\022\014\n\010INACTIVE\020\003\022\013\n\007DELETED" +
-      "\020\004\"q\n\031OnPremiseConnectionStatus\"T\n\005Value" +
-      "\022\t\n\005UNSET\020\000\022\r\n\tINITIATED\020\001\022\n\n\006ACTIVE\020\002\022\014" +
-      "\n\010INACTIVE\020\003\022\n\n\006FAILED\020\004\022\013\n\007DELETED\020\005\"\372\002" +
-      "\n\023CDPOperationDetails\022\021\n\taccountId\030\001 \001(\t" +
-      "\022\023\n\013resourceCrn\030\002 \001(\t\022\024\n\014resourceName\030\003 " +
-      "\001(\t\022\024\n\014initiatorCrn\030\004 \001(\t\022\032\n\022application" +
-      "Version\030\005 \001(\t\022G\n\030cdpRequestProcessingSte" +
-      "p\030\006 \001(\0162%.usage.CDPRequestProcessingStep" +
-      ".Value\022\016\n\006flowId\030\007 \001(\t\022\023\n\013flowChainId\030\010 " +
-      "\001(\t\022\021\n\tflowState\030\t \001(\t\022\025\n\rcorrelationId\030" +
-      "\n \001(\t\022D\n\017environmentType\030\013 \001(\0162+.usage.C" +
-      "DPEnvironmentsEnvironmentType.Value\022\025\n\rc" +
-      "reatorClient\030\014 \001(\t\"\370\005\n\025CDPEnvironmentDet" +
-      "ails\022D\n\017environmentType\030\001 \001(\0162+.usage.CD" +
-      "PEnvironmentsEnvironmentType.Value\022\016\n\006re" +
-      "gion\030\002 \001(\t\022!\n\031numberOfAvailabilityZones\030" +
-      "\003 \001(\005\022\031\n\021availabilityZones\030\004 \001(\t\0220\n\016netw" +
-      "orkDetails\030\005 \001(\0132\030.usage.CDPNetworkDetai" +
-      "ls\0223\n\nawsDetails\030\006 \001(\0132\037.usage.CDPEnviro" +
-      "nmentAwsDetails\0227\n\014azureDetails\030\007 \001(\0132!." +
-      "usage.CDPEnvironmentAzureDetails\022\020\n\010user" +
-      "Tags\030\010 \001(\t\0223\n\ngcpDetails\030\t \001(\0132\037.usage.C" +
-      "DPEnvironmentGcpDetails\0226\n\021credentialDet" +
-      "ails\030\n \001(\0132\033.usage.CDPCredentialDetails\022" +
-      "\037\n\027secretEncryptionEnabled\030\013 \001(\010\022\025\n\rcrea" +
-      "torClient\030\014 \001(\t\022>\n\025computeClusterDetails" +
-      "\030\r \001(\0132\037.usage.CDPComputeClusterDetails\022" +
-      "H\n\027environmentDeletionType\030\016 \001(\0162\'.usage" +
-      ".CDPEnvironmentDeletionType.Value\022L\n\031env" +
-      "ironmentDeploymentType\030\017 \001(\0162).usage.CDP" +
-      "EnvironmentDeploymentType.Value\022\034\n\024encry" +
-      "ptionProfileCrn\030\020 \001(\t\"R\n\021CDPFreeIPADetai" +
-      "ls\022\r\n\005nodes\030\001 \001(\005\022\014\n\004spot\030\002 \001(\010\022\017\n\007multi" +
-      "Az\030\003 \001(\010\022\017\n\007seLinux\030\004 \001(\t\"\177\n\032CDPEnvironm" +
-      "entAzureDetails\022\033\n\023singleResourceGroup\030\001" +
-      " \001(\010\022!\n\031resourceEncryptionEnabled\030\002 \001(\010\022" +
-      "!\n\031encryptionManagedIdentity\030\003 \001(\t\"=\n\030CD" +
-      "PEnvironmentGcpDetails\022!\n\031resourceEncryp" +
-      "tionEnabled\030\001 \001(\010\"=\n\030CDPEnvironmentAwsDe" +
-      "tails\022!\n\031resourceEncryptionEnabled\030\001 \001(\010" +
-      "\"\241\001\n%CDPEnvironmentTelemetryFeatureDetai" +
-      "ls\022\031\n\021workloadAnalytics\030\001 \001(\t\022\035\n\025cluster" +
-      "LogsCollection\030\002 \001(\t\022\033\n\023storageLocationB" +
-      "ase\030\003 \001(\t\022!\n\031backupStorageLocationBase\030\004" +
-      " \001(\t\"J\n\017CDPProxyDetails\022\r\n\005proxy\030\001 \001(\010\022\020" +
-      "\n\010protocol\030\002 \001(\t\022\026\n\016authentication\030\003 \001(\t" +
-      "\"\"\n\016CDPOwnDnsZones\022\020\n\010postgres\030\001 \001(\010\"\362\003\n" +
-      "\021CDPNetworkDetails\022\023\n\013networkType\030\001 \001(\t\022" +
-      "\024\n\014connectivity\030\002 \001(\t\022\033\n\023numberPublicSub" +
-      "nets\030\003 \001(\005\022\034\n\024numberPrivateSubnets\030\004 \001(\005" +
-      "\022\037\n\027serviceEndpointCreation\030\005 \001(\t\022,\n\014pro" +
-      "xyDetails\030\006 \001(\0132\026.usage.CDPProxyDetails\022" +
-      "#\n\033publicEndpointAccessGateway\030\007 \001(\t\022\032\n\022" +
-      "securityAccessType\030\010 \001(\t\0221\n)controlPlane" +
-      "AndCCMAgentConnectionSecurity\030\t \001(\t\022\016\n\006d" +
-      "omain\030\n \001(\t\022*\n\013ownDnsZones\030\013 \001(\0132\025.usage" +
-      ".CDPOwnDnsZones\022\'\n\037numberPublicLoadBalan" +
-      "cerSubnets\030\014 \001(\005\022(\n numberPrivateLoadBal" +
-      "ancerSubnets\030\r \001(\005\022%\n\035numberFlexibleServ" +
-      "erSubnetIds\030\016 \001(\005\"N\n\024CDPCredentialDetail" +
-      "s\0226\n\016credentialType\030\001 \001(\0162\036.usage.CDPCre" +
-      "dentialType.Value\"\315\001\n\030CDPComputeClusterD" +
-      "etails\022\017\n\007enabled\030\001 \001(\010\022\026\n\016privateCluste" +
-      "r\030\002 \001(\010\022!\n\031kubeApiAuthorizedIpRanges\030\003 \003" +
-      "(\t\022\033\n\023workerNodeSubnetIds\030\004 \003(\t\022H\n\032azure" +
-      "ComputeClusterDetails\030\005 \001(\0132$.usage.CDPA" +
-      "zureComputeClusterDetails\"5\n\035CDPAzureCom" +
-      "puteClusterDetails\022\024\n\014outboundType\030\001 \001(\t" +
-      "\"\203\002\n\027CDPEnvironmentRequested\0224\n\020operatio" +
-      "nDetails\030\001 \001(\0132\032.usage.CDPOperationDetai" +
-      "ls\0228\n\022environmentDetails\030\002 \001(\0132\034.usage.C" +
-      "DPEnvironmentDetails\022M\n\027telemetryFeature" +
-      "Details\030\003 \001(\0132,.usage.CDPEnvironmentTele" +
-      "metryFeatureDetails\022)\n\007freeIPA\030\004 \001(\0132\030.u" +
-      "sage.CDPFreeIPADetails\"\212\003\n\033CDPEnvironmen" +
-      "tStatusChanged\0224\n\020operationDetails\030\001 \001(\013" +
-      "2\032.usage.CDPOperationDetails\0224\n\toldStatu" +
-      "s\030\002 \001(\0162!.usage.CDPEnvironmentStatus.Val" +
-      "ue\0224\n\tnewStatus\030\003 \001(\0162!.usage.CDPEnviron" +
-      "mentStatus.Value\022\025\n\rfailureReason\030\004 \001(\t\022" +
-      "8\n\022environmentDetails\030\005 \001(\0132\034.usage.CDPE" +
-      "nvironmentDetails\022M\n\027telemetryFeatureDet" +
-      "ails\030\006 \001(\0132,.usage.CDPEnvironmentTelemet" +
-      "ryFeatureDetails\022)\n\007freeIPA\030\007 \001(\0132\030.usag" +
-      "e.CDPFreeIPADetails\"<\n\017CDPFreeIPAShape\022\r" +
-      "\n\005nodes\030\001 \001(\005\022\032\n\022hostGroupNodeCount\030\002 \001(" +
-      "\t\"f\n\027CDPFreeIPAStatusDetails\022\023\n\013stackSta" +
-      "tus\030\001 \001(\t\022\033\n\023stackDetailedStatus\030\002 \001(\t\022\031" +
-      "\n\021stackStatusReason\030\003 \001(\t\"\237\002\n\031CDPFreeIPA" +
-      "ExtendedDetails\022,\n\014freeIPAShape\030\001 \001(\0132\026." +
-      "usage.CDPFreeIPAShape\022,\n\014imageDetails\030\002 " +
-      "\001(\0132\026.usage.CDPImageDetails\022?\n\027cdpVertic" +
-      "alScaleDetails\030\003 \001(\0132\036.usage.CDPVertical" +
-      "ScaleDetails\022\030\n\020loadBalancerType\030\004 \001(\t\022K" +
-      "\n\025trustRelationshipType\030\005 \001(\0162,.usage.CD" +
-      "PFreeIPATrustRelationshipType.Value\"\\\n\037C" +
-      "DPFreeIPATrustRelationshipType\"9\n\005Value\022" +
-      "\t\n\005UNSET\020\000\022\013\n\007UNKNOWN\020\001\022\013\n\007ONE_WAY\020\002\022\013\n\007" +
-      "TWO_WAY\020\003\"\212\002\n\027CDPFreeIPAStatusChanged\0224\n" +
-      "\020operationDetails\030\001 \001(\0132\032.usage.CDPOpera" +
-      "tionDetails\0228\n\016freeIPADetails\030\002 \001(\0132 .us" +
-      "age.CDPFreeIPAExtendedDetails\0225\n\rstatusD" +
-      "etails\030\003 \001(\0132\036.usage.CDPFreeIPAStatusDet" +
-      "ails\022\026\n\016environmentCrn\030\004 \001(\t\0220\n\tnewStatu" +
-      "s\030\005 \001(\0162\035.usage.CDPFreeIPAStatus.Value\"\217" +
-      "\001\n\017CDPImageDetails\022\017\n\007imageId\030\001 \001(\t\022\024\n\014i" +
-      "mageCatalog\030\002 \001(\t\022\027\n\017imageCatalogUrl\030\003 \001" +
-      "(\t\022\016\n\006osType\030\004 \001(\t\022\021\n\timageName\030\005 \001(\t\022\031\n" +
-      "\021imageArchitecture\030\006 \001(\t\"\333\001\n\017CDPClusterS" +
-      "hape\022\033\n\023clusterTemplateName\030\001 \001(\t\022\r\n\005nod" +
-      "es\030\002 \001(\005\022\032\n\022hostGroupNodeCount\030\003 \001(\t\022\031\n\021" +
-      "definitionDetails\030\004 \001(\t\022\034\n\024temporaryStor" +
-      "ageUsed\030\005 \001(\010\022\036\n\026clusterTemplateDetails\030" +
-      "\006 \001(\t\022\'\n\037clusterTemplateOverridesDetails" +
-      "\030\007 \001(\t\"\215\001\n\024CDPDatalakeShapeType\"u\n\005Value" +
-      "\022\t\n\005UNSET\020\000\022\016\n\nLIGHT_DUTY\020\001\022\022\n\016MEDIUM_DU" +
-      "TY_HA\020\002\022\016\n\nMICRO_DUTY\020\003\022\n\n\006CUSTOM\020\004\022\021\n\rC" +
-      "ONTAINERIZED\020\005\022\016\n\nENTERPRISE\020\006\"G\n\030CDPDat" +
-      "alakeOperationType\"+\n\005Value\022\t\n\005UNSET\020\000\022\n" +
-      "\n\006BACKUP\020\001\022\013\n\007RESTORE\020\002\"\266\001\n\021CDPVersionDe" +
-      "tails\022\021\n\tcrVersion\030\001 \001(\t\022\021\n\tcmVersion\030\002 " +
-      "\001(\t\022\023\n\013cdpdVersion\030\003 \001(\t\022\023\n\013saltVersion\030" +
-      "\004 \001(\t\022\024\n\014osPatchLevel\030\005 \001(\t\022\013\n\003all\030\006 \001(\t" +
-      "\022\023\n\013javaVersion\030\007 \001(\t\022\031\n\021javaVersionForc" +
-      "ed\030\010 \001(\010\"\203\001\n\022CDPDatabaseDetails\022\025\n\rengin" +
-      "eVersion\030\001 \001(\t\022\030\n\020availabilityType\030\002 \001(\t" +
-      "\022\022\n\nattributes\030\003 \001(\t\022\022\n\nsslEnabled\030\004 \001(\010" +
-      "\022\024\n\014instanceType\030\005 \001(\t\"\374\003\n\021CDPClusterDet" +
-      "ails\022,\n\014clusterShape\030\001 \001(\0132\026.usage.CDPCl" +
-      "usterShape\0220\n\016versionDetails\030\002 \001(\0132\030.usa" +
-      "ge.CDPVersionDetails\022,\n\014imageDetails\030\003 \001" +
-      "(\0132\026.usage.CDPImageDetails\022\020\n\010userTags\030\004" +
-      " \001(\t\022F\n\024cloudProviderVariant\030\005 \001(\0162(.usa" +
-      "ge.CDPCloudProviderVariantType.Value\022\017\n\007" +
-      "multiAz\030\006 \001(\010\022\027\n\017applicationTags\030\007 \001(\t\022?" +
-      "\n\027cdpVerticalScaleDetails\030\010 \001(\0132\036.usage." +
-      "CDPVerticalScaleDetails\022\035\n\025usingExternal" +
-      "Database\030\n \001(\010\022\022\n\nsslEnabled\030\013 \001(\010\0222\n\017da" +
-      "tabaseDetails\030\014 \001(\0132\031.usage.CDPDatabaseD" +
-      "etails\022\017\n\007seLinux\030\r \001(\t\022\034\n\024encryptionPro" +
-      "fileCrn\030\016 \001(\t\"\223\001\n\020CDPStatusDetails\022\023\n\013st" +
-      "ackStatus\030\001 \001(\t\022\033\n\023stackDetailedStatus\030\002" +
-      " \001(\t\022\031\n\021stackStatusReason\030\003 \001(\t\022\025\n\rclust" +
-      "erStatus\030\004 \001(\t\022\033\n\023clusterStatusReason\030\005 " +
-      "\001(\t\"1\n\023CDPDatalakeFeatures\022\032\n\003raz\030\001 \001(\0132" +
-      "\r.usage.CDPRaz\"\030\n\006CDPRaz\022\016\n\006status\030\001 \001(\t" +
-      "\"\304\001\n\024CDPDatalakeRequested\0224\n\020operationDe" +
-      "tails\030\001 \001(\0132\032.usage.CDPOperationDetails\022" +
-      "\026\n\016environmentCrn\030\002 \001(\t\0220\n\016clusterDetail" +
-      "s\030\003 \001(\0132\030.usage.CDPClusterDetails\022,\n\010fea" +
-      "tures\030\004 \001(\0132\032.usage.CDPDatalakeFeatures\"" +
-      "\334\002\n\030CDPDatalakeStatusChanged\0224\n\020operatio" +
-      "nDetails\030\001 \001(\0132\032.usage.CDPOperationDetai" +
-      "ls\0220\n\toldStatus\030\002 \001(\0162\035.usage.CDPCluster" +
-      "Status.Value\0220\n\tnewStatus\030\003 \001(\0162\035.usage." +
-      "CDPClusterStatus.Value\022.\n\rstatusDetails\030" +
-      "\004 \001(\0132\027.usage.CDPStatusDetails\022\026\n\016enviro" +
-      "nmentCrn\030\005 \001(\t\0220\n\016clusterDetails\030\006 \001(\0132\030" +
-      ".usage.CDPClusterDetails\022,\n\010features\030\007 \001" +
-      "(\0132\032.usage.CDPDatalakeFeatures\"\225\001\n\023CDPDa" +
-      "tahubRequested\0224\n\020operationDetails\030\001 \001(\013" +
+      "PROFILE_FAILED\020c\022\033\n\027KRAFT_MIGRATION_STAR" +
+      "TED\020d\022(\n$KRAFT_MIGRATION_FINALIZATION_ST" +
+      "ARTED\020e\022$\n KRAFT_MIGRATION_ROLLBACK_STAR" +
+      "TED\020f\"h\n\034OnPremisesControlPlaneStatus\"H\n" +
+      "\005Value\022\t\n\005UNSET\020\000\022\r\n\tINITIATED\020\001\022\n\n\006ACTI" +
+      "VE\020\002\022\014\n\010INACTIVE\020\003\022\013\n\007DELETED\020\004\"q\n\031OnPre" +
+      "miseConnectionStatus\"T\n\005Value\022\t\n\005UNSET\020\000" +
+      "\022\r\n\tINITIATED\020\001\022\n\n\006ACTIVE\020\002\022\014\n\010INACTIVE\020" +
+      "\003\022\n\n\006FAILED\020\004\022\013\n\007DELETED\020\005\"\372\002\n\023CDPOperat" +
+      "ionDetails\022\021\n\taccountId\030\001 \001(\t\022\023\n\013resourc" +
+      "eCrn\030\002 \001(\t\022\024\n\014resourceName\030\003 \001(\t\022\024\n\014init" +
+      "iatorCrn\030\004 \001(\t\022\032\n\022applicationVersion\030\005 \001" +
+      "(\t\022G\n\030cdpRequestProcessingStep\030\006 \001(\0162%.u" +
+      "sage.CDPRequestProcessingStep.Value\022\016\n\006f" +
+      "lowId\030\007 \001(\t\022\023\n\013flowChainId\030\010 \001(\t\022\021\n\tflow" +
+      "State\030\t \001(\t\022\025\n\rcorrelationId\030\n \001(\t\022D\n\017en" +
+      "vironmentType\030\013 \001(\0162+.usage.CDPEnvironme" +
+      "ntsEnvironmentType.Value\022\025\n\rcreatorClien" +
+      "t\030\014 \001(\t\"\370\005\n\025CDPEnvironmentDetails\022D\n\017env" +
+      "ironmentType\030\001 \001(\0162+.usage.CDPEnvironmen" +
+      "tsEnvironmentType.Value\022\016\n\006region\030\002 \001(\t\022" +
+      "!\n\031numberOfAvailabilityZones\030\003 \001(\005\022\031\n\021av" +
+      "ailabilityZones\030\004 \001(\t\0220\n\016networkDetails\030" +
+      "\005 \001(\0132\030.usage.CDPNetworkDetails\0223\n\nawsDe" +
+      "tails\030\006 \001(\0132\037.usage.CDPEnvironmentAwsDet" +
+      "ails\0227\n\014azureDetails\030\007 \001(\0132!.usage.CDPEn" +
+      "vironmentAzureDetails\022\020\n\010userTags\030\010 \001(\t\022" +
+      "3\n\ngcpDetails\030\t \001(\0132\037.usage.CDPEnvironme" +
+      "ntGcpDetails\0226\n\021credentialDetails\030\n \001(\0132" +
+      "\033.usage.CDPCredentialDetails\022\037\n\027secretEn" +
+      "cryptionEnabled\030\013 \001(\010\022\025\n\rcreatorClient\030\014" +
+      " \001(\t\022>\n\025computeClusterDetails\030\r \001(\0132\037.us" +
+      "age.CDPComputeClusterDetails\022H\n\027environm" +
+      "entDeletionType\030\016 \001(\0162\'.usage.CDPEnviron" +
+      "mentDeletionType.Value\022L\n\031environmentDep" +
+      "loymentType\030\017 \001(\0162).usage.CDPEnvironment" +
+      "DeploymentType.Value\022\034\n\024encryptionProfil" +
+      "eCrn\030\020 \001(\t\"R\n\021CDPFreeIPADetails\022\r\n\005nodes" +
+      "\030\001 \001(\005\022\014\n\004spot\030\002 \001(\010\022\017\n\007multiAz\030\003 \001(\010\022\017\n" +
+      "\007seLinux\030\004 \001(\t\"\177\n\032CDPEnvironmentAzureDet" +
+      "ails\022\033\n\023singleResourceGroup\030\001 \001(\010\022!\n\031res" +
+      "ourceEncryptionEnabled\030\002 \001(\010\022!\n\031encrypti" +
+      "onManagedIdentity\030\003 \001(\t\"=\n\030CDPEnvironmen" +
+      "tGcpDetails\022!\n\031resourceEncryptionEnabled" +
+      "\030\001 \001(\010\"=\n\030CDPEnvironmentAwsDetails\022!\n\031re" +
+      "sourceEncryptionEnabled\030\001 \001(\010\"\241\001\n%CDPEnv" +
+      "ironmentTelemetryFeatureDetails\022\031\n\021workl" +
+      "oadAnalytics\030\001 \001(\t\022\035\n\025clusterLogsCollect" +
+      "ion\030\002 \001(\t\022\033\n\023storageLocationBase\030\003 \001(\t\022!" +
+      "\n\031backupStorageLocationBase\030\004 \001(\t\"J\n\017CDP" +
+      "ProxyDetails\022\r\n\005proxy\030\001 \001(\010\022\020\n\010protocol\030" +
+      "\002 \001(\t\022\026\n\016authentication\030\003 \001(\t\"\"\n\016CDPOwnD" +
+      "nsZones\022\020\n\010postgres\030\001 \001(\010\"\362\003\n\021CDPNetwork" +
+      "Details\022\023\n\013networkType\030\001 \001(\t\022\024\n\014connecti" +
+      "vity\030\002 \001(\t\022\033\n\023numberPublicSubnets\030\003 \001(\005\022" +
+      "\034\n\024numberPrivateSubnets\030\004 \001(\005\022\037\n\027service" +
+      "EndpointCreation\030\005 \001(\t\022,\n\014proxyDetails\030\006" +
+      " \001(\0132\026.usage.CDPProxyDetails\022#\n\033publicEn" +
+      "dpointAccessGateway\030\007 \001(\t\022\032\n\022securityAcc" +
+      "essType\030\010 \001(\t\0221\n)controlPlaneAndCCMAgent" +
+      "ConnectionSecurity\030\t \001(\t\022\016\n\006domain\030\n \001(\t" +
+      "\022*\n\013ownDnsZones\030\013 \001(\0132\025.usage.CDPOwnDnsZ" +
+      "ones\022\'\n\037numberPublicLoadBalancerSubnets\030" +
+      "\014 \001(\005\022(\n numberPrivateLoadBalancerSubnet" +
+      "s\030\r \001(\005\022%\n\035numberFlexibleServerSubnetIds" +
+      "\030\016 \001(\005\"N\n\024CDPCredentialDetails\0226\n\016creden" +
+      "tialType\030\001 \001(\0162\036.usage.CDPCredentialType" +
+      ".Value\"\315\001\n\030CDPComputeClusterDetails\022\017\n\007e" +
+      "nabled\030\001 \001(\010\022\026\n\016privateCluster\030\002 \001(\010\022!\n\031" +
+      "kubeApiAuthorizedIpRanges\030\003 \003(\t\022\033\n\023worke" +
+      "rNodeSubnetIds\030\004 \003(\t\022H\n\032azureComputeClus" +
+      "terDetails\030\005 \001(\0132$.usage.CDPAzureCompute" +
+      "ClusterDetails\"5\n\035CDPAzureComputeCluster" +
+      "Details\022\024\n\014outboundType\030\001 \001(\t\"\203\002\n\027CDPEnv" +
+      "ironmentRequested\0224\n\020operationDetails\030\001 " +
+      "\001(\0132\032.usage.CDPOperationDetails\0228\n\022envir" +
+      "onmentDetails\030\002 \001(\0132\034.usage.CDPEnvironme" +
+      "ntDetails\022M\n\027telemetryFeatureDetails\030\003 \001" +
+      "(\0132,.usage.CDPEnvironmentTelemetryFeatur" +
+      "eDetails\022)\n\007freeIPA\030\004 \001(\0132\030.usage.CDPFre" +
+      "eIPADetails\"\212\003\n\033CDPEnvironmentStatusChan" +
+      "ged\0224\n\020operationDetails\030\001 \001(\0132\032.usage.CD" +
+      "POperationDetails\0224\n\toldStatus\030\002 \001(\0162!.u" +
+      "sage.CDPEnvironmentStatus.Value\0224\n\tnewSt" +
+      "atus\030\003 \001(\0162!.usage.CDPEnvironmentStatus." +
+      "Value\022\025\n\rfailureReason\030\004 \001(\t\0228\n\022environm" +
+      "entDetails\030\005 \001(\0132\034.usage.CDPEnvironmentD" +
+      "etails\022M\n\027telemetryFeatureDetails\030\006 \001(\0132" +
+      ",.usage.CDPEnvironmentTelemetryFeatureDe" +
+      "tails\022)\n\007freeIPA\030\007 \001(\0132\030.usage.CDPFreeIP" +
+      "ADetails\"<\n\017CDPFreeIPAShape\022\r\n\005nodes\030\001 \001" +
+      "(\005\022\032\n\022hostGroupNodeCount\030\002 \001(\t\"f\n\027CDPFre" +
+      "eIPAStatusDetails\022\023\n\013stackStatus\030\001 \001(\t\022\033" +
+      "\n\023stackDetailedStatus\030\002 \001(\t\022\031\n\021stackStat" +
+      "usReason\030\003 \001(\t\"\237\002\n\031CDPFreeIPAExtendedDet" +
+      "ails\022,\n\014freeIPAShape\030\001 \001(\0132\026.usage.CDPFr" +
+      "eeIPAShape\022,\n\014imageDetails\030\002 \001(\0132\026.usage" +
+      ".CDPImageDetails\022?\n\027cdpVerticalScaleDeta" +
+      "ils\030\003 \001(\0132\036.usage.CDPVerticalScaleDetail" +
+      "s\022\030\n\020loadBalancerType\030\004 \001(\t\022K\n\025trustRela" +
+      "tionshipType\030\005 \001(\0162,.usage.CDPFreeIPATru" +
+      "stRelationshipType.Value\"\\\n\037CDPFreeIPATr" +
+      "ustRelationshipType\"9\n\005Value\022\t\n\005UNSET\020\000\022" +
+      "\013\n\007UNKNOWN\020\001\022\013\n\007ONE_WAY\020\002\022\013\n\007TWO_WAY\020\003\"\212" +
+      "\002\n\027CDPFreeIPAStatusChanged\0224\n\020operationD" +
+      "etails\030\001 \001(\0132\032.usage.CDPOperationDetails" +
+      "\0228\n\016freeIPADetails\030\002 \001(\0132 .usage.CDPFree" +
+      "IPAExtendedDetails\0225\n\rstatusDetails\030\003 \001(" +
+      "\0132\036.usage.CDPFreeIPAStatusDetails\022\026\n\016env" +
+      "ironmentCrn\030\004 \001(\t\0220\n\tnewStatus\030\005 \001(\0162\035.u" +
+      "sage.CDPFreeIPAStatus.Value\"\217\001\n\017CDPImage" +
+      "Details\022\017\n\007imageId\030\001 \001(\t\022\024\n\014imageCatalog" +
+      "\030\002 \001(\t\022\027\n\017imageCatalogUrl\030\003 \001(\t\022\016\n\006osTyp" +
+      "e\030\004 \001(\t\022\021\n\timageName\030\005 \001(\t\022\031\n\021imageArchi" +
+      "tecture\030\006 \001(\t\"\333\001\n\017CDPClusterShape\022\033\n\023clu" +
+      "sterTemplateName\030\001 \001(\t\022\r\n\005nodes\030\002 \001(\005\022\032\n" +
+      "\022hostGroupNodeCount\030\003 \001(\t\022\031\n\021definitionD" +
+      "etails\030\004 \001(\t\022\034\n\024temporaryStorageUsed\030\005 \001" +
+      "(\010\022\036\n\026clusterTemplateDetails\030\006 \001(\t\022\'\n\037cl" +
+      "usterTemplateOverridesDetails\030\007 \001(\t\"\215\001\n\024" +
+      "CDPDatalakeShapeType\"u\n\005Value\022\t\n\005UNSET\020\000" +
+      "\022\016\n\nLIGHT_DUTY\020\001\022\022\n\016MEDIUM_DUTY_HA\020\002\022\016\n\n" +
+      "MICRO_DUTY\020\003\022\n\n\006CUSTOM\020\004\022\021\n\rCONTAINERIZE" +
+      "D\020\005\022\016\n\nENTERPRISE\020\006\"G\n\030CDPDatalakeOperat" +
+      "ionType\"+\n\005Value\022\t\n\005UNSET\020\000\022\n\n\006BACKUP\020\001\022" +
+      "\013\n\007RESTORE\020\002\"\266\001\n\021CDPVersionDetails\022\021\n\tcr" +
+      "Version\030\001 \001(\t\022\021\n\tcmVersion\030\002 \001(\t\022\023\n\013cdpd" +
+      "Version\030\003 \001(\t\022\023\n\013saltVersion\030\004 \001(\t\022\024\n\014os" +
+      "PatchLevel\030\005 \001(\t\022\013\n\003all\030\006 \001(\t\022\023\n\013javaVer" +
+      "sion\030\007 \001(\t\022\031\n\021javaVersionForced\030\010 \001(\010\"\203\001" +
+      "\n\022CDPDatabaseDetails\022\025\n\rengineVersion\030\001 " +
+      "\001(\t\022\030\n\020availabilityType\030\002 \001(\t\022\022\n\nattribu" +
+      "tes\030\003 \001(\t\022\022\n\nsslEnabled\030\004 \001(\010\022\024\n\014instanc" +
+      "eType\030\005 \001(\t\"\374\003\n\021CDPClusterDetails\022,\n\014clu" +
+      "sterShape\030\001 \001(\0132\026.usage.CDPClusterShape\022" +
+      "0\n\016versionDetails\030\002 \001(\0132\030.usage.CDPVersi" +
+      "onDetails\022,\n\014imageDetails\030\003 \001(\0132\026.usage." +
+      "CDPImageDetails\022\020\n\010userTags\030\004 \001(\t\022F\n\024clo" +
+      "udProviderVariant\030\005 \001(\0162(.usage.CDPCloud" +
+      "ProviderVariantType.Value\022\017\n\007multiAz\030\006 \001" +
+      "(\010\022\027\n\017applicationTags\030\007 \001(\t\022?\n\027cdpVertic" +
+      "alScaleDetails\030\010 \001(\0132\036.usage.CDPVertical" +
+      "ScaleDetails\022\035\n\025usingExternalDatabase\030\n " +
+      "\001(\010\022\022\n\nsslEnabled\030\013 \001(\010\0222\n\017databaseDetai" +
+      "ls\030\014 \001(\0132\031.usage.CDPDatabaseDetails\022\017\n\007s" +
+      "eLinux\030\r \001(\t\022\034\n\024encryptionProfileCrn\030\016 \001" +
+      "(\t\"\223\001\n\020CDPStatusDetails\022\023\n\013stackStatus\030\001" +
+      " \001(\t\022\033\n\023stackDetailedStatus\030\002 \001(\t\022\031\n\021sta" +
+      "ckStatusReason\030\003 \001(\t\022\025\n\rclusterStatus\030\004 " +
+      "\001(\t\022\033\n\023clusterStatusReason\030\005 \001(\t\"1\n\023CDPD" +
+      "atalakeFeatures\022\032\n\003raz\030\001 \001(\0132\r.usage.CDP" +
+      "Raz\"\030\n\006CDPRaz\022\016\n\006status\030\001 \001(\t\"\304\001\n\024CDPDat" +
+      "alakeRequested\0224\n\020operationDetails\030\001 \001(\013" +
       "2\032.usage.CDPOperationDetails\022\026\n\016environm" +
       "entCrn\030\002 \001(\t\0220\n\016clusterDetails\030\003 \001(\0132\030.u" +
-      "sage.CDPClusterDetails\"\255\002\n\027CDPDatahubSta" +
-      "tusChanged\0224\n\020operationDetails\030\001 \001(\0132\032.u" +
-      "sage.CDPOperationDetails\0220\n\toldStatus\030\002 " +
-      "\001(\0162\035.usage.CDPClusterStatus.Value\0220\n\tne" +
-      "wStatus\030\003 \001(\0162\035.usage.CDPClusterStatus.V" +
-      "alue\022.\n\rstatusDetails\030\004 \001(\0132\027.usage.CDPS" +
-      "tatusDetails\022\026\n\016environmentCrn\030\005 \001(\t\0220\n\016" +
-      "clusterDetails\030\006 \001(\0132\030.usage.CDPClusterD" +
-      "etails\"\217\001\n\016CDPSyncDetails\022\016\n\006status\030\001 \001(" +
-      "\t\022\026\n\016detailedStatus\030\002 \001(\t\022\036\n\026clusterCrea" +
-      "tionStarted\030\003 \001(\004\022\037\n\027clusterCreationFini" +
-      "shed\030\004 \001(\004\022\024\n\014databaseType\030\005 \001(\t\"\203\002\n\017CDP" +
-      "DatalakeSync\0224\n\020operationDetails\030\001 \001(\0132\032" +
-      ".usage.CDPOperationDetails\022*\n\013syncDetail" +
-      "s\030\002 \001(\0132\025.usage.CDPSyncDetails\0220\n\016cluste",
-      "rDetails\030\003 \001(\0132\030.usage.CDPClusterDetails" +
-      "\022.\n\rstatusDetails\030\004 \001(\0132\027.usage.CDPStatu" +
-      "sDetails\022,\n\010features\030\005 \001(\0132\032.usage.CDPDa" +
-      "talakeFeatures\"\324\001\n\016CDPDatahubSync\0224\n\020ope" +
-      "rationDetails\030\001 \001(\0132\032.usage.CDPOperation" +
-      "Details\022*\n\013syncDetails\030\002 \001(\0132\025.usage.CDP" +
-      "SyncDetails\0220\n\016clusterDetails\030\003 \001(\0132\030.us" +
-      "age.CDPClusterDetails\022.\n\rstatusDetails\030\004" +
-      " \001(\0132\027.usage.CDPStatusDetails\"8\n\030CDPDFCa" +
-      "talogArtifactType\"\034\n\005Value\022\t\n\005UNSET\020\000\022\010\n" +
-      "\004FLOW\020\001\"7\n\020CDPDFEventSource\"#\n\005Value\022\t\n\005" +
-      "UNSET\020\000\022\006\n\002UI\020\001\022\007\n\003CLI\020\002\"\272\001\n\033CDPDFCatalo" +
-      "gArtifactCreated\022\022\n\nartifactId\030\001 \001(\t\022\021\n\t" +
-      "accountId\030\002 \001(\t\022\013\n\003crn\030\003 \001(\t\0223\n\004type\030\004 \001" +
-      "(\0162%.usage.CDPDFCatalogArtifactType.Valu" +
-      "e\0222\n\013eventSource\030\005 \001(\0162\035.usage.CDPDFEven" +
-      "tSource.Value\"\272\001\n\033CDPDFCatalogArtifactDe" +
-      "leted\022\022\n\nartifactId\030\001 \001(\t\022\021\n\taccountId\030\002" +
+      "sage.CDPClusterDetails\022,\n\010features\030\004 \001(\013" +
+      "2\032.usage.CDPDatalakeFeatures\"\334\002\n\030CDPData" +
+      "lakeStatusChanged\0224\n\020operationDetails\030\001 " +
+      "\001(\0132\032.usage.CDPOperationDetails\0220\n\toldSt" +
+      "atus\030\002 \001(\0162\035.usage.CDPClusterStatus.Valu" +
+      "e\0220\n\tnewStatus\030\003 \001(\0162\035.usage.CDPClusterS" +
+      "tatus.Value\022.\n\rstatusDetails\030\004 \001(\0132\027.usa" +
+      "ge.CDPStatusDetails\022\026\n\016environmentCrn\030\005 " +
+      "\001(\t\0220\n\016clusterDetails\030\006 \001(\0132\030.usage.CDPC" +
+      "lusterDetails\022,\n\010features\030\007 \001(\0132\032.usage." +
+      "CDPDatalakeFeatures\"\225\001\n\023CDPDatahubReques" +
+      "ted\0224\n\020operationDetails\030\001 \001(\0132\032.usage.CD" +
+      "POperationDetails\022\026\n\016environmentCrn\030\002 \001(" +
+      "\t\0220\n\016clusterDetails\030\003 \001(\0132\030.usage.CDPClu" +
+      "sterDetails\"\255\002\n\027CDPDatahubStatusChanged\022" +
+      "4\n\020operationDetails\030\001 \001(\0132\032.usage.CDPOpe" +
+      "rationDetails\0220\n\toldStatus\030\002 \001(\0162\035.usage" +
+      ".CDPClusterStatus.Value\0220\n\tnewStatus\030\003 \001" +
+      "(\0162\035.usage.CDPClusterStatus.Value\022.\n\rsta" +
+      "tusDetails\030\004 \001(\0132\027.usage.CDPStatusDetail" +
+      "s\022\026\n\016environmentCrn\030\005 \001(\t\0220\n\016clusterDeta" +
+      "ils\030\006 \001(\0132\030.usage.CDPClusterDetails\"\217\001\n\016" +
+      "CDPSyncDetails\022\016\n\006status\030\001 \001(\t\022\026\n\016detail" +
+      "edStatus\030\002 \001(\t\022\036\n\026clusterCreationStarted" +
+      "\030\003 \001(\004\022\037\n\027clusterCreationFinished\030\004 \001(\004\022" +
+      "\024\n\014databaseType\030\005 \001(\t\"\203\002\n\017CDPDatalakeSyn",
+      "c\0224\n\020operationDetails\030\001 \001(\0132\032.usage.CDPO" +
+      "perationDetails\022*\n\013syncDetails\030\002 \001(\0132\025.u" +
+      "sage.CDPSyncDetails\0220\n\016clusterDetails\030\003 " +
+      "\001(\0132\030.usage.CDPClusterDetails\022.\n\rstatusD" +
+      "etails\030\004 \001(\0132\027.usage.CDPStatusDetails\022,\n" +
+      "\010features\030\005 \001(\0132\032.usage.CDPDatalakeFeatu" +
+      "res\"\324\001\n\016CDPDatahubSync\0224\n\020operationDetai" +
+      "ls\030\001 \001(\0132\032.usage.CDPOperationDetails\022*\n\013" +
+      "syncDetails\030\002 \001(\0132\025.usage.CDPSyncDetails" +
+      "\0220\n\016clusterDetails\030\003 \001(\0132\030.usage.CDPClus" +
+      "terDetails\022.\n\rstatusDetails\030\004 \001(\0132\027.usag" +
+      "e.CDPStatusDetails\"8\n\030CDPDFCatalogArtifa" +
+      "ctType\"\034\n\005Value\022\t\n\005UNSET\020\000\022\010\n\004FLOW\020\001\"7\n\020" +
+      "CDPDFEventSource\"#\n\005Value\022\t\n\005UNSET\020\000\022\006\n\002" +
+      "UI\020\001\022\007\n\003CLI\020\002\"\272\001\n\033CDPDFCatalogArtifactCr" +
+      "eated\022\022\n\nartifactId\030\001 \001(\t\022\021\n\taccountId\030\002" +
       " \001(\t\022\013\n\003crn\030\003 \001(\t\0223\n\004type\030\004 \001(\0162%.usage." +
       "CDPDFCatalogArtifactType.Value\0222\n\013eventS" +
       "ource\030\005 \001(\0162\035.usage.CDPDFEventSource.Val" +
-      "ue\"\237\001\n\"CDPDFCatalogArtifactVersionCreate" +
-      "d\022\021\n\tversionId\030\001 \001(\t\022\022\n\nartifactId\030\002 \001(\t" +
-      "\022\013\n\003crn\030\003 \001(\t\022\021\n\taccountId\030\004 \001(\t\0222\n\013even" +
-      "tSource\030\005 \001(\0162\035.usage.CDPDFEventSource.V" +
-      "alue\"\237\001\n\"CDPDFCatalogArtifactVersionDele" +
-      "ted\022\021\n\tversionId\030\001 \001(\t\022\022\n\nartifactId\030\002 \001" +
-      "(\t\022\013\n\003crn\030\003 \001(\t\022\021\n\taccountId\030\004 \001(\t\0222\n\013ev" +
-      "entSource\030\005 \001(\0162\035.usage.CDPDFEventSource" +
-      ".Value\"\324\001\n\037CDPDFCatalogCollectionLifecyc" +
-      "le\022\013\n\003crn\030\001 \001(\t\022\021\n\taccountId\030\002 \001(\t\022\031\n\021fl" +
-      "owDefinitionIds\030\003 \003(\t\022B\n\006action\030\004 \001(\01622." +
-      "usage.CDPDFCatalogCollectionLifecycleAct" +
-      "ion.Value\0222\n\013eventSource\030\005 \001(\0162\035.usage.C" +
-      "DPDFEventSource.Value\"\200\001\n%CDPDFCatalogCo" +
-      "llectionLifecycleAction\"W\n\005Value\022\t\n\005UNSE" +
-      "T\020\000\022\013\n\007CREATED\020\001\022\013\n\007DELETED\020\002\022\013\n\007UPDATED" +
-      "\020\003\022\034\n\030FLOW_DEFINITION_ASSIGNED\020\004\"l\n\025CDPD" +
-      "FFlowDesignAction\"S\n\005Value\022\t\n\005UNSET\020\000\022\013\n" +
-      "\007CREATED\020\001\022\n\n\006OPENED\020\002\022\n\n\006CLOSED\020\003\022\013\n\007DE" +
-      "LETED\020\004\022\r\n\tPUBLISHED\020\005\"\236\002\n\030CDPDFFlowDesi" +
-      "gnLifecycle\022\026\n\016flowDesignerId\030\001 \001(\t\0222\n\006a" +
-      "ction\030\002 \001(\0162\".usage.CDPDFFlowDesignActio" +
-      "n.Value\022\024\n\014dfServiceCrn\030\003 \001(\t\022\023\n\013dfServi" +
-      "ceId\030\004 \001(\t\022\026\n\016environmentCrn\030\005 \001(\t\022\021\n\tac" +
-      "countId\030\006 \001(\t\022\020\n\010username\030\007 \001(\t\022\020\n\010actor" +
-      "Crn\030\010 \001(\t\022\033\n\023basisFlowVersionCrn\030\t \001(\t\022\037" +
-      "\n\027publishedFlowVersionCrn\030\n \001(\t\"\332\003\n\"CDPD" +
-      "FSharedParameterGroupLifecycle\022\030\n\020parame" +
-      "terGroupId\030\001 \001(\t\022\031\n\021parameterGroupCrn\030\002 " +
-      "\001(\t\022\032\n\022parameterGroupName\030\003 \001(\t\022<\n\006actio" +
-      "n\030\004 \001(\0162,.usage.CDPDFSharedParameterGrou" +
-      "pAction.Value\022\026\n\016parameterCount\030\005 \001(\005\022 \n" +
-      "\030associatedFlowDraftCount\030\006 \001(\005\022\024\n\014dfSer" +
-      "viceCrn\030\007 \001(\t\022\023\n\013dfServiceId\030\010 \001(\t\022\026\n\016en" +
-      "vironmentCrn\030\t \001(\t\022\020\n\010username\030\n \001(\t\022J\n\024" +
-      "parameterGroupSource\030\013 \001(\0162,.usage.CDPDF" +
-      "SharedParameterGroupSource.Value\022%\n\031asso" +
-      "ciatedDeploymentCount\030\014 \001(\005B\002\030\001\022#\n\033assoc" +
-      "iatedDeployedFlowCount\030\r \001(\005\"\235\001\n\037CDPDFSh" +
-      "aredParameterGroupAction\"z\n\005Value\022\t\n\005UNS" +
-      "ET\020\000\022\013\n\007CREATED\020\001\022\013\n\007DELETED\020\002\022\013\n\007UPDATE" +
-      "D\020\003\022&\n\036FLOW_DRAFT_ASSOCIATION_UPDATED\020\004\032" +
-      "\002\010\001\022\027\n\023ASSOCIATION_UPDATED\020\005\"w\n\037CDPDFSha" +
-      "redParameterGroupSource\"T\n\005Value\022\t\n\005LOCA" +
-      "L\020\000\022\025\n\021SHARED_FLOW_DRAFT\020\001\022\n\n\006SHARED\020\002\022\035" +
-      "\n\031SHARED_PARAMETER_PROVIDER\020\003\"\315\010\n\022CDPDFS" +
-      "erviceStatus\"\266\010\n\005Value\022\t\n\005UNSET\020\000\022\024\n\020ENA" +
-      "BLE_REQUESTED\020\001\022\026\n\022ENABLE_IN_PROGRESS\020\002\022" +
-      "\024\n\020ENABLE_COMPLETED\020\003\022\021\n\rENABLE_FAILED\020\004" +
-      "\022\025\n\021DISABLE_REQUESTED\020\005\022\027\n\023DISABLE_IN_PR" +
-      "OGRESS\020\006\022\025\n\021DISABLE_COMPLETED\020\007\022\022\n\016DISAB" +
-      "LE_FAILED\020\010\022\024\n\020UPDATE_REQUESTED\020\t\022\026\n\022UPD" +
-      "ATE_IN_PROGRESS\020\n\022\021\n\rUPDATE_FAILED\020\013\022\024\n\020" +
-      "UPDATE_COMPLETED\020\014\022\023\n\017RESET_REQUESTED\020\r\022" +
-      "\025\n\021RESET_IN_PROGRESS\020\016\022\023\n\017RESET_COMPLETE" +
-      "D\020\017\022\020\n\014RESET_FAILED\020\020\022\014\n\010ORPHANED\020\021\022\030\n\024O" +
-      "RPHANED_NOT_ENABLED\020\022\022\016\n\nUNORPHANED\020\023\022\025\n" +
-      "\021UPGRADE_REQUESTED\020\024\022\022\n\016UPGRADE_FAILED\020\025" +
-      "\022\025\n\021UPGRADE_COMPLETED\020\026\022#\n\037UPGRADE_K8S_V" +
-      "ERSION_IN_PROGRESS\020\027\022 \n\034UPGRADE_WORKLOAD" +
-      "_IN_PROGRESS\020\030\022\030\n\024ROLLBACK_IN_PROGRESS\020\031" +
-      "\022#\n\037UPGRADE_DEPLOYMENTS_IN_PROGRESS\020\032\022%\n" +
-      "!PEM_CERTIFICATE_RENEWAL_REQUESTED\020\033\022\'\n#" +
-      "PEM_CERTIFICATE_RENEWAL_IN_PROGRESS\020\034\022\"\n" +
-      "\036PEM_CERTIFICATE_RENEWAL_FAILED\020\035\022%\n!PEM" +
-      "_CERTIFICATE_RENEWAL_SUCCEEDED\020\036\022\026\n\022ROLL" +
-      "BACK_COMPLETED\020\037\022\023\n\017ROLLBACK_FAILED\020 \022\035\n" +
-      "\031ABORT_UPGRADE_IN_PROGRESS\020!\022\033\n\027ABORT_UP" +
-      "GRADE_COMPLETED\020\"\022\030\n\024ABORT_UPGRADE_FAILE" +
-      "D\020#\022!\n\035ENABLE_VALIDATION_IN_PROGRESS\020$\022 " +
-      "\n\034DB_ROTATE_PASSWORD_REQUESTED\020%\022\"\n\036DB_R" +
-      "OTATE_PASSWORD_IN_PROGRESS\020&\022\035\n\031DB_ROTAT" +
-      "E_PASSWORD_FAILED\020\'\022 \n\034DB_ROTATE_PASSWOR" +
-      "D_SUCCEEDED\020(\"\232\001\n\025CDPDFOperationDetails\022" +
-      "\n\n\002id\030\001 \001(\t\022\013\n\003crn\030\002 \001(\t\022\021\n\taccountId\030\003 " +
-      "\001(\t\022\022\n\nworkflowId\030\004 \001(\t\022\r\n\005runId\030\005 \001(\t\0222" +
-      "\n\013eventSource\030\006 \001(\0162\035.usage.CDPDFEventSo" +
-      "urce.Value\"\210\005\n\025CDPDFServiceRequested\0226\n\020" +
-      "operationDetails\030\001 \001(\0132\034.usage.CDPDFOper" +
-      "ationDetails\022\026\n\016environmentCrn\030\002 \001(\t\022D\n\017" +
-      "environmentType\030\003 \001(\0162+.usage.CDPEnviron" +
-      "mentsEnvironmentType.Value\022\024\n\014instanceTy" +
-      "pe\030\004 \001(\t\022\020\n\010minNodes\030\005 \001(\005\022\020\n\010maxNodes\030\006" +
-      " \001(\005\022\030\n\020k8sServerVersion\030\007 \001(\t\022\017\n\007versio" +
-      "n\030\010 \001(\t\022\026\n\016publicEndpoint\030\t \001(\010\022\030\n\020acces" +
-      "sRestricted\030\n \001(\010\022/\n\006status\030\013 \001(\0162\037.usag" +
-      "e.CDPDFServiceStatus.Value\022$\n\034loadBalanc" +
-      "erAccessRestricted\030\014 \001(\010\022\020\n\010actorCrn\030\r \001" +
-      "(\t\022\026\n\016privateCluster\030\016 \001(\010\022\026\n\016runValidat" +
-      "ions\030\017 \001(\010\022\032\n\022userDefinedRouting\030\020 \001(\010\022\025" +
-      "\n\rcustomPodCidr\030\021 \001(\010\022\031\n\021customServiceCi" +
-      "dr\030\022 \001(\010\022\020\n\010userTags\030\023 \001(\t\022\030\n\020updateNode" +
-      "Images\030\024 \001(\010\022\026\n\016workloadRegion\030\025 \001(\t\022\027\n\017" +
-      "environmentName\030\026 \001(\t\"\352\001\n\031CDPDFServiceSt" +
+      "ue\"\272\001\n\033CDPDFCatalogArtifactDeleted\022\022\n\nar" +
+      "tifactId\030\001 \001(\t\022\021\n\taccountId\030\002 \001(\t\022\013\n\003crn" +
+      "\030\003 \001(\t\0223\n\004type\030\004 \001(\0162%.usage.CDPDFCatalo" +
+      "gArtifactType.Value\0222\n\013eventSource\030\005 \001(\016" +
+      "2\035.usage.CDPDFEventSource.Value\"\237\001\n\"CDPD" +
+      "FCatalogArtifactVersionCreated\022\021\n\tversio" +
+      "nId\030\001 \001(\t\022\022\n\nartifactId\030\002 \001(\t\022\013\n\003crn\030\003 \001" +
+      "(\t\022\021\n\taccountId\030\004 \001(\t\0222\n\013eventSource\030\005 \001" +
+      "(\0162\035.usage.CDPDFEventSource.Value\"\237\001\n\"CD" +
+      "PDFCatalogArtifactVersionDeleted\022\021\n\tvers" +
+      "ionId\030\001 \001(\t\022\022\n\nartifactId\030\002 \001(\t\022\013\n\003crn\030\003" +
+      " \001(\t\022\021\n\taccountId\030\004 \001(\t\0222\n\013eventSource\030\005" +
+      " \001(\0162\035.usage.CDPDFEventSource.Value\"\324\001\n\037" +
+      "CDPDFCatalogCollectionLifecycle\022\013\n\003crn\030\001" +
+      " \001(\t\022\021\n\taccountId\030\002 \001(\t\022\031\n\021flowDefinitio" +
+      "nIds\030\003 \003(\t\022B\n\006action\030\004 \001(\01622.usage.CDPDF" +
+      "CatalogCollectionLifecycleAction.Value\0222" +
+      "\n\013eventSource\030\005 \001(\0162\035.usage.CDPDFEventSo" +
+      "urce.Value\"\200\001\n%CDPDFCatalogCollectionLif" +
+      "ecycleAction\"W\n\005Value\022\t\n\005UNSET\020\000\022\013\n\007CREA" +
+      "TED\020\001\022\013\n\007DELETED\020\002\022\013\n\007UPDATED\020\003\022\034\n\030FLOW_" +
+      "DEFINITION_ASSIGNED\020\004\"l\n\025CDPDFFlowDesign" +
+      "Action\"S\n\005Value\022\t\n\005UNSET\020\000\022\013\n\007CREATED\020\001\022" +
+      "\n\n\006OPENED\020\002\022\n\n\006CLOSED\020\003\022\013\n\007DELETED\020\004\022\r\n\t" +
+      "PUBLISHED\020\005\"\236\002\n\030CDPDFFlowDesignLifecycle" +
+      "\022\026\n\016flowDesignerId\030\001 \001(\t\0222\n\006action\030\002 \001(\016" +
+      "2\".usage.CDPDFFlowDesignAction.Value\022\024\n\014" +
+      "dfServiceCrn\030\003 \001(\t\022\023\n\013dfServiceId\030\004 \001(\t\022" +
+      "\026\n\016environmentCrn\030\005 \001(\t\022\021\n\taccountId\030\006 \001" +
+      "(\t\022\020\n\010username\030\007 \001(\t\022\020\n\010actorCrn\030\010 \001(\t\022\033" +
+      "\n\023basisFlowVersionCrn\030\t \001(\t\022\037\n\027published" +
+      "FlowVersionCrn\030\n \001(\t\"\332\003\n\"CDPDFSharedPara" +
+      "meterGroupLifecycle\022\030\n\020parameterGroupId\030" +
+      "\001 \001(\t\022\031\n\021parameterGroupCrn\030\002 \001(\t\022\032\n\022para" +
+      "meterGroupName\030\003 \001(\t\022<\n\006action\030\004 \001(\0162,.u" +
+      "sage.CDPDFSharedParameterGroupAction.Val" +
+      "ue\022\026\n\016parameterCount\030\005 \001(\005\022 \n\030associated" +
+      "FlowDraftCount\030\006 \001(\005\022\024\n\014dfServiceCrn\030\007 \001" +
+      "(\t\022\023\n\013dfServiceId\030\010 \001(\t\022\026\n\016environmentCr" +
+      "n\030\t \001(\t\022\020\n\010username\030\n \001(\t\022J\n\024parameterGr" +
+      "oupSource\030\013 \001(\0162,.usage.CDPDFSharedParam" +
+      "eterGroupSource.Value\022%\n\031associatedDeplo" +
+      "ymentCount\030\014 \001(\005B\002\030\001\022#\n\033associatedDeploy" +
+      "edFlowCount\030\r \001(\005\"\235\001\n\037CDPDFSharedParamet" +
+      "erGroupAction\"z\n\005Value\022\t\n\005UNSET\020\000\022\013\n\007CRE" +
+      "ATED\020\001\022\013\n\007DELETED\020\002\022\013\n\007UPDATED\020\003\022&\n\036FLOW" +
+      "_DRAFT_ASSOCIATION_UPDATED\020\004\032\002\010\001\022\027\n\023ASSO" +
+      "CIATION_UPDATED\020\005\"w\n\037CDPDFSharedParamete" +
+      "rGroupSource\"T\n\005Value\022\t\n\005LOCAL\020\000\022\025\n\021SHAR" +
+      "ED_FLOW_DRAFT\020\001\022\n\n\006SHARED\020\002\022\035\n\031SHARED_PA" +
+      "RAMETER_PROVIDER\020\003\"\315\010\n\022CDPDFServiceStatu" +
+      "s\"\266\010\n\005Value\022\t\n\005UNSET\020\000\022\024\n\020ENABLE_REQUEST" +
+      "ED\020\001\022\026\n\022ENABLE_IN_PROGRESS\020\002\022\024\n\020ENABLE_C" +
+      "OMPLETED\020\003\022\021\n\rENABLE_FAILED\020\004\022\025\n\021DISABLE" +
+      "_REQUESTED\020\005\022\027\n\023DISABLE_IN_PROGRESS\020\006\022\025\n" +
+      "\021DISABLE_COMPLETED\020\007\022\022\n\016DISABLE_FAILED\020\010" +
+      "\022\024\n\020UPDATE_REQUESTED\020\t\022\026\n\022UPDATE_IN_PROG" +
+      "RESS\020\n\022\021\n\rUPDATE_FAILED\020\013\022\024\n\020UPDATE_COMP" +
+      "LETED\020\014\022\023\n\017RESET_REQUESTED\020\r\022\025\n\021RESET_IN" +
+      "_PROGRESS\020\016\022\023\n\017RESET_COMPLETED\020\017\022\020\n\014RESE" +
+      "T_FAILED\020\020\022\014\n\010ORPHANED\020\021\022\030\n\024ORPHANED_NOT" +
+      "_ENABLED\020\022\022\016\n\nUNORPHANED\020\023\022\025\n\021UPGRADE_RE" +
+      "QUESTED\020\024\022\022\n\016UPGRADE_FAILED\020\025\022\025\n\021UPGRADE" +
+      "_COMPLETED\020\026\022#\n\037UPGRADE_K8S_VERSION_IN_P" +
+      "ROGRESS\020\027\022 \n\034UPGRADE_WORKLOAD_IN_PROGRES" +
+      "S\020\030\022\030\n\024ROLLBACK_IN_PROGRESS\020\031\022#\n\037UPGRADE" +
+      "_DEPLOYMENTS_IN_PROGRESS\020\032\022%\n!PEM_CERTIF" +
+      "ICATE_RENEWAL_REQUESTED\020\033\022\'\n#PEM_CERTIFI" +
+      "CATE_RENEWAL_IN_PROGRESS\020\034\022\"\n\036PEM_CERTIF" +
+      "ICATE_RENEWAL_FAILED\020\035\022%\n!PEM_CERTIFICAT" +
+      "E_RENEWAL_SUCCEEDED\020\036\022\026\n\022ROLLBACK_COMPLE" +
+      "TED\020\037\022\023\n\017ROLLBACK_FAILED\020 \022\035\n\031ABORT_UPGR" +
+      "ADE_IN_PROGRESS\020!\022\033\n\027ABORT_UPGRADE_COMPL" +
+      "ETED\020\"\022\030\n\024ABORT_UPGRADE_FAILED\020#\022!\n\035ENAB" +
+      "LE_VALIDATION_IN_PROGRESS\020$\022 \n\034DB_ROTATE" +
+      "_PASSWORD_REQUESTED\020%\022\"\n\036DB_ROTATE_PASSW" +
+      "ORD_IN_PROGRESS\020&\022\035\n\031DB_ROTATE_PASSWORD_" +
+      "FAILED\020\'\022 \n\034DB_ROTATE_PASSWORD_SUCCEEDED" +
+      "\020(\"\232\001\n\025CDPDFOperationDetails\022\n\n\002id\030\001 \001(\t" +
+      "\022\013\n\003crn\030\002 \001(\t\022\021\n\taccountId\030\003 \001(\t\022\022\n\nwork" +
+      "flowId\030\004 \001(\t\022\r\n\005runId\030\005 \001(\t\0222\n\013eventSour" +
+      "ce\030\006 \001(\0162\035.usage.CDPDFEventSource.Value\"" +
+      "\210\005\n\025CDPDFServiceRequested\0226\n\020operationDe" +
+      "tails\030\001 \001(\0132\034.usage.CDPDFOperationDetail" +
+      "s\022\026\n\016environmentCrn\030\002 \001(\t\022D\n\017environment" +
+      "Type\030\003 \001(\0162+.usage.CDPEnvironmentsEnviro" +
+      "nmentType.Value\022\024\n\014instanceType\030\004 \001(\t\022\020\n" +
+      "\010minNodes\030\005 \001(\005\022\020\n\010maxNodes\030\006 \001(\005\022\030\n\020k8s" +
+      "ServerVersion\030\007 \001(\t\022\017\n\007version\030\010 \001(\t\022\026\n\016" +
+      "publicEndpoint\030\t \001(\010\022\030\n\020accessRestricted" +
+      "\030\n \001(\010\022/\n\006status\030\013 \001(\0162\037.usage.CDPDFServ" +
+      "iceStatus.Value\022$\n\034loadBalancerAccessRes" +
+      "tricted\030\014 \001(\010\022\020\n\010actorCrn\030\r \001(\t\022\026\n\016priva" +
+      "teCluster\030\016 \001(\010\022\026\n\016runValidations\030\017 \001(\010\022" +
+      "\032\n\022userDefinedRouting\030\020 \001(\010\022\025\n\rcustomPod" +
+      "Cidr\030\021 \001(\010\022\031\n\021customServiceCidr\030\022 \001(\010\022\020\n" +
+      "\010userTags\030\023 \001(\t\022\030\n\020updateNodeImages\030\024 \001(" +
+      "\010\022\026\n\016workloadRegion\030\025 \001(\t\022\027\n\017environment" +
+      "Name\030\026 \001(\t\"\352\001\n\031CDPDFServiceStatusChanged" +
+      "\0226\n\020operationDetails\030\001 \001(\0132\034.usage.CDPDF" +
+      "OperationDetails\0222\n\toldStatus\030\002 \001(\0162\037.us" +
+      "age.CDPDFServiceStatus.Value\0222\n\tnewStatu" +
+      "s\030\003 \001(\0162\037.usage.CDPDFServiceStatus.Value" +
+      "\022\025\n\rfailureReason\030\004 \001(\t\022\026\n\016environmentCr" +
+      "n\030\005 \001(\t\"\264\004\n\034CDPDFServiceUpgradeRequested" +
+      "\0226\n\020operationDetails\030\001 \001(\0132\034.usage.CDPDF" +
+      "OperationDetails\022\026\n\016environmentCrn\030\002 \001(\t" +
+      "\022D\n\017environmentType\030\003 \001(\0162+.usage.CDPEnv" +
+      "ironmentsEnvironmentType.Value\022\024\n\014instan" +
+      "ceType\030\004 \001(\t\022\020\n\010minNodes\030\005 \001(\005\022\020\n\010maxNod" +
+      "es\030\006 \001(\005\022\033\n\023newK8sServerVersion\030\007 \001(\t\022\033\n" +
+      "\023oldK8sServerVersion\030\010 \001(\t\022\022\n\nnewVersion" +
+      "\030\t \001(\t\022\022\n\noldVersion\030\n \001(\t\022\026\n\016publicEndp" +
+      "oint\030\013 \001(\010\022\030\n\020accessRestricted\030\014 \001(\010\022/\n\006" +
+      "status\030\r \001(\0162\037.usage.CDPDFServiceStatus." +
+      "Value\022$\n\034loadBalancerAccessRestricted\030\016 " +
+      "\001(\010\022\020\n\010actorCrn\030\017 \001(\t\022\026\n\016runValidations\030" +
+      "\020 \001(\010\022\026\n\016workloadRegion\030\021 \001(\t\022\027\n\017environ" +
+      "mentName\030\022 \001(\t\"\323\002\n CDPDFServiceUpgradeSt" +
       "atusChanged\0226\n\020operationDetails\030\001 \001(\0132\034." +
       "usage.CDPDFOperationDetails\0222\n\toldStatus" +
       "\030\002 \001(\0162\037.usage.CDPDFServiceStatus.Value\022" +
       "2\n\tnewStatus\030\003 \001(\0162\037.usage.CDPDFServiceS" +
       "tatus.Value\022\025\n\rfailureReason\030\004 \001(\t\022\026\n\016en" +
-      "vironmentCrn\030\005 \001(\t\"\264\004\n\034CDPDFServiceUpgra" +
-      "deRequested\0226\n\020operationDetails\030\001 \001(\0132\034." +
-      "usage.CDPDFOperationDetails\022\026\n\016environme" +
-      "ntCrn\030\002 \001(\t\022D\n\017environmentType\030\003 \001(\0162+.u" +
-      "sage.CDPEnvironmentsEnvironmentType.Valu" +
-      "e\022\024\n\014instanceType\030\004 \001(\t\022\020\n\010minNodes\030\005 \001(" +
-      "\005\022\020\n\010maxNodes\030\006 \001(\005\022\033\n\023newK8sServerVersi" +
-      "on\030\007 \001(\t\022\033\n\023oldK8sServerVersion\030\010 \001(\t\022\022\n" +
-      "\nnewVersion\030\t \001(\t\022\022\n\noldVersion\030\n \001(\t\022\026\n" +
-      "\016publicEndpoint\030\013 \001(\010\022\030\n\020accessRestricte" +
-      "d\030\014 \001(\010\022/\n\006status\030\r \001(\0162\037.usage.CDPDFSer" +
-      "viceStatus.Value\022$\n\034loadBalancerAccessRe" +
-      "stricted\030\016 \001(\010\022\020\n\010actorCrn\030\017 \001(\t\022\026\n\016runV" +
-      "alidations\030\020 \001(\010\022\026\n\016workloadRegion\030\021 \001(\t" +
-      "\022\027\n\017environmentName\030\022 \001(\t\"\323\002\n CDPDFServi" +
-      "ceUpgradeStatusChanged\0226\n\020operationDetai" +
-      "ls\030\001 \001(\0132\034.usage.CDPDFOperationDetails\0222" +
-      "\n\toldStatus\030\002 \001(\0162\037.usage.CDPDFServiceSt" +
-      "atus.Value\0222\n\tnewStatus\030\003 \001(\0162\037.usage.CD" +
-      "PDFServiceStatus.Value\022\025\n\rfailureReason\030" +
-      "\004 \001(\t\022\026\n\016environmentCrn\030\005 \001(\t\022\022\n\nnewVers" +
-      "ion\030\006 \001(\t\022\022\n\noldVersion\030\007 \001(\t\022\033\n\023newK8sS" +
-      "erverVersion\030\010 \001(\t\022\033\n\023oldK8sServerVersio" +
-      "n\030\t \001(\t\"\252\r\n\025CDPDFDeploymentStatus\"\220\r\n\005Va" +
-      "lue\022\t\n\005UNSET\020\000\022\024\n\020CREATE_REQUESTED\020\001\022\026\n\022" +
-      "CREATE_IN_PROGRESS\020\002\022\024\n\020CREATE_COMPLETED" +
-      "\020\003\022\021\n\rCREATE_FAILED\020\004\022\027\n\023TERMINATE_REQUE" +
-      "STED\020\005\022\031\n\025TERMINATE_IN_PROGRESS\020\006\022\027\n\023TER" +
-      "MINATE_COMPLETED\020\007\022\024\n\020TERMINATE_FAILED\020\010" +
-      "\022\024\n\020UPDATE_REQUESTED\020\t\022\026\n\022UPDATE_IN_PROG" +
-      "RESS\020\n\022\024\n\020UPDATE_COMPLETED\020\013\022\021\n\rUPDATE_F" +
-      "AILED\020\014\022!\n\035NIFI_VERSION_UPDATE_REQUESTED" +
-      "\020\r\022#\n\037NIFI_VERSION_UPDATE_IN_PROGRESS\020\016\022" +
-      "!\n\035NIFI_VERSION_UPDATE_COMPLETED\020\017\022\036\n\032NI" +
-      "FI_VERSION_UPDATE_FAILED\020\020\022(\n$CANCEL_NIF" +
-      "I_VERSION_UPDATE_REQUESTED\020\021\022*\n&CANCEL_N" +
-      "IFI_VERSION_UPDATE_IN_PROGRESS\020\022\022(\n$CANC" +
-      "EL_NIFI_VERSION_UPDATE_COMPLETED\020\023\022%\n!CA" +
-      "NCEL_NIFI_VERSION_UPDATE_FAILED\020\024\022\032\n\026SUS" +
-      "PEND_FLOW_REQUESTED\020\025\022\034\n\030SUSPEND_FLOW_IN" +
-      "_PROGRESS\020\026\022\032\n\026SUSPEND_FLOW_COMPLETED\020\027\022" +
-      "\027\n\023SUSPEND_FLOW_FAILED\020\030\022\030\n\024START_FLOW_R" +
-      "EQUESTED\020\031\022\032\n\026START_FLOW_IN_PROGRESS\020\032\022\030" +
-      "\n\024START_FLOW_COMPLETED\020\033\022\025\n\021START_FLOW_F" +
-      "AILED\020\034\022\025\n\021UPGRADE_REQUESTED\020!\022\027\n\023UPGRAD" +
-      "E_IN_PROGRESS\020\035\022\025\n\021UPGRADE_COMPLETED\020\036\022\022" +
-      "\n\016UPGRADE_FAILED\020\037\022\030\n\024ROLLBACK_IN_PROGRE" +
-      "SS\020 \022\026\n\022ROLLBACK_REQUESTED\020\"\022\023\n\017ROLLBACK" +
-      "_FAILED\020#\022\026\n\022ROLLBACK_COMPLETED\020$\022\027\n\023STO" +
-      "P_FLOW_REQUESTED\020%\022\031\n\025STOP_FLOW_IN_PROGR" +
-      "ESS\020&\022\027\n\023STOP_FLOW_COMPLETED\020\'\022\024\n\020STOP_F" +
-      "LOW_FAILED\020(\022\025\n\021SUSPEND_REQUESTED\020)\022\027\n\023S" +
-      "USPEND_IN_PROGRESS\020*\022\025\n\021SUSPEND_COMPLETE" +
-      "D\020+\022\022\n\016SUSPEND_FAILED\020,\022\024\n\020RESUME_REQUES" +
-      "TED\020-\022\026\n\022RESUME_IN_PROGRESS\020.\022\024\n\020RESUME_" +
-      "COMPLETED\020/\022\021\n\rRESUME_FAILED\0200\022!\n\035FLOW_V" +
-      "ERSION_CHANGE_REQUESTED\0201\022#\n\037FLOW_VERSIO" +
-      "N_CHANGE_IN_PROGRESS\0202\022!\n\035FLOW_VERSION_C" +
-      "HANGE_COMPLETED\0203\022\036\n\032FLOW_VERSION_CHANGE" +
-      "_FAILED\0204\022*\n&FLOW_VERSION_CHANGE_PREPARA" +
-      "TION_FAILED\0205\022(\n$CANCEL_FLOW_VERSION_CHA" +
-      "NGE_REQUESTED\0206\022*\n&CANCEL_FLOW_VERSION_C" +
-      "HANGE_IN_PROGRESS\0207\022(\n$CANCEL_FLOW_VERSI" +
-      "ON_CHANGE_COMPLETED\0208\022%\n!CANCEL_FLOW_VER" +
-      "SION_CHANGE_FAILED\0209\022\034\n\030TEST_SESSION_NOT" +
-      "_HEALTHY\020:\022\030\n\024TEST_SESSION_HEALTHY\020;\"\250\001\n" +
-      "\031CDPDFDeploymentProjectTag\022\n\n\002id\030\001 \001(\t\022\013" +
+      "vironmentCrn\030\005 \001(\t\022\022\n\nnewVersion\030\006 \001(\t\022\022" +
+      "\n\noldVersion\030\007 \001(\t\022\033\n\023newK8sServerVersio" +
+      "n\030\010 \001(\t\022\033\n\023oldK8sServerVersion\030\t \001(\t\"\252\r\n" +
+      "\025CDPDFDeploymentStatus\"\220\r\n\005Value\022\t\n\005UNSE" +
+      "T\020\000\022\024\n\020CREATE_REQUESTED\020\001\022\026\n\022CREATE_IN_P" +
+      "ROGRESS\020\002\022\024\n\020CREATE_COMPLETED\020\003\022\021\n\rCREAT" +
+      "E_FAILED\020\004\022\027\n\023TERMINATE_REQUESTED\020\005\022\031\n\025T" +
+      "ERMINATE_IN_PROGRESS\020\006\022\027\n\023TERMINATE_COMP" +
+      "LETED\020\007\022\024\n\020TERMINATE_FAILED\020\010\022\024\n\020UPDATE_" +
+      "REQUESTED\020\t\022\026\n\022UPDATE_IN_PROGRESS\020\n\022\024\n\020U" +
+      "PDATE_COMPLETED\020\013\022\021\n\rUPDATE_FAILED\020\014\022!\n\035" +
+      "NIFI_VERSION_UPDATE_REQUESTED\020\r\022#\n\037NIFI_" +
+      "VERSION_UPDATE_IN_PROGRESS\020\016\022!\n\035NIFI_VER" +
+      "SION_UPDATE_COMPLETED\020\017\022\036\n\032NIFI_VERSION_" +
+      "UPDATE_FAILED\020\020\022(\n$CANCEL_NIFI_VERSION_U" +
+      "PDATE_REQUESTED\020\021\022*\n&CANCEL_NIFI_VERSION" +
+      "_UPDATE_IN_PROGRESS\020\022\022(\n$CANCEL_NIFI_VER" +
+      "SION_UPDATE_COMPLETED\020\023\022%\n!CANCEL_NIFI_V" +
+      "ERSION_UPDATE_FAILED\020\024\022\032\n\026SUSPEND_FLOW_R" +
+      "EQUESTED\020\025\022\034\n\030SUSPEND_FLOW_IN_PROGRESS\020\026" +
+      "\022\032\n\026SUSPEND_FLOW_COMPLETED\020\027\022\027\n\023SUSPEND_" +
+      "FLOW_FAILED\020\030\022\030\n\024START_FLOW_REQUESTED\020\031\022" +
+      "\032\n\026START_FLOW_IN_PROGRESS\020\032\022\030\n\024START_FLO" +
+      "W_COMPLETED\020\033\022\025\n\021START_FLOW_FAILED\020\034\022\025\n\021" +
+      "UPGRADE_REQUESTED\020!\022\027\n\023UPGRADE_IN_PROGRE" +
+      "SS\020\035\022\025\n\021UPGRADE_COMPLETED\020\036\022\022\n\016UPGRADE_F" +
+      "AILED\020\037\022\030\n\024ROLLBACK_IN_PROGRESS\020 \022\026\n\022ROL" +
+      "LBACK_REQUESTED\020\"\022\023\n\017ROLLBACK_FAILED\020#\022\026" +
+      "\n\022ROLLBACK_COMPLETED\020$\022\027\n\023STOP_FLOW_REQU" +
+      "ESTED\020%\022\031\n\025STOP_FLOW_IN_PROGRESS\020&\022\027\n\023ST" +
+      "OP_FLOW_COMPLETED\020\'\022\024\n\020STOP_FLOW_FAILED\020" +
+      "(\022\025\n\021SUSPEND_REQUESTED\020)\022\027\n\023SUSPEND_IN_P" +
+      "ROGRESS\020*\022\025\n\021SUSPEND_COMPLETED\020+\022\022\n\016SUSP" +
+      "END_FAILED\020,\022\024\n\020RESUME_REQUESTED\020-\022\026\n\022RE" +
+      "SUME_IN_PROGRESS\020.\022\024\n\020RESUME_COMPLETED\020/" +
+      "\022\021\n\rRESUME_FAILED\0200\022!\n\035FLOW_VERSION_CHAN" +
+      "GE_REQUESTED\0201\022#\n\037FLOW_VERSION_CHANGE_IN" +
+      "_PROGRESS\0202\022!\n\035FLOW_VERSION_CHANGE_COMPL" +
+      "ETED\0203\022\036\n\032FLOW_VERSION_CHANGE_FAILED\0204\022*" +
+      "\n&FLOW_VERSION_CHANGE_PREPARATION_FAILED" +
+      "\0205\022(\n$CANCEL_FLOW_VERSION_CHANGE_REQUEST" +
+      "ED\0206\022*\n&CANCEL_FLOW_VERSION_CHANGE_IN_PR" +
+      "OGRESS\0207\022(\n$CANCEL_FLOW_VERSION_CHANGE_C" +
+      "OMPLETED\0208\022%\n!CANCEL_FLOW_VERSION_CHANGE" +
+      "_FAILED\0209\022\034\n\030TEST_SESSION_NOT_HEALTHY\020:\022" +
+      "\030\n\024TEST_SESSION_HEALTHY\020;\"\250\001\n\031CDPDFDeplo" +
+      "ymentProjectTag\022\n\n\002id\030\001 \001(\t\022\013\n\003crn\030\002 \001(\t" +
+      "\022\021\n\taccountId\030\003 \001(\t\022\026\n\016environmentCrn\030\004 " +
+      "\001(\t\022\031\n\021dataFlowServiceId\030\005 \001(\t\022\032\n\022dataFl" +
+      "owServiceCrn\030\006 \001(\t\022\020\n\010userTags\030\007 \001(\t\"\271\006\n" +
+      "\030CDPDFDeploymentRequested\0226\n\020operationDe" +
+      "tails\030\001 \001(\0132\034.usage.CDPDFOperationDetail" +
+      "s\022\026\n\016environmentCrn\030\002 \001(\t\022\026\n\016parameterCo" +
+      "unt\030\003 \001(\005\022\020\n\010kpiCount\030\004 \001(\005\022\032\n\022autoscali" +
+      "ngEnabled\030\005 \001(\010\022\020\n\010minNodes\030\006 \001(\005\022\020\n\010max" +
+      "Nodes\030\007 \001(\005\022\020\n\010nodeType\030\010 \001(\t\022\023\n\013nifiVer" +
+      "sion\030\t \001(\t\0222\n\006status\030\n \001(\0162\".usage.CDPDF" +
+      "DeploymentStatus.Value\022\027\n\017assetReference" +
+      "s\030\013 \001(\010\022\021\n\treadyFlow\030\014 \001(\010\022\026\n\016flowVersio" +
+      "nCrn\030\r \001(\t\022\026\n\016deploymentName\030\016 \001(\t\022\036\n\026cu" +
+      "stomNarConfiguration\030\017 \001(\010\022 \n\030supportInb" +
+      "oundConnection\030\020 \001(\010\022\023\n\013testSession\030\021 \001(" +
+      "\010\022\026\n\016flowDesignerId\030\022 \001(\t\022\020\n\010username\030\023 " +
+      "\001(\t\022\032\n\022dataFlowServiceCrn\030\024 \001(\t\022\026\n\016deplo" +
+      "ymentSize\030\025 \001(\t\022\032\n\022nodeStorageProfile\030\026 " +
+      "\001(\t\022%\n\035flowMetricsAutoscalingEnabled\030\027 \001" +
+      "(\010\022!\n\031customPythonConfiguration\030\030 \001(\010\022\r\n" +
+      "\005cores\030\031 \001(\001\022\016\n\006memory\030\032 \001(\001\022\032\n\022contentR" +
+      "epoProfile\030\033 \001(\t\022\035\n\025provenanceRepoProfil" +
+      "e\030\034 \001(\t\022\033\n\023flowFileRepoProfile\030\035 \001(\t\022\032\n\022" +
+      "niFiComponentsUsed\030\036 \001(\t\"\277\002\n\034CDPDFDeploy" +
+      "mentStatusChanged\0226\n\020operationDetails\030\001 " +
+      "\001(\0132\034.usage.CDPDFOperationDetails\0225\n\told" +
+      "Status\030\002 \001(\0162\".usage.CDPDFDeploymentStat" +
+      "us.Value\0225\n\tnewStatus\030\003 \001(\0162\".usage.CDPD" +
+      "FDeploymentStatus.Value\022\025\n\rfailureReason" +
+      "\030\004 \001(\t\022\026\n\016flowVersionCrn\030\005 \001(\t\022\026\n\016deploy" +
+      "mentName\030\006 \001(\t\022\026\n\016flowDesignerId\030\007 \001(\t\022\032" +
+      "\n\022dataFlowServiceCrn\030\010 \001(\t\"\256\001\n\030CDPDFDepl" +
+      "oymentPodStatus\022\n\n\002id\030\001 \001(\t\022\013\n\003crn\030\002 \001(\t" +
+      "\022\021\n\taccountId\030\003 \001(\t\022\026\n\016environmentCrn\030\004 " +
+      "\001(\t\022\031\n\021dataFlowServiceId\030\005 \001(\t\022\032\n\022dataFl" +
+      "owServiceCrn\030\006 \001(\t\022\027\n\017currentPodCount\030\007 " +
+      "\001(\005\"\321\002\n\037CDPDFDeploymentUpgradeRequested\022" +
+      "6\n\020operationDetails\030\001 \001(\0132\034.usage.CDPDFO" +
+      "perationDetails\022\026\n\016environmentCrn\030\002 \001(\t\022" +
+      "\031\n\021dataFlowServiceId\030\003 \001(\t\022\032\n\022dataFlowSe" +
+      "rviceCrn\030\004 \001(\t\022\026\n\016oldNifiVersion\030\005 \001(\t\022\026" +
+      "\n\016newNifiVersion\030\006 \001(\t\0222\n\006status\030\007 \001(\0162\"" +
+      ".usage.CDPDFDeploymentStatus.Value\022\026\n\016fl" +
+      "owVersionCrn\030\010 \001(\t\022\026\n\016deploymentName\030\t \001" +
+      "(\t\022\023\n\013parentRunId\030\n \001(\t\"\227\003\n#CDPDFDeploym" +
+      "entUpgradeStatusChanged\0226\n\020operationDeta" +
+      "ils\030\001 \001(\0132\034.usage.CDPDFOperationDetails\022" +
+      "5\n\toldStatus\030\002 \001(\0162\".usage.CDPDFDeployme" +
+      "ntStatus.Value\0225\n\tnewStatus\030\003 \001(\0162\".usag" +
+      "e.CDPDFDeploymentStatus.Value\022\025\n\rfailure" +
+      "Reason\030\004 \001(\t\022\026\n\016flowVersionCrn\030\005 \001(\t\022\026\n\016" +
+      "deploymentName\030\006 \001(\t\022\032\n\022dataFlowServiceC" +
+      "rn\030\007 \001(\t\022\031\n\021dataFlowServiceId\030\010 \001(\t\022\026\n\016e" +
+      "nvironmentCrn\030\t \001(\t\022\026\n\016oldNifiVersion\030\n " +
+      "\001(\t\022\026\n\016newNifiVersion\030\013 \001(\tJ\004\010\014\020\r\"\215\010\n\027CD" +
+      "PDFDeployedFlowStatus\"\361\007\n\005Value\022\t\n\005UNSET" +
+      "\020\000\022\024\n\020CREATE_REQUESTED\020\001\022\026\n\022CREATE_IN_PR" +
+      "OGRESS\020\002\022\024\n\020CREATE_COMPLETED\020\003\022\021\n\rCREATE" +
+      "_FAILED\020\004\022\024\n\020DELETE_REQUESTED\020\005\022\026\n\022DELET" +
+      "E_IN_PROGRESS\020\006\022\024\n\020DELETE_COMPLETED\020\007\022\021\n" +
+      "\rDELETE_FAILED\020\010\022\024\n\020UPDATE_REQUESTED\020\t\022\026" +
+      "\n\022UPDATE_IN_PROGRESS\020\n\022\024\n\020UPDATE_COMPLET" +
+      "ED\020\013\022\021\n\rUPDATE_FAILED\020\014\022\030\n\024START_FLOW_RE" +
+      "QUESTED\020\r\022\032\n\026START_FLOW_IN_PROGRESS\020\016\022\030\n" +
+      "\024START_FLOW_COMPLETED\020\017\022\025\n\021START_FLOW_FA" +
+      "ILED\020\020\022\027\n\023STOP_FLOW_REQUESTED\020\021\022\031\n\025STOP_" +
+      "FLOW_IN_PROGRESS\020\022\022\027\n\023STOP_FLOW_COMPLETE" +
+      "D\020\023\022\024\n\020STOP_FLOW_FAILED\020\024\022!\n\035FLOW_VERSIO" +
+      "N_CHANGE_REQUESTED\020\025\022#\n\037FLOW_VERSION_CHA" +
+      "NGE_IN_PROGRESS\020\026\022!\n\035FLOW_VERSION_CHANGE" +
+      "_COMPLETED\020\027\022\036\n\032FLOW_VERSION_CHANGE_FAIL" +
+      "ED\020\030\022*\n&FLOW_VERSION_CHANGE_PREPARATION_" +
+      "FAILED\020\031\022(\n$CANCEL_FLOW_VERSION_CHANGE_R" +
+      "EQUESTED\020\032\022*\n&CANCEL_FLOW_VERSION_CHANGE" +
+      "_IN_PROGRESS\020\033\022(\n$CANCEL_FLOW_VERSION_CH" +
+      "ANGE_COMPLETED\020\034\022%\n!CANCEL_FLOW_VERSION_" +
+      "CHANGE_FAILED\020\035\022\025\n\021SUSPEND_REQUESTED\020\036\022\027" +
+      "\n\023SUSPEND_IN_PROGRESS\020\037\022\025\n\021SUSPEND_COMPL" +
+      "ETED\020 \022\022\n\016SUSPEND_FAILED\020!\022\024\n\020RESUME_REQ" +
+      "UESTED\020\"\022\026\n\022RESUME_IN_PROGRESS\020#\022\024\n\020RESU" +
+      "ME_COMPLETED\020$\022\021\n\rRESUME_FAILED\020%\"\274\003\n\032CD" +
+      "PDFDeployedFlowRequested\0226\n\020operationDet" +
+      "ails\030\001 \001(\0132\034.usage.CDPDFOperationDetails" +
+      "\022\026\n\016environmentCrn\030\002 \001(\t\022\032\n\022dataFlowServ" +
+      "iceCrn\030\003 \001(\t\022\027\n\017deployedFlowCrn\030\004 \001(\t\022\025\n" +
+      "\rdeploymentCrn\030\005 \001(\t\022\030\n\020deployedFlowName" +
+      "\030\006 \001(\t\022\026\n\016deploymentName\030\007 \001(\t\0224\n\006status" +
+      "\030\010 \001(\0162$.usage.CDPDFDeployedFlowStatus.V" +
+      "alue\022\026\n\016parameterCount\030\t \001(\005\022\027\n\017assetRef" +
+      "erences\030\n \001(\010\022\021\n\treadyFlow\030\013 \001(\010\022\026\n\016flow" +
+      "VersionCrn\030\014 \001(\t\022\020\n\010username\030\r \001(\t\022\032\n\022ni" +
+      "FiComponentsUsed\030\016 \001(\t\022\020\n\010kpiCount\030\017 \001(\005" +
+      "\"\367\002\n\036CDPDFDeployedFlowStatusChanged\0226\n\020o" +
+      "perationDetails\030\001 \001(\0132\034.usage.CDPDFOpera" +
+      "tionDetails\022\032\n\022dataFlowServiceCrn\030\002 \001(\t\022" +
+      "\027\n\017deployedFlowCrn\030\003 \001(\t\022\030\n\020deployedFlow" +
+      "Name\030\004 \001(\t\022\026\n\016deploymentName\030\005 \001(\t\0227\n\tol" +
+      "dStatus\030\006 \001(\0162$.usage.CDPDFDeployedFlowS" +
+      "tatus.Value\0227\n\tnewStatus\030\007 \001(\0162$.usage.C" +
+      "DPDFDeployedFlowStatus.Value\022\025\n\rfailureR" +
+      "eason\030\010 \001(\t\022\026\n\016flowVersionCrn\030\t \001(\t\022\025\n\rd" +
+      "eploymentCrn\030\n \001(\t\"\207\004\n\'CDPDFDeployedFlow" +
+      "VersionChangeRequested\0226\n\020operationDetai" +
+      "ls\030\001 \001(\0132\034.usage.CDPDFOperationDetails\022\026" +
+      "\n\016environmentCrn\030\002 \001(\t\022\032\n\022dataFlowServic" +
+      "eCrn\030\003 \001(\t\022\031\n\021dataFlowServiceId\030\004 \001(\t\022\027\n" +
+      "\017deployedFlowCrn\030\005 \001(\t\022\025\n\rdeploymentCrn\030" +
+      "\006 \001(\t\022\030\n\020deployedFlowName\030\007 \001(\t\022\026\n\016deplo" +
+      "ymentName\030\010 \001(\t\022\031\n\021oldFlowVersionCrn\030\t \001" +
+      "(\t\022\031\n\021newFlowVersionCrn\030\n \001(\t\0224\n\006status\030" +
+      "\013 \001(\0162$.usage.CDPDFDeployedFlowStatus.Va" +
+      "lue\022G\n\010strategy\030\014 \001(\01625.usage.CDPDFDeplo" +
+      "ymentFlowVersionChangeStrategy.Value\022\"\n\032" +
+      "waitForFlowToStopInMinutes\030\r \001(\r\022\032\n\022niFi" +
+      "ComponentsUsed\030\016 \001(\t\"\314\001\n\033CDPDFDeployedFl" +
+      "owKpiCreated\022\n\n\002id\030\001 \001(\t\022\026\n\016deployedFlow" +
+      "Id\030\002 \001(\t\022\026\n\016environmentCrn\030\003 \001(\t\022\021\n\tacco" +
+      "untId\030\004 \001(\t\022*\n\nkpiDetails\030\005 \001(\0132\026.usage." +
+      "CDPDFKpiDetails\0222\n\013eventSource\030\006 \001(\0162\035.u" +
+      "sage.CDPDFEventSource.Value\"\314\001\n\033CDPDFDep" +
+      "loyedFlowKpiUpdated\022\n\n\002id\030\001 \001(\t\022\026\n\016deplo" +
+      "yedFlowId\030\002 \001(\t\022\026\n\016environmentCrn\030\003 \001(\t\022" +
+      "\021\n\taccountId\030\004 \001(\t\022*\n\nkpiDetails\030\005 \001(\0132\026" +
+      ".usage.CDPDFKpiDetails\0222\n\013eventSource\030\006 " +
+      "\001(\0162\035.usage.CDPDFEventSource.Value\"]\n\033CD" +
+      "PDFDeployedFlowKpiDeleted\022\n\n\002id\030\001 \001(\t\0222\n" +
+      "\013eventSource\030\002 \001(\0162\035.usage.CDPDFEventSou" +
+      "rce.Value\"\270\001\n\030CDPDFInfrastructureEvent\022\026" +
+      "\n\016environmentCrn\030\001 \001(\t\022\023\n\013dataflowCrn\030\002 " +
+      "\001(\t\022\027\n\017environmentName\030\003 \001(\t\022\021\n\taccountI" +
+      "d\030\004 \001(\t\022\021\n\talertType\030\005 \001(\t\022\023\n\013descriptio" +
+      "n\030\006 \001(\t\022\033\n\023activeDeploymentCrn\030\007 \001(\t\"t\n\025" +
+      "CDPUDXBundleInitiated\0221\n\rbundleDetails\030\001" +
+      " \001(\0132\032.usage.CDPUDXBundleDetails\022\024\n\014init" +
+      "iatorCrn\030\002 \001(\t\022\022\n\ncaseNumber\030\003 \001(\t\"g\n\024CD" +
+      "PUDXBundleReceived\0221\n\rbundleDetails\030\001 \001(" +
+      "\0132\032.usage.CDPUDXBundleDetails\022\014\n\004host\030\002 " +
+      "\001(\t\022\016\n\006status\030\003 \001(\t\"q\n\023CDPUDXBundleDetai" +
+      "ls\022\021\n\taccountId\030\001 \001(\t\022\014\n\004uuid\030\002 \001(\t\022\026\n\016e" +
+      "nvironmentCrn\030\003 \001(\t\022\023\n\013resourceCrn\030\004 \001(\t" +
+      "\022\014\n\004type\030\005 \001(\t\"\212\001\n\030CDPDFServiceNodesChan" +
+      "ged\022\n\n\002id\030\001 \001(\t\022\013\n\003crn\030\002 \001(\t\022\021\n\taccountI" +
+      "d\030\003 \001(\t\022\026\n\016environmentCrn\030\004 \001(\t\022\024\n\014oldNo" +
+      "deCount\030\005 \001(\005\022\024\n\014newNodeCount\030\006 \001(\005\"\301\001\n\032" +
+      "CDPDFDeploymentPodsChanged\022\n\n\002id\030\001 \001(\t\022\013" +
       "\n\003crn\030\002 \001(\t\022\021\n\taccountId\030\003 \001(\t\022\026\n\016enviro" +
       "nmentCrn\030\004 \001(\t\022\031\n\021dataFlowServiceId\030\005 \001(" +
-      "\t\022\032\n\022dataFlowServiceCrn\030\006 \001(\t\022\020\n\010userTag" +
-      "s\030\007 \001(\t\"\271\006\n\030CDPDFDeploymentRequested\0226\n\020" +
-      "operationDetails\030\001 \001(\0132\034.usage.CDPDFOper" +
-      "ationDetails\022\026\n\016environmentCrn\030\002 \001(\t\022\026\n\016" +
-      "parameterCount\030\003 \001(\005\022\020\n\010kpiCount\030\004 \001(\005\022\032" +
-      "\n\022autoscalingEnabled\030\005 \001(\010\022\020\n\010minNodes\030\006" +
-      " \001(\005\022\020\n\010maxNodes\030\007 \001(\005\022\020\n\010nodeType\030\010 \001(\t" +
-      "\022\023\n\013nifiVersion\030\t \001(\t\0222\n\006status\030\n \001(\0162\"." +
-      "usage.CDPDFDeploymentStatus.Value\022\027\n\017ass" +
-      "etReferences\030\013 \001(\010\022\021\n\treadyFlow\030\014 \001(\010\022\026\n" +
-      "\016flowVersionCrn\030\r \001(\t\022\026\n\016deploymentName\030" +
-      "\016 \001(\t\022\036\n\026customNarConfiguration\030\017 \001(\010\022 \n" +
-      "\030supportInboundConnection\030\020 \001(\010\022\023\n\013testS" +
-      "ession\030\021 \001(\010\022\026\n\016flowDesignerId\030\022 \001(\t\022\020\n\010" +
-      "username\030\023 \001(\t\022\032\n\022dataFlowServiceCrn\030\024 \001" +
-      "(\t\022\026\n\016deploymentSize\030\025 \001(\t\022\032\n\022nodeStorag" +
-      "eProfile\030\026 \001(\t\022%\n\035flowMetricsAutoscaling" +
-      "Enabled\030\027 \001(\010\022!\n\031customPythonConfigurati" +
-      "on\030\030 \001(\010\022\r\n\005cores\030\031 \001(\001\022\016\n\006memory\030\032 \001(\001\022" +
-      "\032\n\022contentRepoProfile\030\033 \001(\t\022\035\n\025provenanc" +
-      "eRepoProfile\030\034 \001(\t\022\033\n\023flowFileRepoProfil" +
-      "e\030\035 \001(\t\022\032\n\022niFiComponentsUsed\030\036 \001(\t\"\277\002\n\034" +
-      "CDPDFDeploymentStatusChanged\0226\n\020operatio" +
-      "nDetails\030\001 \001(\0132\034.usage.CDPDFOperationDet" +
-      "ails\0225\n\toldStatus\030\002 \001(\0162\".usage.CDPDFDep" +
-      "loymentStatus.Value\0225\n\tnewStatus\030\003 \001(\0162\"" +
-      ".usage.CDPDFDeploymentStatus.Value\022\025\n\rfa" +
-      "ilureReason\030\004 \001(\t\022\026\n\016flowVersionCrn\030\005 \001(" +
-      "\t\022\026\n\016deploymentName\030\006 \001(\t\022\026\n\016flowDesigne" +
-      "rId\030\007 \001(\t\022\032\n\022dataFlowServiceCrn\030\010 \001(\t\"\256\001" +
-      "\n\030CDPDFDeploymentPodStatus\022\n\n\002id\030\001 \001(\t\022\013" +
-      "\n\003crn\030\002 \001(\t\022\021\n\taccountId\030\003 \001(\t\022\026\n\016enviro" +
-      "nmentCrn\030\004 \001(\t\022\031\n\021dataFlowServiceId\030\005 \001(" +
-      "\t\022\032\n\022dataFlowServiceCrn\030\006 \001(\t\022\027\n\017current" +
-      "PodCount\030\007 \001(\005\"\321\002\n\037CDPDFDeploymentUpgrad" +
+      "\t\022\032\n\022dataFlowServiceCrn\030\006 \001(\t\022\023\n\013oldPodC" +
+      "ount\030\007 \001(\005\022\023\n\013newPodCount\030\010 \001(\005\"?\n\017CDPDF" +
+      "KpiDetails\022\r\n\005scope\030\001 \001(\t\022\016\n\006metric\030\002 \001(" +
+      "\t\022\r\n\005alert\030\003 \001(\010\"\310\001\n\031CDPDFDeploymentKpiC" +
+      "reated\022\n\n\002id\030\001 \001(\t\022\024\n\014deploymentId\030\002 \001(\t" +
+      "\022\021\n\taccountId\030\003 \001(\t\022\026\n\016environmentCrn\030\004 " +
+      "\001(\t\022*\n\nkpiDetails\030\005 \001(\0132\026.usage.CDPDFKpi" +
+      "Details\0222\n\013eventSource\030\006 \001(\0162\035.usage.CDP" +
+      "DFEventSource.Value\"\310\001\n\031CDPDFDeploymentK" +
+      "piUpdated\022\n\n\002id\030\001 \001(\t\022\024\n\014deploymentId\030\002 " +
+      "\001(\t\022\021\n\taccountId\030\003 \001(\t\022\026\n\016environmentCrn" +
+      "\030\004 \001(\t\022*\n\nkpiDetails\030\005 \001(\0132\026.usage.CDPDF" +
+      "KpiDetails\0222\n\013eventSource\030\006 \001(\0162\035.usage." +
+      "CDPDFEventSource.Value\"[\n\031CDPDFDeploymen" +
+      "tKpiDeleted\022\n\n\002id\030\001 \001(\t\0222\n\013eventSource\030\002" +
+      " \001(\0162\035.usage.CDPDFEventSource.Value\"\306\002\n)" +
+      "CDPDFDeploymentNifiVersionUpdateRequeste" +
+      "d\0226\n\020operationDetails\030\001 \001(\0132\034.usage.CDPD" +
+      "FOperationDetails\022\026\n\016environmentCrn\030\002 \001(" +
+      "\t\022\031\n\021dataFlowServiceId\030\003 \001(\t\022\032\n\022dataFlow" +
+      "ServiceCrn\030\004 \001(\t\022\026\n\016oldNifiVersion\030\005 \001(\t" +
+      "\022\026\n\016newNifiVersion\030\006 \001(\t\0222\n\006status\030\007 \001(\016" +
+      "2\".usage.CDPDFDeploymentStatus.Value\022\026\n\016" +
+      "flowVersionCrn\030\010 \001(\t\022\026\n\016deploymentName\030\t" +
+      " \001(\t\"\275\003\n)CDPDFDeploymentFlowVersionChang" +
       "eRequested\0226\n\020operationDetails\030\001 \001(\0132\034.u" +
       "sage.CDPDFOperationDetails\022\026\n\016environmen" +
       "tCrn\030\002 \001(\t\022\031\n\021dataFlowServiceId\030\003 \001(\t\022\032\n" +
-      "\022dataFlowServiceCrn\030\004 \001(\t\022\026\n\016oldNifiVers" +
-      "ion\030\005 \001(\t\022\026\n\016newNifiVersion\030\006 \001(\t\0222\n\006sta" +
-      "tus\030\007 \001(\0162\".usage.CDPDFDeploymentStatus." +
-      "Value\022\026\n\016flowVersionCrn\030\010 \001(\t\022\026\n\016deploym" +
-      "entName\030\t \001(\t\022\023\n\013parentRunId\030\n \001(\t\"\227\003\n#C" +
-      "DPDFDeploymentUpgradeStatusChanged\0226\n\020op" +
-      "erationDetails\030\001 \001(\0132\034.usage.CDPDFOperat" +
-      "ionDetails\0225\n\toldStatus\030\002 \001(\0162\".usage.CD" +
-      "PDFDeploymentStatus.Value\0225\n\tnewStatus\030\003" +
-      " \001(\0162\".usage.CDPDFDeploymentStatus.Value" +
-      "\022\025\n\rfailureReason\030\004 \001(\t\022\026\n\016flowVersionCr" +
-      "n\030\005 \001(\t\022\026\n\016deploymentName\030\006 \001(\t\022\032\n\022dataF" +
-      "lowServiceCrn\030\007 \001(\t\022\031\n\021dataFlowServiceId" +
-      "\030\010 \001(\t\022\026\n\016environmentCrn\030\t \001(\t\022\026\n\016oldNif" +
-      "iVersion\030\n \001(\t\022\026\n\016newNifiVersion\030\013 \001(\tJ\004" +
-      "\010\014\020\r\"\215\010\n\027CDPDFDeployedFlowStatus\"\361\007\n\005Val" +
-      "ue\022\t\n\005UNSET\020\000\022\024\n\020CREATE_REQUESTED\020\001\022\026\n\022C" +
-      "REATE_IN_PROGRESS\020\002\022\024\n\020CREATE_COMPLETED\020" +
-      "\003\022\021\n\rCREATE_FAILED\020\004\022\024\n\020DELETE_REQUESTED" +
-      "\020\005\022\026\n\022DELETE_IN_PROGRESS\020\006\022\024\n\020DELETE_COM" +
-      "PLETED\020\007\022\021\n\rDELETE_FAILED\020\010\022\024\n\020UPDATE_RE" +
-      "QUESTED\020\t\022\026\n\022UPDATE_IN_PROGRESS\020\n\022\024\n\020UPD" +
-      "ATE_COMPLETED\020\013\022\021\n\rUPDATE_FAILED\020\014\022\030\n\024ST" +
-      "ART_FLOW_REQUESTED\020\r\022\032\n\026START_FLOW_IN_PR" +
-      "OGRESS\020\016\022\030\n\024START_FLOW_COMPLETED\020\017\022\025\n\021ST" +
-      "ART_FLOW_FAILED\020\020\022\027\n\023STOP_FLOW_REQUESTED" +
-      "\020\021\022\031\n\025STOP_FLOW_IN_PROGRESS\020\022\022\027\n\023STOP_FL" +
-      "OW_COMPLETED\020\023\022\024\n\020STOP_FLOW_FAILED\020\024\022!\n\035" +
-      "FLOW_VERSION_CHANGE_REQUESTED\020\025\022#\n\037FLOW_" +
-      "VERSION_CHANGE_IN_PROGRESS\020\026\022!\n\035FLOW_VER" +
-      "SION_CHANGE_COMPLETED\020\027\022\036\n\032FLOW_VERSION_" +
-      "CHANGE_FAILED\020\030\022*\n&FLOW_VERSION_CHANGE_P" +
-      "REPARATION_FAILED\020\031\022(\n$CANCEL_FLOW_VERSI" +
-      "ON_CHANGE_REQUESTED\020\032\022*\n&CANCEL_FLOW_VER" +
-      "SION_CHANGE_IN_PROGRESS\020\033\022(\n$CANCEL_FLOW" +
-      "_VERSION_CHANGE_COMPLETED\020\034\022%\n!CANCEL_FL" +
-      "OW_VERSION_CHANGE_FAILED\020\035\022\025\n\021SUSPEND_RE" +
-      "QUESTED\020\036\022\027\n\023SUSPEND_IN_PROGRESS\020\037\022\025\n\021SU" +
-      "SPEND_COMPLETED\020 \022\022\n\016SUSPEND_FAILED\020!\022\024\n" +
-      "\020RESUME_REQUESTED\020\"\022\026\n\022RESUME_IN_PROGRES" +
-      "S\020#\022\024\n\020RESUME_COMPLETED\020$\022\021\n\rRESUME_FAIL" +
-      "ED\020%\"\274\003\n\032CDPDFDeployedFlowRequested\0226\n\020o" +
-      "perationDetails\030\001 \001(\0132\034.usage.CDPDFOpera" +
-      "tionDetails\022\026\n\016environmentCrn\030\002 \001(\t\022\032\n\022d" +
-      "ataFlowServiceCrn\030\003 \001(\t\022\027\n\017deployedFlowC" +
-      "rn\030\004 \001(\t\022\025\n\rdeploymentCrn\030\005 \001(\t\022\030\n\020deplo" +
-      "yedFlowName\030\006 \001(\t\022\026\n\016deploymentName\030\007 \001(" +
-      "\t\0224\n\006status\030\010 \001(\0162$.usage.CDPDFDeployedF" +
-      "lowStatus.Value\022\026\n\016parameterCount\030\t \001(\005\022" +
-      "\027\n\017assetReferences\030\n \001(\010\022\021\n\treadyFlow\030\013 " +
-      "\001(\010\022\026\n\016flowVersionCrn\030\014 \001(\t\022\020\n\010username\030" +
-      "\r \001(\t\022\032\n\022niFiComponentsUsed\030\016 \001(\t\022\020\n\010kpi" +
-      "Count\030\017 \001(\005\"\367\002\n\036CDPDFDeployedFlowStatusC" +
-      "hanged\0226\n\020operationDetails\030\001 \001(\0132\034.usage" +
-      ".CDPDFOperationDetails\022\032\n\022dataFlowServic" +
-      "eCrn\030\002 \001(\t\022\027\n\017deployedFlowCrn\030\003 \001(\t\022\030\n\020d" +
-      "eployedFlowName\030\004 \001(\t\022\026\n\016deploymentName\030" +
-      "\005 \001(\t\0227\n\toldStatus\030\006 \001(\0162$.usage.CDPDFDe" +
-      "ployedFlowStatus.Value\0227\n\tnewStatus\030\007 \001(" +
-      "\0162$.usage.CDPDFDeployedFlowStatus.Value\022" +
-      "\025\n\rfailureReason\030\010 \001(\t\022\026\n\016flowVersionCrn" +
-      "\030\t \001(\t\022\025\n\rdeploymentCrn\030\n \001(\t\"\207\004\n\'CDPDFD" +
-      "eployedFlowVersionChangeRequested\0226\n\020ope" +
-      "rationDetails\030\001 \001(\0132\034.usage.CDPDFOperati" +
-      "onDetails\022\026\n\016environmentCrn\030\002 \001(\t\022\032\n\022dat" +
-      "aFlowServiceCrn\030\003 \001(\t\022\031\n\021dataFlowService" +
-      "Id\030\004 \001(\t\022\027\n\017deployedFlowCrn\030\005 \001(\t\022\025\n\rdep" +
-      "loymentCrn\030\006 \001(\t\022\030\n\020deployedFlowName\030\007 \001" +
-      "(\t\022\026\n\016deploymentName\030\010 \001(\t\022\031\n\021oldFlowVer" +
-      "sionCrn\030\t \001(\t\022\031\n\021newFlowVersionCrn\030\n \001(\t" +
-      "\0224\n\006status\030\013 \001(\0162$.usage.CDPDFDeployedFl" +
-      "owStatus.Value\022G\n\010strategy\030\014 \001(\01625.usage" +
-      ".CDPDFDeploymentFlowVersionChangeStrateg" +
-      "y.Value\022\"\n\032waitForFlowToStopInMinutes\030\r " +
-      "\001(\r\022\032\n\022niFiComponentsUsed\030\016 \001(\t\"\314\001\n\033CDPD" +
-      "FDeployedFlowKpiCreated\022\n\n\002id\030\001 \001(\t\022\026\n\016d" +
-      "eployedFlowId\030\002 \001(\t\022\026\n\016environmentCrn\030\003 " +
-      "\001(\t\022\021\n\taccountId\030\004 \001(\t\022*\n\nkpiDetails\030\005 \001" +
-      "(\0132\026.usage.CDPDFKpiDetails\0222\n\013eventSourc" +
-      "e\030\006 \001(\0162\035.usage.CDPDFEventSource.Value\"\314" +
-      "\001\n\033CDPDFDeployedFlowKpiUpdated\022\n\n\002id\030\001 \001" +
-      "(\t\022\026\n\016deployedFlowId\030\002 \001(\t\022\026\n\016environmen" +
-      "tCrn\030\003 \001(\t\022\021\n\taccountId\030\004 \001(\t\022*\n\nkpiDeta" +
-      "ils\030\005 \001(\0132\026.usage.CDPDFKpiDetails\0222\n\013eve" +
-      "ntSource\030\006 \001(\0162\035.usage.CDPDFEventSource." +
-      "Value\"]\n\033CDPDFDeployedFlowKpiDeleted\022\n\n\002" +
-      "id\030\001 \001(\t\0222\n\013eventSource\030\002 \001(\0162\035.usage.CD" +
-      "PDFEventSource.Value\"\270\001\n\030CDPDFInfrastruc" +
-      "tureEvent\022\026\n\016environmentCrn\030\001 \001(\t\022\023\n\013dat" +
-      "aflowCrn\030\002 \001(\t\022\027\n\017environmentName\030\003 \001(\t\022" +
-      "\021\n\taccountId\030\004 \001(\t\022\021\n\talertType\030\005 \001(\t\022\023\n" +
-      "\013description\030\006 \001(\t\022\033\n\023activeDeploymentCr" +
-      "n\030\007 \001(\t\"t\n\025CDPUDXBundleInitiated\0221\n\rbund" +
-      "leDetails\030\001 \001(\0132\032.usage.CDPUDXBundleDeta" +
-      "ils\022\024\n\014initiatorCrn\030\002 \001(\t\022\022\n\ncaseNumber\030" +
-      "\003 \001(\t\"g\n\024CDPUDXBundleReceived\0221\n\rbundleD" +
-      "etails\030\001 \001(\0132\032.usage.CDPUDXBundleDetails" +
-      "\022\014\n\004host\030\002 \001(\t\022\016\n\006status\030\003 \001(\t\"q\n\023CDPUDX" +
-      "BundleDetails\022\021\n\taccountId\030\001 \001(\t\022\014\n\004uuid" +
-      "\030\002 \001(\t\022\026\n\016environmentCrn\030\003 \001(\t\022\023\n\013resour" +
-      "ceCrn\030\004 \001(\t\022\014\n\004type\030\005 \001(\t\"\212\001\n\030CDPDFServi" +
-      "ceNodesChanged\022\n\n\002id\030\001 \001(\t\022\013\n\003crn\030\002 \001(\t\022" +
-      "\021\n\taccountId\030\003 \001(\t\022\026\n\016environmentCrn\030\004 \001" +
-      "(\t\022\024\n\014oldNodeCount\030\005 \001(\005\022\024\n\014newNodeCount" +
-      "\030\006 \001(\005\"\301\001\n\032CDPDFDeploymentPodsChanged\022\n\n" +
-      "\002id\030\001 \001(\t\022\013\n\003crn\030\002 \001(\t\022\021\n\taccountId\030\003 \001(" +
-      "\t\022\026\n\016environmentCrn\030\004 \001(\t\022\031\n\021dataFlowSer" +
-      "viceId\030\005 \001(\t\022\032\n\022dataFlowServiceCrn\030\006 \001(\t" +
-      "\022\023\n\013oldPodCount\030\007 \001(\005\022\023\n\013newPodCount\030\010 \001" +
-      "(\005\"?\n\017CDPDFKpiDetails\022\r\n\005scope\030\001 \001(\t\022\016\n\006" +
-      "metric\030\002 \001(\t\022\r\n\005alert\030\003 \001(\010\"\310\001\n\031CDPDFDep" +
-      "loymentKpiCreated\022\n\n\002id\030\001 \001(\t\022\024\n\014deploym" +
-      "entId\030\002 \001(\t\022\021\n\taccountId\030\003 \001(\t\022\026\n\016enviro" +
-      "nmentCrn\030\004 \001(\t\022*\n\nkpiDetails\030\005 \001(\0132\026.usa" +
-      "ge.CDPDFKpiDetails\0222\n\013eventSource\030\006 \001(\0162" +
-      "\035.usage.CDPDFEventSource.Value\"\310\001\n\031CDPDF" +
-      "DeploymentKpiUpdated\022\n\n\002id\030\001 \001(\t\022\024\n\014depl" +
-      "oymentId\030\002 \001(\t\022\021\n\taccountId\030\003 \001(\t\022\026\n\016env" +
-      "ironmentCrn\030\004 \001(\t\022*\n\nkpiDetails\030\005 \001(\0132\026." +
-      "usage.CDPDFKpiDetails\0222\n\013eventSource\030\006 \001" +
-      "(\0162\035.usage.CDPDFEventSource.Value\"[\n\031CDP" +
-      "DFDeploymentKpiDeleted\022\n\n\002id\030\001 \001(\t\0222\n\013ev" +
-      "entSource\030\002 \001(\0162\035.usage.CDPDFEventSource" +
-      ".Value\"\306\002\n)CDPDFDeploymentNifiVersionUpd" +
-      "ateRequested\0226\n\020operationDetails\030\001 \001(\0132\034" +
-      ".usage.CDPDFOperationDetails\022\026\n\016environm" +
-      "entCrn\030\002 \001(\t\022\031\n\021dataFlowServiceId\030\003 \001(\t\022" +
-      "\032\n\022dataFlowServiceCrn\030\004 \001(\t\022\026\n\016oldNifiVe" +
-      "rsion\030\005 \001(\t\022\026\n\016newNifiVersion\030\006 \001(\t\0222\n\006s" +
-      "tatus\030\007 \001(\0162\".usage.CDPDFDeploymentStatu" +
-      "s.Value\022\026\n\016flowVersionCrn\030\010 \001(\t\022\026\n\016deplo" +
-      "ymentName\030\t \001(\t\"\275\003\n)CDPDFDeploymentFlowV" +
-      "ersionChangeRequested\0226\n\020operationDetail" +
-      "s\030\001 \001(\0132\034.usage.CDPDFOperationDetails\022\026\n" +
-      "\016environmentCrn\030\002 \001(\t\022\031\n\021dataFlowService" +
-      "Id\030\003 \001(\t\022\032\n\022dataFlowServiceCrn\030\004 \001(\t\022\031\n\021" +
-      "oldFlowVersionCrn\030\005 \001(\t\022\031\n\021newFlowVersio" +
-      "nCrn\030\006 \001(\t\0222\n\006status\030\007 \001(\0162\".usage.CDPDF" +
-      "DeploymentStatus.Value\022\026\n\016deploymentName" +
-      "\030\010 \001(\t\022G\n\010strategy\030\t \001(\01625.usage.CDPDFDe" +
-      "ploymentFlowVersionChangeStrategy.Value\022" +
-      "\"\n\032waitForFlowToStopInMinutes\030\n \001(\r\022\032\n\022n" +
-      "iFiComponentsUsed\030\013 \001(\t\"\331\001\n\"CDPCMLServin" +
-      "gEndpointDeployedEvent\022\023\n\013resourceCrn\030\001 " +
-      "\001(\t\022\024\n\014resourceType\030\002 \001(\t\022\027\n\017resourceVer" +
-      "sion\030\003 \001(\t\022\016\n\006userId\030\004 \001(\r\022\017\n\007modelID\030\005 " +
-      "\001(\t\022\021\n\tmodelName\030\006 \001(\t\022\024\n\014modelVersion\030\007" +
-      " \001(\t\022\013\n\003cpu\030\010 \001(\002\022\013\n\003mem\030\t \001(\002\022\013\n\003gpu\030\n " +
-      "\001(\002\"\232\001\n(CDPDFDeploymentFlowVersionChange" +
-      "Strategy\"n\n\005Value\022\t\n\005UNSET\020\000\022\031\n\025STOP_AND" +
-      "_PROCESS_DATA\020\001\022\031\n\025STOP_AND_EMPTY_QUEUES" +
-      "\020\002\022$\n ONLY_RESTART_AFFECTED_COMPONENTS\020\003" +
-      "\"O\n\022CDPDFProjectAction\"9\n\005Value\022\t\n\005UNSET" +
-      "\020\000\022\013\n\007CREATED\020\001\022\013\n\007DELETED\020\002\022\013\n\007UPDATED\020" +
-      "\003\"\213\002\n\025CDPDFProjectLifecycle\022\021\n\tprojectId" +
-      "\030\001 \001(\t\022\022\n\nprojectCrn\030\002 \001(\t\022/\n\006action\030\003 \001" +
-      "(\0162\037.usage.CDPDFProjectAction.Value\022\024\n\014d" +
-      "fServiceCrn\030\004 \001(\t\022\023\n\013dfServiceId\030\005 \001(\t\022\026" +
-      "\n\016environmentCrn\030\006 \001(\t\022\021\n\taccountId\030\007 \001(" +
-      "\t\022\020\n\010actorCrn\030\010 \001(\t\0222\n\013eventSource\030\t \001(\016" +
-      "2\035.usage.CDPDFEventSource.Value\"\352\002\n CDPD" +
-      "FDiagnosticRequestCollection\022\014\n\004uuid\030\001 \001" +
-      "(\t\022S\n\036cdpDFDiagnosticCollectionScope\030\002 \001" +
-      "(\0162+.usage.CDPDFDiagnosticCollectionScop" +
-      "e.Value\022\026\n\016deploymentCrns\030\003 \003(\t\022K\n\032cdpDF" +
-      "DiagnosticDestination\030\004 \001(\0162\'.usage.CDPD" +
-      "FDiagnosticDestination.Value\022\021\n\tstartTim" +
-      "e\030\005 \001(\004\022\017\n\007endTime\030\006 \001(\004\022\036\n\026includeNifiD" +
-      "iagnostics\030\007 \001(\010\022\022\n\ncaseNumber\030\010 \001(\t\022\016\n\006" +
-      "status\030\t \001(\t\022\026\n\016environmentCrn\030\n \001(\t\"P\n\032" +
-      "CDPDFDiagnosticDestination\"2\n\005Value\022\t\n\005U" +
-      "NSET\020\000\022\021\n\rCLOUD_STORAGE\020\001\022\013\n\007SUPPORT\020\002\"^" +
-      "\n\036CDPDFDiagnosticCollectionScope\"<\n\005Valu",
-      "e\022\t\n\005UNSET\020\000\022\007\n\003ALL\020\001\022\017\n\013ENVIRONMENT\020\002\022\016" +
-      "\n\nDEPLOYMENT\020\003\"\355\001\n\030CDPDFProjectResourceT" +
-      "ype\"\320\001\n\005Value\022\t\n\005UNSET\020\000\022\016\n\nDEPLOYMENT\020\001" +
-      "\022\034\n\030CUSTOM_NAR_CONFIGURATION\020\002\022\026\n\022INBOUN" +
-      "D_CONNECTION\020\003\022\016\n\nFLOW_DRAFT\020\004\022\020\n\014TEST_S" +
-      "ESSION\020\005\022\036\n\032TEST_SESSION_CONFIGURATION\020\006" +
-      "\022\037\n\033CUSTOM_PYTHON_CONFIGURATION\020\007\022\023\n\017PAR" +
-      "AMETER_GROUP\020\010\"\233\002\n\034CDPDFProjectResourceA" +
-      "ssigned\022\022\n\nresourceId\030\001 \001(\t\022;\n\014resourceT" +
-      "ype\030\002 \001(\0162%.usage.CDPDFProjectResourceTy" +
-      "pe.Value\022\021\n\tprojectId\030\003 \001(\t\022\022\n\nprojectCr" +
-      "n\030\004 \001(\t\022\025\n\rprevProjectId\030\005 \001(\t\022\026\n\016prevPr" +
-      "ojectCrn\030\006 \001(\t\022\024\n\014dfServiceCrn\030\007 \001(\t\022\023\n\013" +
-      "dfServiceId\030\010 \001(\t\022\026\n\016environmentCrn\030\t \001(" +
-      "\t\022\021\n\taccountId\030\n \001(\t\"\364\002\n\020CDPDFActiveAler" +
-      "t\022\n\n\002id\030\001 \001(\t\022\027\n\017firstOccurrence\030\002 \001(\004\022\014" +
-      "\n\004name\030\003 \001(\t\022\023\n\013description\030\004 \001(\t\0221\n\010sev" +
-      "erity\030\005 \001(\0162\037.usage.CDPDFEventSeverity.V" +
-      "alue\022\023\n\013referenceId\030\006 \001(\t\022;\n\rreferenceTy" +
-      "pe\030\007 \001(\0162$.usage.CDPDFEventReferenceType" +
-      ".Value\022.\n\talertType\030\010 \001(\0162\033.usage.CDPDFA" +
-      "lertType.Value\022\032\n\022dataFlowServiceCrn\030\t \001" +
-      "(\t\022\031\n\021dataFlowServiceId\030\n \001(\t\022\026\n\016environ" +
-      "mentCrn\030\013 \001(\t\022\024\n\014runTimestamp\030\014 \001(\004\"T\n\022C" +
-      "DPDFEventSeverity\">\n\005Value\022\t\n\005UNSET\020\000\022\t\n" +
-      "\005ERROR\020\001\022\010\n\004WARN\020\002\022\010\n\004INFO\020\003\022\013\n\007UNKNOWN\020" +
-      "\004\"N\n\027CDPDFEventReferenceType\"3\n\005Value\022\t\n" +
-      "\005UNSET\020\000\022\016\n\nDEPLOYMENT\020\001\022\017\n\013ENVIRONMENT\020" +
-      "\002\"\310\010\n\016CDPDFAlertType\"\265\010\n\005Value\022\t\n\005UNSET\020" +
-      "\000\022\032\n\026CLOUDBREAK_ERROR_ALERT\020\001\022\035\n\031AT_CAPA" +
-      "CITY_WARNING_ALERT\020\002\022\"\n\036KPI_OUT_OF_RANGE" +
-      "_WARNING_ALERT\020\003\022\"\n\036CANNOT_AUTOSCALE_WAR" +
-      "NING_ALERT\020\004\022$\n ENVIRONMENT_ORPHANED_ERR" +
-      "OR_ALERT\020\005\022#\n\037ENVIRONMENT_ORPHANED_WARN_" +
-      "ALERT\020\006\022)\n%WORKLOAD_HEARTBEAT_MISSING_WA" +
-      "RN_ALERT\020\007\022+\n\'DEPLOYMENT_HEARTBEAT_MISSI" +
-      "NG_WARN_ALERT\020\010\022#\n\037PROMETHEUS_MEMORY_WAR" +
-      "NING_ALERT\020\t\022\035\n\031METERING_DBUS_ERROR_ALER" +
-      "T\020\n\022\032\n\026METERING_WARNING_ALERT\020\013\022\030\n\024METER" +
-      "ING_ERROR_ALERT\020\014\022,\n(CERTIFICATES_EXPIRI" +
-      "NG_SOON_WARNING_ALERT\020\r\022$\n CERTIFICATES_" +
-      "EXPIRED_ERROR_ALERT\020\016\022\036\n\032CERTIFICATES_RE" +
-      "NEWED_ALERT\020\017\022&\n\"UNUSED_DEPLOYMENT_BAD_H" +
-      "EALTH_ALERT\020\020\022\034\n\030SDX_OUTPUT_UPDATED_ALER" +
-      "T\020\021\022\035\n\031METRICS_UNAVAILABLE_ALERT\020\022\022\037\n\033AW" +
-      "AITING_UPGRADE_INFO_ALERT\020\023\022\"\n\036ALERTMANA" +
-      "GER_UNAVAILABLE_ALERT\020\024\022\"\n\036KUBE_METRICS_" +
-      "UNAVAILABLE_ALERT\020\025\022\032\n\026DEPLOYMENT_NOT_HE" +
-      "ALTHY\020\026\022\036\n\032OFFLOAD_TIME_WARNING_ALERT\020\027\022" +
-      "\034\n\030MINIFI_UNAVAILABLE_ALERT\020\030\022\031\n\025POD_UNA" +
-      "VAILABLE_ALERT\020\031\022!\n\035STATEFULSET_UNAVAILA" +
-      "BLE_ALERT\020\032\022 \n\034DEPLOYMENT_UNAVAILABLE_AL" +
-      "ERT\020\033\022\031\n\025JOB_UNAVAILABLE_ALERT\020\034\022\030\n\024MEMO" +
-      "RY_WARNING_ALERT\020\035\022\027\n\023NIFI_BULLETIN_ALER" +
-      "T\020\036\022*\n&MANUAL_RESOURCE_CLEANUP_REQUIRED_" +
-      "ALERT\020\037\022\013\n\007UNKNOWN\020 \"\250\003\n\033CDPDFFlowMigrat" +
-      "ionLifecycle\022\021\n\taccountId\030\001 \001(\t\022\026\n\016envir" +
-      "onmentCrn\030\002 \001(\t\022\024\n\014dfServiceCrn\030\003 \001(\t\022\023\n" +
-      "\013migrationId\030\004 \001(\t\022\026\n\016flowVersionCrn\030\005 \001" +
-      "(\t\022\026\n\016flowDesignerId\030\006 \001(\t\0225\n\006status\030\007 \001" +
-      "(\0162%.usage.CDPDFFlowMigrationStatus.Valu" +
-      "e\022\026\n\016processorCount\030\010 \001(\r\022\036\n\026controllerS" +
-      "erviceCount\030\t \001(\r\022\031\n\021manualStepsNeeded\030\n" +
-      " \001(\r\022 \n\030manualVerificationNeeded\030\013 \001(\r\022\025" +
-      "\n\rfailureReason\030\014 \001(\t\022\022\n\nworkflowId\030\r \001(" +
-      "\t\022\r\n\005runId\030\016 \001(\t\022\035\n\025canBeOpenedInDesigne" +
-      "r\030\017 \001(\010\"\233\001\n\030CDPDFFlowMigrationStatus\"\177\n\005" +
-      "Value\022\t\n\005UNSET\020\000\022\013\n\007CREATED\020\001\022\n\n\006QUEUED\020" +
-      "\002\022\017\n\013IN_PROGRESS\020\003\022\027\n\023MIGRATION_COMPLETE" +
-      "D\020\004\022\034\n\030DRAFT_CREATION_COMPLETED\020\005\022\n\n\006FAI" +
-      "LED\020\006\"\370\001\n\030CDPDFFlowDraftDefinition\022\021\n\tac" +
-      "countId\030\001 \001(\t\022\026\n\016environmentCrn\030\002 \001(\t\022\024\n" +
-      "\014dfServiceCrn\030\003 \001(\t\022\021\n\tcreatedAt\030\004 \001(\004\022\021" +
-      "\n\tupdatedAt\030\005 \001(\004\022\032\n\022niFiComponentsUsed\030" +
-      "\006 \001(\t\022\025\n\rcontentFormat\030\007 \001(\t\022\n\n\002id\030\010 \001(\t" +
-      "\022\014\n\004name\030\t \001(\t\022\020\n\010revision\030\n \001(\004\022\026\n\016runt" +
-      "imeVersion\030\013 \001(\t\"I\n\023AutoscalePolicyType\"" +
-      "2\n\005Value\022\t\n\005UNSET\020\000\022\016\n\nTIME_BASED\020\001\022\016\n\nL" +
-      "OAD_BASED\020\002\"\275\001\n\034CDPAutoscalePolicyDefini" +
-      "tion\022=\n\023autoscalePolicyType\030\001 \001(\0162 .usag" +
-      "e.AutoscalePolicyType.Value\022!\n\031autoscale" +
-      "PolicyParameters\030\002 \001(\t\022\034\n\024autoscalingHos" +
-      "tGroup\030\003 \001(\t\022\035\n\025autoscalingPolicyName\030\004 " +
-      "\001(\t\"\201\001\n\032AutoscaleScalingStatusType\"c\n\005Va" +
-      "lue\022\t\n\005UNSET\020\000\022\025\n\021SCALING_REQUESTED\020\001\022\032\n" +
-      "\026SCALING_REQUEST_FAILED\020\002\022\034\n\030AUTOSCALE_T" +
-      "RIGGER_FAILED\020\003\"P\n\036AutoscaleScalingAdjus" +
-      "tmentType\".\n\005Value\022\t\n\005UNSET\020\000\022\013\n\007REGULAR" +
-      "\020\001\022\r\n\tSTOPSTART\020\002\"\233\003\n\032CDPAutoscaleTrigge" +
-      "rDetails\022\021\n\taccountId\030\001 \001(\t\022\023\n\013clusterNa" +
-      "me\030\002 \001(\t\022\022\n\nclusterCrn\030\003 \001(\t\022H\n\033autoscal" +
-      "ingPolicyDefinition\030\004 \001(\0132#.usage.CDPAut" +
-      "oscalePolicyDefinition\022\"\n\032originalHostGr" +
-      "oupNodeCount\030\005 \001(\005\022!\n\031desiredHostGroupNo" +
-      "deCount\030\006 \001(\005\022\031\n\021autoscalingAction\030\007 \001(\t" +
-      "\022@\n\017autoscaleStatus\030\010 \001(\0162\'.usage.Autosc" +
-      "aleScalingStatusType.Value\022S\n\036autoscaleS" +
-      "calingAdjustmentType\030\t \001(\0162+.usage.Autos" +
-      "caleScalingAdjustmentType.Value\"b\n\034CDPDa" +
-      "tahubAutoscaleTriggered\022B\n\027autoscaleTrig" +
-      "gerDetails\030\001 \001(\0132!.usage.CDPAutoscaleTri" +
-      "ggerDetails\"\366\001\n CDPDatahubAutoscaleConfi" +
-      "gChanged\022\017\n\007userCrn\030\001 \001(\t\022\032\n\022autoscaling" +
-      "Enabled\030\002 \001(\010\022H\n\033autoscalingPolicyDefini" +
-      "tion\030\003 \003(\0132#.usage.CDPAutoscalePolicyDef" +
-      "inition\022\021\n\taccountId\030\004 \001(\t\022\023\n\013clusterNam" +
-      "e\030\005 \001(\t\022\022\n\nclusterCrn\030\006 \001(\t\022\037\n\027stopStart" +
-      "ScalingEnabled\030\007 \001(\010\"G\n\025CDPNetworkCheckR" +
-      "esult\".\n\005Value\022\t\n\005UNSET\020\000\022\016\n\nSUCCESSFUL\020" +
-      "\001\022\n\n\006FAILED\020\002\"\262\001\n\023CDPNetworkCheckType\"\232\001" +
-      "\n\005Value\022\t\n\005UNSET\020\000\022\006\n\002S3\020\001\022\007\n\003STS\020\002\022\n\n\006A" +
-      "DLSV2\020\003\022\016\n\nAZURE_MGMT\020\004\022\007\n\003GCS\020\005\022\024\n\020CLOU" +
-      "DERA_ARCHIVE\020\006\022\013\n\007DATABUS\020\007\022\016\n\nDATABUS_S" +
-      "3\020\010\022\035\n\031SERVICE_DELIVERY_CACHE_S3\020\t\"\276\002\n\017C" +
-      "DPNetworkCheck\022.\n\004type\030\001 \001(\0162 .usage.CDP" +
-      "NetworkCheckType.Value\0222\n\006result\030\002 \001(\0162\"" +
-      ".usage.CDPNetworkCheckResult.Value\022\021\n\tac" +
-      "countId\030\003 \001(\t\022\013\n\003crn\030\004 \001(\t\022\031\n\021failedHost" +
-      "sJoined\030\006 \001(\t\022\023\n\013clusterName\030\007 \001(\t\022\023\n\013cl" +
-      "usterType\030\010 \001(\t\022\026\n\016environmentCrn\030\t \001(\t\022" +
-      "D\n\017environmentType\030\n \001(\0162+.usage.CDPEnvi" +
-      "ronmentsEnvironmentType.ValueJ\004\010\005\020\006\"c\n\017C" +
-      "DPDWXHiveQuery\022\022\n\ncomputeCRN\030\001 \001(\t\022\023\n\013hi" +
-      "veQueryId\030\002 \001(\t\022\014\n\004user\030\003 \001(\t\022\031\n\021executi" +
-      "onTimeinMs\030\004 \001(\003\"\363\003\n\024CDPCDWResourceStatu" +
-      "s\"\332\003\n\005Value\022\t\n\005UNSET\020\000\022\024\n\020CREATE_REQUEST" +
-      "ED\020\001\022\024\n\020CREATE_SUCCEEDED\020\002\022\021\n\rCREATE_FAI" +
-      "LED\020\003\022\024\n\020DELETE_REQUESTED\020\004\022\024\n\020DELETE_SU" +
-      "CCEEDED\020\005\022\021\n\rDELETE_FAILED\020\006\022\023\n\017START_RE" +
-      "QUESTED\020\007\022\031\n\025START_ASYNC_SUCCEEDED\020\010\022\023\n\017" +
-      "START_SUCCEEDED\020\t\022\020\n\014START_FAILED\020\n\022\022\n\016S" +
-      "TOP_REQUESTED\020\013\022\022\n\016STOP_SUCCEEDED\020\014\022\017\n\013S" +
-      "TOP_FAILED\020\r\022\024\n\020UPDATE_REQUESTED\020\016\022\032\n\026UP" +
-      "DATE_ASYNC_SUCCEEDED\020\017\022\024\n\020UPDATE_SUCCEED" +
-      "ED\020\020\022\021\n\rUPDATE_FAILED\020\021\022\025\n\021UPGRADE_REQUE" +
-      "STED\020\022\022\033\n\027UPGRADE_ASYNC_SUCCEEDED\020\023\022\025\n\021U" +
-      "PGRADE_SUCCEEDED\020\024\022\022\n\016UPGRADE_FAILED\020\025\"\233" +
-      "\002\n\020CDPCDWUsageEvent\022\021\n\taccountId\030\001 \001(\t\022\027" +
-      "\n\017environmentName\030\002 \001(\t\022D\n\017environmentTy" +
-      "pe\030\003 \001(\0162+.usage.CDPEnvironmentsEnvironm" +
-      "entType.Value\022\021\n\tclusterId\030\004 \001(\t\0225\n\014reso" +
-      "urceType\030\005 \001(\0162\037.usage.CDPCDWResourceTyp" +
-      "e.Value\022\022\n\nresourceId\030\006 \001(\t\022\021\n\tcomponent" +
-      "\030\007 \001(\t\022\021\n\teventType\030\010 \001(\t\022\021\n\teventData\030\t" +
-      " \001(\t\"\213\001\n\022CDPCDWResourceType\"u\n\005Value\022\t\n\005" +
-      "UNSET\020\000\022\017\n\013ENVIRONMENT\020\001\022\024\n\020DATABASE_CAT" +
-      "ALOG\020\002\022\025\n\021VIRTUAL_WAREHOUSE\020\003\022\026\n\022DATA_VI" +
-      "SUALIZATION\020\004\022\013\n\007CDW_HUE\020\005\"\240\002\n\032CDPCDWEnv" +
-      "ironmentRequested\022\n\n\002id\030\001 \001(\t\022\021\n\taccount" +
-      "Id\030\002 \001(\t\022\026\n\016environmentCrn\030\003 \001(\t\022\027\n\017envi" +
-      "ronmentName\030\004 \001(\t\022D\n\017environmentType\030\005 \001" +
-      "(\0162+.usage.CDPEnvironmentsEnvironmentTyp" +
-      "e.Value\022\020\n\010actorCrn\030\006 \001(\t\0221\n\006status\030\007 \001(" +
-      "\0162!.usage.CDPCDWResourceStatus.Value\022\021\n\t" +
-      "enableDas\030\010 \001(\010\022\024\n\014enableCdwHue\030\t \001(\010\"\324\001" +
-      "\n\036CDPCDWEnvironmentStatusChanged\022\n\n\002id\030\001" +
-      " \001(\t\022\021\n\taccountId\030\002 \001(\t\0224\n\toldStatus\030\003 \001" +
-      "(\0162!.usage.CDPCDWResourceStatus.Value\0224\n" +
-      "\tnewStatus\030\004 \001(\0162!.usage.CDPCDWResourceS" +
-      "tatus.Value\022\025\n\rfailureReason\030\005 \001(\t\022\020\n\010ac" +
-      "torCrn\030\006 \001(\t\";\n\023CDPCDWDBCatalogType\"$\n\005V" +
-      "alue\022\t\n\005UNSET\020\000\022\007\n\003SDX\020\001\022\007\n\003CDW\020\002\"\345\001\n\030CD" +
-      "PCDWDBCatalogRequested\022\n\n\002id\030\001 \001(\t\022\021\n\tac" +
-      "countId\030\002 \001(\t\022\025\n\rdbCatalogName\030\003 \001(\t\0227\n\r" +
-      "dbCatalogType\030\004 \001(\0162 .usage.CDPCDWDBCata" +
-      "logType.Value\022\025\n\renvironmentId\030\005 \001(\t\022\020\n\010" +
+      "\022dataFlowServiceCrn\030\004 \001(\t\022\031\n\021oldFlowVers" +
+      "ionCrn\030\005 \001(\t\022\031\n\021newFlowVersionCrn\030\006 \001(\t\022" +
+      "2\n\006status\030\007 \001(\0162\".usage.CDPDFDeploymentS" +
+      "tatus.Value\022\026\n\016deploymentName\030\010 \001(\t\022G\n\010s" +
+      "trategy\030\t \001(\01625.usage.CDPDFDeploymentFlo" +
+      "wVersionChangeStrategy.Value\022\"\n\032waitForF" +
+      "lowToStopInMinutes\030\n \001(\r\022\032\n\022niFiComponen" +
+      "tsUsed\030\013 \001(\t\"\331\001\n\"CDPCMLServingEndpointDe" +
+      "ployedEvent\022\023\n\013resourceCrn\030\001 \001(\t\022\024\n\014reso" +
+      "urceType\030\002 \001(\t\022\027\n\017resourceVersion\030\003 \001(\t\022" +
+      "\016\n\006userId\030\004 \001(\r\022\017\n\007modelID\030\005 \001(\t\022\021\n\tmode" +
+      "lName\030\006 \001(\t\022\024\n\014modelVersion\030\007 \001(\t\022\013\n\003cpu" +
+      "\030\010 \001(\002\022\013\n\003mem\030\t \001(\002\022\013\n\003gpu\030\n \001(\002\"\232\001\n(CDP" +
+      "DFDeploymentFlowVersionChangeStrategy\"n\n" +
+      "\005Value\022\t\n\005UNSET\020\000\022\031\n\025STOP_AND_PROCESS_DA" +
+      "TA\020\001\022\031\n\025STOP_AND_EMPTY_QUEUES\020\002\022$\n ONLY_" +
+      "RESTART_AFFECTED_COMPONENTS\020\003\"O\n\022CDPDFPr" +
+      "ojectAction\"9\n\005Value\022\t\n\005UNSET\020\000\022\013\n\007CREAT" +
+      "ED\020\001\022\013\n\007DELETED\020\002\022\013\n\007UPDATED\020\003\"\213\002\n\025CDPDF" +
+      "ProjectLifecycle\022\021\n\tprojectId\030\001 \001(\t\022\022\n\np" +
+      "rojectCrn\030\002 \001(\t\022/\n\006action\030\003 \001(\0162\037.usage." +
+      "CDPDFProjectAction.Value\022\024\n\014dfServiceCrn" +
+      "\030\004 \001(\t\022\023\n\013dfServiceId\030\005 \001(\t\022\026\n\016environme" +
+      "ntCrn\030\006 \001(\t\022\021\n\taccountId\030\007 \001(\t\022\020\n\010actorC" +
+      "rn\030\010 \001(\t\0222\n\013eventSource\030\t \001(\0162\035.usage.CD" +
+      "PDFEventSource.Value\"\352\002\n CDPDFDiagnostic" +
+      "RequestCollection\022\014\n\004uuid\030\001 \001(\t\022S\n\036cdpDF" +
+      "DiagnosticCollectionScope\030\002 \001(\0162+.usage." +
+      "CDPDFDiagnosticCollectionScope.Value\022\026\n\016" +
+      "deploymentCrns\030\003 \003(\t\022K\n\032cdpDFDiagnosticD" +
+      "estination\030\004 \001(\0162\'.usage.CDPDFDiagnostic" +
+      "Destination.Value\022\021\n\tstartTime\030\005 \001(\004\022\017\n\007" +
+      "endTime\030\006 \001(\004\022\036\n\026includeNifiDiagnostics\030" +
+      "\007 \001(\010\022\022\n\ncaseNumber\030\010 \001(\t\022\016\n\006status\030\t \001(" +
+      "\t\022\026\n\016environmentCrn\030\n \001(\t\"P\n\032CDPDFDiagno",
+      "sticDestination\"2\n\005Value\022\t\n\005UNSET\020\000\022\021\n\rC" +
+      "LOUD_STORAGE\020\001\022\013\n\007SUPPORT\020\002\"^\n\036CDPDFDiag" +
+      "nosticCollectionScope\"<\n\005Value\022\t\n\005UNSET\020" +
+      "\000\022\007\n\003ALL\020\001\022\017\n\013ENVIRONMENT\020\002\022\016\n\nDEPLOYMEN" +
+      "T\020\003\"\355\001\n\030CDPDFProjectResourceType\"\320\001\n\005Val" +
+      "ue\022\t\n\005UNSET\020\000\022\016\n\nDEPLOYMENT\020\001\022\034\n\030CUSTOM_" +
+      "NAR_CONFIGURATION\020\002\022\026\n\022INBOUND_CONNECTIO" +
+      "N\020\003\022\016\n\nFLOW_DRAFT\020\004\022\020\n\014TEST_SESSION\020\005\022\036\n" +
+      "\032TEST_SESSION_CONFIGURATION\020\006\022\037\n\033CUSTOM_" +
+      "PYTHON_CONFIGURATION\020\007\022\023\n\017PARAMETER_GROU" +
+      "P\020\010\"\233\002\n\034CDPDFProjectResourceAssigned\022\022\n\n" +
+      "resourceId\030\001 \001(\t\022;\n\014resourceType\030\002 \001(\0162%" +
+      ".usage.CDPDFProjectResourceType.Value\022\021\n" +
+      "\tprojectId\030\003 \001(\t\022\022\n\nprojectCrn\030\004 \001(\t\022\025\n\r" +
+      "prevProjectId\030\005 \001(\t\022\026\n\016prevProjectCrn\030\006 " +
+      "\001(\t\022\024\n\014dfServiceCrn\030\007 \001(\t\022\023\n\013dfServiceId" +
+      "\030\010 \001(\t\022\026\n\016environmentCrn\030\t \001(\t\022\021\n\taccoun" +
+      "tId\030\n \001(\t\"\364\002\n\020CDPDFActiveAlert\022\n\n\002id\030\001 \001" +
+      "(\t\022\027\n\017firstOccurrence\030\002 \001(\004\022\014\n\004name\030\003 \001(" +
+      "\t\022\023\n\013description\030\004 \001(\t\0221\n\010severity\030\005 \001(\016" +
+      "2\037.usage.CDPDFEventSeverity.Value\022\023\n\013ref" +
+      "erenceId\030\006 \001(\t\022;\n\rreferenceType\030\007 \001(\0162$." +
+      "usage.CDPDFEventReferenceType.Value\022.\n\ta" +
+      "lertType\030\010 \001(\0162\033.usage.CDPDFAlertType.Va" +
+      "lue\022\032\n\022dataFlowServiceCrn\030\t \001(\t\022\031\n\021dataF" +
+      "lowServiceId\030\n \001(\t\022\026\n\016environmentCrn\030\013 \001" +
+      "(\t\022\024\n\014runTimestamp\030\014 \001(\004\"T\n\022CDPDFEventSe" +
+      "verity\">\n\005Value\022\t\n\005UNSET\020\000\022\t\n\005ERROR\020\001\022\010\n" +
+      "\004WARN\020\002\022\010\n\004INFO\020\003\022\013\n\007UNKNOWN\020\004\"N\n\027CDPDFE" +
+      "ventReferenceType\"3\n\005Value\022\t\n\005UNSET\020\000\022\016\n" +
+      "\nDEPLOYMENT\020\001\022\017\n\013ENVIRONMENT\020\002\"\310\010\n\016CDPDF" +
+      "AlertType\"\265\010\n\005Value\022\t\n\005UNSET\020\000\022\032\n\026CLOUDB" +
+      "REAK_ERROR_ALERT\020\001\022\035\n\031AT_CAPACITY_WARNIN" +
+      "G_ALERT\020\002\022\"\n\036KPI_OUT_OF_RANGE_WARNING_AL" +
+      "ERT\020\003\022\"\n\036CANNOT_AUTOSCALE_WARNING_ALERT\020" +
+      "\004\022$\n ENVIRONMENT_ORPHANED_ERROR_ALERT\020\005\022" +
+      "#\n\037ENVIRONMENT_ORPHANED_WARN_ALERT\020\006\022)\n%" +
+      "WORKLOAD_HEARTBEAT_MISSING_WARN_ALERT\020\007\022" +
+      "+\n\'DEPLOYMENT_HEARTBEAT_MISSING_WARN_ALE" +
+      "RT\020\010\022#\n\037PROMETHEUS_MEMORY_WARNING_ALERT\020" +
+      "\t\022\035\n\031METERING_DBUS_ERROR_ALERT\020\n\022\032\n\026METE" +
+      "RING_WARNING_ALERT\020\013\022\030\n\024METERING_ERROR_A" +
+      "LERT\020\014\022,\n(CERTIFICATES_EXPIRING_SOON_WAR" +
+      "NING_ALERT\020\r\022$\n CERTIFICATES_EXPIRED_ERR" +
+      "OR_ALERT\020\016\022\036\n\032CERTIFICATES_RENEWED_ALERT" +
+      "\020\017\022&\n\"UNUSED_DEPLOYMENT_BAD_HEALTH_ALERT" +
+      "\020\020\022\034\n\030SDX_OUTPUT_UPDATED_ALERT\020\021\022\035\n\031METR" +
+      "ICS_UNAVAILABLE_ALERT\020\022\022\037\n\033AWAITING_UPGR" +
+      "ADE_INFO_ALERT\020\023\022\"\n\036ALERTMANAGER_UNAVAIL" +
+      "ABLE_ALERT\020\024\022\"\n\036KUBE_METRICS_UNAVAILABLE" +
+      "_ALERT\020\025\022\032\n\026DEPLOYMENT_NOT_HEALTHY\020\026\022\036\n\032" +
+      "OFFLOAD_TIME_WARNING_ALERT\020\027\022\034\n\030MINIFI_U" +
+      "NAVAILABLE_ALERT\020\030\022\031\n\025POD_UNAVAILABLE_AL" +
+      "ERT\020\031\022!\n\035STATEFULSET_UNAVAILABLE_ALERT\020\032" +
+      "\022 \n\034DEPLOYMENT_UNAVAILABLE_ALERT\020\033\022\031\n\025JO" +
+      "B_UNAVAILABLE_ALERT\020\034\022\030\n\024MEMORY_WARNING_" +
+      "ALERT\020\035\022\027\n\023NIFI_BULLETIN_ALERT\020\036\022*\n&MANU" +
+      "AL_RESOURCE_CLEANUP_REQUIRED_ALERT\020\037\022\013\n\007" +
+      "UNKNOWN\020 \"\250\003\n\033CDPDFFlowMigrationLifecycl" +
+      "e\022\021\n\taccountId\030\001 \001(\t\022\026\n\016environmentCrn\030\002" +
+      " \001(\t\022\024\n\014dfServiceCrn\030\003 \001(\t\022\023\n\013migrationI" +
+      "d\030\004 \001(\t\022\026\n\016flowVersionCrn\030\005 \001(\t\022\026\n\016flowD" +
+      "esignerId\030\006 \001(\t\0225\n\006status\030\007 \001(\0162%.usage." +
+      "CDPDFFlowMigrationStatus.Value\022\026\n\016proces" +
+      "sorCount\030\010 \001(\r\022\036\n\026controllerServiceCount" +
+      "\030\t \001(\r\022\031\n\021manualStepsNeeded\030\n \001(\r\022 \n\030man" +
+      "ualVerificationNeeded\030\013 \001(\r\022\025\n\rfailureRe" +
+      "ason\030\014 \001(\t\022\022\n\nworkflowId\030\r \001(\t\022\r\n\005runId\030" +
+      "\016 \001(\t\022\035\n\025canBeOpenedInDesigner\030\017 \001(\010\"\233\001\n" +
+      "\030CDPDFFlowMigrationStatus\"\177\n\005Value\022\t\n\005UN" +
+      "SET\020\000\022\013\n\007CREATED\020\001\022\n\n\006QUEUED\020\002\022\017\n\013IN_PRO" +
+      "GRESS\020\003\022\027\n\023MIGRATION_COMPLETED\020\004\022\034\n\030DRAF" +
+      "T_CREATION_COMPLETED\020\005\022\n\n\006FAILED\020\006\"\370\001\n\030C" +
+      "DPDFFlowDraftDefinition\022\021\n\taccountId\030\001 \001" +
+      "(\t\022\026\n\016environmentCrn\030\002 \001(\t\022\024\n\014dfServiceC" +
+      "rn\030\003 \001(\t\022\021\n\tcreatedAt\030\004 \001(\004\022\021\n\tupdatedAt" +
+      "\030\005 \001(\004\022\032\n\022niFiComponentsUsed\030\006 \001(\t\022\025\n\rco" +
+      "ntentFormat\030\007 \001(\t\022\n\n\002id\030\010 \001(\t\022\014\n\004name\030\t " +
+      "\001(\t\022\020\n\010revision\030\n \001(\004\022\026\n\016runtimeVersion\030" +
+      "\013 \001(\t\"I\n\023AutoscalePolicyType\"2\n\005Value\022\t\n" +
+      "\005UNSET\020\000\022\016\n\nTIME_BASED\020\001\022\016\n\nLOAD_BASED\020\002" +
+      "\"\275\001\n\034CDPAutoscalePolicyDefinition\022=\n\023aut" +
+      "oscalePolicyType\030\001 \001(\0162 .usage.Autoscale" +
+      "PolicyType.Value\022!\n\031autoscalePolicyParam" +
+      "eters\030\002 \001(\t\022\034\n\024autoscalingHostGroup\030\003 \001(" +
+      "\t\022\035\n\025autoscalingPolicyName\030\004 \001(\t\"\201\001\n\032Aut" +
+      "oscaleScalingStatusType\"c\n\005Value\022\t\n\005UNSE" +
+      "T\020\000\022\025\n\021SCALING_REQUESTED\020\001\022\032\n\026SCALING_RE" +
+      "QUEST_FAILED\020\002\022\034\n\030AUTOSCALE_TRIGGER_FAIL" +
+      "ED\020\003\"P\n\036AutoscaleScalingAdjustmentType\"." +
+      "\n\005Value\022\t\n\005UNSET\020\000\022\013\n\007REGULAR\020\001\022\r\n\tSTOPS" +
+      "TART\020\002\"\233\003\n\032CDPAutoscaleTriggerDetails\022\021\n" +
+      "\taccountId\030\001 \001(\t\022\023\n\013clusterName\030\002 \001(\t\022\022\n" +
+      "\nclusterCrn\030\003 \001(\t\022H\n\033autoscalingPolicyDe" +
+      "finition\030\004 \001(\0132#.usage.CDPAutoscalePolic" +
+      "yDefinition\022\"\n\032originalHostGroupNodeCoun" +
+      "t\030\005 \001(\005\022!\n\031desiredHostGroupNodeCount\030\006 \001" +
+      "(\005\022\031\n\021autoscalingAction\030\007 \001(\t\022@\n\017autosca" +
+      "leStatus\030\010 \001(\0162\'.usage.AutoscaleScalingS" +
+      "tatusType.Value\022S\n\036autoscaleScalingAdjus" +
+      "tmentType\030\t \001(\0162+.usage.AutoscaleScaling" +
+      "AdjustmentType.Value\"b\n\034CDPDatahubAutosc" +
+      "aleTriggered\022B\n\027autoscaleTriggerDetails\030" +
+      "\001 \001(\0132!.usage.CDPAutoscaleTriggerDetails" +
+      "\"\366\001\n CDPDatahubAutoscaleConfigChanged\022\017\n" +
+      "\007userCrn\030\001 \001(\t\022\032\n\022autoscalingEnabled\030\002 \001" +
+      "(\010\022H\n\033autoscalingPolicyDefinition\030\003 \003(\0132" +
+      "#.usage.CDPAutoscalePolicyDefinition\022\021\n\t" +
+      "accountId\030\004 \001(\t\022\023\n\013clusterName\030\005 \001(\t\022\022\n\n" +
+      "clusterCrn\030\006 \001(\t\022\037\n\027stopStartScalingEnab" +
+      "led\030\007 \001(\010\"G\n\025CDPNetworkCheckResult\".\n\005Va" +
+      "lue\022\t\n\005UNSET\020\000\022\016\n\nSUCCESSFUL\020\001\022\n\n\006FAILED" +
+      "\020\002\"\262\001\n\023CDPNetworkCheckType\"\232\001\n\005Value\022\t\n\005" +
+      "UNSET\020\000\022\006\n\002S3\020\001\022\007\n\003STS\020\002\022\n\n\006ADLSV2\020\003\022\016\n\n" +
+      "AZURE_MGMT\020\004\022\007\n\003GCS\020\005\022\024\n\020CLOUDERA_ARCHIV" +
+      "E\020\006\022\013\n\007DATABUS\020\007\022\016\n\nDATABUS_S3\020\010\022\035\n\031SERV" +
+      "ICE_DELIVERY_CACHE_S3\020\t\"\276\002\n\017CDPNetworkCh" +
+      "eck\022.\n\004type\030\001 \001(\0162 .usage.CDPNetworkChec" +
+      "kType.Value\0222\n\006result\030\002 \001(\0162\".usage.CDPN" +
+      "etworkCheckResult.Value\022\021\n\taccountId\030\003 \001" +
+      "(\t\022\013\n\003crn\030\004 \001(\t\022\031\n\021failedHostsJoined\030\006 \001" +
+      "(\t\022\023\n\013clusterName\030\007 \001(\t\022\023\n\013clusterType\030\010" +
+      " \001(\t\022\026\n\016environmentCrn\030\t \001(\t\022D\n\017environm" +
+      "entType\030\n \001(\0162+.usage.CDPEnvironmentsEnv" +
+      "ironmentType.ValueJ\004\010\005\020\006\"c\n\017CDPDWXHiveQu" +
+      "ery\022\022\n\ncomputeCRN\030\001 \001(\t\022\023\n\013hiveQueryId\030\002" +
+      " \001(\t\022\014\n\004user\030\003 \001(\t\022\031\n\021executionTimeinMs\030" +
+      "\004 \001(\003\"\363\003\n\024CDPCDWResourceStatus\"\332\003\n\005Value" +
+      "\022\t\n\005UNSET\020\000\022\024\n\020CREATE_REQUESTED\020\001\022\024\n\020CRE" +
+      "ATE_SUCCEEDED\020\002\022\021\n\rCREATE_FAILED\020\003\022\024\n\020DE" +
+      "LETE_REQUESTED\020\004\022\024\n\020DELETE_SUCCEEDED\020\005\022\021" +
+      "\n\rDELETE_FAILED\020\006\022\023\n\017START_REQUESTED\020\007\022\031" +
+      "\n\025START_ASYNC_SUCCEEDED\020\010\022\023\n\017START_SUCCE" +
+      "EDED\020\t\022\020\n\014START_FAILED\020\n\022\022\n\016STOP_REQUEST" +
+      "ED\020\013\022\022\n\016STOP_SUCCEEDED\020\014\022\017\n\013STOP_FAILED\020" +
+      "\r\022\024\n\020UPDATE_REQUESTED\020\016\022\032\n\026UPDATE_ASYNC_" +
+      "SUCCEEDED\020\017\022\024\n\020UPDATE_SUCCEEDED\020\020\022\021\n\rUPD" +
+      "ATE_FAILED\020\021\022\025\n\021UPGRADE_REQUESTED\020\022\022\033\n\027U" +
+      "PGRADE_ASYNC_SUCCEEDED\020\023\022\025\n\021UPGRADE_SUCC" +
+      "EEDED\020\024\022\022\n\016UPGRADE_FAILED\020\025\"\233\002\n\020CDPCDWUs" +
+      "ageEvent\022\021\n\taccountId\030\001 \001(\t\022\027\n\017environme" +
+      "ntName\030\002 \001(\t\022D\n\017environmentType\030\003 \001(\0162+." +
+      "usage.CDPEnvironmentsEnvironmentType.Val" +
+      "ue\022\021\n\tclusterId\030\004 \001(\t\0225\n\014resourceType\030\005 " +
+      "\001(\0162\037.usage.CDPCDWResourceType.Value\022\022\n\n" +
+      "resourceId\030\006 \001(\t\022\021\n\tcomponent\030\007 \001(\t\022\021\n\te" +
+      "ventType\030\010 \001(\t\022\021\n\teventData\030\t \001(\t\"\213\001\n\022CD" +
+      "PCDWResourceType\"u\n\005Value\022\t\n\005UNSET\020\000\022\017\n\013" +
+      "ENVIRONMENT\020\001\022\024\n\020DATABASE_CATALOG\020\002\022\025\n\021V" +
+      "IRTUAL_WAREHOUSE\020\003\022\026\n\022DATA_VISUALIZATION" +
+      "\020\004\022\013\n\007CDW_HUE\020\005\"\240\002\n\032CDPCDWEnvironmentReq" +
+      "uested\022\n\n\002id\030\001 \001(\t\022\021\n\taccountId\030\002 \001(\t\022\026\n" +
+      "\016environmentCrn\030\003 \001(\t\022\027\n\017environmentName" +
+      "\030\004 \001(\t\022D\n\017environmentType\030\005 \001(\0162+.usage." +
+      "CDPEnvironmentsEnvironmentType.Value\022\020\n\010" +
       "actorCrn\030\006 \001(\t\0221\n\006status\030\007 \001(\0162!.usage.C" +
-      "DPCDWResourceStatus.Value\"\322\001\n\034CDPCDWDBCa" +
-      "talogStatusChanged\022\n\n\002id\030\001 \001(\t\022\021\n\taccoun" +
-      "tId\030\002 \001(\t\0224\n\toldStatus\030\003 \001(\0162!.usage.CDP" +
-      "CDWResourceStatus.Value\0224\n\tnewStatus\030\004 \001" +
+      "DPCDWResourceStatus.Value\022\021\n\tenableDas\030\010" +
+      " \001(\010\022\024\n\014enableCdwHue\030\t \001(\010\"\324\001\n\036CDPCDWEnv" +
+      "ironmentStatusChanged\022\n\n\002id\030\001 \001(\t\022\021\n\tacc" +
+      "ountId\030\002 \001(\t\0224\n\toldStatus\030\003 \001(\0162!.usage." +
+      "CDPCDWResourceStatus.Value\0224\n\tnewStatus\030" +
+      "\004 \001(\0162!.usage.CDPCDWResourceStatus.Value" +
+      "\022\025\n\rfailureReason\030\005 \001(\t\022\020\n\010actorCrn\030\006 \001(" +
+      "\t\";\n\023CDPCDWDBCatalogType\"$\n\005Value\022\t\n\005UNS" +
+      "ET\020\000\022\007\n\003SDX\020\001\022\007\n\003CDW\020\002\"\345\001\n\030CDPCDWDBCatal" +
+      "ogRequested\022\n\n\002id\030\001 \001(\t\022\021\n\taccountId\030\002 \001" +
+      "(\t\022\025\n\rdbCatalogName\030\003 \001(\t\0227\n\rdbCatalogTy" +
+      "pe\030\004 \001(\0162 .usage.CDPCDWDBCatalogType.Val" +
+      "ue\022\025\n\renvironmentId\030\005 \001(\t\022\020\n\010actorCrn\030\006 " +
+      "\001(\t\0221\n\006status\030\007 \001(\0162!.usage.CDPCDWResour" +
+      "ceStatus.Value\"\322\001\n\034CDPCDWDBCatalogStatus" +
+      "Changed\022\n\n\002id\030\001 \001(\t\022\021\n\taccountId\030\002 \001(\t\0224" +
+      "\n\toldStatus\030\003 \001(\0162!.usage.CDPCDWResource" +
+      "Status.Value\0224\n\tnewStatus\030\004 \001(\0162!.usage." +
+      "CDPCDWResourceStatus.Value\022\025\n\rfailureRea" +
+      "son\030\005 \001(\t\022\020\n\010actorCrn\030\006 \001(\t\"F\n\032CDPCDWVir" +
+      "tualWarehouseType\"(\n\005Value\022\t\n\005UNSET\020\000\022\010\n" +
+      "\004HIVE\020\001\022\n\n\006IMPALA\020\002\"\302\002\n\037CDPCDWVirtualWar" +
+      "ehouseRequested\022\n\n\002id\030\001 \001(\t\022\021\n\taccountId" +
+      "\030\002 \001(\t\022\013\n\003crn\030\003 \001(\t\022\034\n\024virtualWarehouseN" +
+      "ame\030\004 \001(\t\022E\n\024virtualWarehouseType\030\005 \001(\0162" +
+      "\'.usage.CDPCDWVirtualWarehouseType.Value" +
+      "\022\023\n\013dbCatalogId\030\006 \001(\t\022\020\n\010actorCrn\030\007 \001(\t\022" +
+      "1\n\006status\030\010 \001(\0162!.usage.CDPCDWResourceSt" +
+      "atus.Value\022\020\n\010minNodes\030\t \001(\005\022\020\n\010maxNodes" +
+      "\030\n \001(\005\022\020\n\010userTags\030\013 \001(\t\"\346\001\n#CDPCDWVirtu" +
+      "alWarehouseStatusChanged\022\n\n\002id\030\001 \001(\t\022\021\n\t" +
+      "accountId\030\002 \001(\t\022\013\n\003crn\030\003 \001(\t\0224\n\toldStatu" +
+      "s\030\004 \001(\0162!.usage.CDPCDWResourceStatus.Val" +
+      "ue\0224\n\tnewStatus\030\005 \001(\0162!.usage.CDPCDWReso" +
+      "urceStatus.Value\022\025\n\rfailureReason\030\006 \001(\t\022" +
+      "\020\n\010actorCrn\030\007 \001(\t\"|\n\"CDPCDWVirtualWareho" +
+      "useNodesChanged\022\n\n\002id\030\001 \001(\t\022\021\n\taccountId" +
+      "\030\002 \001(\t\022\013\n\003crn\030\003 \001(\t\022\024\n\014oldNodeCount\030\004 \001(" +
+      "\005\022\024\n\014newNodeCount\030\005 \001(\005\"=\n\034CDPCDWRealTim" +
+      "eEventStoreType\"\035\n\005Value\022\t\n\005UNSET\020\000\022\t\n\005D" +
+      "RUID\020\001\"\272\002\n!CDPCDWRealTimeEventStoreReque" +
+      "sted\022\n\n\002id\030\001 \001(\t\022\021\n\taccountId\030\002 \001(\t\022\013\n\003c" +
+      "rn\030\003 \001(\t\022\036\n\026realTimeEventStoreName\030\004 \001(\t" +
+      "\022I\n\026realTimeEventStoreType\030\005 \001(\0162).usage" +
+      ".CDPCDWRealTimeEventStoreType.Value\022\025\n\re" +
+      "nvironmentId\030\006 \001(\t\022\020\n\010actorCrn\030\007 \001(\t\0221\n\006" +
+      "status\030\010 \001(\0162!.usage.CDPCDWResourceStatu" +
+      "s.Value\022\020\n\010minNodes\030\t \001(\005\022\020\n\010maxNodes\030\n " +
+      "\001(\005\"\350\001\n%CDPCDWRealTimeEventStoreStatusCh" +
+      "anged\022\n\n\002id\030\001 \001(\t\022\021\n\taccountId\030\002 \001(\t\022\013\n\003" +
+      "crn\030\003 \001(\t\0224\n\toldStatus\030\004 \001(\0162!.usage.CDP" +
+      "CDWResourceStatus.Value\0224\n\tnewStatus\030\005 \001" +
       "(\0162!.usage.CDPCDWResourceStatus.Value\022\025\n" +
-      "\rfailureReason\030\005 \001(\t\022\020\n\010actorCrn\030\006 \001(\t\"F" +
-      "\n\032CDPCDWVirtualWarehouseType\"(\n\005Value\022\t\n" +
-      "\005UNSET\020\000\022\010\n\004HIVE\020\001\022\n\n\006IMPALA\020\002\"\302\002\n\037CDPCD" +
-      "WVirtualWarehouseRequested\022\n\n\002id\030\001 \001(\t\022\021" +
-      "\n\taccountId\030\002 \001(\t\022\013\n\003crn\030\003 \001(\t\022\034\n\024virtua" +
-      "lWarehouseName\030\004 \001(\t\022E\n\024virtualWarehouse" +
-      "Type\030\005 \001(\0162\'.usage.CDPCDWVirtualWarehous" +
-      "eType.Value\022\023\n\013dbCatalogId\030\006 \001(\t\022\020\n\010acto" +
-      "rCrn\030\007 \001(\t\0221\n\006status\030\010 \001(\0162!.usage.CDPCD" +
-      "WResourceStatus.Value\022\020\n\010minNodes\030\t \001(\005\022" +
-      "\020\n\010maxNodes\030\n \001(\005\022\020\n\010userTags\030\013 \001(\t\"\346\001\n#" +
-      "CDPCDWVirtualWarehouseStatusChanged\022\n\n\002i" +
-      "d\030\001 \001(\t\022\021\n\taccountId\030\002 \001(\t\022\013\n\003crn\030\003 \001(\t\022" +
-      "4\n\toldStatus\030\004 \001(\0162!.usage.CDPCDWResourc" +
-      "eStatus.Value\0224\n\tnewStatus\030\005 \001(\0162!.usage" +
-      ".CDPCDWResourceStatus.Value\022\025\n\rfailureRe" +
-      "ason\030\006 \001(\t\022\020\n\010actorCrn\030\007 \001(\t\"|\n\"CDPCDWVi" +
-      "rtualWarehouseNodesChanged\022\n\n\002id\030\001 \001(\t\022\021" +
-      "\n\taccountId\030\002 \001(\t\022\013\n\003crn\030\003 \001(\t\022\024\n\014oldNod" +
-      "eCount\030\004 \001(\005\022\024\n\014newNodeCount\030\005 \001(\005\"=\n\034CD" +
-      "PCDWRealTimeEventStoreType\"\035\n\005Value\022\t\n\005U" +
-      "NSET\020\000\022\t\n\005DRUID\020\001\"\272\002\n!CDPCDWRealTimeEven" +
-      "tStoreRequested\022\n\n\002id\030\001 \001(\t\022\021\n\taccountId" +
-      "\030\002 \001(\t\022\013\n\003crn\030\003 \001(\t\022\036\n\026realTimeEventStor" +
-      "eName\030\004 \001(\t\022I\n\026realTimeEventStoreType\030\005 " +
-      "\001(\0162).usage.CDPCDWRealTimeEventStoreType" +
-      ".Value\022\025\n\renvironmentId\030\006 \001(\t\022\020\n\010actorCr" +
-      "n\030\007 \001(\t\0221\n\006status\030\010 \001(\0162!.usage.CDPCDWRe" +
-      "sourceStatus.Value\022\020\n\010minNodes\030\t \001(\005\022\020\n\010" +
-      "maxNodes\030\n \001(\005\"\350\001\n%CDPCDWRealTimeEventSt" +
-      "oreStatusChanged\022\n\n\002id\030\001 \001(\t\022\021\n\taccountI" +
-      "d\030\002 \001(\t\022\013\n\003crn\030\003 \001(\t\0224\n\toldStatus\030\004 \001(\0162" +
-      "!.usage.CDPCDWResourceStatus.Value\0224\n\tne" +
-      "wStatus\030\005 \001(\0162!.usage.CDPCDWResourceStat" +
-      "us.Value\022\025\n\rfailureReason\030\006 \001(\t\022\020\n\010actor" +
-      "Crn\030\007 \001(\t\"V\n\017CDPCDEDBDetails\022\022\n\nserverTy" +
-      "pe\030\001 \001(\t\022\025\n\rinstanceClass\030\002 \001(\t\022\030\n\020highA" +
-      "vailability\030\003 \001(\010\"\353\003\n\026CDPCDEServiceReque" +
-      "sted\022\n\n\002id\030\001 \001(\t\022\021\n\taccountId\030\002 \001(\t\022\026\n\016e" +
-      "nvironmentCrn\030\003 \001(\t\022\022\n\nclusterCrn\030\004 \001(\t\022" +
-      "D\n\017environmentType\030\005 \001(\0162+.usage.CDPEnvi" +
-      "ronmentsEnvironmentType.Value\022\022\n\ncreator" +
-      "Crn\030\006 \001(\t\022\022\n\ncdeVersion\030\007 \001(\t\022<\n\021cdpCDEA" +
-      "wsMetadata\030\010 \001(\0132\037.usage.CDPCDEAWSServic" +
-      "eMetadataH\000\022@\n\023cdpCDEAzureMetadata\030\t \001(\013" +
-      "2!.usage.CDPCDEAzureServiceMetadataH\000\022\020\n" +
-      "\010userTags\030\014 \001(\t\022\016\n\006status\030\017 \001(\t\022\022\n\nprope" +
-      "rties\030\016 \001(\t\022\031\n\021kubernetesVersion\030\020 \001(\t\022)" +
-      "\n\tdbDetails\030\021 \001(\0132\026.usage.CDPCDEDBDetail" +
-      "sB\n\n\010metadataJ\004\010\n\020\013J\004\010\013\020\014J\004\010\r\020\016\"\223\001\n\032CDPC" +
-      "DEServiceStatusChanged\022\n\n\002id\030\001 \001(\t\022\022\n\ncl" +
-      "usterCrn\030\002 \001(\t\022\020\n\010liftieId\030\003 \001(\t\022\021\n\tacco" +
-      "untId\030\004 \001(\t\022\016\n\006status\030\t \001(\t\022\016\n\006reason\030\010 " +
-      "\001(\tJ\004\010\005\020\006J\004\010\006\020\007J\004\010\007\020\010\"\364\002\n\035CDPCDEVirtualC" +
-      "lusterRequested\022\n\n\002id\030\001 \001(\t\022\022\n\nclusterCr" +
-      "n\030\002 \001(\t\022\021\n\taccountId\030\003 \001(\t\022\021\n\tcreatorId\030" +
-      "\004 \001(\t\022\022\n\ncdeVersion\030\005 \001(\t\022\024\n\014cpuRequeste" +
-      "d\030\006 \001(\r\022\027\n\017memoryRequested\030\007 \001(\t\022\024\n\014spar" +
-      "kVersion\030\010 \001(\t\022\023\n\013sparkOSName\030\r \001(\t\022\016\n\006s" +
-      "tatus\030\013 \001(\t\022\022\n\nproperties\030\n \001(\t\022?\n\021spotI" +
-      "nstanceUsage\030\014 \001(\0162$.usage.CDPCDESpotIns" +
+      "\rfailureReason\030\006 \001(\t\022\020\n\010actorCrn\030\007 \001(\t\"V" +
+      "\n\017CDPCDEDBDetails\022\022\n\nserverType\030\001 \001(\t\022\025\n" +
+      "\rinstanceClass\030\002 \001(\t\022\030\n\020highAvailability" +
+      "\030\003 \001(\010\"\353\003\n\026CDPCDEServiceRequested\022\n\n\002id\030" +
+      "\001 \001(\t\022\021\n\taccountId\030\002 \001(\t\022\026\n\016environmentC" +
+      "rn\030\003 \001(\t\022\022\n\nclusterCrn\030\004 \001(\t\022D\n\017environm" +
+      "entType\030\005 \001(\0162+.usage.CDPEnvironmentsEnv" +
+      "ironmentType.Value\022\022\n\ncreatorCrn\030\006 \001(\t\022\022" +
+      "\n\ncdeVersion\030\007 \001(\t\022<\n\021cdpCDEAwsMetadata\030" +
+      "\010 \001(\0132\037.usage.CDPCDEAWSServiceMetadataH\000" +
+      "\022@\n\023cdpCDEAzureMetadata\030\t \001(\0132!.usage.CD" +
+      "PCDEAzureServiceMetadataH\000\022\020\n\010userTags\030\014" +
+      " \001(\t\022\016\n\006status\030\017 \001(\t\022\022\n\nproperties\030\016 \001(\t" +
+      "\022\031\n\021kubernetesVersion\030\020 \001(\t\022)\n\tdbDetails" +
+      "\030\021 \001(\0132\026.usage.CDPCDEDBDetailsB\n\n\010metada" +
+      "taJ\004\010\n\020\013J\004\010\013\020\014J\004\010\r\020\016\"\223\001\n\032CDPCDEServiceSt" +
+      "atusChanged\022\n\n\002id\030\001 \001(\t\022\022\n\nclusterCrn\030\002 " +
+      "\001(\t\022\020\n\010liftieId\030\003 \001(\t\022\021\n\taccountId\030\004 \001(\t" +
+      "\022\016\n\006status\030\t \001(\t\022\016\n\006reason\030\010 \001(\tJ\004\010\005\020\006J\004" +
+      "\010\006\020\007J\004\010\007\020\010\"\364\002\n\035CDPCDEVirtualClusterReque" +
+      "sted\022\n\n\002id\030\001 \001(\t\022\022\n\nclusterCrn\030\002 \001(\t\022\021\n\t" +
+      "accountId\030\003 \001(\t\022\021\n\tcreatorId\030\004 \001(\t\022\022\n\ncd" +
+      "eVersion\030\005 \001(\t\022\024\n\014cpuRequested\030\006 \001(\r\022\027\n\017" +
+      "memoryRequested\030\007 \001(\t\022\024\n\014sparkVersion\030\010 " +
+      "\001(\t\022\023\n\013sparkOSName\030\r \001(\t\022\016\n\006status\030\013 \001(\t" +
+      "\022\022\n\nproperties\030\n \001(\t\022?\n\021spotInstanceUsag" +
+      "e\030\014 \001(\0162$.usage.CDPCDESpotInstanceUsage." +
+      "Value\022\036\n\026computeOverrideEnabled\030\016 \001(\t\022\024\n" +
+      "\014sparkConfigs\030\017 \001(\tJ\004\010\t\020\n\"\302\002\n\034CDPCDEVirt" +
+      "ualClusterModified\022\n\n\002id\030\001 \001(\t\022\022\n\ncluste" +
+      "rCrn\030\002 \001(\t\022\021\n\taccountId\030\003 \001(\t\022\021\n\tcreator" +
+      "Id\030\004 \001(\t\022\022\n\ncdeVersion\030\005 \001(\t\022\024\n\014cpuReque" +
+      "sted\030\006 \001(\r\022\027\n\017memoryRequested\030\007 \001(\t\022\022\n\np" +
+      "roperties\030\010 \001(\t\022\016\n\006status\030\t \001(\t\022?\n\021spotI" +
+      "nstanceUsage\030\n \001(\0162$.usage.CDPCDESpotIns" +
       "tanceUsage.Value\022\036\n\026computeOverrideEnabl" +
-      "ed\030\016 \001(\t\022\024\n\014sparkConfigs\030\017 \001(\tJ\004\010\t\020\n\"\302\002\n" +
-      "\034CDPCDEVirtualClusterModified\022\n\n\002id\030\001 \001(" +
-      "\t\022\022\n\nclusterCrn\030\002 \001(\t\022\021\n\taccountId\030\003 \001(\t" +
-      "\022\021\n\tcreatorId\030\004 \001(\t\022\022\n\ncdeVersion\030\005 \001(\t\022" +
-      "\024\n\014cpuRequested\030\006 \001(\r\022\027\n\017memoryRequested" +
-      "\030\007 \001(\t\022\022\n\nproperties\030\010 \001(\t\022\016\n\006status\030\t \001" +
-      "(\t\022?\n\021spotInstanceUsage\030\n \001(\0162$.usage.CD" +
-      "PCDESpotInstanceUsage.Value\022\036\n\026computeOv" +
-      "errideEnabled\030\013 \001(\t\022\024\n\014sparkConfigs\030\014 \001(" +
-      "\t\"M\n\027CDPCDESpotInstanceUsage\"2\n\005Value\022\t\n" +
-      "\005UNSET\020\000\022\013\n\007DEFAULT\020\001\022\007\n\003ALL\020\002\022\010\n\004NONE\020\003" +
-      "\"\210\001\n!CDPCDEVirtualClusterStatusChanged\022\n" +
-      "\n\002id\030\001 \001(\t\022\022\n\nclusterCrn\030\002 \001(\t\022\021\n\taccoun" +
-      "tId\030\003 \001(\t\022\016\n\006status\030\010 \001(\t\022\016\n\006reason\030\007 \001(" +
-      "\tJ\004\010\004\020\005J\004\010\005\020\006J\004\010\006\020\007\"\242\002\n\035CDPCDEServiceUpg" +
-      "radeRequested\022\n\n\002id\030\001 \001(\t\022\022\n\nclusterCrn\030" +
-      "\002 \001(\t\022\021\n\taccountId\030\003 \001(\t\022\023\n\013fromVersion\030" +
-      "\004 \001(\t\022\021\n\ttoVersion\030\005 \001(\t\022\031\n\021kubernetesUp" +
-      "grade\030\006 \001(\010\022 \n\030currentKubernetesVersion\030" +
-      "\007 \001(\t\022\037\n\027targetKubernetesVersion\030\010 \001(\t\022\022" +
-      "\n\nworkflowId\030\t \001(\t\022\014\n\004step\030\n \001(\t\022\017\n\007isRe" +
-      "try\030\013 \001(\010\022\025\n\rattemptNumber\030\014 \001(\005\"x\n!CDPC" +
-      "DEServiceUpgradeStatusChanged\022\n\n\002id\030\001 \001(" +
-      "\t\022\022\n\nclusterCrn\030\002 \001(\t\022\022\n\nworkflowId\030\003 \001(" +
-      "\t\022\017\n\007details\030\004 \001(\t\022\016\n\006status\030\005 \001(\t\"f\n\035CD" +
-      "PCDEActiveServicesHeartbeat\022E\n\032cdpCDEAct" +
-      "iveServiceDetails\030\001 \003(\0132!.usage.CDPCDEAc" +
-      "tiveServiceDetails\"\216\002\n\032CDPCDEActiveServi" +
-      "ceDetails\022\n\n\002id\030\001 \001(\t\022\021\n\taccountId\030\002 \001(\t" +
-      "\022\026\n\016environmentCrn\030\003 \001(\t\022\022\n\nclusterCrn\030\004" +
-      " \001(\t\022D\n\017environmentType\030\005 \001(\0162+.usage.CD" +
-      "PEnvironmentsEnvironmentType.Value\022\022\n\ncd" +
-      "eVersion\030\006 \001(\t\022\016\n\006status\030\007 \001(\t\022\031\n\021kubern" +
-      "etesVersion\030\010 \001(\t\022 \n\030numActiveVirtualClu" +
-      "sters\030\t \001(\005\"V\n\027CDPCDEActiveVCHeartbeat\022;" +
-      "\n\025cdpCDEActiveVCDetails\030\001 \003(\0132\034.usage.CD" +
-      "PCDEActiveVCDetails\"\277\001\n\025CDPCDEActiveVCDe" +
-      "tails\022\n\n\002id\030\001 \001(\t\022\021\n\tclusterId\030\002 \001(\t\022\022\n\n" +
-      "clusterCrn\030\003 \001(\t\022\021\n\taccountId\030\004 \001(\t\022\024\n\014s" +
-      "parkVersion\030\005 \001(\t\022\016\n\006status\030\006 \001(\t\022\017\n\007app" +
-      "Tier\030\007 \001(\t\022\023\n\013sparkOSName\030\010 \001(\t\022\024\n\014spark" +
-      "Configs\030\t \001(\t\"\276\002\n\031CDPCDEJobRunStatusChan" +
-      "ged\022\022\n\nclusterCrn\030\001 \001(\t\022\014\n\004vcId\030\002 \001(\t\022\r\n" +
-      "\005runId\030\003 \001(\t\022\014\n\004user\030\010 \001(\t\022\016\n\006status\030\004 \001" +
-      "(\t\022+\n\njobDetails\030\005 \001(\0132\027.usage.CDPCDEJob" +
-      "Details\022\017\n\007started\030\006 \001(\004\022\r\n\005ended\030\007 \001(\004\022" +
-      "\020\n\010duration\030\t \001(\005\022\016\n\006client\030\n \001(\t\022\'\n\010met" +
-      "adata\030\013 \001(\0132\025.usage.CDPCDEMetadata\022\034\n\024co" +
-      "mputeConfiguration\030\014 \001(\t\022\034\n\024instanceSpar" +
-      "kConfigs\030\r \001(\t\"\304\001\n\020CDPCDEJobCreated\022\022\n\nc" +
-      "lusterCrn\030\001 \001(\t\022\014\n\004vcId\030\002 \001(\t\022$\n\003job\030\003 \001" +
-      "(\0132\027.usage.CDPCDEJobDetails\022/\n\teventType" +
-      "\030\004 \001(\0162\034.usage.CDPCDEEventType.Value\022\016\n\006" +
-      "client\030\005 \001(\t\022\'\n\010metadata\030\013 \001(\0132\025.usage.C" +
-      "DPCDEMetadata\"\353\002\n\026CDPCDESessionRequested" +
-      "\022\021\n\tclusterId\030\001 \001(\t\022\022\n\nclusterCrn\030\002 \001(\t\022" +
-      "\014\n\004vcId\030\003 \001(\t\022\n\n\002id\030\004 \001(\t\022\017\n\007creator\030\005 \001" +
-      "(\t\022\023\n\013description\030\006 \001(\t\022\014\n\004type\030\007 \001(\t\022\013\n" +
-      "\003ttl\030\010 \001(\t\0221\n\020interactiveSpark\030\t \001(\0132\027.u" +
-      "sage.InteractiveSpark\0224\n\016resourceMounts\030" +
-      "\n \003(\0132\034.usage.CDPCDEResourceDetails\022\016\n\006c" +
-      "lient\030\013 \001(\t\022\017\n\007created\030\014 \001(\004\022\'\n\010metadata" +
-      "\030\r \001(\0132\025.usage.CDPCDEMetadata\022\034\n\024instanc" +
-      "eSparkConfigs\030\016 \001(\t\"O\n CDPCDESuspendResu" +
-      "meOperationType\"+\n\005Value\022\t\n\005UNSET\020\000\022\013\n\007S" +
-      "USPEND\020\001\022\n\n\006RESUME\020\002\"\201\001\n+CDPCDEAppInstan" +
-      "ceSuspendResumeOperationType\"R\n\005Value\022\026\n" +
-      "\022APP_INSTANCE_UNSET\020\000\022\030\n\024APP_INSTANCE_SU" +
-      "SPEND\020\001\022\027\n\023APP_INSTANCE_RESUME\020\002\"\231\002\n\'CDP" +
-      "CDEAppInstanceSuspendResumeRequested\022\021\n\t" +
-      "clusterID\030\001 \001(\t\022\022\n\ninstanceID\030\002 \001(\t\022\021\n\ta" +
-      "ccountId\030\003 \001(\t\022\022\n\nclusterCrn\030\004 \001(\t\022\020\n\010ac" +
-      "torCrn\030\005 \001(\t\022\022\n\ncdeVersion\030\006 \001(\t\022O\n\roper" +
-      "ationType\030\007 \001(\01628.usage.CDPCDEAppInstanc" +
-      "eSuspendResumeOperationType.Value\022\025\n\ratt" +
-      "emptNumber\030\010 \001(\005\022\022\n\nworkflowId\030\t \001(\t\"\260\001\n" +
-      "+CDPCDEAppInstanceSuspendResumeStatusCha" +
-      "nged\022\021\n\tclusterID\030\001 \001(\t\022\022\n\ninstanceID\030\002 " +
-      "\001(\t\022\022\n\nclusterCrn\030\003 \001(\t\022\021\n\taccountId\030\004 \001" +
-      "(\t\022\022\n\nworkflowId\030\005 \001(\t\022\016\n\006status\030\006 \001(\t\022\017" +
-      "\n\007details\030\007 \001(\t\"\366\001\n#CDPCDEServiceSuspend" +
-      "ResumeRequested\022\021\n\tclusterID\030\001 \001(\t\022\021\n\tac" +
-      "countId\030\002 \001(\t\022\022\n\nclusterCrn\030\003 \001(\t\022\020\n\010act" +
-      "orCrn\030\004 \001(\t\022\022\n\ncdeVersion\030\005 \001(\t\022D\n\ropera" +
-      "tionType\030\006 \001(\0162-.usage.CDPCDESuspendResu" +
-      "meOperationType.Value\022\025\n\rattemptNumber\030\007" +
-      " \001(\005\022\022\n\nworkflowId\030\010 \001(\t\"\230\001\n\'CDPCDEServi" +
-      "ceSuspendResumeStatusChanged\022\021\n\tclusterI" +
-      "D\030\001 \001(\t\022\022\n\nclusterCrn\030\002 \001(\t\022\021\n\taccountId" +
-      "\030\003 \001(\t\022\022\n\nworkflowId\030\004 \001(\t\022\016\n\006status\030\005 \001" +
-      "(\t\022\017\n\007details\030\006 \001(\t\"`\n\035CDPCDEServiceMain" +
-      "tenancePhase\"?\n\005Value\022\t\n\005UNSET\020\000\022\025\n\021ENTE" +
-      "R_MAINTENANCE\020\001\022\024\n\020QUIT_MAINTENANCE\020\002\"\\\n" +
-      "%CDPCDEServiceMaintenanceOperationType\"3" +
-      "\n\005Value\022\t\n\005UNSET\020\000\022\013\n\007UPGRADE\020\001\022\022\n\016SUSPE" +
-      "ND_RESUME\020\002\"\314\002\n!CDPCDEServiceMaintenance" +
-      "Requested\022\021\n\tclusterID\030\001 \001(\t\022\021\n\taccountI" +
-      "d\030\002 \001(\t\022\022\n\nclusterCrn\030\003 \001(\t\022\022\n\ncreatorCr" +
-      "n\030\004 \001(\t\022\022\n\ncdeVersion\030\005 \001(\t\022D\n\020maintenan" +
-      "cePhase\030\006 \001(\0162*.usage.CDPCDEServiceMaint" +
-      "enancePhase.Value\022T\n\030maintenanceOperatio" +
-      "nType\030\007 \001(\01622.usage.CDPCDEServiceMainten" +
-      "anceOperationType.Value\022\025\n\rattemptNumber" +
-      "\030\010 \001(\005\022\022\n\nworkflowId\030\t \001(\t\"\226\001\n%CDPCDESer" +
-      "viceMaintenanceStatusChanged\022\021\n\tclusterI" +
-      "D\030\001 \001(\t\022\022\n\nclusterCrn\030\002 \001(\t\022\021\n\taccountId" +
-      "\030\003 \001(\t\022\022\n\nworkflowId\030\004 \001(\t\022\016\n\006status\030\005 \001" +
-      "(\t\022\017\n\007details\030\006 \001(\t\"\254\002\n\020InteractiveSpark" +
-      "\022\023\n\013driverCores\030\001 \001(\005\022\025\n\rexecutorCores\030\002" +
-      " \001(\005\022\024\n\014driverMemory\030\003 \001(\t\022\026\n\016executorMe" +
-      "mory\030\004 \001(\t\022\024\n\014numExecutors\030\005 \001(\005\022\017\n\007numJ" +
-      "ars\030\006 \001(\005\022\020\n\010numFiles\030\007 \001(\005\022\022\n\nnumPyFile" +
-      "s\030\010 \001(\005\022/\n\004conf\030\t \003(\0132!.usage.Interactiv" +
-      "eSpark.ConfEntry\022\023\n\013IdleTimeout\030\n \001(\t\032+\n" +
-      "\tConfEntry\022\013\n\003key\030\001 \001(\t\022\r\n\005value\030\002 \001(\t:\002" +
-      "8\001\"\331\001\n\031CDPCDESessionStateChanged\022\021\n\tclus" +
-      "terId\030\001 \001(\t\022\022\n\nclusterCrn\030\002 \001(\t\022\014\n\004vcId\030" +
-      "\003 \001(\t\022\n\n\002id\030\004 \001(\t\022\020\n\010newState\030\005 \001(\t\022\020\n\010o" +
-      "ldState\030\006 \001(\t\022\014\n\004type\030\007 \001(\t\022\020\n\010duration\030" +
-      "\010 \001(\004\022\016\n\006client\030\t \001(\t\022\'\n\010metadata\030\013 \001(\0132" +
-      "\025.usage.CDPCDEMetadata\"\275\002\n\036CDPCDESession" +
-      "StatementExecuted\022\021\n\tclusterId\030\001 \001(\t\022\022\n\n" +
-      "clusterCrn\030\002 \001(\t\022\014\n\004vcId\030\003 \001(\t\022\021\n\tsessio" +
-      "nId\030\004 \001(\t\022\024\n\014sessionState\030\005 \001(\t\022\014\n\004type\030" +
-      "\006 \001(\t\022\031\n\021statementNumChars\030\007 \001(\005\022\036\n\026stat" +
-      "ementSubmittedTime\030\010 \001(\004\022!\n\031statementExe" +
-      "cutionStarted\030\t \001(\004\022#\n\033statementExecutio" +
-      "nCompleted\030\n \001(\004\022\016\n\006client\030\013 \001(\t\022\034\n\024stat" +
-      "ementNumNewLines\030\014 \001(\005\"M\n\017CDPCDEEventTyp" +
-      "e\":\n\005Value\022\t\n\005UNSET\020\000\022\013\n\007CREATED\020\001\022\014\n\010MO" +
-      "DIFIED\020\002\022\013\n\007DELETED\020\003\"\323\001\n\025CDPCDEResource" +
-      "Created\022\022\n\nclusterCrn\030\001 \001(\t\022\014\n\004vcId\030\002 \001(" +
-      "\t\022.\n\010resource\030\003 \001(\0132\034.usage.CDPCDEResour" +
-      "ceDetails\022/\n\teventType\030\004 \001(\0162\034.usage.CDP" +
-      "CDEEventType.Value\022\016\n\006client\030\005 \001(\t\022\'\n\010me" +
-      "tadata\030\013 \001(\0132\025.usage.CDPCDEMetadata\"?\n\016C" +
-      "DPCDEMetadata\022-\n\013cliMetadata\030\001 \001(\0132\030.usa" +
-      "ge.CDPCDECliMetadata\"$\n\021CDPCDECliMetadat" +
-      "a\022\017\n\007version\030\001 \001(\t\"\246\001\n\030CDPCDEAWSServiceM" +
-      "etadata\022\030\n\020minimumInstances\030\001 \001(\005\022\030\n\020max" +
-      "imumInstances\030\002 \001(\005\022\034\n\024minimumSpotInstan" +
-      "ces\030\003 \001(\005\022\034\n\024maximumSpotInstances\030\004 \001(\005\022" +
-      "\024\n\014instanceType\030\005 \001(\tJ\004\010\006\020\007\"l\n\032CDPCDEAzu" +
-      "reServiceMetadata\022\030\n\020minimumInstances\030\001 " +
-      "\001(\005\022\030\n\020maximumInstances\030\002 \001(\005\022\024\n\014instanc" +
-      "eType\030\003 \001(\tJ\004\010\004\020\005\"\373\002\n\020CDPCDEJobDetails\022\017" +
-      "\n\007jobName\030\001 \001(\t\022\017\n\007jobType\030\002 \001(\t\022\020\n\010sche" +
-      "dule\030\003 \001(\t\022/\n\tresources\030\004 \003(\0132\034.usage.CD" +
-      "PCDEResourceDetails\022\031\n\021jobConfigurations" +
-      "\030\005 \001(\t\022\025\n\rpythonVersion\030\006 \001(\t\022\024\n\014driverM" +
-      "emory\030\007 \001(\t\022\026\n\016executorMemory\030\010 \001(\t\022\025\n\re" +
-      "xecutorCores\030\t \001(\005\022\023\n\013driverCores\030\n \001(\005\022" +
-      "\020\n\010logLevel\030\013 \001(\t\022\025\n\rpipelinesUsed\030\014 \001(\010" +
-      "\022/\n\007airflow\030\r \001(\0132\036.usage.CDPCDEAirflowJ" +
-      "obDetails\022\034\n\024computeConfiguration\030\016 \001(\t\"" +
-      "K\n\027CDPCDEAirflowJobDetails\0220\n\nfileMounts" +
-      "\030\001 \003(\0132\034.usage.CDPCDEResourceDetails\"y\n\025" +
-      "CDPCDEResourceDetails\022\014\n\004name\030\001 \001(\t\022\014\n\004t" +
-      "ype\030\002 \001(\t\0229\n\014pyenvDetails\030\003 \001(\0132!.usage." +
-      "CDPCDEPyenvResourceDetailsH\000B\t\n\007details\"" +
-      "\241\001\n\032CDPCDEPyenvResourceDetails\022\030\n\020number" +
-      "OfPackages\030\001 \001(\003\022\016\n\006status\030\002 \001(\t\022\024\n\014stat" +
-      "usReason\030\003 \001(\t\022\034\n\024buildDurationSeconds\030\004" +
-      " \001(\003\022\016\n\006sizeMb\030\005 \001(\003\022\025\n\rnumberOfFiles\030\006 " +
-      "\001(\003\"\354\001\n\013CDPCDVEvent\022\021\n\teventType\030\001 \001(\t\022\021" +
-      "\n\teventTime\030\002 \001(\t\022\017\n\007userCrn\030\003 \001(\t\022\022\n\ncu",
-      "stomerId\030\004 \001(\t\022\023\n\013accountName\030\005 \001(\t\022\022\n\nc" +
-      "dvVersion\030\006 \001(\t\022\r\n\005cdvId\030\007 \001(\t\022\014\n\004size\030\010" +
-      " \001(\t\022\013\n\003cpu\030\t \001(\005\022\016\n\006memory\030\n \001(\005\022\027\n\017env" +
-      "ironmentName\030\013 \001(\t\022\026\n\016environmentCrn\030\014 \001" +
-      "(\t\"\332\002\n\025CDPVMDiagnosticsEvent\022\014\n\004uuid\030\001 \001" +
-      "(\t\022\023\n\013resourceCrn\030\002 \001(\t\022\021\n\taccountId\030\003 \001" +
-      "(\t\022\023\n\013description\030\004 \001(\t\022=\n\013destination\030\005" +
-      " \001(\0162(.usage.CDPVMDiagnosticsDestination" +
-      ".Value\0223\n\006result\030\006 \001(\0162#.usage.CDPVMDiag" +
-      "nosticsResult.Value\022=\n\013failureType\030\007 \001(\016" +
-      "2(.usage.CDPVMDiagnosticsFailureType.Val" +
-      "ue\022\026\n\016failureMessage\030\010 \001(\t\022\027\n\017inputParam" +
-      "eters\030\t \001(\t\022\022\n\ncaseNumber\030\n \001(\t\"m\n\033CDPVM" +
-      "DiagnosticsDestination\"N\n\005Value\022\t\n\005UNSET" +
-      "\020\000\022\t\n\005LOCAL\020\001\022\021\n\rCLOUD_STORAGE\020\002\022\013\n\007SUPP" +
-      "ORT\020\003\022\017\n\013ENGINEERING\020\004\"H\n\026CDPVMDiagnosti" +
-      "csResult\".\n\005Value\022\t\n\005UNSET\020\000\022\016\n\nSUCCESSF" +
-      "UL\020\001\022\n\n\006FAILED\020\002\"\312\002\n\033CDPVMDiagnosticsFai" +
-      "lureType\"\252\002\n\005Value\022\t\n\005UNSET\020\000\022\033\n\027SALT_VA" +
-      "LIDATION_FAILURE\020\001\022\032\n\026INITIALIZATION_FAI" +
-      "LURE\020\002\022\036\n\032UMS_RESOURCE_CHECK_FAILURE\020\003\022\036" +
-      "\n\032PREFLIGHT_VM_CHECK_FAILURE\020\004\022\026\n\022COLLEC" +
-      "TION_FAILURE\020\005\022\022\n\016UPLOAD_FAILURE\020\006\022\023\n\017CL" +
-      "EANUP_FAILURE\020\007\022\036\n\032SALT_PILLAR_UPDATE_FA" +
-      "ILURE\020\010\022\035\n\031SALT_STATE_UPDATE_FAILURE\020\t\022\035" +
-      "\n\031TELEMETRY_UPGRADE_FAILURE\020\n\"\215\002\n\022CDPDia" +
-      "gnosticEvent\022\023\n\013resourceCrn\030\001 \001(\t\022\021\n\tacc" +
-      "ountId\030\002 \001(\t\022-\n\013serviceType\030\003 \001(\0162\030.usag" +
-      "e.ServiceType.Value\0220\n\006result\030\004 \001(\0162 .us" +
-      "age.CDPDiagnosticResult.Value\022\017\n\007details" +
-      "\030\005 \001(\t\022\026\n\016failureMessage\030\006 \001(\t\022\026\n\016enviro" +
-      "nmentCrn\030\007 \001(\t\022\027\n\017environmentName\030\010 \001(\t\022" +
-      "\024\n\014eventDetails\030\t \001(\t\"\222\002\n\013ServiceType\"\202\002" +
-      "\n\005Value\022\t\n\005UNSET\020\000\022\013\n\007DATAHUB\020\001\022\024\n\020MACHI" +
-      "NE_LEARNING\020\002\022\022\n\016DATA_WAREHOUSE\020\003\022\024\n\020DAT" +
-      "A_ENGINEERING\020\004\022\022\n\016OPERATIONAL_DB\020\005\022\r\n\tD" +
-      "ATA_FLOW\020\006\022\017\n\013ENVIRONMENT\020\007\022\n\n\006LIFTIE\020\010\022" +
-      "\021\n\rOBSERVABILITY\020\t\022\020\n\014AI_INFERENCE\020\n\022\020\n\014" +
-      "PRIVATE_LINK\020\013\022 \n\034CLOUDERA_LAKEHOUSE_OPT" +
-      "IMIZER\020\014\022\010\n\004CDSH\020\r\"\231\001\n\023CDPDiagnosticResu" +
-      "lt\"\201\001\n\005Value\022\t\n\005UNSET\020\000\022\024\n\020DBUS_UNAVAILA" +
-      "BLE\020\001\022\027\n\023METERING_HB_FAILURE\020\002\022\031\n\025CLUSTE" +
-      "R_NOT_REACHABLE\020\003\022#\n\037METERING_MONITORING" +
-      "_UNAVAILABLE\020\004\"\212\001\n\022CDPStackPatchEvent\022\023\n" +
-      "\013resourceCrn\030\001 \001(\t\022\026\n\016stackPatchType\030\002 \001" +
-      "(\t\0226\n\teventType\030\003 \001(\0162#.usage.CDPStackPa" +
-      "tchEventType.Value\022\017\n\007message\030\004 \001(\t\"T\n\026C" +
-      "DPStackPatchEventType\":\n\005Value\022\t\n\005UNSET\020" +
-      "\000\022\014\n\010AFFECTED\020\001\022\013\n\007SUCCESS\020\002\022\013\n\007FAILURE\020" +
-      "\003\"n\n\030CDPPEMCertificateCreated\022>\n\016request" +
-      "Details\030\001 \001(\0132&.usage.CDPPEMCertificateR" +
-      "equestDetails\022\022\n\nworkflowId\030\002 \001(\t\"\217\001\n\030CD" +
-      "PPEMCertificateRenewed\022>\n\016requestDetails" +
-      "\030\001 \001(\0132&.usage.CDPPEMCertificateRequestD" +
-      "etails\022\022\n\nworkflowId\030\002 \001(\t\022\037\n\027prevCertif" +
-      "icateProvider\030\003 \001(\t\"t\n\030CDPPEMCertificate" +
-      "Revoked\022>\n\016requestDetails\030\001 \001(\0132&.usage." +
-      "CDPPEMCertificateRequestDetails\022\030\n\020revoc" +
-      "ationReason\030\002 \001(\t\"\326\001\n\037CDPPEMCertificateR" +
-      "equestDetails\022\021\n\taccountId\030\001 \001(\t\022\022\n\nclus" +
-      "terCrn\030\002 \001(\t\022\022\n\nclientName\030\003 \001(\t\022\030\n\020cert" +
-      "SerialNumber\030\004 \001(\t\022\013\n\003san\030\005 \001(\t\022\017\n\007sanHa" +
-      "sh\030\006 \001(\t\022\021\n\tnotBefore\030\007 \001(\t\022\020\n\010notAfter\030" +
-      "\010 \001(\t\022\033\n\023certificateProvider\030\t \001(\t\"\213\002\n\014R" +
-      "MUsageEvent\022\021\n\trequestId\030\001 \001(\t\022\020\n\010actorC" +
-      "rn\030\002 \001(\t\022\022\n\ncontroller\030\003 \001(\t\022\024\n\014eventSta" +
-      "rted\030\004 \001(\004\022\025\n\reventFinished\030\005 \001(\004\022\024\n\014res" +
-      "ultStatus\030\006 \001(\r\0224\n\013eventSource\030\007 \001(\0162\037.u" +
-      "sage.RMUsageEventSource.Value\022\025\n\rrequest" +
-      "Length\030\010 \001(\004\022\026\n\016responseLength\030\t \001(\004\022\032\n\022" +
-      "applicationVersion\030\n \001(\t\"9\n\022RMUsageEvent" +
-      "Source\"#\n\005Value\022\t\n\005UNSET\020\000\022\006\n\002UI\020\001\022\007\n\003CL" +
-      "I\020\002\"\313\001\n\034CDPSaltPasswordRotationEvent\022\023\n\013" +
-      "resourceCrn\030\001 \001(\t\022?\n\006reason\030\002 \001(\0162/.usag" +
-      "e.CDPSaltPasswordRotationEventReason.Val" +
-      "ue\022D\n\013eventResult\030\003 \001(\0162/.usage.CDPSaltP" +
-      "asswordRotationEventResult.Value\022\017\n\007mess" +
-      "age\030\004 \001(\t\"c\n\"CDPSaltPasswordRotationEven" +
-      "tReason\"=\n\005Value\022\t\n\005UNSET\020\000\022\n\n\006MANUAL\020\001\022" +
-      "\013\n\007EXPIRED\020\002\022\020\n\014UNAUTHORIZED\020\003\"R\n\"CDPSal" +
-      "tPasswordRotationEventResult\",\n\005Value\022\t\n" +
-      "\005UNSET\020\000\022\013\n\007SUCCESS\020\001\022\013\n\007FAILURE\020\002\"\360\002\n\025C" +
-      "DPAssignTrialAccount\022\021\n\taccountId\030\001 \001(\t\022" +
-      "\016\n\006userId\030\002 \001(\t\022\036\n\026managedSkynetAccountI" +
-      "d\030\003 \001(\t\022\036\n\026identityProviderUserId\030\004 \001(\t\022" +
-      "\025\n\rsfdcContactId\030\005 \001(\t\022/\n\017cdpTrialDetail" +
-      "s\030\006 \001(\0132\026.usage.CDPTrialDetails\0227\n\023cdpTr" +
-      "ialEnvironment\030\007 \001(\0132\032.usage.CDPTrialEnv" +
-      "ironment\0221\n\006status\030\010 \001(\0162!.usage.CDPAssi" +
-      "gnTrialStatus.Value\022\017\n\007trialId\030\t \001(\t\022\026\n\016" +
-      "cloudAccountId\030\n \001(\t\022\027\n\017userEmailDomain\030" +
-      "\013 \001(\t\"\257\001\n\034CDPTrialAccountStatusChanged\022\021" +
-      "\n\taccountId\030\001 \001(\t\0222\n\022oldCdpTrialDetails\030" +
-      "\002 \001(\0132\026.usage.CDPTrialDetails\0222\n\022newCdpT" +
-      "rialDetails\030\003 \001(\0132\026.usage.CDPTrialDetail" +
-      "s\022\024\n\014initiatorCrn\030\004 \001(\t\"p\n\017CDPTrialDetai" +
-      "ls\022(\n\006status\030\001 \001(\0162\030.usage.TrialStatus.V" +
-      "alue\022\021\n\tstartTime\030\002 \001(\004\022\017\n\007endTime\030\003 \001(\004" +
-      "\022\017\n\007trialId\030\004 \001(\t\"?\n\013TrialStatus\"0\n\005Valu" +
-      "e\022\n\n\006ACTIVE\020\000\022\013\n\007EXPIRED\020\001\022\016\n\nTERMINATED" +
-      "\020\002\"\\\n\023CDPTrialEnvironment\022\013\n\003crn\030\001 \001(\t\022\014" +
-      "\n\004name\030\002 \001(\t\022*\n\tworkloads\030\003 \003(\0132\027.usage." +
-      "CDPTrialWorkload\"X\n\020CDPTrialWorkload\022\017\n\007" +
-      "pattern\030\001 \001(\t\0223\n\006status\030\002 \001(\0162#.usage.CD" +
-      "PTrialWorkloadStatus.Value\"]\n\026CDPTrialWo" +
-      "rkloadStatus\"C\n\005Value\022\020\n\014NOT_DEPLOYED\020\000\022" +
-      "\032\n\026DEPLOYMENT_IN_PROGRESS\020\001\022\014\n\010DEPLOYED\020" +
-      "\002\"U\n\024CDPAssignTrialStatus\"=\n\005Value\022\r\n\tRE" +
-      "QUESTED\020\000\022\014\n\010ASSIGNED\020\001\022\n\n\006FAILED\020\002\022\013\n\007I" +
-      "NVITED\020\003\"2\n\027CDPVerticalScaleDetails\022\027\n\017n" +
-      "ewInstanceType\030\001 \001(\t\"\317\001\n\rCDPRecipeType\"\275" +
-      "\001\n\005Value\022\013\n\007UNKNOWN\020\000\022\036\n\032PRE_CLOUDERA_MA" +
-      "NAGER_START\020\001\022\032\n\026PRE_SERVICE_DEPLOYMENT\020" +
-      "\002\022\023\n\017PRE_TERMINATION\020\003\022\037\n\033POST_CLOUDERA_" +
-      "MANAGER_START\020\004\022\030\n\024POST_CLUSTER_INSTALL\020" +
-      "\005\022\033\n\027POST_SERVICE_DEPLOYMENT\020\006\"]\n\017CDPRec" +
-      "ipeStatus\"J\n\005Value\022\013\n\007UNKNOWN\020\000\022\013\n\007CREAT" +
-      "ED\020\001\022\014\n\010ATTACHED\020\002\022\014\n\010DETACHED\020\003\022\013\n\007DELE" +
-      "TED\020\004\"\301\001\n\016CDPRecipeEvent\022,\n\006status\030\001 \001(\016" +
-      "2\034.usage.CDPRecipeStatus.Value\022\021\n\trecipe" +
-      "Crn\030\002 \001(\t\022\014\n\004name\030\003 \001(\t\022(\n\004type\030\004 \001(\0162\032." +
-      "usage.CDPRecipeType.Value\022\021\n\thostGroup\030\005" +
-      " \001(\t\022\020\n\010stackCrn\030\006 \001(\t\022\021\n\taccountId\030\007 \001(" +
-      "\t\"L\n\032CDPEncryptionProfileStatus\".\n\005Value" +
-      "\022\013\n\007UNKNOWN\020\000\022\013\n\007CREATED\020\001\022\013\n\007DELETED\020\002\"" +
-      "\260\001\n\031CDPEncryptionProfileEvent\0227\n\006status\030" +
-      "\001 \001(\0162\'.usage.CDPEncryptionProfileStatus" +
-      ".Value\022\034\n\024encryptionProfileCrn\030\002 \001(\t\022\021\n\t" +
-      "accountId\030\003 \001(\t\022\023\n\013tlsVersions\030\004 \001(\t\022\024\n\014" +
-      "cipherSuites\030\005 \001(\t\"\210\001\n\035CDPClusterCreatio" +
-      "nRecipeEvent\022\020\n\010stackCrn\030\001 \001(\t\022\023\n\013recipe" +
-      "Count\030\002 \001(\005\022\023\n\013typeDetails\030\003 \001(\t\022\030\n\020host" +
-      "GroupDetails\030\004 \001(\t\022\021\n\taccountId\030\005 \001(\t\"\352\004" +
-      "\n\026CDPMEMValidationResult\022\023\n\013resourceCrn\030" +
-      "\001 \001(\t\022\021\n\taccountId\030\002 \001(\t\022-\n\013serviceType\030" +
-      "\003 \001(\0162\030.usage.ServiceType.Value\022\026\n\016start" +
-      "Timestamp\030\004 \001(\004\022\024\n\014endTimestamp\030\005 \001(\004\022\r\n" +
-      "\005error\030\006 \001(\t\022 \n\030nodeCountFromUsageEvents" +
-      "\030\007 \001(\005\022\037\n\027nodeCountFromHeartbeats\030\010 \001(\005\022" +
-      "3\n\006status\030\t \001(\0162#.usage.CDPMEMValidation" +
-      "Status.Value\022\032\n\022lastEventTimestamp\030\n \001(\004" +
-      "\022\027\n\017usageEventCount\030\013 \001(\005\022\033\n\023validationT" +
-      "imestamp\030\014 \001(\004\022\024\n\014validationID\030\r \001(\004\022\024\n\014" +
-      "errorDetails\030\016 \001(\t\022\031\n\021validationDetails\030" +
-      "\017 \001(\t\0225\n\007version\030\020 \001(\0162$.usage.CDPMEMVal" +
-      "idationVersion.Value\022\024\n\014instanceType\030\021 \001" +
-      "(\t\022\026\n\016serviceFeature\030\022 \001(\t\022!\n\031meteringVa" +
-      "lidationDetails\030\023 \001(\t\022#\n\033usageEventValid" +
-      "ationDetails\030\024 \001(\t\"D\n\026CDPMEMValidationSt" +
-      "atus\"*\n\005Value\022\t\n\005UNSET\020\000\022\n\n\006PASSED\020\001\022\n\n\006" +
-      "FAILED\020\002\"2\n\027CDPMEMValidationVersion\"\027\n\005V" +
-      "alue\022\006\n\002V1\020\000\022\006\n\002V2\020\001\"\307\001\n\"CDPEnvironmentP" +
-      "roxyConfigEditEvent\022\026\n\016environmentCrn\030\001 " +
-      "\001(\t\022\026\n\016proxyConfigCrn\030\002 \001(\t\022\036\n\026previousP" +
-      "roxyConfigCrn\030\003 \001(\t\022@\n\006result\030\004 \001(\01620.us" +
-      "age.CDPEnvironmentProxyConfigEditResult." +
-      "Value\022\017\n\007message\030\005 \001(\t\"\237\001\n#CDPEnvironmen" +
-      "tProxyConfigEditResult\"x\n\005Value\022\t\n\005UNSET" +
-      "\020\000\022\013\n\007SUCCESS\020\001\022\027\n\023ENVIRONMENT_FAILURE\020\002" +
-      "\022\023\n\017FREEIPA_FAILURE\020\003\022\024\n\020DATALAKE_FAILUR" +
-      "E\020\004\022\023\n\017DATAHUB_FAILURE\020\005\"\271\002\n\017K8SEngineSt" +
-      "atus\022\020\n\010engineId\030\001 \001(\t\022*\n\006status\030\002 \001(\0162\032" +
-      ".usage.WorkloadEventStatus\022\r\n\005podIP\030\003 \001(" +
-      "\t\022\021\n\toomKilled\030\004 \001(\010\022\023\n\013k8sExitCode\030\005 \001(" +
-      "\005\022\021\n\tk8sSignal\030\006 \001(\005\022\022\n\nk8sMessage\030\007 \001(\t" +
-      "\022\021\n\tk8sReason\030\010 \001(\t\022\024\n\014k8sStartedAt\030\t \001(" +
-      "\004\022\025\n\rk8sFinishedAt\030\n \001(\004\022\r\n\005found\030\013 \001(\010\022" +
-      ";\n\021internalErrorCode\030\014 \001(\0162 .usage.Workl" +
-      "oadInternalErrorCode\":\n\021UsageRuntimeAddo" +
-      "n\022\022\n\nuniqueName\030\001 \001(\t\022\021\n\tcomponent\030\002 \001(\t" +
-      "\"P\n\014UsageRuntime\022\016\n\006kernel\030\001 \001(\t\022\016\n\006edit" +
-      "or\030\002 \001(\t\022\017\n\007version\030\003 \001(\t\022\017\n\007edition\030\004 \001" +
-      "(\t\"\242\002\n\021SessionStartEvent\022\013\n\003cpu\030\002 \001(\002\022\013\n" +
+      "ed\030\013 \001(\t\022\024\n\014sparkConfigs\030\014 \001(\t\"M\n\027CDPCDE" +
+      "SpotInstanceUsage\"2\n\005Value\022\t\n\005UNSET\020\000\022\013\n" +
+      "\007DEFAULT\020\001\022\007\n\003ALL\020\002\022\010\n\004NONE\020\003\"\210\001\n!CDPCDE" +
+      "VirtualClusterStatusChanged\022\n\n\002id\030\001 \001(\t\022" +
+      "\022\n\nclusterCrn\030\002 \001(\t\022\021\n\taccountId\030\003 \001(\t\022\016" +
+      "\n\006status\030\010 \001(\t\022\016\n\006reason\030\007 \001(\tJ\004\010\004\020\005J\004\010\005" +
+      "\020\006J\004\010\006\020\007\"\242\002\n\035CDPCDEServiceUpgradeRequest" +
+      "ed\022\n\n\002id\030\001 \001(\t\022\022\n\nclusterCrn\030\002 \001(\t\022\021\n\tac" +
+      "countId\030\003 \001(\t\022\023\n\013fromVersion\030\004 \001(\t\022\021\n\tto" +
+      "Version\030\005 \001(\t\022\031\n\021kubernetesUpgrade\030\006 \001(\010" +
+      "\022 \n\030currentKubernetesVersion\030\007 \001(\t\022\037\n\027ta" +
+      "rgetKubernetesVersion\030\010 \001(\t\022\022\n\nworkflowI" +
+      "d\030\t \001(\t\022\014\n\004step\030\n \001(\t\022\017\n\007isRetry\030\013 \001(\010\022\025" +
+      "\n\rattemptNumber\030\014 \001(\005\"x\n!CDPCDEServiceUp" +
+      "gradeStatusChanged\022\n\n\002id\030\001 \001(\t\022\022\n\ncluste" +
+      "rCrn\030\002 \001(\t\022\022\n\nworkflowId\030\003 \001(\t\022\017\n\007detail" +
+      "s\030\004 \001(\t\022\016\n\006status\030\005 \001(\t\"f\n\035CDPCDEActiveS" +
+      "ervicesHeartbeat\022E\n\032cdpCDEActiveServiceD" +
+      "etails\030\001 \003(\0132!.usage.CDPCDEActiveService" +
+      "Details\"\216\002\n\032CDPCDEActiveServiceDetails\022\n" +
+      "\n\002id\030\001 \001(\t\022\021\n\taccountId\030\002 \001(\t\022\026\n\016environ" +
+      "mentCrn\030\003 \001(\t\022\022\n\nclusterCrn\030\004 \001(\t\022D\n\017env" +
+      "ironmentType\030\005 \001(\0162+.usage.CDPEnvironmen" +
+      "tsEnvironmentType.Value\022\022\n\ncdeVersion\030\006 " +
+      "\001(\t\022\016\n\006status\030\007 \001(\t\022\031\n\021kubernetesVersion" +
+      "\030\010 \001(\t\022 \n\030numActiveVirtualClusters\030\t \001(\005" +
+      "\"V\n\027CDPCDEActiveVCHeartbeat\022;\n\025cdpCDEAct" +
+      "iveVCDetails\030\001 \003(\0132\034.usage.CDPCDEActiveV" +
+      "CDetails\"\277\001\n\025CDPCDEActiveVCDetails\022\n\n\002id" +
+      "\030\001 \001(\t\022\021\n\tclusterId\030\002 \001(\t\022\022\n\nclusterCrn\030" +
+      "\003 \001(\t\022\021\n\taccountId\030\004 \001(\t\022\024\n\014sparkVersion" +
+      "\030\005 \001(\t\022\016\n\006status\030\006 \001(\t\022\017\n\007appTier\030\007 \001(\t\022" +
+      "\023\n\013sparkOSName\030\010 \001(\t\022\024\n\014sparkConfigs\030\t \001" +
+      "(\t\"\276\002\n\031CDPCDEJobRunStatusChanged\022\022\n\nclus" +
+      "terCrn\030\001 \001(\t\022\014\n\004vcId\030\002 \001(\t\022\r\n\005runId\030\003 \001(" +
+      "\t\022\014\n\004user\030\010 \001(\t\022\016\n\006status\030\004 \001(\t\022+\n\njobDe" +
+      "tails\030\005 \001(\0132\027.usage.CDPCDEJobDetails\022\017\n\007" +
+      "started\030\006 \001(\004\022\r\n\005ended\030\007 \001(\004\022\020\n\010duration" +
+      "\030\t \001(\005\022\016\n\006client\030\n \001(\t\022\'\n\010metadata\030\013 \001(\013" +
+      "2\025.usage.CDPCDEMetadata\022\034\n\024computeConfig" +
+      "uration\030\014 \001(\t\022\034\n\024instanceSparkConfigs\030\r " +
+      "\001(\t\"\304\001\n\020CDPCDEJobCreated\022\022\n\nclusterCrn\030\001" +
+      " \001(\t\022\014\n\004vcId\030\002 \001(\t\022$\n\003job\030\003 \001(\0132\027.usage." +
+      "CDPCDEJobDetails\022/\n\teventType\030\004 \001(\0162\034.us" +
+      "age.CDPCDEEventType.Value\022\016\n\006client\030\005 \001(" +
+      "\t\022\'\n\010metadata\030\013 \001(\0132\025.usage.CDPCDEMetada" +
+      "ta\"\353\002\n\026CDPCDESessionRequested\022\021\n\tcluster" +
+      "Id\030\001 \001(\t\022\022\n\nclusterCrn\030\002 \001(\t\022\014\n\004vcId\030\003 \001" +
+      "(\t\022\n\n\002id\030\004 \001(\t\022\017\n\007creator\030\005 \001(\t\022\023\n\013descr" +
+      "iption\030\006 \001(\t\022\014\n\004type\030\007 \001(\t\022\013\n\003ttl\030\010 \001(\t\022" +
+      "1\n\020interactiveSpark\030\t \001(\0132\027.usage.Intera" +
+      "ctiveSpark\0224\n\016resourceMounts\030\n \003(\0132\034.usa" +
+      "ge.CDPCDEResourceDetails\022\016\n\006client\030\013 \001(\t" +
+      "\022\017\n\007created\030\014 \001(\004\022\'\n\010metadata\030\r \001(\0132\025.us" +
+      "age.CDPCDEMetadata\022\034\n\024instanceSparkConfi" +
+      "gs\030\016 \001(\t\"O\n CDPCDESuspendResumeOperation" +
+      "Type\"+\n\005Value\022\t\n\005UNSET\020\000\022\013\n\007SUSPEND\020\001\022\n\n" +
+      "\006RESUME\020\002\"\201\001\n+CDPCDEAppInstanceSuspendRe" +
+      "sumeOperationType\"R\n\005Value\022\026\n\022APP_INSTAN" +
+      "CE_UNSET\020\000\022\030\n\024APP_INSTANCE_SUSPEND\020\001\022\027\n\023" +
+      "APP_INSTANCE_RESUME\020\002\"\231\002\n\'CDPCDEAppInsta" +
+      "nceSuspendResumeRequested\022\021\n\tclusterID\030\001" +
+      " \001(\t\022\022\n\ninstanceID\030\002 \001(\t\022\021\n\taccountId\030\003 " +
+      "\001(\t\022\022\n\nclusterCrn\030\004 \001(\t\022\020\n\010actorCrn\030\005 \001(" +
+      "\t\022\022\n\ncdeVersion\030\006 \001(\t\022O\n\roperationType\030\007" +
+      " \001(\01628.usage.CDPCDEAppInstanceSuspendRes" +
+      "umeOperationType.Value\022\025\n\rattemptNumber\030" +
+      "\010 \001(\005\022\022\n\nworkflowId\030\t \001(\t\"\260\001\n+CDPCDEAppI" +
+      "nstanceSuspendResumeStatusChanged\022\021\n\tclu" +
+      "sterID\030\001 \001(\t\022\022\n\ninstanceID\030\002 \001(\t\022\022\n\nclus" +
+      "terCrn\030\003 \001(\t\022\021\n\taccountId\030\004 \001(\t\022\022\n\nworkf" +
+      "lowId\030\005 \001(\t\022\016\n\006status\030\006 \001(\t\022\017\n\007details\030\007" +
+      " \001(\t\"\366\001\n#CDPCDEServiceSuspendResumeReque" +
+      "sted\022\021\n\tclusterID\030\001 \001(\t\022\021\n\taccountId\030\002 \001" +
+      "(\t\022\022\n\nclusterCrn\030\003 \001(\t\022\020\n\010actorCrn\030\004 \001(\t" +
+      "\022\022\n\ncdeVersion\030\005 \001(\t\022D\n\roperationType\030\006 " +
+      "\001(\0162-.usage.CDPCDESuspendResumeOperation" +
+      "Type.Value\022\025\n\rattemptNumber\030\007 \001(\005\022\022\n\nwor" +
+      "kflowId\030\010 \001(\t\"\230\001\n\'CDPCDEServiceSuspendRe" +
+      "sumeStatusChanged\022\021\n\tclusterID\030\001 \001(\t\022\022\n\n" +
+      "clusterCrn\030\002 \001(\t\022\021\n\taccountId\030\003 \001(\t\022\022\n\nw" +
+      "orkflowId\030\004 \001(\t\022\016\n\006status\030\005 \001(\t\022\017\n\007detai" +
+      "ls\030\006 \001(\t\"`\n\035CDPCDEServiceMaintenancePhas" +
+      "e\"?\n\005Value\022\t\n\005UNSET\020\000\022\025\n\021ENTER_MAINTENAN" +
+      "CE\020\001\022\024\n\020QUIT_MAINTENANCE\020\002\"\\\n%CDPCDEServ" +
+      "iceMaintenanceOperationType\"3\n\005Value\022\t\n\005" +
+      "UNSET\020\000\022\013\n\007UPGRADE\020\001\022\022\n\016SUSPEND_RESUME\020\002" +
+      "\"\314\002\n!CDPCDEServiceMaintenanceRequested\022\021" +
+      "\n\tclusterID\030\001 \001(\t\022\021\n\taccountId\030\002 \001(\t\022\022\n\n" +
+      "clusterCrn\030\003 \001(\t\022\022\n\ncreatorCrn\030\004 \001(\t\022\022\n\n" +
+      "cdeVersion\030\005 \001(\t\022D\n\020maintenancePhase\030\006 \001" +
+      "(\0162*.usage.CDPCDEServiceMaintenancePhase" +
+      ".Value\022T\n\030maintenanceOperationType\030\007 \001(\016" +
+      "22.usage.CDPCDEServiceMaintenanceOperati" +
+      "onType.Value\022\025\n\rattemptNumber\030\010 \001(\005\022\022\n\nw" +
+      "orkflowId\030\t \001(\t\"\226\001\n%CDPCDEServiceMainten" +
+      "anceStatusChanged\022\021\n\tclusterID\030\001 \001(\t\022\022\n\n" +
+      "clusterCrn\030\002 \001(\t\022\021\n\taccountId\030\003 \001(\t\022\022\n\nw" +
+      "orkflowId\030\004 \001(\t\022\016\n\006status\030\005 \001(\t\022\017\n\007detai" +
+      "ls\030\006 \001(\t\"\254\002\n\020InteractiveSpark\022\023\n\013driverC" +
+      "ores\030\001 \001(\005\022\025\n\rexecutorCores\030\002 \001(\005\022\024\n\014dri" +
+      "verMemory\030\003 \001(\t\022\026\n\016executorMemory\030\004 \001(\t\022" +
+      "\024\n\014numExecutors\030\005 \001(\005\022\017\n\007numJars\030\006 \001(\005\022\020" +
+      "\n\010numFiles\030\007 \001(\005\022\022\n\nnumPyFiles\030\010 \001(\005\022/\n\004" +
+      "conf\030\t \003(\0132!.usage.InteractiveSpark.Conf" +
+      "Entry\022\023\n\013IdleTimeout\030\n \001(\t\032+\n\tConfEntry\022" +
+      "\013\n\003key\030\001 \001(\t\022\r\n\005value\030\002 \001(\t:\0028\001\"\331\001\n\031CDPC" +
+      "DESessionStateChanged\022\021\n\tclusterId\030\001 \001(\t" +
+      "\022\022\n\nclusterCrn\030\002 \001(\t\022\014\n\004vcId\030\003 \001(\t\022\n\n\002id" +
+      "\030\004 \001(\t\022\020\n\010newState\030\005 \001(\t\022\020\n\010oldState\030\006 \001" +
+      "(\t\022\014\n\004type\030\007 \001(\t\022\020\n\010duration\030\010 \001(\004\022\016\n\006cl" +
+      "ient\030\t \001(\t\022\'\n\010metadata\030\013 \001(\0132\025.usage.CDP" +
+      "CDEMetadata\"\275\002\n\036CDPCDESessionStatementEx" +
+      "ecuted\022\021\n\tclusterId\030\001 \001(\t\022\022\n\nclusterCrn\030" +
+      "\002 \001(\t\022\014\n\004vcId\030\003 \001(\t\022\021\n\tsessionId\030\004 \001(\t\022\024" +
+      "\n\014sessionState\030\005 \001(\t\022\014\n\004type\030\006 \001(\t\022\031\n\021st" +
+      "atementNumChars\030\007 \001(\005\022\036\n\026statementSubmit" +
+      "tedTime\030\010 \001(\004\022!\n\031statementExecutionStart" +
+      "ed\030\t \001(\004\022#\n\033statementExecutionCompleted\030" +
+      "\n \001(\004\022\016\n\006client\030\013 \001(\t\022\034\n\024statementNumNew" +
+      "Lines\030\014 \001(\005\"M\n\017CDPCDEEventType\":\n\005Value\022" +
+      "\t\n\005UNSET\020\000\022\013\n\007CREATED\020\001\022\014\n\010MODIFIED\020\002\022\013\n" +
+      "\007DELETED\020\003\"\323\001\n\025CDPCDEResourceCreated\022\022\n\n" +
+      "clusterCrn\030\001 \001(\t\022\014\n\004vcId\030\002 \001(\t\022.\n\010resour" +
+      "ce\030\003 \001(\0132\034.usage.CDPCDEResourceDetails\022/" +
+      "\n\teventType\030\004 \001(\0162\034.usage.CDPCDEEventTyp" +
+      "e.Value\022\016\n\006client\030\005 \001(\t\022\'\n\010metadata\030\013 \001(" +
+      "\0132\025.usage.CDPCDEMetadata\"?\n\016CDPCDEMetada" +
+      "ta\022-\n\013cliMetadata\030\001 \001(\0132\030.usage.CDPCDECl" +
+      "iMetadata\"$\n\021CDPCDECliMetadata\022\017\n\007versio" +
+      "n\030\001 \001(\t\"\246\001\n\030CDPCDEAWSServiceMetadata\022\030\n\020" +
+      "minimumInstances\030\001 \001(\005\022\030\n\020maximumInstanc" +
+      "es\030\002 \001(\005\022\034\n\024minimumSpotInstances\030\003 \001(\005\022\034" +
+      "\n\024maximumSpotInstances\030\004 \001(\005\022\024\n\014instance" +
+      "Type\030\005 \001(\tJ\004\010\006\020\007\"l\n\032CDPCDEAzureServiceMe" +
+      "tadata\022\030\n\020minimumInstances\030\001 \001(\005\022\030\n\020maxi" +
+      "mumInstances\030\002 \001(\005\022\024\n\014instanceType\030\003 \001(\t" +
+      "J\004\010\004\020\005\"\373\002\n\020CDPCDEJobDetails\022\017\n\007jobName\030\001" +
+      " \001(\t\022\017\n\007jobType\030\002 \001(\t\022\020\n\010schedule\030\003 \001(\t\022" +
+      "/\n\tresources\030\004 \003(\0132\034.usage.CDPCDEResourc" +
+      "eDetails\022\031\n\021jobConfigurations\030\005 \001(\t\022\025\n\rp" +
+      "ythonVersion\030\006 \001(\t\022\024\n\014driverMemory\030\007 \001(\t" +
+      "\022\026\n\016executorMemory\030\010 \001(\t\022\025\n\rexecutorCore" +
+      "s\030\t \001(\005\022\023\n\013driverCores\030\n \001(\005\022\020\n\010logLevel" +
+      "\030\013 \001(\t\022\025\n\rpipelinesUsed\030\014 \001(\010\022/\n\007airflow" +
+      "\030\r \001(\0132\036.usage.CDPCDEAirflowJobDetails\022\034" +
+      "\n\024computeConfiguration\030\016 \001(\t\"K\n\027CDPCDEAi" +
+      "rflowJobDetails\0220\n\nfileMounts\030\001 \003(\0132\034.us" +
+      "age.CDPCDEResourceDetails\"y\n\025CDPCDEResou" +
+      "rceDetails\022\014\n\004name\030\001 \001(\t\022\014\n\004type\030\002 \001(\t\0229" +
+      "\n\014pyenvDetails\030\003 \001(\0132!.usage.CDPCDEPyenv" +
+      "ResourceDetailsH\000B\t\n\007details\"\241\001\n\032CDPCDEP" +
+      "yenvResourceDetails\022\030\n\020numberOfPackages\030" +
+      "\001 \001(\003\022\016\n\006status\030\002 \001(\t\022\024\n\014statusReason\030\003 " +
+      "\001(\t\022\034\n\024buildDurationSeconds\030\004 \001(\003\022\016\n\006siz",
+      "eMb\030\005 \001(\003\022\025\n\rnumberOfFiles\030\006 \001(\003\"\354\001\n\013CDP" +
+      "CDVEvent\022\021\n\teventType\030\001 \001(\t\022\021\n\teventTime" +
+      "\030\002 \001(\t\022\017\n\007userCrn\030\003 \001(\t\022\022\n\ncustomerId\030\004 " +
+      "\001(\t\022\023\n\013accountName\030\005 \001(\t\022\022\n\ncdvVersion\030\006" +
+      " \001(\t\022\r\n\005cdvId\030\007 \001(\t\022\014\n\004size\030\010 \001(\t\022\013\n\003cpu" +
+      "\030\t \001(\005\022\016\n\006memory\030\n \001(\005\022\027\n\017environmentNam" +
+      "e\030\013 \001(\t\022\026\n\016environmentCrn\030\014 \001(\t\"\332\002\n\025CDPV" +
+      "MDiagnosticsEvent\022\014\n\004uuid\030\001 \001(\t\022\023\n\013resou" +
+      "rceCrn\030\002 \001(\t\022\021\n\taccountId\030\003 \001(\t\022\023\n\013descr" +
+      "iption\030\004 \001(\t\022=\n\013destination\030\005 \001(\0162(.usag" +
+      "e.CDPVMDiagnosticsDestination.Value\0223\n\006r" +
+      "esult\030\006 \001(\0162#.usage.CDPVMDiagnosticsResu" +
+      "lt.Value\022=\n\013failureType\030\007 \001(\0162(.usage.CD" +
+      "PVMDiagnosticsFailureType.Value\022\026\n\016failu" +
+      "reMessage\030\010 \001(\t\022\027\n\017inputParameters\030\t \001(\t" +
+      "\022\022\n\ncaseNumber\030\n \001(\t\"m\n\033CDPVMDiagnostics" +
+      "Destination\"N\n\005Value\022\t\n\005UNSET\020\000\022\t\n\005LOCAL" +
+      "\020\001\022\021\n\rCLOUD_STORAGE\020\002\022\013\n\007SUPPORT\020\003\022\017\n\013EN" +
+      "GINEERING\020\004\"H\n\026CDPVMDiagnosticsResult\".\n" +
+      "\005Value\022\t\n\005UNSET\020\000\022\016\n\nSUCCESSFUL\020\001\022\n\n\006FAI" +
+      "LED\020\002\"\312\002\n\033CDPVMDiagnosticsFailureType\"\252\002" +
+      "\n\005Value\022\t\n\005UNSET\020\000\022\033\n\027SALT_VALIDATION_FA" +
+      "ILURE\020\001\022\032\n\026INITIALIZATION_FAILURE\020\002\022\036\n\032U" +
+      "MS_RESOURCE_CHECK_FAILURE\020\003\022\036\n\032PREFLIGHT" +
+      "_VM_CHECK_FAILURE\020\004\022\026\n\022COLLECTION_FAILUR" +
+      "E\020\005\022\022\n\016UPLOAD_FAILURE\020\006\022\023\n\017CLEANUP_FAILU" +
+      "RE\020\007\022\036\n\032SALT_PILLAR_UPDATE_FAILURE\020\010\022\035\n\031" +
+      "SALT_STATE_UPDATE_FAILURE\020\t\022\035\n\031TELEMETRY" +
+      "_UPGRADE_FAILURE\020\n\"\215\002\n\022CDPDiagnosticEven" +
+      "t\022\023\n\013resourceCrn\030\001 \001(\t\022\021\n\taccountId\030\002 \001(" +
+      "\t\022-\n\013serviceType\030\003 \001(\0162\030.usage.ServiceTy" +
+      "pe.Value\0220\n\006result\030\004 \001(\0162 .usage.CDPDiag" +
+      "nosticResult.Value\022\017\n\007details\030\005 \001(\t\022\026\n\016f" +
+      "ailureMessage\030\006 \001(\t\022\026\n\016environmentCrn\030\007 " +
+      "\001(\t\022\027\n\017environmentName\030\010 \001(\t\022\024\n\014eventDet" +
+      "ails\030\t \001(\t\"\222\002\n\013ServiceType\"\202\002\n\005Value\022\t\n\005" +
+      "UNSET\020\000\022\013\n\007DATAHUB\020\001\022\024\n\020MACHINE_LEARNING" +
+      "\020\002\022\022\n\016DATA_WAREHOUSE\020\003\022\024\n\020DATA_ENGINEERI" +
+      "NG\020\004\022\022\n\016OPERATIONAL_DB\020\005\022\r\n\tDATA_FLOW\020\006\022" +
+      "\017\n\013ENVIRONMENT\020\007\022\n\n\006LIFTIE\020\010\022\021\n\rOBSERVAB" +
+      "ILITY\020\t\022\020\n\014AI_INFERENCE\020\n\022\020\n\014PRIVATE_LIN" +
+      "K\020\013\022 \n\034CLOUDERA_LAKEHOUSE_OPTIMIZER\020\014\022\010\n" +
+      "\004CDSH\020\r\"\231\001\n\023CDPDiagnosticResult\"\201\001\n\005Valu" +
+      "e\022\t\n\005UNSET\020\000\022\024\n\020DBUS_UNAVAILABLE\020\001\022\027\n\023ME" +
+      "TERING_HB_FAILURE\020\002\022\031\n\025CLUSTER_NOT_REACH" +
+      "ABLE\020\003\022#\n\037METERING_MONITORING_UNAVAILABL" +
+      "E\020\004\"\212\001\n\022CDPStackPatchEvent\022\023\n\013resourceCr" +
+      "n\030\001 \001(\t\022\026\n\016stackPatchType\030\002 \001(\t\0226\n\tevent" +
+      "Type\030\003 \001(\0162#.usage.CDPStackPatchEventTyp" +
+      "e.Value\022\017\n\007message\030\004 \001(\t\"T\n\026CDPStackPatc" +
+      "hEventType\":\n\005Value\022\t\n\005UNSET\020\000\022\014\n\010AFFECT" +
+      "ED\020\001\022\013\n\007SUCCESS\020\002\022\013\n\007FAILURE\020\003\"n\n\030CDPPEM" +
+      "CertificateCreated\022>\n\016requestDetails\030\001 \001" +
+      "(\0132&.usage.CDPPEMCertificateRequestDetai" +
+      "ls\022\022\n\nworkflowId\030\002 \001(\t\"\217\001\n\030CDPPEMCertifi" +
+      "cateRenewed\022>\n\016requestDetails\030\001 \001(\0132&.us" +
+      "age.CDPPEMCertificateRequestDetails\022\022\n\nw" +
+      "orkflowId\030\002 \001(\t\022\037\n\027prevCertificateProvid" +
+      "er\030\003 \001(\t\"t\n\030CDPPEMCertificateRevoked\022>\n\016" +
+      "requestDetails\030\001 \001(\0132&.usage.CDPPEMCerti" +
+      "ficateRequestDetails\022\030\n\020revocationReason" +
+      "\030\002 \001(\t\"\326\001\n\037CDPPEMCertificateRequestDetai" +
+      "ls\022\021\n\taccountId\030\001 \001(\t\022\022\n\nclusterCrn\030\002 \001(" +
+      "\t\022\022\n\nclientName\030\003 \001(\t\022\030\n\020certSerialNumbe" +
+      "r\030\004 \001(\t\022\013\n\003san\030\005 \001(\t\022\017\n\007sanHash\030\006 \001(\t\022\021\n" +
+      "\tnotBefore\030\007 \001(\t\022\020\n\010notAfter\030\010 \001(\t\022\033\n\023ce" +
+      "rtificateProvider\030\t \001(\t\"\213\002\n\014RMUsageEvent" +
+      "\022\021\n\trequestId\030\001 \001(\t\022\020\n\010actorCrn\030\002 \001(\t\022\022\n" +
+      "\ncontroller\030\003 \001(\t\022\024\n\014eventStarted\030\004 \001(\004\022" +
+      "\025\n\reventFinished\030\005 \001(\004\022\024\n\014resultStatus\030\006" +
+      " \001(\r\0224\n\013eventSource\030\007 \001(\0162\037.usage.RMUsag" +
+      "eEventSource.Value\022\025\n\rrequestLength\030\010 \001(" +
+      "\004\022\026\n\016responseLength\030\t \001(\004\022\032\n\022application" +
+      "Version\030\n \001(\t\"9\n\022RMUsageEventSource\"#\n\005V" +
+      "alue\022\t\n\005UNSET\020\000\022\006\n\002UI\020\001\022\007\n\003CLI\020\002\"\313\001\n\034CDP" +
+      "SaltPasswordRotationEvent\022\023\n\013resourceCrn" +
+      "\030\001 \001(\t\022?\n\006reason\030\002 \001(\0162/.usage.CDPSaltPa" +
+      "sswordRotationEventReason.Value\022D\n\013event" +
+      "Result\030\003 \001(\0162/.usage.CDPSaltPasswordRota" +
+      "tionEventResult.Value\022\017\n\007message\030\004 \001(\t\"c" +
+      "\n\"CDPSaltPasswordRotationEventReason\"=\n\005" +
+      "Value\022\t\n\005UNSET\020\000\022\n\n\006MANUAL\020\001\022\013\n\007EXPIRED\020" +
+      "\002\022\020\n\014UNAUTHORIZED\020\003\"R\n\"CDPSaltPasswordRo" +
+      "tationEventResult\",\n\005Value\022\t\n\005UNSET\020\000\022\013\n" +
+      "\007SUCCESS\020\001\022\013\n\007FAILURE\020\002\"\360\002\n\025CDPAssignTri" +
+      "alAccount\022\021\n\taccountId\030\001 \001(\t\022\016\n\006userId\030\002" +
+      " \001(\t\022\036\n\026managedSkynetAccountId\030\003 \001(\t\022\036\n\026" +
+      "identityProviderUserId\030\004 \001(\t\022\025\n\rsfdcCont" +
+      "actId\030\005 \001(\t\022/\n\017cdpTrialDetails\030\006 \001(\0132\026.u" +
+      "sage.CDPTrialDetails\0227\n\023cdpTrialEnvironm" +
+      "ent\030\007 \001(\0132\032.usage.CDPTrialEnvironment\0221\n" +
+      "\006status\030\010 \001(\0162!.usage.CDPAssignTrialStat" +
+      "us.Value\022\017\n\007trialId\030\t \001(\t\022\026\n\016cloudAccoun" +
+      "tId\030\n \001(\t\022\027\n\017userEmailDomain\030\013 \001(\t\"\257\001\n\034C" +
+      "DPTrialAccountStatusChanged\022\021\n\taccountId" +
+      "\030\001 \001(\t\0222\n\022oldCdpTrialDetails\030\002 \001(\0132\026.usa" +
+      "ge.CDPTrialDetails\0222\n\022newCdpTrialDetails" +
+      "\030\003 \001(\0132\026.usage.CDPTrialDetails\022\024\n\014initia" +
+      "torCrn\030\004 \001(\t\"p\n\017CDPTrialDetails\022(\n\006statu" +
+      "s\030\001 \001(\0162\030.usage.TrialStatus.Value\022\021\n\tsta" +
+      "rtTime\030\002 \001(\004\022\017\n\007endTime\030\003 \001(\004\022\017\n\007trialId" +
+      "\030\004 \001(\t\"?\n\013TrialStatus\"0\n\005Value\022\n\n\006ACTIVE" +
+      "\020\000\022\013\n\007EXPIRED\020\001\022\016\n\nTERMINATED\020\002\"\\\n\023CDPTr" +
+      "ialEnvironment\022\013\n\003crn\030\001 \001(\t\022\014\n\004name\030\002 \001(" +
+      "\t\022*\n\tworkloads\030\003 \003(\0132\027.usage.CDPTrialWor" +
+      "kload\"X\n\020CDPTrialWorkload\022\017\n\007pattern\030\001 \001" +
+      "(\t\0223\n\006status\030\002 \001(\0162#.usage.CDPTrialWorkl" +
+      "oadStatus.Value\"]\n\026CDPTrialWorkloadStatu" +
+      "s\"C\n\005Value\022\020\n\014NOT_DEPLOYED\020\000\022\032\n\026DEPLOYME" +
+      "NT_IN_PROGRESS\020\001\022\014\n\010DEPLOYED\020\002\"U\n\024CDPAss" +
+      "ignTrialStatus\"=\n\005Value\022\r\n\tREQUESTED\020\000\022\014" +
+      "\n\010ASSIGNED\020\001\022\n\n\006FAILED\020\002\022\013\n\007INVITED\020\003\"2\n" +
+      "\027CDPVerticalScaleDetails\022\027\n\017newInstanceT" +
+      "ype\030\001 \001(\t\"\317\001\n\rCDPRecipeType\"\275\001\n\005Value\022\013\n" +
+      "\007UNKNOWN\020\000\022\036\n\032PRE_CLOUDERA_MANAGER_START" +
+      "\020\001\022\032\n\026PRE_SERVICE_DEPLOYMENT\020\002\022\023\n\017PRE_TE" +
+      "RMINATION\020\003\022\037\n\033POST_CLOUDERA_MANAGER_STA" +
+      "RT\020\004\022\030\n\024POST_CLUSTER_INSTALL\020\005\022\033\n\027POST_S" +
+      "ERVICE_DEPLOYMENT\020\006\"]\n\017CDPRecipeStatus\"J" +
+      "\n\005Value\022\013\n\007UNKNOWN\020\000\022\013\n\007CREATED\020\001\022\014\n\010ATT" +
+      "ACHED\020\002\022\014\n\010DETACHED\020\003\022\013\n\007DELETED\020\004\"\301\001\n\016C" +
+      "DPRecipeEvent\022,\n\006status\030\001 \001(\0162\034.usage.CD" +
+      "PRecipeStatus.Value\022\021\n\trecipeCrn\030\002 \001(\t\022\014" +
+      "\n\004name\030\003 \001(\t\022(\n\004type\030\004 \001(\0162\032.usage.CDPRe" +
+      "cipeType.Value\022\021\n\thostGroup\030\005 \001(\t\022\020\n\010sta" +
+      "ckCrn\030\006 \001(\t\022\021\n\taccountId\030\007 \001(\t\"L\n\032CDPEnc" +
+      "ryptionProfileStatus\".\n\005Value\022\013\n\007UNKNOWN" +
+      "\020\000\022\013\n\007CREATED\020\001\022\013\n\007DELETED\020\002\"\260\001\n\031CDPEncr" +
+      "yptionProfileEvent\0227\n\006status\030\001 \001(\0162\'.usa" +
+      "ge.CDPEncryptionProfileStatus.Value\022\034\n\024e" +
+      "ncryptionProfileCrn\030\002 \001(\t\022\021\n\taccountId\030\003" +
+      " \001(\t\022\023\n\013tlsVersions\030\004 \001(\t\022\024\n\014cipherSuite" +
+      "s\030\005 \001(\t\"\210\001\n\035CDPClusterCreationRecipeEven" +
+      "t\022\020\n\010stackCrn\030\001 \001(\t\022\023\n\013recipeCount\030\002 \001(\005" +
+      "\022\023\n\013typeDetails\030\003 \001(\t\022\030\n\020hostGroupDetail" +
+      "s\030\004 \001(\t\022\021\n\taccountId\030\005 \001(\t\"\352\004\n\026CDPMEMVal" +
+      "idationResult\022\023\n\013resourceCrn\030\001 \001(\t\022\021\n\tac" +
+      "countId\030\002 \001(\t\022-\n\013serviceType\030\003 \001(\0162\030.usa" +
+      "ge.ServiceType.Value\022\026\n\016startTimestamp\030\004" +
+      " \001(\004\022\024\n\014endTimestamp\030\005 \001(\004\022\r\n\005error\030\006 \001(" +
+      "\t\022 \n\030nodeCountFromUsageEvents\030\007 \001(\005\022\037\n\027n" +
+      "odeCountFromHeartbeats\030\010 \001(\005\0223\n\006status\030\t" +
+      " \001(\0162#.usage.CDPMEMValidationStatus.Valu" +
+      "e\022\032\n\022lastEventTimestamp\030\n \001(\004\022\027\n\017usageEv" +
+      "entCount\030\013 \001(\005\022\033\n\023validationTimestamp\030\014 " +
+      "\001(\004\022\024\n\014validationID\030\r \001(\004\022\024\n\014errorDetail" +
+      "s\030\016 \001(\t\022\031\n\021validationDetails\030\017 \001(\t\0225\n\007ve" +
+      "rsion\030\020 \001(\0162$.usage.CDPMEMValidationVers" +
+      "ion.Value\022\024\n\014instanceType\030\021 \001(\t\022\026\n\016servi" +
+      "ceFeature\030\022 \001(\t\022!\n\031meteringValidationDet" +
+      "ails\030\023 \001(\t\022#\n\033usageEventValidationDetail" +
+      "s\030\024 \001(\t\"D\n\026CDPMEMValidationStatus\"*\n\005Val" +
+      "ue\022\t\n\005UNSET\020\000\022\n\n\006PASSED\020\001\022\n\n\006FAILED\020\002\"2\n" +
+      "\027CDPMEMValidationVersion\"\027\n\005Value\022\006\n\002V1\020" +
+      "\000\022\006\n\002V2\020\001\"\307\001\n\"CDPEnvironmentProxyConfigE" +
+      "ditEvent\022\026\n\016environmentCrn\030\001 \001(\t\022\026\n\016prox" +
+      "yConfigCrn\030\002 \001(\t\022\036\n\026previousProxyConfigC" +
+      "rn\030\003 \001(\t\022@\n\006result\030\004 \001(\01620.usage.CDPEnvi" +
+      "ronmentProxyConfigEditResult.Value\022\017\n\007me" +
+      "ssage\030\005 \001(\t\"\237\001\n#CDPEnvironmentProxyConfi" +
+      "gEditResult\"x\n\005Value\022\t\n\005UNSET\020\000\022\013\n\007SUCCE" +
+      "SS\020\001\022\027\n\023ENVIRONMENT_FAILURE\020\002\022\023\n\017FREEIPA" +
+      "_FAILURE\020\003\022\024\n\020DATALAKE_FAILURE\020\004\022\023\n\017DATA" +
+      "HUB_FAILURE\020\005\"\271\002\n\017K8SEngineStatus\022\020\n\010eng" +
+      "ineId\030\001 \001(\t\022*\n\006status\030\002 \001(\0162\032.usage.Work" +
+      "loadEventStatus\022\r\n\005podIP\030\003 \001(\t\022\021\n\toomKil" +
+      "led\030\004 \001(\010\022\023\n\013k8sExitCode\030\005 \001(\005\022\021\n\tk8sSig" +
+      "nal\030\006 \001(\005\022\022\n\nk8sMessage\030\007 \001(\t\022\021\n\tk8sReas" +
+      "on\030\010 \001(\t\022\024\n\014k8sStartedAt\030\t \001(\004\022\025\n\rk8sFin" +
+      "ishedAt\030\n \001(\004\022\r\n\005found\030\013 \001(\010\022;\n\021internal" +
+      "ErrorCode\030\014 \001(\0162 .usage.WorkloadInternal" +
+      "ErrorCode\":\n\021UsageRuntimeAddon\022\022\n\nunique" +
+      "Name\030\001 \001(\t\022\021\n\tcomponent\030\002 \001(\t\"P\n\014UsageRu" +
+      "ntime\022\016\n\006kernel\030\001 \001(\t\022\016\n\006editor\030\002 \001(\t\022\017\n" +
+      "\007version\030\003 \001(\t\022\017\n\007edition\030\004 \001(\t\"\242\002\n\021Sess" +
+      "ionStartEvent\022\013\n\003cpu\030\002 \001(\002\022\013\n\003mem\030\003 \001(\002\022" +
+      "\013\n\003gpu\030\004 \001(\r\022\016\n\006userId\030\005 \001(\r\022\021\n\tprojectI" +
+      "d\030\006 \001(\r\022\016\n\006kernel\030\007 \001(\t\022\r\n\005image\030\t \001(\t\022\020" +
+      "\n\010engineId\030\n \001(\t\022\013\n\003cli\030\013 \001(\010\022/\n\017k8SEngi" +
+      "neStatus\030\014 \001(\0132\026.usage.K8SEngineStatus\022$" +
+      "\n\007runtime\030\r \001(\0132\023.usage.UsageRuntime\022(\n\006" +
+      "addons\030\016 \003(\0132\030.usage.UsageRuntimeAddonJ\004" +
+      "\010\001\020\002\"\370\001\n\017EngineStopEvent\022\016\n\006userId\030\001 \001(\r" +
+      "\022\021\n\tprojectId\030\002 \001(\r\022\020\n\010engineId\030\003 \001(\t\0227\n" +
+      "\010killedBy\030\004 \001(\0162%.usage.EngineStopEvent." +
+      "KilledByReason\022/\n\017k8SEngineStatus\030\006 \001(\0132" +
+      "\026.usage.K8SEngineStatus\"@\n\016KilledByReaso" +
+      "n\022\013\n\007UNKNOWN\020\000\022\010\n\004USER\020\001\022\013\n\007TIMEOUT\020\002\022\n\n" +
+      "\006FAILED\020\003J\004\010\005\020\006\"\330\002\n\021EngineDeleteEvent\022\020\n" +
+      "\010engineId\030\001 \001(\t\022A\n\017deletedByReason\030\002 \001(\016" +
+      "2(.usage.EngineDeleteEvent.DeletedByReas" +
+      "on\022/\n\017k8SEngineStatus\030\003 \001(\0132\026.usage.K8SE" +
+      "ngineStatus\"\274\001\n\017DeletedByReason\022\013\n\007UNKNO" +
+      "WN\020\000\022\020\n\014IDLE_TIMEOUT\020\001\022\016\n\nDB_NO_INFO\020\002\022\032" +
+      "\n\026K8S_HAS_TERMINATE_INFO\020\003\022\032\n\026DB_HAS_STO" +
+      "PPING_STATUS\020\004\022\025\n\021DB_IN_ERROR_STATE\020\005\022\037\n" +
+      "\033START_STOP_SCHEDULE_TIMEOUT\020\006\022\n\n\006NO_APP" +
+      "\020\007\"l\n\024EngineHeartBeatEvent\022\020\n\010engineId\030\001" +
+      " \001(\t\022\021\n\tengineAge\030\002 \001(\001\022/\n\017k8SEngineStat" +
+      "us\030\003 \001(\0132\026.usage.K8SEngineStatus\"\256\002\n\rJob" +
+      "StartEvent\022\014\n\004type\030\001 \001(\t\022\013\n\003cpu\030\002 \001(\002\022\013\n" +
       "\003mem\030\003 \001(\002\022\013\n\003gpu\030\004 \001(\r\022\016\n\006userId\030\005 \001(\r\022" +
       "\021\n\tprojectId\030\006 \001(\r\022\016\n\006kernel\030\007 \001(\t\022\r\n\005im" +
-      "age\030\t \001(\t\022\020\n\010engineId\030\n \001(\t\022\013\n\003cli\030\013 \001(\010" +
-      "\022/\n\017k8SEngineStatus\030\014 \001(\0132\026.usage.K8SEng" +
-      "ineStatus\022$\n\007runtime\030\r \001(\0132\023.usage.Usage" +
-      "Runtime\022(\n\006addons\030\016 \003(\0132\030.usage.UsageRun" +
-      "timeAddonJ\004\010\001\020\002\"\370\001\n\017EngineStopEvent\022\016\n\006u" +
-      "serId\030\001 \001(\r\022\021\n\tprojectId\030\002 \001(\r\022\020\n\010engine" +
-      "Id\030\003 \001(\t\0227\n\010killedBy\030\004 \001(\0162%.usage.Engin" +
-      "eStopEvent.KilledByReason\022/\n\017k8SEngineSt" +
-      "atus\030\006 \001(\0132\026.usage.K8SEngineStatus\"@\n\016Ki" +
-      "lledByReason\022\013\n\007UNKNOWN\020\000\022\010\n\004USER\020\001\022\013\n\007T" +
-      "IMEOUT\020\002\022\n\n\006FAILED\020\003J\004\010\005\020\006\"\330\002\n\021EngineDel" +
-      "eteEvent\022\020\n\010engineId\030\001 \001(\t\022A\n\017deletedByR" +
-      "eason\030\002 \001(\0162(.usage.EngineDeleteEvent.De" +
-      "letedByReason\022/\n\017k8SEngineStatus\030\003 \001(\0132\026" +
-      ".usage.K8SEngineStatus\"\274\001\n\017DeletedByReas" +
-      "on\022\013\n\007UNKNOWN\020\000\022\020\n\014IDLE_TIMEOUT\020\001\022\016\n\nDB_" +
-      "NO_INFO\020\002\022\032\n\026K8S_HAS_TERMINATE_INFO\020\003\022\032\n" +
-      "\026DB_HAS_STOPPING_STATUS\020\004\022\025\n\021DB_IN_ERROR" +
-      "_STATE\020\005\022\037\n\033START_STOP_SCHEDULE_TIMEOUT\020" +
-      "\006\022\n\n\006NO_APP\020\007\"l\n\024EngineHeartBeatEvent\022\020\n" +
-      "\010engineId\030\001 \001(\t\022\021\n\tengineAge\030\002 \001(\001\022/\n\017k8" +
-      "SEngineStatus\030\003 \001(\0132\026.usage.K8SEngineSta" +
-      "tus\"\256\002\n\rJobStartEvent\022\014\n\004type\030\001 \001(\t\022\013\n\003c" +
-      "pu\030\002 \001(\002\022\013\n\003mem\030\003 \001(\002\022\013\n\003gpu\030\004 \001(\r\022\016\n\006us" +
-      "erId\030\005 \001(\r\022\021\n\tprojectId\030\006 \001(\r\022\016\n\006kernel\030" +
-      "\007 \001(\t\022\r\n\005image\030\t \001(\t\022\020\n\010engineId\030\n \001(\t\022/" +
-      "\n\017k8SEngineStatus\030\013 \001(\0132\026.usage.K8SEngin" +
-      "eStatus\022\r\n\005jobId\030\014 \001(\r\022$\n\007runtime\030\r \001(\0132" +
-      "\023.usage.UsageRuntime\022(\n\006addons\030\016 \003(\0132\030.u" +
-      "sage.UsageRuntimeAddonJ\004\010\010\020\t\"\265\002\n\031JobCrea" +
-      "tedOrModifiedEvent\022\016\n\006userId\030\001 \001(\r\022\021\n\tpr" +
-      "ojectId\030\002 \001(\r\022\r\n\005jobId\030\003 \001(\r\022\020\n\010schedule" +
-      "\030\004 \001(\t\022\016\n\006kernel\030\005 \001(\t\022\031\n\021includeConsole" +
-      "Log\030\006 \001(\010\022\025\n\rnotifySuccess\030\007 \001(\r\022\025\n\rnoti" +
-      "fyFailure\030\010 \001(\r\022\025\n\rnotifyTimeout\030\t \001(\r\022\025" +
-      "\n\rnotifyStopped\030\n \001(\r\022\014\n\004file\030\013 \001(\t\022\031\n\021r" +
-      "eportAttachments\030\014 \001(\t\022$\n\007runtime\030\r \001(\0132" +
-      "\023.usage.UsageRuntime\"\257\002\n\024ExperimentStart" +
-      "Event\022\013\n\003cpu\030\001 \001(\002\022\013\n\003mem\030\002 \001(\002\022\013\n\003gpu\030\003" +
-      " \001(\r\022\016\n\006userId\030\004 \001(\r\022\021\n\tprojectId\030\005 \001(\r\022" +
-      "\016\n\006kernel\030\006 \001(\t\022\014\n\004file\030\007 \001(\t\022\r\n\005runId\030\010" +
-      " \001(\r\022\r\n\005image\030\t \001(\t\022\020\n\010engineId\030\n \001(\t\022/\n" +
-      "\017k8SEngineStatus\030\013 \001(\0132\026.usage.K8SEngine" +
-      "Status\022$\n\007runtime\030\014 \001(\0132\023.usage.UsageRun" +
-      "time\022(\n\006addons\030\r \003(\0132\030.usage.UsageRuntim" +
-      "eAddon\"j\n\017ExperimentEvent\022\021\n\tprojectId\030\001" +
-      " \001(\t\022\016\n\006userId\030\002 \001(\r\022\024\n\014experimentId\030\003 \001" +
-      "(\t\022\016\n\006status\030\004 \001(\t\022\016\n\006action\030\005 \001(\t\"\341\001\n\022E" +
-      "xperimentRunEvent\022\021\n\tprojectId\030\001 \001(\t\022\016\n\006" +
-      "userId\030\002 \001(\r\022\024\n\014experimentId\030\003 \001(\t\022\r\n\005ru" +
-      "nId\030\004 \001(\t\022\016\n\006status\030\005 \001(\t\022\016\n\006action\030\006 \001(" +
-      "\t\022\014\n\004tags\030\007 \001(\r\022\016\n\006params\030\t \001(\r\022\021\n\tartif" +
-      "acts\030\n \001(\r\022\017\n\007history\030\013 \001(\t\022\017\n\007version\030\014" +
-      " \001(\t\022\020\n\010engineId\030\r \001(\t\"\225\002\n\022ModelDeployed" +
-      "Event\022\013\n\003cpu\030\001 \001(\002\022\013\n\003mem\030\002 \001(\002\022\013\n\003gpu\030\003" +
-      " \001(\r\022\016\n\006userId\030\004 \001(\r\022\021\n\tprojectId\030\005 \001(\r\022" +
-      "\016\n\006kernel\030\006 \001(\t\022\014\n\004file\030\007 \001(\t\022\020\n\010replica" +
-      "s\030\010 \001(\r\022\r\n\005image\030\t \001(\t\022\024\n\014functionName\030\n" +
-      " \001(\t\022\020\n\010engineId\030\013 \001(\t\022$\n\007runtime\030\014 \001(\0132" +
-      "\023.usage.UsageRuntime\022(\n\006addons\030\r \003(\0132\030.u" +
-      "sage.UsageRuntimeAddon\"\201\003\n\030ApplicationDe" +
-      "ployedEvent\022\013\n\003cpu\030\001 \001(\002\022\013\n\003mem\030\002 \001(\002\022\013\n" +
-      "\003gpu\030\003 \001(\r\022\016\n\006userId\030\004 \001(\r\022\021\n\tprojectId\030" +
-      "\005 \001(\r\022\016\n\006kernel\030\006 \001(\t\022\014\n\004file\030\007 \001(\t\022\r\n\005i" +
-      "mage\030\010 \001(\t\022\021\n\tsubdomain\030\t \001(\t\022\020\n\010engineI" +
-      "d\030\n \001(\t\022\025\n\rapplicationId\030\013 \001(\r\022$\n\007runtim" +
-      "e\030\014 \001(\0132\023.usage.UsageRuntime\022(\n\006addons\030\r" +
-      " \003(\0132\030.usage.UsageRuntimeAddon\022@\n\013embedd" +
-      "edApp\030\016 \001(\0162+.usage.ApplicationDeployedE" +
-      "vent.EmbeddedApp\" \n\013EmbeddedApp\022\010\n\004NONE\020" +
-      "\000\022\007\n\003CDV\020\001\"\325\001\n!ApplicationCreatedOrModif" +
-      "iedEvent\022\025\n\rapplicationId\030\001 \001(\r\022[\n\024bypas" +
-      "sAuthentication\030\002 \001(\0162=.usage.Applicatio" +
-      "nCreatedOrModifiedEvent.BypassAuthentica" +
-      "tion\"<\n\024BypassAuthentication\022\017\n\013NOT_CHAN" +
-      "GED\020\000\022\t\n\005FALSE\020\001\022\010\n\004TRUE\020\002\"\362\003\n\023ProjectCr" +
-      "eatedEvent\022\016\n\006userId\030\001 \001(\r\0225\n\010userType\030\002" +
-      " \001(\0162#.usage.ProjectCreatedEvent.UserTyp" +
-      "e\022\017\n\007ownerId\030\003 \001(\r\022\021\n\tprojectId\030\004 \001(\r\022-\n" +
-      "\004type\030\005 \001(\0162\037.usage.ProjectCreatedEvent." +
-      "Type\022\023\n\013isPrototype\030\006 \001(\010\022\016\n\006gitUrl\030\007 \001(" +
-      "\t\022=\n\nvisibility\030\010 \001(\0162).usage.ProjectCre" +
-      "atedEvent.VisibilityType\022\027\n\017forkedProjec" +
-      "tId\030\t \001(\r\"+\n\010UserType\022\010\n\004USER\020\000\022\025\n\021USER_" +
-      "ORGANIZATION\020\001\"Z\n\004Type\022\024\n\020BUILTIN_TEMPLA" +
-      "TE\020\000\022\023\n\017CUSTOM_TEMPLATE\020\001\022\007\n\003GIT\020\002\022\t\n\005LO" +
-      "CAL\020\003\022\t\n\005BLANK\020\004\022\010\n\004FORK\020\005\";\n\016Visibility" +
-      "Type\022\013\n\007PRIVATE\020\000\022\020\n\014ORGANIZATION\020\001\022\n\n\006P" +
-      "UBLIC\020\002\"?\n\027PrototypeCompletedEvent\022\021\n\tpr" +
-      "ojectId\030\001 \001(\r\022\021\n\tsucceeded\030\002 \001(\010\"\260\001\n\nLog" +
-      "inEvent\022\016\n\006userId\030\001 \001(\r\022\024\n\014usernameHash\030" +
-      "\002 \001(\t\022\017\n\007isAdmin\030\003 \001(\010\022\022\n\nisBusiness\030\004 \001" +
-      "(\010\022,\n\010authType\030\005 \001(\0162\032.usage.LoginEvent." +
-      "AuthType\")\n\010AuthType\022\t\n\005LOCAL\020\000\022\010\n\004LDAP\020" +
-      "\001\022\010\n\004SAML\020\002\"\035\n\013LogoutEvent\022\016\n\006userId\030\001 \001" +
-      "(\r\"\200\001\n\020WorkerStartEvent\022\016\n\006userId\030\001 \001(\r\022" +
-      "\021\n\tprojectId\030\002 \001(\r\022\020\n\010engineId\030\003 \001(\t\022\020\n\010" +
-      "masterId\030\004 \001(\t\022\013\n\003cpu\030\005 \001(\002\022\013\n\003mem\030\006 \001(\002" +
-      "\022\013\n\003gpu\030\007 \001(\r\"\210\001\n\022SparkExecutorEvent\022\022\n\n" +
-      "executorId\030\001 \001(\t\022\016\n\006action\030\002 \001(\t\022\020\n\010mast" +
-      "erId\030\003 \001(\t\022\013\n\003cpu\030\004 \001(\003\022\013\n\003mem\030\005 \001(\003\022\013\n\003" +
-      "gpu\030\006 \001(\003\022\025\n\rapplicationId\030\007 \001(\t\"\243\002\n\031Dat" +
-      "aConnectionActionEvent\022\016\n\006userId\030\001 \001(\r\022\021" +
-      "\n\tprojectId\030\002 \001(\r\022\030\n\020dataConnectionId\030\003 " +
-      "\001(\r\022\032\n\022dataConnectionType\030\004 \001(\t\022\035\n\025works" +
-      "paceConnectionId\030\005 \001(\r\022\026\n\016autoDiscovered" +
-      "\030\006 \001(\010\022\033\n\023isProjectConnection\030\007 \001(\010\022\034\n\024d" +
-      "ataConnectionAction\030\010 \001(\t\022\034\n\024virtualWare" +
-      "houseName\030\t \001(\t\022\013\n\003crn\030\n \001(\t\022\020\n\010engineId" +
-      "\030\013 \001(\t\"q\n\035ApplicationMetricsReportEvent\022" +
-      "\020\n\010engineId\030\001 \001(\t\022\025\n\rapplicationId\030\002 \001(\r" +
-      "\022\021\n\teventType\030\003 \001(\t\022\024\n\014eventDetails\030\004 \001(" +
-      "\t\"\236\001\n\024ModelV2UploadedEvent\022\017\n\007modelId\030\001 " +
-      "\001(\t\022\026\n\016modelVersionId\030\002 \001(\t\022\025\n\rversionNu" +
-      "mber\030\003 \001(\r\022\024\n\014experimentId\030\004 \001(\t\022\r\n\005runI" +
-      "d\030\005 \001(\t\022\016\n\006userId\030\006 \001(\r\022\021\n\tprojectId\030\007 \001" +
-      "(\r\"`\n\024RMGeneralPolicyStats\022\022\n\ntotalCount" +
-      "\030\001 \001(\005\022\033\n\023successfulJobsCount\030\002 \001(\005\022\027\n\017f" +
-      "ailedJobsCount\030\003 \001(\005\"\250\001\n\022RMCloudPolicySt" +
-      "ats\022\022\n\ntotalCount\030\001 \001(\005\022\026\n\016awsPolicyCoun" +
-      "t\030\002 \001(\005\022\030\n\020azurePolicyCount\030\003 \001(\005\022\026\n\016gcp" +
-      "PolicyCount\030\004 \001(\005\022\033\n\023successfulJobsCount" +
-      "\030\005 \001(\005\022\027\n\017failedJobsCount\030\006 \001(\005\"\341\003\n\021RMUs" +
-      "ageStatistics\022\031\n\021totalClusterCount\030\001 \001(\005" +
-      "\022\030\n\020totalPolicyCount\030\002 \001(\005\0224\n\017hdfsPolicy" +
-      "Stats\030\003 \001(\0132\033.usage.RMGeneralPolicyStats" +
-      "\0224\n\017hivePolicyStats\030\004 \001(\0132\033.usage.RMGene" +
-      "ralPolicyStats\0225\n\020hbasePolicyStats\030\005 \001(\013" +
-      "2\033.usage.RMGeneralPolicyStats\022:\n\027cloudTo" +
-      "CloudPolicyStats\030\006 \001(\0132\031.usage.RMCloudPo" +
-      "licyStats\022;\n\030cloudToOnPremPolicyStats\030\007 " +
-      "\001(\0132\031.usage.RMCloudPolicyStats\022;\n\030onPrem" +
-      "ToCloudPolicyStats\030\010 \001(\0132\031.usage.RMCloud" +
-      "PolicyStats\022 \n\030totalSuccessfulJobsCount\030" +
-      "\t \001(\005\022\034\n\024totalFailedJobsCount\030\n \001(\005\"\230\001\n\027" +
-      "CDPSecretRotationStatus\"}\n\005Value\022\013\n\007UNKN" +
-      "OWN\020\000\022\013\n\007STARTED\020\001\022\014\n\010FINISHED\020\002\022\n\n\006FAIL" +
-      "ED\020\003\022\024\n\020ROLLBACK_STARTED\020\004\022\025\n\021ROLLBACK_F" +
-      "INISHED\020\005\022\023\n\017ROLLBACK_FAILED\020\006\"\232\001\n\026CDPSe" +
-      "cretRotationEvent\0224\n\006status\030\001 \001(\0162$.usag" +
-      "e.CDPSecretRotationStatus.Value\022\023\n\013resou" +
-      "rceCrn\030\002 \001(\t\022\022\n\nsecretType\030\003 \001(\t\022\016\n\006reas" +
-      "on\030\004 \001(\t\022\021\n\taccountId\030\005 \001(\t\"\271\001\n\032CDPProvi" +
-      "derSyncStateChange\022=\n\toperation\030\001 \001(\0162*." +
-      "usage.CDPProviderSyncStateOperation.Valu" +
-      "e\022\023\n\013resourceCrn\030\002 \001(\t\022\021\n\tsyncState\030\003 \001(" +
-      "\t\022\016\n\006reason\030\004 \001(\t\022\021\n\ttimestamp\030\005 \001(\004\022\021\n\t" +
-      "accountId\030\006 \001(\t\"M\n\035CDPProviderSyncStateO" +
-      "peration\",\n\005Value\022\013\n\007UNKNOWN\020\000\022\t\n\005ADDED\020" +
-      "\001\022\013\n\007REMOVED\020\002\"8\n\025RMPolicyCreationEvent\022" +
-      "\014\n\004type\030\001 \001(\t\022\021\n\tdirection\030\002 \001(\t\"\363\005\n\033CDP" +
-      "CDEBackupRestoreComplete\022\n\n\002id\030\001 \001(\t\022\022\n\n" +
-      "cdeVersion\030\002 \001(\t\0221\n\nbackupType\030\003 \001(\0162\035.u" +
-      "sage.CDPCDEBackupType.Value\022\021\n\tclusterId" +
-      "\030\004 \001(\t\022\022\n\nclusterCrn\030\005 \001(\t\022=\n\013clusterMet" +
-      "a\030\006 \001(\0132&.usage.CDPCDEClusterDefinitionM" +
-      "etadataH\000\0227\n\rvcContentMeta\030\007 \001(\0132\036.usage" +
-      ".CDPCDEVCContentMetadataH\000\022\014\n\004user\030\010 \001(\t" +
-      "\022D\n\017environmentType\030\t \001(\0162+.usage.CDPEnv" +
-      "ironmentsEnvironmentType.Value\022\026\n\016enviro" +
-      "nmentCrn\030\n \001(\t\022>\n\roperationType\030\013 \001(\0162\'." +
-      "usage.CDPCDEArchiveOperationType.Value\022@" +
-      "\n\023archiveLocationType\030\014 \001(\0162#.usage.CDEA" +
-      "rchiveLocationType.Value\0226\n\006status\030\r \001(\016" +
-      "2&.usage.CDPCDEBackupRestoreStatus.Value" +
-      "\022\025\n\rfailureReason\030\016 \001(\t\022\027\n\017totalDuration" +
-      "MS\030\017 \001(\003\0222\n\010entities\030\020 \003(\0132 .usage.CDPCD" +
-      "EBackupRestoreEntity\022\021\n\tsizeBytes\030\021 \001(\003\022" +
-      "\017\n\007numJobs\030\022 \001(\005\022\022\n\nnumJobRuns\030\023 \001(\005\022\024\n\014" +
-      "numResources\030\024 \001(\005B\n\n\010metadata\"\'\n\027CDPCDE" +
-      "VCContentMetadata\022\014\n\004vcId\030\001 \001(\t\"7\n\037CDPCD" +
-      "EClusterDefinitionMetadata\022\024\n\014cdeCpVersi" +
-      "on\030\001 \001(\t\"\223\002\n\031CDPCDEBackupRestoreEntity\0229" +
-      "\n\nentityType\030\001 \001(\0162%.usage.CDPCDEBackupR" +
-      "estoreEntity.Type\022\021\n\textraType\030\002 \001(\t\0220\n\006" +
-      "status\030\003 \001(\0162 .usage.CDEEntityStatusType" +
-      ".Value\022\025\n\rfailureReason\030\004 \001(\t\022\022\n\nduratio" +
-      "nMS\030\005 \001(\003\022\021\n\tsizeBytes\030\006 \001(\003\"8\n\004Type\022\t\n\005" +
-      "UNSET\020\000\022\007\n\003JOB\020\001\022\014\n\010RESOURCE\020\002\022\016\n\nCREDEN" +
-      "TIAL\020\003\"h\n\023CDEEntityStatusType\"Q\n\005Value\022\t" +
-      "\n\005UNSET\020\000\022\t\n\005ERROR\020\001\022\n\n\006REUSED\020\002\022\013\n\007RENA" +
-      "MED\020\003\022\013\n\007CREATED\020\004\022\014\n\010EXPORTED\020\005\"U\n\026CDEA" +
-      "rchiveLocationType\";\n\005Value\022\t\n\005UNSET\020\000\022\t" +
-      "\n\005LOCAL\020\001\022\n\n\006REMOTE\020\002\022\020\n\014REMOTE_LOCAL\020\003\"" +
-      "N\n\020CDPCDEBackupType\":\n\005Value\022\t\n\005UNSET\020\000\022" +
-      "\026\n\022CLUSTER_DEFINITION\020\001\022\016\n\nVC_CONTENT\020\002\"" +
-      "I\n\032CDPCDEArchiveOperationType\"+\n\005Value\022\t" +
-      "\n\005UNSET\020\000\022\n\n\006BACKUP\020\001\022\013\n\007RESTORE\020\002\"a\n\031CD" +
-      "PCDEBackupRestoreStatus\"D\n\005Value\022\t\n\005UNSE" +
-      "T\020\000\022\016\n\nSUCCESSFUL\020\001\022\n\n\006FAILED\020\002\022\024\n\020PARTI" +
-      "ALLY_FAILED\020\003\"\247\004\n\033CDPCODCreateDatabaseRe" +
-      "quest\022\024\n\014databaseName\030\001 \001(\t\022\013\n\003crn\030\002 \001(\t" +
-      "\022\026\n\016environmentCrn\030\003 \001(\t\022\027\n\017environmentN" +
-      "ame\030\004 \001(\t\022\022\n\ncreatorCrn\030\005 \001(\t\022\024\n\014creatio" +
-      "nDate\030\006 \001(\003\022\016\n\006status\030\007 \001(\t\022\021\n\tdbVersion" +
-      "\030\010 \001(\t\022\025\n\rscalingPolicy\030\t \001(\t\022\020\n\010feature" +
-      "s\030\n \001(\t\022\027\n\017dbEdgeNodeCount\030\013 \001(\005\022\021\n\tscal" +
-      "eType\030\014 \001(\t\022\023\n\013clusterType\030\r \001(\t\022\031\n\021comp" +
-      "uteNodesCount\030\016 \001(\005\022\036\n\026totalComputeNodes" +
-      "Count\030\017 \001(\005\022\036\n\026clouderaRuntimeVersion\030\020 " +
-      "\001(\t\022\036\n\026clouderaManagerVersion\030\021 \001(\t\022\024\n\014n" +
-      "umEdgeNodes\030\022 \001(\005\022\023\n\013storageType\030\023 \001(\t\022@" +
-      "\n\030storageDetailsForWorkers\030\024 \003(\0132\036.usage" +
-      ".StorageDetailsForWorker\022\025\n\rcloudPlatfor" +
-      "m\030\025 \001(\t\"V\n\027StorageDetailsForWorker\022\023\n\013vo" +
-      "lumeCount\030\001 \001(\005\022\022\n\nvolumeSize\030\002 \001(\005\022\022\n\nv" +
-      "olumeType\030\003 \001(\t\"\276\003\n\027CDPCODAutoScalingCon" +
-      "fig\022\024\n\014databaseName\030\001 \001(\t\022\013\n\003crn\030\002 \001(\t\022\036" +
-      "\n\026targetedValueForMetric\030\003 \001(\003\022\022\n\nmetric" +
-      "Name\030\004 \001(\t\022\035\n\025maxWorkersForDatabase\030\005 \001(" +
-      "\005\022\032\n\022maxWorkersPerBatch\030\006 \001(\005\022\035\n\025minWork" +
-      "ersForDatabase\030\007 \001(\005\022\030\n\020evaluationPeriod" +
-      "\030\010 \001(\003\022\025\n\rminimumValues\030\t \001(\005\022\033\n\023minimum" +
-      "BlockCacheGb\030\n \001(\005\022\036\n\026maxHdfsUsagePercen" +
-      "tage\030\013 \001(\005\022!\n\031maxRegionsPerRegionServer\030" +
-      "\014 \001(\005\022\031\n\021maxCpuUtilization\030\r \001(\005\022\"\n\032maxC" +
-      "omputeNodesForDatabase\030\016 \001(\005\022\"\n\032minCompu" +
-      "teNodesForDatabase\030\017 \001(\005\"i\n\035CDPCODStorag" +
-      "eDetailsForWorker\022\013\n\003crn\030\001 \001(\t\022\023\n\013volume" +
-      "Count\030\002 \001(\005\022\022\n\nvolumeSize\030\003 \001(\005\022\022\n\nvolum" +
-      "eType\030\004 \001(\t\"\231\001\n\033CDPUINewLandingPageFeedb" +
-      "ack\022\017\n\007userCrn\030\001 \001(\t\022\021\n\taccountId\030\002 \001(\t\022" +
-      "\024\n\014howDoYouLike\030\003 \001(\t\022\017\n\007message\030\004 \001(\t\022\031" +
-      "\n\021openToBeContacted\030\005 \001(\010\022\024\n\014skipFeedbac" +
-      "k\030\006 \001(\010\"\204\001\n!CDPUISwitchNewLandingPageFee",
-      "dback\022\017\n\007userCrn\030\001 \001(\t\022\021\n\taccountId\030\002 \001(" +
-      "\t\022\024\n\014switchReason\030\003 \001(\t\022\017\n\007message\030\004 \001(\t" +
-      "\022\024\n\014skipFeedback\030\005 \001(\010\"\257\002\n\"CDPCMLModelRe" +
-      "gistryBackupRequested\022\030\n\020modelRegistryCr" +
-      "n\030\001 \001(\t\022\021\n\tbackupCrn\030\002 \001(\t\022\022\n\nbackupName" +
-      "\030\003 \001(\t\022\021\n\taccountId\030\004 \001(\t\022D\n\017environment" +
-      "Type\030\005 \001(\0162+.usage.CDPEnvironmentsEnviro" +
-      "nmentType.Value\022\026\n\016environmentCrn\030\006 \001(\t\022" +
-      "\022\n\ncmlVersion\030\007 \001(\t\022\034\n\024modelRegistryVers" +
-      "ion\030\010 \001(\t\022\021\n\trequestId\030\t \001(\t\022\022\n\ntenantTy" +
-      "pe\030\n \001(\t\"\260\002\n#CDPCMLModelRegistryRestoreR" +
-      "equested\022\030\n\020modelRegistryCrn\030\001 \001(\t\022\021\n\tba" +
-      "ckupCrn\030\002 \001(\t\022\022\n\nbackupName\030\003 \001(\t\022\021\n\tacc" +
-      "ountId\030\004 \001(\t\022D\n\017environmentType\030\005 \001(\0162+." +
-      "usage.CDPEnvironmentsEnvironmentType.Val" +
-      "ue\022\026\n\016environmentCrn\030\006 \001(\t\022\022\n\ncmlVersion" +
-      "\030\007 \001(\t\022\034\n\024modelRegistryVersion\030\010 \001(\t\022\021\n\t" +
-      "requestId\030\t \001(\t\022\022\n\ntenantType\030\n \001(\t\"\211\002\n#" +
-      "CDPCMLModelRegistryUpgradeRequested\022\030\n\020m" +
-      "odelRegistryCrn\030\001 \001(\t\022\021\n\taccountId\030\002 \001(\t" +
-      "\022D\n\017environmentType\030\003 \001(\0162+.usage.CDPEnv" +
-      "ironmentsEnvironmentType.Value\022\026\n\016enviro" +
-      "nmentCrn\030\004 \001(\t\022\022\n\ncmlVersion\030\005 \001(\t\022\034\n\024mo" +
-      "delRegistryVersion\030\006 \001(\t\022\021\n\trequestId\030\007 " +
-      "\001(\t\022\022\n\ntenantType\030\010 \001(\t\"\336\001\n\033CDPCloudPriv" +
-      "ateLinkCreation\022\021\n\taccountId\030\001 \001(\t\022\023\n\013re" +
-      "sourceCrn\030\002 \001(\t\022\025\n\rcloudProvider\030\003 \001(\t\022\031" +
-      "\n\021serviceComponents\030\004 \001(\t\022\016\n\006region\030\005 \001(" +
-      "\t\022\030\n\020errorDescription\030\006 \001(\t\022;\n\006status\030\007 " +
-      "\001(\0162+.usage.CloudPrivatelinkCreationStat" +
-      "us.Value\"\336\001\n\033CDPCloudPrivateLinkDeletion" +
-      "\022\021\n\taccountId\030\001 \001(\t\022\023\n\013resourceCrn\030\002 \001(\t" +
-      "\022\025\n\rcloudProvider\030\003 \001(\t\022\031\n\021serviceCompon" +
-      "ents\030\004 \001(\t\022\016\n\006region\030\005 \001(\t\022\030\n\020errorDescr" +
-      "iption\030\006 \001(\t\022;\n\006status\030\007 \001(\0162+.usage.Clo" +
-      "udPrivatelinkDeletionStatus.Value\"\331\001\n&CD" +
-      "PCloudPrivateLinkAccessAuthorization\022\021\n\t" +
-      "accountId\030\001 \001(\t\022\025\n\rcloudProvider\030\002 \001(\t\022\016" +
-      "\n\006region\030\003 \001(\t\022\030\n\020errorDescription\030\004 \001(\t" +
-      "\022F\n\006status\030\005 \001(\01626.usage.CloudPrivatelin" +
-      "kAccessAuthorizationStatus.Value\022\023\n\013reso" +
-      "urceCrn\030\006 \001(\t\"\323\001\n#CDPCloudPrivateLinkAcc" +
-      "essRevocation\022\021\n\taccountId\030\001 \001(\t\022\025\n\rclou" +
-      "dProvider\030\002 \001(\t\022\016\n\006region\030\003 \001(\t\022\030\n\020error" +
-      "Description\030\004 \001(\t\022C\n\006status\030\005 \001(\01623.usag" +
-      "e.CloudPrivatelinkAccessRevocationStatus" +
-      ".Value\022\023\n\013resourceCrn\030\006 \001(\t\"e\n\036CloudPriv" +
-      "atelinkCreationStatus\"C\n\005Value\022\t\n\005UNSET\020" +
-      "\000\022\016\n\nSUCCESSFUL\020\001\022\n\n\006FAILED\020\002\022\023\n\017PARTIAL" +
-      "_SUCCESS\020\003\"e\n\036CloudPrivatelinkDeletionSt" +
-      "atus\"C\n\005Value\022\t\n\005UNSET\020\000\022\016\n\nSUCCESSFUL\020\001" +
-      "\022\n\n\006FAILED\020\002\022\023\n\017PARTIAL_SUCCESS\020\003\"p\n)Clo" +
-      "udPrivatelinkAccessAuthorizationStatus\"C" +
-      "\n\005Value\022\t\n\005UNSET\020\000\022\016\n\nSUCCESSFUL\020\001\022\n\n\006FA" +
-      "ILED\020\002\022\023\n\017PARTIAL_SUCCESS\020\003\"m\n&CloudPriv" +
-      "atelinkAccessRevocationStatus\"C\n\005Value\022\t" +
-      "\n\005UNSET\020\000\022\016\n\nSUCCESSFUL\020\001\022\n\n\006FAILED\020\002\022\023\n" +
-      "\017PARTIAL_SUCCESS\020\003\"\231\001\n!CDPClassicCluster" +
-      "HostDistribution\022\020\n\010hostname\030\001 \001(\t\022\021\n\tip" +
-      "Address\030\002 \001(\t\022\030\n\020distributionType\030\003 \001(\t\022" +
-      "\030\n\020distributionName\030\004 \001(\t\022\033\n\023distributio" +
-      "nVersion\030\005 \001(\t\"\322\002\n\036CDPClassicClusterStat" +
-      "usChanged\022\021\n\taccountId\030\001 \001(\t\022\022\n\nclusterC" +
-      "rn\030\002 \001(\t\022-\n\006status\030\003 \001(\0162\035.usage.CDPClus" +
-      "terStatus.Value\022\030\n\020errorDescription\030\004 \001(" +
-      "\t\022\023\n\013clusterType\030\005 \001(\t\022\035\n\025registrationTi" +
-      "mestamp\030\006 \001(\004\022#\n\033lastSuccessfulSyncTimes" +
-      "tamp\030\007 \001(\004\022\026\n\016environmentCrn\030\010 \001(\t\022\026\n\016da" +
-      "tacenterName\030\t \001(\t\0227\n\005hosts\030\n \003(\0132(.usag" +
-      "e.CDPClassicClusterHostDistribution\"\256\001\n&" +
-      "CDPOnPremisesControlPlaneStatusChanged\022\021" +
-      "\n\taccountId\030\001 \001(\t\022\016\n\006pvcCrn\030\002 \001(\t\022\014\n\004nam" +
-      "e\030\003 \001(\t\0229\n\006status\030\004 \001(\0162).usage.OnPremis" +
-      "esControlPlaneStatus.Value\022\030\n\020errorDescr" +
-      "iption\030\005 \001(\t\"\353\001\n$CDPOnPremisesConnection" +
-      "StatusChanged\022\021\n\taccountId\030\001 \001(\t\022\025\n\rconn" +
-      "ectionCrn\030\002 \001(\t\022\014\n\004name\030\003 \001(\t\0226\n\006status\030" +
-      "\004 \001(\0162&.usage.OnPremiseConnectionStatus." +
-      "Value\022\020\n\010agentCrn\030\005 \001(\t\022\021\n\tcreatedAt\030\006 \001" +
-      "(\004\022\024\n\014lastActiveAt\030\007 \001(\004\022\030\n\020errorDescrip" +
-      "tion\030\010 \001(\t\"\333\001\n\023CDPCDLStatusChanged\0223\n\016cl" +
-      "usterDetails\030\001 \001(\0132\033.usage.CDPCDLCluster" +
-      "Details\022=\n\023statusChangeDetails\030\002 \001(\0132 .u" +
-      "sage.CDPCDLStatusChangeDetails\0225\n\017workfl" +
-      "owDetails\030\003 \001(\0132\034.usage.CDPCDLWorkflowDe" +
-      "tails\022\031\n\021additionalDetails\030\004 \001(\t\"\274\002\n\024CDP" +
-      "CDLClusterDetails\022\024\n\014datalakeName\030\001 \001(\t\022" +
-      "\023\n\013datalakeCrn\030\002 \001(\t\022\027\n\017environmentName\030" +
-      "\003 \001(\t\022\026\n\016environmentCrn\030\004 \001(\t\022\021\n\taccount" +
-      "Id\030\005 \001(\t\022\030\n\020rangerRAZEnabled\030\006 \001(\010\022\026\n\016mu" +
-      "ltiAZEnabled\030\007 \001(\010\022?\n\rcloudProvider\030\010 \001(" +
-      "\0162(.usage.CDPCloudProviderVariantType.Va" +
-      "lue\022\017\n\007runtime\030\t \001(\t\022\035\n\025usingExternalDat" +
-      "abase\030\n \001(\010\022\022\n\nlayoutName\030\013 \001(\t\"\215\001\n\031CDPC" +
-      "DLStatusChangeDetails\022\016\n\006userID\030\001 \001(\t\022\026\n" +
-      "\016previousStatus\030\002 \001(\t\022\034\n\024previousStatusR" +
-      "eason\030\003 \001(\t\022\021\n\tnewStatus\030\004 \001(\t\022\027\n\017newSta" +
-      "tusReason\030\005 \001(\t\"\222\001\n\025CDPCDLWorkflowDetail" +
-      "s\022\022\n\nworkflowID\030\001 \001(\t\022\021\n\trequestID\030\002 \001(\t" +
-      "\022\021\n\tstartTime\030\003 \001(\t\022\017\n\007endTime\030\004 \001(\t\022\026\n\016" +
-      "workflowFailed\030\005 \001(\010\022\026\n\016failureMessage\030\006" +
-      " \001(\t\"\317\001\n\016CDPFreeIPASync\0224\n\020operationDeta" +
-      "ils\030\001 \001(\0132\032.usage.CDPOperationDetails\0228\n" +
-      "\016freeIPADetails\030\002 \001(\0132 .usage.CDPFreeIPA" +
-      "ExtendedDetails\0225\n\rstatusDetails\030\003 \001(\0132\036" +
-      ".usage.CDPFreeIPAStatusDetails\022\026\n\016enviro" +
-      "nmentCrn\030\004 \001(\t\"\216\002\n\022CDPEnvironmentSync\0224\n" +
-      "\020operationDetails\030\001 \001(\0132\032.usage.CDPOpera" +
-      "tionDetails\022\016\n\006status\030\002 \001(\t\0228\n\022environme" +
-      "ntDetails\030\003 \001(\0132\034.usage.CDPEnvironmentDe" +
-      "tails\022M\n\027telemetryFeatureDetails\030\004 \001(\0132," +
-      ".usage.CDPEnvironmentTelemetryFeatureDet" +
-      "ails\022)\n\007freeIPA\030\005 \001(\0132\030.usage.CDPFreeIPA" +
-      "Details\"Q\n\032CDPEnvironmentDeletionType\"3\n" +
-      "\005Value\022\t\n\005UNSET\020\000\022\010\n\004NONE\020\001\022\n\n\006SIMPLE\020\002\022" +
-      "\t\n\005FORCE\020\003\"\257\001\n\035CDPDataCatalogDataShareSt" +
-      "atus\"\215\001\n\005Value\022\t\n\005UNSET\020\000\022\024\n\020CREATE_SUCC" +
-      "EEDED\020\001\022\021\n\rCREATE_FAILED\020\002\022\024\n\020DELETE_SUC" +
-      "CEEDED\020\003\022\021\n\rDELETE_FAILED\020\004\022\024\n\020UPDATE_SU" +
-      "CCEEDED\020\005\022\021\n\rUPDATE_FAILED\020\006\"\275\001\n CDPData" +
-      "CatalogDataShareRequested\022\014\n\004name\030\001 \001(\t\022" +
-      "\020\n\010actorCrn\030\002 \001(\t\022\026\n\016environmentCrn\030\003 \001(" +
-      "\t\022\023\n\013datalakeCrn\030\004 \001(\t\022\020\n\010IsShared\030\005 \001(\010" +
-      "\022:\n\006status\030\006 \001(\0162*.usage.CDPDataCatalogD" +
-      "ataShareStatus.Value\"\234\002\n\026CDPCloudbreakFl" +
-      "owEvent\022\023\n\013resourceCrn\030\001 \001(\t\022\031\n\021rootFlow" +
-      "ChainType\030\002 \001(\t\022\033\n\023actualFlowChainType\030\003" +
-      " \001(\t\022\023\n\013flowChainId\030\004 \001(\t\022\020\n\010flowType\030\005 " +
-      "\001(\t\022\016\n\006flowId\030\006 \001(\t\022\021\n\tstateType\030\007 \001(\t\022\021" +
-      "\n\tflowState\030\010 \001(\t\022\021\n\tflowEvent\030\t \001(\t\022\021\n\t" +
-      "edgeState\030\n \001(\010\022\016\n\006reason\030\013 \001(\t\022\021\n\treque" +
-      "stId\030\014 \001(\t\022\017\n\007service\030\r \001(\t\"\251\001\n\tModelMet" +
-      "a\022\"\n\006format\030\001 \001(\0162\022.usage.ModelFormat\022(\n" +
-      "\tcontainer\030\002 \001(\0162\025.usage.ModelContainer\022" +
-      "\036\n\004task\030\003 \001(\0162\020.usage.ModelTask\022 \n\030trans" +
-      "former_architecture\030\004 \001(\t\022\014\n\004chat\030\005 \001(\010\"" +
-      "<\n\tURLSource\022\013\n\003url\030\001 \001(\t\022\"\n\010metadata\030\002 " +
-      "\001(\0132\020.usage.ModelMeta\"S\n\010HFSource\022\020\n\010mod" +
-      "el_id\030\001 \001(\t\022\"\n\010metadata\030\002 \001(\0132\020.usage.Mo" +
-      "delMeta\022\021\n\tapi_token\030\003 \001(\t\"\200\001\n\tNGCSource" +
-      "\022\020\n\010model_id\030\001 \001(\t\022\031\n\021ngc_model_profile\030" +
-      "\002 \001(\t\022\"\n\010metadata\030\003 \001(\0132\020.usage.ModelMet" +
-      "a\022\021\n\tapi_token\030\004 \001(\t\022\017\n\007release\030\005 \001(\t\"3\n" +
-      "\016RegistrySource\022\020\n\010model_id\030\001 \001(\t\022\017\n\007ver" +
-      "sion\030\002 \001(\005\"\277\001\n\013ModelSource\022&\n\nurl_source" +
-      "\030\001 \001(\0132\020.usage.URLSourceH\000\022$\n\thf_source\030" +
-      "\002 \001(\0132\017.usage.HFSourceH\000\022&\n\nngc_source\030\003" +
-      " \001(\0132\020.usage.NGCSourceH\000\0220\n\017registry_sou" +
-      "rce\030\004 \001(\0132\025.usage.RegistrySourceH\000B\010\n\006so" +
-      "urce\"B\n\tResources\022\017\n\007req_cpu\030\001 \001(\t\022\022\n\nre" +
-      "q_memory\030\002 \001(\t\022\020\n\010num_gpus\030\003 \001(\t\"\365\001\n\021Aut" +
-      "oscalingConfig\022\016\n\006metric\030\001 \001(\t\022\016\n\006target" +
-      "\030\002 \001(\t\022\032\n\022target_utilization\030\003 \001(\t\022\037\n\027sc" +
-      "ale_to_zero_retention\030\004 \001(\t\022\030\n\020activatio" +
-      "n_scale\030\005 \001(\t\022\030\n\020scale_down_delay\030\006 \001(\t\022" +
-      "\037\n\027panic_window_percentage\030\007 \001(\t\022\027\n\017pani" +
-      "c_threshold\030\010 \001(\t\022\025\n\rstable_window\030\t \001(\t" +
-      "\"o\n\013Autoscaling\022\024\n\014min_replicas\030\001 \001(\t\022\024\n" +
-      "\014max_replicas\030\002 \001(\t\0224\n\022autoscaling_confi" +
-      "g\030\005 \001(\0132\030.usage.AutoscalingConfig\"\317\002\n\016VL" +
-      "LMEngineArgs\022\r\n\005dtype\030\001 \001(\t\022\035\n\025enable_pr" +
-      "efix_caching\030\002 \001(\010\022\036\n\026gpu_memory_utiliza" +
-      "tion\030\003 \001(\002\022\023\n\013load_format\030\004 \001(\t\022\030\n\020max_m" +
-      "odel_length\030\005 \001(\005\022\036\n\026max_num_batched_tok" +
-      "ens\030\006 \001(\005\022\024\n\014max_num_seqs\030\007 \001(\005\022\024\n\014quant" +
-      "ization\030\010 \001(\t\022\025\n\renforce_eager\030\t \001(\010\022\031\n\021" +
-      "trust_remote_code\030\n \001(\010\022\026\n\016kv_cache_dtyp" +
-      "e\030\013 \001(\t\022\022\n\nblock_size\030\014 \001(\005\022\026\n\016cpu_offlo" +
-      "ad_gb\030\r \001(\005\"2\n\023EnvironmentVariable\022\014\n\004na" +
-      "me\030\001 \001(\t\022\r\n\005value\030\002 \001(\t\"d\n\032ApplicationCo" +
-      "ntainerSource\022\013\n\003url\030\001 \001(\t\0229\n\025environmen" +
-      "t_variables\030\002 \003(\0132\032.usage.EnvironmentVar" +
-      "iable\"\220\001\n\032ApplicationDirectorySource\022\013\n\003" +
-      "url\030\001 \001(\t\022\023\n\013entry_point\030\002 \001(\t\022\025\n\rruntim" +
-      "e_image\030\003 \001(\t\0229\n\025environment_variables\030\004" +
-      " \003(\0132\032.usage.EnvironmentVariable\"\233\001\n\021App" +
-      "licationSource\022=\n\020container_source\030\001 \001(\013" +
-      "2!.usage.ApplicationContainerSourceH\000\022=\n" +
-      "\020directory_source\030\002 \001(\0132!.usage.Applicat" +
-      "ionDirectorySourceH\000B\010\n\006source\"\273\005\n+CDPCM" +
-      "LServingEndpointDeployedOrUpdatedEvent\022\024" +
-      "\n\014resource_crn\030\001 \001(\t\022\025\n\rresource_type\030\002 " +
-      "\001(\t\022\030\n\020resource_version\030\003 \001(\t\022\025\n\rusernam" +
-      "e_hash\030\004 \001(\t\022\021\n\tnamespace\030\005 \001(\t\022\032\n\022endpo" +
-      "int_name_hash\030\006 \001(\t\022\027\n\017model_name_hash\030\007" +
-      " \001(\t\022\"\n\006source\030\010 \001(\0132\022.usage.ModelSource" +
-      "\022#\n\tresources\030\t \001(\0132\020.usage.Resources\022\'\n" +
-      "\013autoscaling\030\n \001(\0132\022.usage.Autoscaling\022\017" +
-      "\n\007traffic\030\013 \001(\t\022/\n\020vllm_engine_args\030\014 \001(" +
-      "\0132\025.usage.VLLMEngineArgs\022\025\n\rinstance_typ" +
-      "e\030\r \001(\t\022\021\n\tis_update\030\016 \001(\010\022(\n\014runtime_in" +
-      "fo\030\017 \001(\0132\022.usage.RuntimeInfo\022\024\n\014api_stan" +
-      "dard\030\020 \001(\t\022\031\n\021has_chat_template\030\021 \001(\010\022\027\n" +
-      "\017deployment_mode\030\022 \001(\t\022\024\n\014model_format\030\023" +
-      " \001(\t\022\022\n\nmodel_task\030\024 \001(\t\022\032\n\022model_archit" +
-      "ecture\030\025 \001(\t\022\024\n\014endpoint_crn\030\026 \001(\t\0228\n\024op" +
-      "timization_profile\030\027 \001(\0132\032.usage.Optimiz" +
-      "ationProfile\"\317\001\n\013RuntimeInfo\022\024\n\014display_" +
-      "name\030\001 \001(\t\022\017\n\007version\030\002 \001(\t\022\030\n\020image_ide" +
-      "ntifier\030\003 \001(\t\022\026\n\014vllm_version\030\004 \001(\tH\000\022&\n" +
-      "\034transformers_library_version\030\005 \001(\tH\000\022\026\n" +
-      "\016latest_version\030\006 \001(\010\022\024\n\014runtime_name\030\007 " +
-      "\001(\tB\021\n\017version_details\"\205\002\n\023OptimizationP" +
-      "rofile\022\013\n\003gpu\030\001 \001(\t\022\022\n\ngpu_device\030\002 \001(\t\022" +
-      "\021\n\tgpu_count\030\003 \001(\t\022\021\n\tprecision\030\004 \001(\t\022\017\n" +
-      "\007release\030\005 \001(\t\022*\n\014embed_config\030\006 \001(\0132\022.u" +
-      "sage.EmbedConfigH\000\0226\n\017text_gen_config\030\007 " +
-      "\001(\0132\033.usage.TextGenerationConfigH\000\022(\n\013ra" +
-      "nk_config\030\010 \001(\0132\021.usage.RankConfigH\000B\010\n\006" +
-      "config\"3\n\013EmbedConfig\022\021\n\tDimension\030\010 \001(\005" +
-      "\022\021\n\tMaxTokens\030\t \001(\005\"P\n\024TextGenerationCon" +
-      "fig\022\021\n\tLLMEngine\030\001 \001(\t\022\024\n\014MaxImageSize\030\002" +
-      " \001(\t\022\017\n\007profile\030\003 \001(\t\"4\n\nRankConfig\022\021\n\tM" +
-      "axTokens\030\001 \001(\005\022\023\n\013MaxPassages\030\002 \001(\005\"\341\001\n(" +
-      "CDPCMLServingEndpointStartedStoppedEvent" +
-      "\022\024\n\014resource_crn\030\001 \001(\t\022\025\n\rresource_type\030" +
-      "\002 \001(\t\022\030\n\020resource_version\030\003 \001(\t\022\025\n\rusern" +
-      "ame_hash\030\004 \001(\t\022\021\n\tnamespace\030\005 \001(\t\022\032\n\022end" +
-      "point_name_hash\030\006 \001(\t\022\022\n\nis_stopped\030\007 \001(" +
-      "\010\022\024\n\014endpoint_crn\030\010 \001(\t\"\306\001\n!CDPCMLServin" +
-      "gEndpointDeletedEvent\022\024\n\014resource_crn\030\001 " +
-      "\001(\t\022\025\n\rresource_type\030\002 \001(\t\022\030\n\020resource_v" +
-      "ersion\030\003 \001(\t\022\025\n\rusername_hash\030\004 \001(\t\022\021\n\tn" +
-      "amespace\030\005 \001(\t\022\032\n\022endpoint_name_hash\030\006 \001" +
-      "(\t\022\024\n\014endpoint_crn\030\007 \001(\t\"\217\003\n%CDPCMLServi" +
-      "ngApplicationDeployedEvent\022\024\n\014resource_c" +
-      "rn\030\001 \001(\t\022\025\n\rresource_type\030\002 \001(\t\022\030\n\020resou" +
-      "rce_version\030\003 \001(\t\022\025\n\rusername_hash\030\004 \001(\t" +
-      "\022\021\n\tnamespace\030\005 \001(\t\022\035\n\025application_name_" +
-      "hash\030\006 \001(\t\022(\n\006source\030\010 \001(\0132\030.usage.Appli" +
-      "cationSource\022#\n\tresources\030\t \001(\0132\020.usage." +
-      "Resources\022\'\n\013autoscaling\030\n \001(\0132\022.usage.A" +
-      "utoscaling\022\017\n\007traffic\030\013 \001(\t\022\025\n\rinstance_" +
-      "type\030\r \001(\t\022\021\n\tis_update\030\016 \001(\010\022\027\n\017applica" +
-      "tion_crn\030\017 \001(\tJ\004\010\007\020\010J\004\010\014\020\r\"\317\001\n$CDPCMLSer" +
-      "vingApplicationDeletedEvent\022\024\n\014resource_" +
+      "age\030\t \001(\t\022\020\n\010engineId\030\n \001(\t\022/\n\017k8SEngine" +
+      "Status\030\013 \001(\0132\026.usage.K8SEngineStatus\022\r\n\005" +
+      "jobId\030\014 \001(\r\022$\n\007runtime\030\r \001(\0132\023.usage.Usa" +
+      "geRuntime\022(\n\006addons\030\016 \003(\0132\030.usage.UsageR" +
+      "untimeAddonJ\004\010\010\020\t\"\265\002\n\031JobCreatedOrModifi" +
+      "edEvent\022\016\n\006userId\030\001 \001(\r\022\021\n\tprojectId\030\002 \001" +
+      "(\r\022\r\n\005jobId\030\003 \001(\r\022\020\n\010schedule\030\004 \001(\t\022\016\n\006k" +
+      "ernel\030\005 \001(\t\022\031\n\021includeConsoleLog\030\006 \001(\010\022\025" +
+      "\n\rnotifySuccess\030\007 \001(\r\022\025\n\rnotifyFailure\030\010" +
+      " \001(\r\022\025\n\rnotifyTimeout\030\t \001(\r\022\025\n\rnotifySto" +
+      "pped\030\n \001(\r\022\014\n\004file\030\013 \001(\t\022\031\n\021reportAttach" +
+      "ments\030\014 \001(\t\022$\n\007runtime\030\r \001(\0132\023.usage.Usa" +
+      "geRuntime\"\257\002\n\024ExperimentStartEvent\022\013\n\003cp" +
+      "u\030\001 \001(\002\022\013\n\003mem\030\002 \001(\002\022\013\n\003gpu\030\003 \001(\r\022\016\n\006use" +
+      "rId\030\004 \001(\r\022\021\n\tprojectId\030\005 \001(\r\022\016\n\006kernel\030\006" +
+      " \001(\t\022\014\n\004file\030\007 \001(\t\022\r\n\005runId\030\010 \001(\r\022\r\n\005ima" +
+      "ge\030\t \001(\t\022\020\n\010engineId\030\n \001(\t\022/\n\017k8SEngineS" +
+      "tatus\030\013 \001(\0132\026.usage.K8SEngineStatus\022$\n\007r" +
+      "untime\030\014 \001(\0132\023.usage.UsageRuntime\022(\n\006add" +
+      "ons\030\r \003(\0132\030.usage.UsageRuntimeAddon\"j\n\017E" +
+      "xperimentEvent\022\021\n\tprojectId\030\001 \001(\t\022\016\n\006use" +
+      "rId\030\002 \001(\r\022\024\n\014experimentId\030\003 \001(\t\022\016\n\006statu" +
+      "s\030\004 \001(\t\022\016\n\006action\030\005 \001(\t\"\341\001\n\022ExperimentRu" +
+      "nEvent\022\021\n\tprojectId\030\001 \001(\t\022\016\n\006userId\030\002 \001(" +
+      "\r\022\024\n\014experimentId\030\003 \001(\t\022\r\n\005runId\030\004 \001(\t\022\016" +
+      "\n\006status\030\005 \001(\t\022\016\n\006action\030\006 \001(\t\022\014\n\004tags\030\007" +
+      " \001(\r\022\016\n\006params\030\t \001(\r\022\021\n\tartifacts\030\n \001(\r\022" +
+      "\017\n\007history\030\013 \001(\t\022\017\n\007version\030\014 \001(\t\022\020\n\010eng" +
+      "ineId\030\r \001(\t\"\225\002\n\022ModelDeployedEvent\022\013\n\003cp" +
+      "u\030\001 \001(\002\022\013\n\003mem\030\002 \001(\002\022\013\n\003gpu\030\003 \001(\r\022\016\n\006use" +
+      "rId\030\004 \001(\r\022\021\n\tprojectId\030\005 \001(\r\022\016\n\006kernel\030\006" +
+      " \001(\t\022\014\n\004file\030\007 \001(\t\022\020\n\010replicas\030\010 \001(\r\022\r\n\005" +
+      "image\030\t \001(\t\022\024\n\014functionName\030\n \001(\t\022\020\n\010eng" +
+      "ineId\030\013 \001(\t\022$\n\007runtime\030\014 \001(\0132\023.usage.Usa" +
+      "geRuntime\022(\n\006addons\030\r \003(\0132\030.usage.UsageR" +
+      "untimeAddon\"\201\003\n\030ApplicationDeployedEvent" +
+      "\022\013\n\003cpu\030\001 \001(\002\022\013\n\003mem\030\002 \001(\002\022\013\n\003gpu\030\003 \001(\r\022" +
+      "\016\n\006userId\030\004 \001(\r\022\021\n\tprojectId\030\005 \001(\r\022\016\n\006ke" +
+      "rnel\030\006 \001(\t\022\014\n\004file\030\007 \001(\t\022\r\n\005image\030\010 \001(\t\022" +
+      "\021\n\tsubdomain\030\t \001(\t\022\020\n\010engineId\030\n \001(\t\022\025\n\r" +
+      "applicationId\030\013 \001(\r\022$\n\007runtime\030\014 \001(\0132\023.u" +
+      "sage.UsageRuntime\022(\n\006addons\030\r \003(\0132\030.usag" +
+      "e.UsageRuntimeAddon\022@\n\013embeddedApp\030\016 \001(\016" +
+      "2+.usage.ApplicationDeployedEvent.Embedd" +
+      "edApp\" \n\013EmbeddedApp\022\010\n\004NONE\020\000\022\007\n\003CDV\020\001\"" +
+      "\325\001\n!ApplicationCreatedOrModifiedEvent\022\025\n" +
+      "\rapplicationId\030\001 \001(\r\022[\n\024bypassAuthentica" +
+      "tion\030\002 \001(\0162=.usage.ApplicationCreatedOrM" +
+      "odifiedEvent.BypassAuthentication\"<\n\024Byp" +
+      "assAuthentication\022\017\n\013NOT_CHANGED\020\000\022\t\n\005FA" +
+      "LSE\020\001\022\010\n\004TRUE\020\002\"\362\003\n\023ProjectCreatedEvent\022" +
+      "\016\n\006userId\030\001 \001(\r\0225\n\010userType\030\002 \001(\0162#.usag" +
+      "e.ProjectCreatedEvent.UserType\022\017\n\007ownerI" +
+      "d\030\003 \001(\r\022\021\n\tprojectId\030\004 \001(\r\022-\n\004type\030\005 \001(\016" +
+      "2\037.usage.ProjectCreatedEvent.Type\022\023\n\013isP" +
+      "rototype\030\006 \001(\010\022\016\n\006gitUrl\030\007 \001(\t\022=\n\nvisibi" +
+      "lity\030\010 \001(\0162).usage.ProjectCreatedEvent.V" +
+      "isibilityType\022\027\n\017forkedProjectId\030\t \001(\r\"+" +
+      "\n\010UserType\022\010\n\004USER\020\000\022\025\n\021USER_ORGANIZATIO" +
+      "N\020\001\"Z\n\004Type\022\024\n\020BUILTIN_TEMPLATE\020\000\022\023\n\017CUS" +
+      "TOM_TEMPLATE\020\001\022\007\n\003GIT\020\002\022\t\n\005LOCAL\020\003\022\t\n\005BL" +
+      "ANK\020\004\022\010\n\004FORK\020\005\";\n\016VisibilityType\022\013\n\007PRI" +
+      "VATE\020\000\022\020\n\014ORGANIZATION\020\001\022\n\n\006PUBLIC\020\002\"?\n\027" +
+      "PrototypeCompletedEvent\022\021\n\tprojectId\030\001 \001" +
+      "(\r\022\021\n\tsucceeded\030\002 \001(\010\"\260\001\n\nLoginEvent\022\016\n\006" +
+      "userId\030\001 \001(\r\022\024\n\014usernameHash\030\002 \001(\t\022\017\n\007is" +
+      "Admin\030\003 \001(\010\022\022\n\nisBusiness\030\004 \001(\010\022,\n\010authT" +
+      "ype\030\005 \001(\0162\032.usage.LoginEvent.AuthType\")\n" +
+      "\010AuthType\022\t\n\005LOCAL\020\000\022\010\n\004LDAP\020\001\022\010\n\004SAML\020\002" +
+      "\"\035\n\013LogoutEvent\022\016\n\006userId\030\001 \001(\r\"\200\001\n\020Work" +
+      "erStartEvent\022\016\n\006userId\030\001 \001(\r\022\021\n\tprojectI" +
+      "d\030\002 \001(\r\022\020\n\010engineId\030\003 \001(\t\022\020\n\010masterId\030\004 " +
+      "\001(\t\022\013\n\003cpu\030\005 \001(\002\022\013\n\003mem\030\006 \001(\002\022\013\n\003gpu\030\007 \001" +
+      "(\r\"\210\001\n\022SparkExecutorEvent\022\022\n\nexecutorId\030" +
+      "\001 \001(\t\022\016\n\006action\030\002 \001(\t\022\020\n\010masterId\030\003 \001(\t\022" +
+      "\013\n\003cpu\030\004 \001(\003\022\013\n\003mem\030\005 \001(\003\022\013\n\003gpu\030\006 \001(\003\022\025" +
+      "\n\rapplicationId\030\007 \001(\t\"\243\002\n\031DataConnection" +
+      "ActionEvent\022\016\n\006userId\030\001 \001(\r\022\021\n\tprojectId" +
+      "\030\002 \001(\r\022\030\n\020dataConnectionId\030\003 \001(\r\022\032\n\022data" +
+      "ConnectionType\030\004 \001(\t\022\035\n\025workspaceConnect" +
+      "ionId\030\005 \001(\r\022\026\n\016autoDiscovered\030\006 \001(\010\022\033\n\023i" +
+      "sProjectConnection\030\007 \001(\010\022\034\n\024dataConnecti" +
+      "onAction\030\010 \001(\t\022\034\n\024virtualWarehouseName\030\t" +
+      " \001(\t\022\013\n\003crn\030\n \001(\t\022\020\n\010engineId\030\013 \001(\t\"q\n\035A" +
+      "pplicationMetricsReportEvent\022\020\n\010engineId" +
+      "\030\001 \001(\t\022\025\n\rapplicationId\030\002 \001(\r\022\021\n\teventTy" +
+      "pe\030\003 \001(\t\022\024\n\014eventDetails\030\004 \001(\t\"\236\001\n\024Model" +
+      "V2UploadedEvent\022\017\n\007modelId\030\001 \001(\t\022\026\n\016mode" +
+      "lVersionId\030\002 \001(\t\022\025\n\rversionNumber\030\003 \001(\r\022" +
+      "\024\n\014experimentId\030\004 \001(\t\022\r\n\005runId\030\005 \001(\t\022\016\n\006" +
+      "userId\030\006 \001(\r\022\021\n\tprojectId\030\007 \001(\r\"`\n\024RMGen" +
+      "eralPolicyStats\022\022\n\ntotalCount\030\001 \001(\005\022\033\n\023s" +
+      "uccessfulJobsCount\030\002 \001(\005\022\027\n\017failedJobsCo" +
+      "unt\030\003 \001(\005\"\250\001\n\022RMCloudPolicyStats\022\022\n\ntota" +
+      "lCount\030\001 \001(\005\022\026\n\016awsPolicyCount\030\002 \001(\005\022\030\n\020" +
+      "azurePolicyCount\030\003 \001(\005\022\026\n\016gcpPolicyCount" +
+      "\030\004 \001(\005\022\033\n\023successfulJobsCount\030\005 \001(\005\022\027\n\017f" +
+      "ailedJobsCount\030\006 \001(\005\"\341\003\n\021RMUsageStatisti" +
+      "cs\022\031\n\021totalClusterCount\030\001 \001(\005\022\030\n\020totalPo" +
+      "licyCount\030\002 \001(\005\0224\n\017hdfsPolicyStats\030\003 \001(\013" +
+      "2\033.usage.RMGeneralPolicyStats\0224\n\017hivePol" +
+      "icyStats\030\004 \001(\0132\033.usage.RMGeneralPolicySt" +
+      "ats\0225\n\020hbasePolicyStats\030\005 \001(\0132\033.usage.RM" +
+      "GeneralPolicyStats\022:\n\027cloudToCloudPolicy" +
+      "Stats\030\006 \001(\0132\031.usage.RMCloudPolicyStats\022;" +
+      "\n\030cloudToOnPremPolicyStats\030\007 \001(\0132\031.usage" +
+      ".RMCloudPolicyStats\022;\n\030onPremToCloudPoli" +
+      "cyStats\030\010 \001(\0132\031.usage.RMCloudPolicyStats" +
+      "\022 \n\030totalSuccessfulJobsCount\030\t \001(\005\022\034\n\024to" +
+      "talFailedJobsCount\030\n \001(\005\"\230\001\n\027CDPSecretRo" +
+      "tationStatus\"}\n\005Value\022\013\n\007UNKNOWN\020\000\022\013\n\007ST" +
+      "ARTED\020\001\022\014\n\010FINISHED\020\002\022\n\n\006FAILED\020\003\022\024\n\020ROL" +
+      "LBACK_STARTED\020\004\022\025\n\021ROLLBACK_FINISHED\020\005\022\023" +
+      "\n\017ROLLBACK_FAILED\020\006\"\232\001\n\026CDPSecretRotatio" +
+      "nEvent\0224\n\006status\030\001 \001(\0162$.usage.CDPSecret" +
+      "RotationStatus.Value\022\023\n\013resourceCrn\030\002 \001(" +
+      "\t\022\022\n\nsecretType\030\003 \001(\t\022\016\n\006reason\030\004 \001(\t\022\021\n" +
+      "\taccountId\030\005 \001(\t\"\271\001\n\032CDPProviderSyncStat" +
+      "eChange\022=\n\toperation\030\001 \001(\0162*.usage.CDPPr" +
+      "oviderSyncStateOperation.Value\022\023\n\013resour" +
+      "ceCrn\030\002 \001(\t\022\021\n\tsyncState\030\003 \001(\t\022\016\n\006reason" +
+      "\030\004 \001(\t\022\021\n\ttimestamp\030\005 \001(\004\022\021\n\taccountId\030\006" +
+      " \001(\t\"M\n\035CDPProviderSyncStateOperation\",\n" +
+      "\005Value\022\013\n\007UNKNOWN\020\000\022\t\n\005ADDED\020\001\022\013\n\007REMOVE" +
+      "D\020\002\"8\n\025RMPolicyCreationEvent\022\014\n\004type\030\001 \001" +
+      "(\t\022\021\n\tdirection\030\002 \001(\t\"\363\005\n\033CDPCDEBackupRe" +
+      "storeComplete\022\n\n\002id\030\001 \001(\t\022\022\n\ncdeVersion\030" +
+      "\002 \001(\t\0221\n\nbackupType\030\003 \001(\0162\035.usage.CDPCDE" +
+      "BackupType.Value\022\021\n\tclusterId\030\004 \001(\t\022\022\n\nc" +
+      "lusterCrn\030\005 \001(\t\022=\n\013clusterMeta\030\006 \001(\0132&.u" +
+      "sage.CDPCDEClusterDefinitionMetadataH\000\0227" +
+      "\n\rvcContentMeta\030\007 \001(\0132\036.usage.CDPCDEVCCo" +
+      "ntentMetadataH\000\022\014\n\004user\030\010 \001(\t\022D\n\017environ" +
+      "mentType\030\t \001(\0162+.usage.CDPEnvironmentsEn" +
+      "vironmentType.Value\022\026\n\016environmentCrn\030\n " +
+      "\001(\t\022>\n\roperationType\030\013 \001(\0162\'.usage.CDPCD" +
+      "EArchiveOperationType.Value\022@\n\023archiveLo" +
+      "cationType\030\014 \001(\0162#.usage.CDEArchiveLocat" +
+      "ionType.Value\0226\n\006status\030\r \001(\0162&.usage.CD" +
+      "PCDEBackupRestoreStatus.Value\022\025\n\rfailure" +
+      "Reason\030\016 \001(\t\022\027\n\017totalDurationMS\030\017 \001(\003\0222\n" +
+      "\010entities\030\020 \003(\0132 .usage.CDPCDEBackupRest" +
+      "oreEntity\022\021\n\tsizeBytes\030\021 \001(\003\022\017\n\007numJobs\030" +
+      "\022 \001(\005\022\022\n\nnumJobRuns\030\023 \001(\005\022\024\n\014numResource" +
+      "s\030\024 \001(\005B\n\n\010metadata\"\'\n\027CDPCDEVCContentMe" +
+      "tadata\022\014\n\004vcId\030\001 \001(\t\"7\n\037CDPCDEClusterDef" +
+      "initionMetadata\022\024\n\014cdeCpVersion\030\001 \001(\t\"\223\002" +
+      "\n\031CDPCDEBackupRestoreEntity\0229\n\nentityTyp" +
+      "e\030\001 \001(\0162%.usage.CDPCDEBackupRestoreEntit" +
+      "y.Type\022\021\n\textraType\030\002 \001(\t\0220\n\006status\030\003 \001(" +
+      "\0162 .usage.CDEEntityStatusType.Value\022\025\n\rf" +
+      "ailureReason\030\004 \001(\t\022\022\n\ndurationMS\030\005 \001(\003\022\021" +
+      "\n\tsizeBytes\030\006 \001(\003\"8\n\004Type\022\t\n\005UNSET\020\000\022\007\n\003" +
+      "JOB\020\001\022\014\n\010RESOURCE\020\002\022\016\n\nCREDENTIAL\020\003\"h\n\023C" +
+      "DEEntityStatusType\"Q\n\005Value\022\t\n\005UNSET\020\000\022\t" +
+      "\n\005ERROR\020\001\022\n\n\006REUSED\020\002\022\013\n\007RENAMED\020\003\022\013\n\007CR" +
+      "EATED\020\004\022\014\n\010EXPORTED\020\005\"U\n\026CDEArchiveLocat" +
+      "ionType\";\n\005Value\022\t\n\005UNSET\020\000\022\t\n\005LOCAL\020\001\022\n" +
+      "\n\006REMOTE\020\002\022\020\n\014REMOTE_LOCAL\020\003\"N\n\020CDPCDEBa" +
+      "ckupType\":\n\005Value\022\t\n\005UNSET\020\000\022\026\n\022CLUSTER_" +
+      "DEFINITION\020\001\022\016\n\nVC_CONTENT\020\002\"I\n\032CDPCDEAr" +
+      "chiveOperationType\"+\n\005Value\022\t\n\005UNSET\020\000\022\n" +
+      "\n\006BACKUP\020\001\022\013\n\007RESTORE\020\002\"a\n\031CDPCDEBackupR" +
+      "estoreStatus\"D\n\005Value\022\t\n\005UNSET\020\000\022\016\n\nSUCC" +
+      "ESSFUL\020\001\022\n\n\006FAILED\020\002\022\024\n\020PARTIALLY_FAILED" +
+      "\020\003\"\247\004\n\033CDPCODCreateDatabaseRequest\022\024\n\014da" +
+      "tabaseName\030\001 \001(\t\022\013\n\003crn\030\002 \001(\t\022\026\n\016environ" +
+      "mentCrn\030\003 \001(\t\022\027\n\017environmentName\030\004 \001(\t\022\022" +
+      "\n\ncreatorCrn\030\005 \001(\t\022\024\n\014creationDate\030\006 \001(\003" +
+      "\022\016\n\006status\030\007 \001(\t\022\021\n\tdbVersion\030\010 \001(\t\022\025\n\rs" +
+      "calingPolicy\030\t \001(\t\022\020\n\010features\030\n \001(\t\022\027\n\017" +
+      "dbEdgeNodeCount\030\013 \001(\005\022\021\n\tscaleType\030\014 \001(\t" +
+      "\022\023\n\013clusterType\030\r \001(\t\022\031\n\021computeNodesCou" +
+      "nt\030\016 \001(\005\022\036\n\026totalComputeNodesCount\030\017 \001(\005" +
+      "\022\036\n\026clouderaRuntimeVersion\030\020 \001(\t\022\036\n\026clou" +
+      "deraManagerVersion\030\021 \001(\t\022\024\n\014numEdgeNodes" +
+      "\030\022 \001(\005\022\023\n\013storageType\030\023 \001(\t\022@\n\030storageDe" +
+      "tailsForWorkers\030\024 \003(\0132\036.usage.StorageDet" +
+      "ailsForWorker\022\025\n\rcloudPlatform\030\025 \001(\t\"V\n\027" +
+      "StorageDetailsForWorker\022\023\n\013volumeCount\030\001" +
+      " \001(\005\022\022\n\nvolumeSize\030\002 \001(\005\022\022\n\nvolumeType\030\003" +
+      " \001(\t\"\276\003\n\027CDPCODAutoScalingConfig\022\024\n\014data" +
+      "baseName\030\001 \001(\t\022\013\n\003crn\030\002 \001(\t\022\036\n\026targetedV" +
+      "alueForMetric\030\003 \001(\003\022\022\n\nmetricName\030\004 \001(\t\022" +
+      "\035\n\025maxWorkersForDatabase\030\005 \001(\005\022\032\n\022maxWor" +
+      "kersPerBatch\030\006 \001(\005\022\035\n\025minWorkersForDatab" +
+      "ase\030\007 \001(\005\022\030\n\020evaluationPeriod\030\010 \001(\003\022\025\n\rm" +
+      "inimumValues\030\t \001(\005\022\033\n\023minimumBlockCacheG" +
+      "b\030\n \001(\005\022\036\n\026maxHdfsUsagePercentage\030\013 \001(\005\022" +
+      "!\n\031maxRegionsPerRegionServer\030\014 \001(\005\022\031\n\021ma" +
+      "xCpuUtilization\030\r \001(\005\022\"\n\032maxComputeNodes" +
+      "ForDatabase\030\016 \001(\005\022\"\n\032minComputeNodesForD" +
+      "atabase\030\017 \001(\005\"i\n\035CDPCODStorageDetailsFor" +
+      "Worker\022\013\n\003crn\030\001 \001(\t\022\023\n\013volumeCount\030\002 \001(\005" +
+      "\022\022\n\nvolumeSize\030\003 \001(\005\022\022\n\nvolumeType\030\004 \001(\t" +
+      "\"\231\001\n\033CDPUINewLandingPageFeedback\022\017\n\007user" +
+      "Crn\030\001 \001(\t\022\021\n\taccountId\030\002 \001(\t\022\024\n\014howDoYou",
+      "Like\030\003 \001(\t\022\017\n\007message\030\004 \001(\t\022\031\n\021openToBeC" +
+      "ontacted\030\005 \001(\010\022\024\n\014skipFeedback\030\006 \001(\010\"\204\001\n" +
+      "!CDPUISwitchNewLandingPageFeedback\022\017\n\007us" +
+      "erCrn\030\001 \001(\t\022\021\n\taccountId\030\002 \001(\t\022\024\n\014switch" +
+      "Reason\030\003 \001(\t\022\017\n\007message\030\004 \001(\t\022\024\n\014skipFee" +
+      "dback\030\005 \001(\010\"\257\002\n\"CDPCMLModelRegistryBacku" +
+      "pRequested\022\030\n\020modelRegistryCrn\030\001 \001(\t\022\021\n\t" +
+      "backupCrn\030\002 \001(\t\022\022\n\nbackupName\030\003 \001(\t\022\021\n\ta" +
+      "ccountId\030\004 \001(\t\022D\n\017environmentType\030\005 \001(\0162" +
+      "+.usage.CDPEnvironmentsEnvironmentType.V" +
+      "alue\022\026\n\016environmentCrn\030\006 \001(\t\022\022\n\ncmlVersi" +
+      "on\030\007 \001(\t\022\034\n\024modelRegistryVersion\030\010 \001(\t\022\021" +
+      "\n\trequestId\030\t \001(\t\022\022\n\ntenantType\030\n \001(\t\"\260\002" +
+      "\n#CDPCMLModelRegistryRestoreRequested\022\030\n" +
+      "\020modelRegistryCrn\030\001 \001(\t\022\021\n\tbackupCrn\030\002 \001" +
+      "(\t\022\022\n\nbackupName\030\003 \001(\t\022\021\n\taccountId\030\004 \001(" +
+      "\t\022D\n\017environmentType\030\005 \001(\0162+.usage.CDPEn" +
+      "vironmentsEnvironmentType.Value\022\026\n\016envir" +
+      "onmentCrn\030\006 \001(\t\022\022\n\ncmlVersion\030\007 \001(\t\022\034\n\024m" +
+      "odelRegistryVersion\030\010 \001(\t\022\021\n\trequestId\030\t" +
+      " \001(\t\022\022\n\ntenantType\030\n \001(\t\"\211\002\n#CDPCMLModel" +
+      "RegistryUpgradeRequested\022\030\n\020modelRegistr" +
+      "yCrn\030\001 \001(\t\022\021\n\taccountId\030\002 \001(\t\022D\n\017environ" +
+      "mentType\030\003 \001(\0162+.usage.CDPEnvironmentsEn" +
+      "vironmentType.Value\022\026\n\016environmentCrn\030\004 " +
+      "\001(\t\022\022\n\ncmlVersion\030\005 \001(\t\022\034\n\024modelRegistry" +
+      "Version\030\006 \001(\t\022\021\n\trequestId\030\007 \001(\t\022\022\n\ntena" +
+      "ntType\030\010 \001(\t\"\336\001\n\033CDPCloudPrivateLinkCrea" +
+      "tion\022\021\n\taccountId\030\001 \001(\t\022\023\n\013resourceCrn\030\002" +
+      " \001(\t\022\025\n\rcloudProvider\030\003 \001(\t\022\031\n\021serviceCo" +
+      "mponents\030\004 \001(\t\022\016\n\006region\030\005 \001(\t\022\030\n\020errorD" +
+      "escription\030\006 \001(\t\022;\n\006status\030\007 \001(\0162+.usage" +
+      ".CloudPrivatelinkCreationStatus.Value\"\336\001" +
+      "\n\033CDPCloudPrivateLinkDeletion\022\021\n\taccount" +
+      "Id\030\001 \001(\t\022\023\n\013resourceCrn\030\002 \001(\t\022\025\n\rcloudPr" +
+      "ovider\030\003 \001(\t\022\031\n\021serviceComponents\030\004 \001(\t\022" +
+      "\016\n\006region\030\005 \001(\t\022\030\n\020errorDescription\030\006 \001(" +
+      "\t\022;\n\006status\030\007 \001(\0162+.usage.CloudPrivateli" +
+      "nkDeletionStatus.Value\"\331\001\n&CDPCloudPriva" +
+      "teLinkAccessAuthorization\022\021\n\taccountId\030\001" +
+      " \001(\t\022\025\n\rcloudProvider\030\002 \001(\t\022\016\n\006region\030\003 " +
+      "\001(\t\022\030\n\020errorDescription\030\004 \001(\t\022F\n\006status\030" +
+      "\005 \001(\01626.usage.CloudPrivatelinkAccessAuth" +
+      "orizationStatus.Value\022\023\n\013resourceCrn\030\006 \001" +
+      "(\t\"\323\001\n#CDPCloudPrivateLinkAccessRevocati" +
+      "on\022\021\n\taccountId\030\001 \001(\t\022\025\n\rcloudProvider\030\002" +
+      " \001(\t\022\016\n\006region\030\003 \001(\t\022\030\n\020errorDescription" +
+      "\030\004 \001(\t\022C\n\006status\030\005 \001(\01623.usage.CloudPriv" +
+      "atelinkAccessRevocationStatus.Value\022\023\n\013r" +
+      "esourceCrn\030\006 \001(\t\"e\n\036CloudPrivatelinkCrea" +
+      "tionStatus\"C\n\005Value\022\t\n\005UNSET\020\000\022\016\n\nSUCCES" +
+      "SFUL\020\001\022\n\n\006FAILED\020\002\022\023\n\017PARTIAL_SUCCESS\020\003\"" +
+      "e\n\036CloudPrivatelinkDeletionStatus\"C\n\005Val" +
+      "ue\022\t\n\005UNSET\020\000\022\016\n\nSUCCESSFUL\020\001\022\n\n\006FAILED\020" +
+      "\002\022\023\n\017PARTIAL_SUCCESS\020\003\"p\n)CloudPrivateli" +
+      "nkAccessAuthorizationStatus\"C\n\005Value\022\t\n\005" +
+      "UNSET\020\000\022\016\n\nSUCCESSFUL\020\001\022\n\n\006FAILED\020\002\022\023\n\017P" +
+      "ARTIAL_SUCCESS\020\003\"m\n&CloudPrivatelinkAcce" +
+      "ssRevocationStatus\"C\n\005Value\022\t\n\005UNSET\020\000\022\016" +
+      "\n\nSUCCESSFUL\020\001\022\n\n\006FAILED\020\002\022\023\n\017PARTIAL_SU" +
+      "CCESS\020\003\"\231\001\n!CDPClassicClusterHostDistrib" +
+      "ution\022\020\n\010hostname\030\001 \001(\t\022\021\n\tipAddress\030\002 \001" +
+      "(\t\022\030\n\020distributionType\030\003 \001(\t\022\030\n\020distribu" +
+      "tionName\030\004 \001(\t\022\033\n\023distributionVersion\030\005 " +
+      "\001(\t\"\322\002\n\036CDPClassicClusterStatusChanged\022\021" +
+      "\n\taccountId\030\001 \001(\t\022\022\n\nclusterCrn\030\002 \001(\t\022-\n" +
+      "\006status\030\003 \001(\0162\035.usage.CDPClusterStatus.V" +
+      "alue\022\030\n\020errorDescription\030\004 \001(\t\022\023\n\013cluste" +
+      "rType\030\005 \001(\t\022\035\n\025registrationTimestamp\030\006 \001" +
+      "(\004\022#\n\033lastSuccessfulSyncTimestamp\030\007 \001(\004\022" +
+      "\026\n\016environmentCrn\030\010 \001(\t\022\026\n\016datacenterNam" +
+      "e\030\t \001(\t\0227\n\005hosts\030\n \003(\0132(.usage.CDPClassi" +
+      "cClusterHostDistribution\"\256\001\n&CDPOnPremis" +
+      "esControlPlaneStatusChanged\022\021\n\taccountId" +
+      "\030\001 \001(\t\022\016\n\006pvcCrn\030\002 \001(\t\022\014\n\004name\030\003 \001(\t\0229\n\006" +
+      "status\030\004 \001(\0162).usage.OnPremisesControlPl" +
+      "aneStatus.Value\022\030\n\020errorDescription\030\005 \001(" +
+      "\t\"\353\001\n$CDPOnPremisesConnectionStatusChang" +
+      "ed\022\021\n\taccountId\030\001 \001(\t\022\025\n\rconnectionCrn\030\002" +
+      " \001(\t\022\014\n\004name\030\003 \001(\t\0226\n\006status\030\004 \001(\0162&.usa" +
+      "ge.OnPremiseConnectionStatus.Value\022\020\n\010ag" +
+      "entCrn\030\005 \001(\t\022\021\n\tcreatedAt\030\006 \001(\004\022\024\n\014lastA" +
+      "ctiveAt\030\007 \001(\004\022\030\n\020errorDescription\030\010 \001(\t\"" +
+      "\333\001\n\023CDPCDLStatusChanged\0223\n\016clusterDetail" +
+      "s\030\001 \001(\0132\033.usage.CDPCDLClusterDetails\022=\n\023" +
+      "statusChangeDetails\030\002 \001(\0132 .usage.CDPCDL" +
+      "StatusChangeDetails\0225\n\017workflowDetails\030\003" +
+      " \001(\0132\034.usage.CDPCDLWorkflowDetails\022\031\n\021ad" +
+      "ditionalDetails\030\004 \001(\t\"\274\002\n\024CDPCDLClusterD" +
+      "etails\022\024\n\014datalakeName\030\001 \001(\t\022\023\n\013datalake" +
+      "Crn\030\002 \001(\t\022\027\n\017environmentName\030\003 \001(\t\022\026\n\016en" +
+      "vironmentCrn\030\004 \001(\t\022\021\n\taccountId\030\005 \001(\t\022\030\n" +
+      "\020rangerRAZEnabled\030\006 \001(\010\022\026\n\016multiAZEnable" +
+      "d\030\007 \001(\010\022?\n\rcloudProvider\030\010 \001(\0162(.usage.C" +
+      "DPCloudProviderVariantType.Value\022\017\n\007runt" +
+      "ime\030\t \001(\t\022\035\n\025usingExternalDatabase\030\n \001(\010" +
+      "\022\022\n\nlayoutName\030\013 \001(\t\"\215\001\n\031CDPCDLStatusCha" +
+      "ngeDetails\022\016\n\006userID\030\001 \001(\t\022\026\n\016previousSt" +
+      "atus\030\002 \001(\t\022\034\n\024previousStatusReason\030\003 \001(\t" +
+      "\022\021\n\tnewStatus\030\004 \001(\t\022\027\n\017newStatusReason\030\005" +
+      " \001(\t\"\222\001\n\025CDPCDLWorkflowDetails\022\022\n\nworkfl" +
+      "owID\030\001 \001(\t\022\021\n\trequestID\030\002 \001(\t\022\021\n\tstartTi" +
+      "me\030\003 \001(\t\022\017\n\007endTime\030\004 \001(\t\022\026\n\016workflowFai" +
+      "led\030\005 \001(\010\022\026\n\016failureMessage\030\006 \001(\t\"\317\001\n\016CD" +
+      "PFreeIPASync\0224\n\020operationDetails\030\001 \001(\0132\032" +
+      ".usage.CDPOperationDetails\0228\n\016freeIPADet" +
+      "ails\030\002 \001(\0132 .usage.CDPFreeIPAExtendedDet" +
+      "ails\0225\n\rstatusDetails\030\003 \001(\0132\036.usage.CDPF" +
+      "reeIPAStatusDetails\022\026\n\016environmentCrn\030\004 " +
+      "\001(\t\"\216\002\n\022CDPEnvironmentSync\0224\n\020operationD" +
+      "etails\030\001 \001(\0132\032.usage.CDPOperationDetails" +
+      "\022\016\n\006status\030\002 \001(\t\0228\n\022environmentDetails\030\003" +
+      " \001(\0132\034.usage.CDPEnvironmentDetails\022M\n\027te" +
+      "lemetryFeatureDetails\030\004 \001(\0132,.usage.CDPE" +
+      "nvironmentTelemetryFeatureDetails\022)\n\007fre" +
+      "eIPA\030\005 \001(\0132\030.usage.CDPFreeIPADetails\"Q\n\032" +
+      "CDPEnvironmentDeletionType\"3\n\005Value\022\t\n\005U" +
+      "NSET\020\000\022\010\n\004NONE\020\001\022\n\n\006SIMPLE\020\002\022\t\n\005FORCE\020\003\"" +
+      "\257\001\n\035CDPDataCatalogDataShareStatus\"\215\001\n\005Va" +
+      "lue\022\t\n\005UNSET\020\000\022\024\n\020CREATE_SUCCEEDED\020\001\022\021\n\r" +
+      "CREATE_FAILED\020\002\022\024\n\020DELETE_SUCCEEDED\020\003\022\021\n" +
+      "\rDELETE_FAILED\020\004\022\024\n\020UPDATE_SUCCEEDED\020\005\022\021" +
+      "\n\rUPDATE_FAILED\020\006\"\275\001\n CDPDataCatalogData" +
+      "ShareRequested\022\014\n\004name\030\001 \001(\t\022\020\n\010actorCrn" +
+      "\030\002 \001(\t\022\026\n\016environmentCrn\030\003 \001(\t\022\023\n\013datala" +
+      "keCrn\030\004 \001(\t\022\020\n\010IsShared\030\005 \001(\010\022:\n\006status\030" +
+      "\006 \001(\0162*.usage.CDPDataCatalogDataShareSta" +
+      "tus.Value\"\234\002\n\026CDPCloudbreakFlowEvent\022\023\n\013" +
+      "resourceCrn\030\001 \001(\t\022\031\n\021rootFlowChainType\030\002" +
+      " \001(\t\022\033\n\023actualFlowChainType\030\003 \001(\t\022\023\n\013flo" +
+      "wChainId\030\004 \001(\t\022\020\n\010flowType\030\005 \001(\t\022\016\n\006flow" +
+      "Id\030\006 \001(\t\022\021\n\tstateType\030\007 \001(\t\022\021\n\tflowState" +
+      "\030\010 \001(\t\022\021\n\tflowEvent\030\t \001(\t\022\021\n\tedgeState\030\n" +
+      " \001(\010\022\016\n\006reason\030\013 \001(\t\022\021\n\trequestId\030\014 \001(\t\022" +
+      "\017\n\007service\030\r \001(\t\"\251\001\n\tModelMeta\022\"\n\006format" +
+      "\030\001 \001(\0162\022.usage.ModelFormat\022(\n\tcontainer\030" +
+      "\002 \001(\0162\025.usage.ModelContainer\022\036\n\004task\030\003 \001" +
+      "(\0162\020.usage.ModelTask\022 \n\030transformer_arch" +
+      "itecture\030\004 \001(\t\022\014\n\004chat\030\005 \001(\010\"<\n\tURLSourc" +
+      "e\022\013\n\003url\030\001 \001(\t\022\"\n\010metadata\030\002 \001(\0132\020.usage" +
+      ".ModelMeta\"S\n\010HFSource\022\020\n\010model_id\030\001 \001(\t" +
+      "\022\"\n\010metadata\030\002 \001(\0132\020.usage.ModelMeta\022\021\n\t" +
+      "api_token\030\003 \001(\t\"\200\001\n\tNGCSource\022\020\n\010model_i" +
+      "d\030\001 \001(\t\022\031\n\021ngc_model_profile\030\002 \001(\t\022\"\n\010me" +
+      "tadata\030\003 \001(\0132\020.usage.ModelMeta\022\021\n\tapi_to" +
+      "ken\030\004 \001(\t\022\017\n\007release\030\005 \001(\t\"3\n\016RegistrySo" +
+      "urce\022\020\n\010model_id\030\001 \001(\t\022\017\n\007version\030\002 \001(\005\"" +
+      "\277\001\n\013ModelSource\022&\n\nurl_source\030\001 \001(\0132\020.us" +
+      "age.URLSourceH\000\022$\n\thf_source\030\002 \001(\0132\017.usa" +
+      "ge.HFSourceH\000\022&\n\nngc_source\030\003 \001(\0132\020.usag" +
+      "e.NGCSourceH\000\0220\n\017registry_source\030\004 \001(\0132\025" +
+      ".usage.RegistrySourceH\000B\010\n\006source\"B\n\tRes" +
+      "ources\022\017\n\007req_cpu\030\001 \001(\t\022\022\n\nreq_memory\030\002 " +
+      "\001(\t\022\020\n\010num_gpus\030\003 \001(\t\"\365\001\n\021AutoscalingCon" +
+      "fig\022\016\n\006metric\030\001 \001(\t\022\016\n\006target\030\002 \001(\t\022\032\n\022t" +
+      "arget_utilization\030\003 \001(\t\022\037\n\027scale_to_zero" +
+      "_retention\030\004 \001(\t\022\030\n\020activation_scale\030\005 \001" +
+      "(\t\022\030\n\020scale_down_delay\030\006 \001(\t\022\037\n\027panic_wi" +
+      "ndow_percentage\030\007 \001(\t\022\027\n\017panic_threshold" +
+      "\030\010 \001(\t\022\025\n\rstable_window\030\t \001(\t\"o\n\013Autosca" +
+      "ling\022\024\n\014min_replicas\030\001 \001(\t\022\024\n\014max_replic" +
+      "as\030\002 \001(\t\0224\n\022autoscaling_config\030\005 \001(\0132\030.u" +
+      "sage.AutoscalingConfig\"\317\002\n\016VLLMEngineArg" +
+      "s\022\r\n\005dtype\030\001 \001(\t\022\035\n\025enable_prefix_cachin" +
+      "g\030\002 \001(\010\022\036\n\026gpu_memory_utilization\030\003 \001(\002\022" +
+      "\023\n\013load_format\030\004 \001(\t\022\030\n\020max_model_length" +
+      "\030\005 \001(\005\022\036\n\026max_num_batched_tokens\030\006 \001(\005\022\024" +
+      "\n\014max_num_seqs\030\007 \001(\005\022\024\n\014quantization\030\010 \001" +
+      "(\t\022\025\n\renforce_eager\030\t \001(\010\022\031\n\021trust_remot" +
+      "e_code\030\n \001(\010\022\026\n\016kv_cache_dtype\030\013 \001(\t\022\022\n\n" +
+      "block_size\030\014 \001(\005\022\026\n\016cpu_offload_gb\030\r \001(\005" +
+      "\"2\n\023EnvironmentVariable\022\014\n\004name\030\001 \001(\t\022\r\n" +
+      "\005value\030\002 \001(\t\"d\n\032ApplicationContainerSour" +
+      "ce\022\013\n\003url\030\001 \001(\t\0229\n\025environment_variables" +
+      "\030\002 \003(\0132\032.usage.EnvironmentVariable\"\220\001\n\032A" +
+      "pplicationDirectorySource\022\013\n\003url\030\001 \001(\t\022\023" +
+      "\n\013entry_point\030\002 \001(\t\022\025\n\rruntime_image\030\003 \001" +
+      "(\t\0229\n\025environment_variables\030\004 \003(\0132\032.usag" +
+      "e.EnvironmentVariable\"\233\001\n\021ApplicationSou" +
+      "rce\022=\n\020container_source\030\001 \001(\0132!.usage.Ap" +
+      "plicationContainerSourceH\000\022=\n\020directory_" +
+      "source\030\002 \001(\0132!.usage.ApplicationDirector" +
+      "ySourceH\000B\010\n\006source\"\273\005\n+CDPCMLServingEnd" +
+      "pointDeployedOrUpdatedEvent\022\024\n\014resource_" +
       "crn\030\001 \001(\t\022\025\n\rresource_type\030\002 \001(\t\022\030\n\020reso" +
       "urce_version\030\003 \001(\t\022\025\n\rusername_hash\030\004 \001(" +
-      "\t\022\021\n\tnamespace\030\005 \001(\t\022\035\n\025application_name" +
-      "_hash\030\006 \001(\t\022\027\n\017application_crn\030\007 \001(\t\"o\n\035" +
-      "CDPCMLAiStudioDeploymentEvent\022\021\n\tproject" +
-      "Id\030\001 \001(\r\022\022\n\nstudioName\030\002 \001(\t\022\021\n\teventTyp" +
-      "e\030\003 \001(\t\022\024\n\014eventDetails\030\004 \001(\t\"e\n\024Notific" +
-      "ationSeverity\"M\n\005Value\022\t\n\005UNSET\020\000\022\t\n\005DEB" +
-      "UG\020\001\022\010\n\004INFO\020\002\022\013\n\007WARNING\020\003\022\t\n\005ERROR\020\004\022\014" +
-      "\n\010CRITICAL\020\005\"{\n\026NotificationFormFactor\"a" +
-      "\n\005Value\022\t\n\005UNSET\020\000\022\020\n\014SUBSCRIPTION\020\001\022\025\n\021" +
-      "DISTRIBUTION_LIST\020\002\022$\n SYSTEM_MANAGED_DI" +
-      "STRIBUTION_LIST\020\003\"P\n\013ChannelType\"A\n\005Valu" +
-      "e\022\t\n\005UNSET\020\000\022\t\n\005EMAIL\020\001\022\n\n\006IN_APP\020\002\022\013\n\007C" +
-      "ONSOLE\020\003\022\t\n\005SLACK\020\004\"\272\001\n\020NotificationType" +
-      "\"\245\001\n\005Value\022\t\n\005UNSET\020\000\022\032\n\026AZURE_DEFAULT_O" +
-      "UTBOUND\020\001\022\026\n\022STACK_PROVISIONING\020\002\022\024\n\020STA" +
-      "CK_START_STOP\020\003\022\020\n\014STACK_RESIZE\020\004\022\021\n\rSTA" +
-      "CK_UPGRADE\020\005\022\020\n\014STACK_REPAIR\020\006\022\020\n\014STACK_" +
-      "HEALTH\020\007\"\244\003\n\032CDPCBNotificationSentEvent\022" +
-      "\n\n\002id\030\001 \001(\003\022?\n\024notificationSeverity\030\002 \001(" +
-      "\0162!.usage.NotificationSeverity.Value\0227\n\020" +
-      "notificationType\030\003 \001(\0162\035.usage.Notificat" +
-      "ionType.Value\022-\n\013channelType\030\004 \001(\0162\030.usa" +
-      "ge.ChannelType.Value\022\024\n\014resourceName\030\005 \001" +
-      "(\t\022\023\n\013resourceCrn\030\006 \001(\t\022\014\n\004name\030\007 \001(\t\022\021\n" +
-      "\taccountId\030\010 \001(\t\022\017\n\007message\030\t \001(\t\022\021\n\tcre" +
-      "atedAt\030\n \001(\004\022\016\n\006sentAt\030\013 \001(\004\022\014\n\004sent\030\014 \001" +
-      "(\010\022C\n\026notificationFormFactor\030\r \001(\0162#.usa" +
-      "ge.NotificationFormFactor.Value*\220\001\n\023Work" +
-      "loadEventStatus\022\016\n\nSCHEDULING\020\000\022\014\n\010START" +
-      "ING\020\001\022\013\n\007RUNNING\020\002\022\014\n\010STOPPING\020\003\022\013\n\007STOP" +
-      "PED\020\004\022\013\n\007UNKNOWN\020\005\022\013\n\007PENDING\020\006\022\r\n\tSUCCE" +
-      "EDED\020\007\022\n\n\006FAILED\020\010*\201\002\n\031WorkloadInternalE" +
-      "rrorCode\022\024\n\020UNKNOWN_INTERNAL\020\000\022$\n QUOTA_" +
-      "REQUESTS_CPU_NOT_SPECIFIED\020\001\022\'\n#QUOTA_RE" +
-      "QUESTS_MEMORY_NOT_SPECIFIED\020\002\022\031\n\025QUOTA_R" +
-      "EQUESTS_MEMORY\020\003\022\026\n\022QUOTA_REQUESTS_CPU\020\004" +
-      "\022\023\n\017QUOTA_COUNT_POD\020\005\022\026\n\022QUOTA_REQUESTS_" +
-      "GPU\020\006\022\037\n\033NOT_ENOUGH_RESOURCE_REQUEST\020\007*J" +
-      "\n\013ModelFormat\022\022\n\016FORMAT_UNKNOWN\020\000\022\010\n\004ONN" +
-      "X\020\001\022\014\n\010TENSORRT\020\002\022\017\n\013TRANSFORMER\020\003*H\n\016Mo" +
-      "delContainer\022\025\n\021CONTAINER_UNKNOWN\020\000\022\n\n\006M" +
-      "LFLOW\020\001\022\n\n\006TRITON\020\002\022\007\n\003RAW\020\003*\226\001\n\tModelTa" +
-      "sk\022\020\n\014TASK_UNKNOWN\020\000\022\r\n\tINFERENCE\020\001\022\023\n\017T" +
-      "EXT_GENERATION\020\002\022\t\n\005EMBED\020\003\022\033\n\027TEXT_TO_T" +
-      "EXT_GENERATION\020\004\022\022\n\016CLASSIFICATION\020\005\022\r\n\t" +
-      "FILL_MASK\020\006\022\010\n\004RANK\020\007BV\n-com.cloudera.th" +
-      "underhead.service.common.usageB\nUsagePro" +
-      "toZ\031com/cloudera/cdp/protobufb\006proto3"
+      "\t\022\021\n\tnamespace\030\005 \001(\t\022\032\n\022endpoint_name_ha" +
+      "sh\030\006 \001(\t\022\027\n\017model_name_hash\030\007 \001(\t\022\"\n\006sou" +
+      "rce\030\010 \001(\0132\022.usage.ModelSource\022#\n\tresourc" +
+      "es\030\t \001(\0132\020.usage.Resources\022\'\n\013autoscalin" +
+      "g\030\n \001(\0132\022.usage.Autoscaling\022\017\n\007traffic\030\013" +
+      " \001(\t\022/\n\020vllm_engine_args\030\014 \001(\0132\025.usage.V" +
+      "LLMEngineArgs\022\025\n\rinstance_type\030\r \001(\t\022\021\n\t" +
+      "is_update\030\016 \001(\010\022(\n\014runtime_info\030\017 \001(\0132\022." +
+      "usage.RuntimeInfo\022\024\n\014api_standard\030\020 \001(\t\022" +
+      "\031\n\021has_chat_template\030\021 \001(\010\022\027\n\017deployment" +
+      "_mode\030\022 \001(\t\022\024\n\014model_format\030\023 \001(\t\022\022\n\nmod" +
+      "el_task\030\024 \001(\t\022\032\n\022model_architecture\030\025 \001(" +
+      "\t\022\024\n\014endpoint_crn\030\026 \001(\t\0228\n\024optimization_" +
+      "profile\030\027 \001(\0132\032.usage.OptimizationProfil" +
+      "e\"\317\001\n\013RuntimeInfo\022\024\n\014display_name\030\001 \001(\t\022" +
+      "\017\n\007version\030\002 \001(\t\022\030\n\020image_identifier\030\003 \001" +
+      "(\t\022\026\n\014vllm_version\030\004 \001(\tH\000\022&\n\034transforme" +
+      "rs_library_version\030\005 \001(\tH\000\022\026\n\016latest_ver" +
+      "sion\030\006 \001(\010\022\024\n\014runtime_name\030\007 \001(\tB\021\n\017vers" +
+      "ion_details\"\205\002\n\023OptimizationProfile\022\013\n\003g" +
+      "pu\030\001 \001(\t\022\022\n\ngpu_device\030\002 \001(\t\022\021\n\tgpu_coun" +
+      "t\030\003 \001(\t\022\021\n\tprecision\030\004 \001(\t\022\017\n\007release\030\005 " +
+      "\001(\t\022*\n\014embed_config\030\006 \001(\0132\022.usage.EmbedC" +
+      "onfigH\000\0226\n\017text_gen_config\030\007 \001(\0132\033.usage" +
+      ".TextGenerationConfigH\000\022(\n\013rank_config\030\010" +
+      " \001(\0132\021.usage.RankConfigH\000B\010\n\006config\"3\n\013E" +
+      "mbedConfig\022\021\n\tDimension\030\010 \001(\005\022\021\n\tMaxToke" +
+      "ns\030\t \001(\005\"P\n\024TextGenerationConfig\022\021\n\tLLME" +
+      "ngine\030\001 \001(\t\022\024\n\014MaxImageSize\030\002 \001(\t\022\017\n\007pro" +
+      "file\030\003 \001(\t\"4\n\nRankConfig\022\021\n\tMaxTokens\030\001 " +
+      "\001(\005\022\023\n\013MaxPassages\030\002 \001(\005\"\341\001\n(CDPCMLServi" +
+      "ngEndpointStartedStoppedEvent\022\024\n\014resourc" +
+      "e_crn\030\001 \001(\t\022\025\n\rresource_type\030\002 \001(\t\022\030\n\020re" +
+      "source_version\030\003 \001(\t\022\025\n\rusername_hash\030\004 " +
+      "\001(\t\022\021\n\tnamespace\030\005 \001(\t\022\032\n\022endpoint_name_" +
+      "hash\030\006 \001(\t\022\022\n\nis_stopped\030\007 \001(\010\022\024\n\014endpoi" +
+      "nt_crn\030\010 \001(\t\"\306\001\n!CDPCMLServingEndpointDe" +
+      "letedEvent\022\024\n\014resource_crn\030\001 \001(\t\022\025\n\rreso" +
+      "urce_type\030\002 \001(\t\022\030\n\020resource_version\030\003 \001(" +
+      "\t\022\025\n\rusername_hash\030\004 \001(\t\022\021\n\tnamespace\030\005 " +
+      "\001(\t\022\032\n\022endpoint_name_hash\030\006 \001(\t\022\024\n\014endpo" +
+      "int_crn\030\007 \001(\t\"\217\003\n%CDPCMLServingApplicati" +
+      "onDeployedEvent\022\024\n\014resource_crn\030\001 \001(\t\022\025\n" +
+      "\rresource_type\030\002 \001(\t\022\030\n\020resource_version" +
+      "\030\003 \001(\t\022\025\n\rusername_hash\030\004 \001(\t\022\021\n\tnamespa" +
+      "ce\030\005 \001(\t\022\035\n\025application_name_hash\030\006 \001(\t\022" +
+      "(\n\006source\030\010 \001(\0132\030.usage.ApplicationSourc" +
+      "e\022#\n\tresources\030\t \001(\0132\020.usage.Resources\022\'" +
+      "\n\013autoscaling\030\n \001(\0132\022.usage.Autoscaling\022" +
+      "\017\n\007traffic\030\013 \001(\t\022\025\n\rinstance_type\030\r \001(\t\022" +
+      "\021\n\tis_update\030\016 \001(\010\022\027\n\017application_crn\030\017 " +
+      "\001(\tJ\004\010\007\020\010J\004\010\014\020\r\"\317\001\n$CDPCMLServingApplica" +
+      "tionDeletedEvent\022\024\n\014resource_crn\030\001 \001(\t\022\025" +
+      "\n\rresource_type\030\002 \001(\t\022\030\n\020resource_versio" +
+      "n\030\003 \001(\t\022\025\n\rusername_hash\030\004 \001(\t\022\021\n\tnamesp" +
+      "ace\030\005 \001(\t\022\035\n\025application_name_hash\030\006 \001(\t" +
+      "\022\027\n\017application_crn\030\007 \001(\t\"o\n\035CDPCMLAiStu" +
+      "dioDeploymentEvent\022\021\n\tprojectId\030\001 \001(\r\022\022\n" +
+      "\nstudioName\030\002 \001(\t\022\021\n\teventType\030\003 \001(\t\022\024\n\014" +
+      "eventDetails\030\004 \001(\t\"e\n\024NotificationSeveri" +
+      "ty\"M\n\005Value\022\t\n\005UNSET\020\000\022\t\n\005DEBUG\020\001\022\010\n\004INF" +
+      "O\020\002\022\013\n\007WARNING\020\003\022\t\n\005ERROR\020\004\022\014\n\010CRITICAL\020" +
+      "\005\"{\n\026NotificationFormFactor\"a\n\005Value\022\t\n\005" +
+      "UNSET\020\000\022\020\n\014SUBSCRIPTION\020\001\022\025\n\021DISTRIBUTIO" +
+      "N_LIST\020\002\022$\n SYSTEM_MANAGED_DISTRIBUTION_" +
+      "LIST\020\003\"P\n\013ChannelType\"A\n\005Value\022\t\n\005UNSET\020" +
+      "\000\022\t\n\005EMAIL\020\001\022\n\n\006IN_APP\020\002\022\013\n\007CONSOLE\020\003\022\t\n" +
+      "\005SLACK\020\004\"\272\001\n\020NotificationType\"\245\001\n\005Value\022" +
+      "\t\n\005UNSET\020\000\022\032\n\026AZURE_DEFAULT_OUTBOUND\020\001\022\026" +
+      "\n\022STACK_PROVISIONING\020\002\022\024\n\020STACK_START_ST" +
+      "OP\020\003\022\020\n\014STACK_RESIZE\020\004\022\021\n\rSTACK_UPGRADE\020" +
+      "\005\022\020\n\014STACK_REPAIR\020\006\022\020\n\014STACK_HEALTH\020\007\"\244\003" +
+      "\n\032CDPCBNotificationSentEvent\022\n\n\002id\030\001 \001(\003" +
+      "\022?\n\024notificationSeverity\030\002 \001(\0162!.usage.N" +
+      "otificationSeverity.Value\0227\n\020notificatio" +
+      "nType\030\003 \001(\0162\035.usage.NotificationType.Val" +
+      "ue\022-\n\013channelType\030\004 \001(\0162\030.usage.ChannelT" +
+      "ype.Value\022\024\n\014resourceName\030\005 \001(\t\022\023\n\013resou" +
+      "rceCrn\030\006 \001(\t\022\014\n\004name\030\007 \001(\t\022\021\n\taccountId\030" +
+      "\010 \001(\t\022\017\n\007message\030\t \001(\t\022\021\n\tcreatedAt\030\n \001(" +
+      "\004\022\016\n\006sentAt\030\013 \001(\004\022\014\n\004sent\030\014 \001(\010\022C\n\026notif" +
+      "icationFormFactor\030\r \001(\0162#.usage.Notifica" +
+      "tionFormFactor.Value*\220\001\n\023WorkloadEventSt" +
+      "atus\022\016\n\nSCHEDULING\020\000\022\014\n\010STARTING\020\001\022\013\n\007RU" +
+      "NNING\020\002\022\014\n\010STOPPING\020\003\022\013\n\007STOPPED\020\004\022\013\n\007UN" +
+      "KNOWN\020\005\022\013\n\007PENDING\020\006\022\r\n\tSUCCEEDED\020\007\022\n\n\006F" +
+      "AILED\020\010*\201\002\n\031WorkloadInternalErrorCode\022\024\n" +
+      "\020UNKNOWN_INTERNAL\020\000\022$\n QUOTA_REQUESTS_CP" +
+      "U_NOT_SPECIFIED\020\001\022\'\n#QUOTA_REQUESTS_MEMO" +
+      "RY_NOT_SPECIFIED\020\002\022\031\n\025QUOTA_REQUESTS_MEM" +
+      "ORY\020\003\022\026\n\022QUOTA_REQUESTS_CPU\020\004\022\023\n\017QUOTA_C" +
+      "OUNT_POD\020\005\022\026\n\022QUOTA_REQUESTS_GPU\020\006\022\037\n\033NO" +
+      "T_ENOUGH_RESOURCE_REQUEST\020\007*J\n\013ModelForm" +
+      "at\022\022\n\016FORMAT_UNKNOWN\020\000\022\010\n\004ONNX\020\001\022\014\n\010TENS" +
+      "ORRT\020\002\022\017\n\013TRANSFORMER\020\003*H\n\016ModelContaine" +
+      "r\022\025\n\021CONTAINER_UNKNOWN\020\000\022\n\n\006MLFLOW\020\001\022\n\n\006" +
+      "TRITON\020\002\022\007\n\003RAW\020\003*\226\001\n\tModelTask\022\020\n\014TASK_" +
+      "UNKNOWN\020\000\022\r\n\tINFERENCE\020\001\022\023\n\017TEXT_GENERAT" +
+      "ION\020\002\022\t\n\005EMBED\020\003\022\033\n\027TEXT_TO_TEXT_GENERAT" +
+      "ION\020\004\022\022\n\016CLASSIFICATION\020\005\022\r\n\tFILL_MASK\020\006" +
+      "\022\010\n\004RANK\020\007BV\n-com.cloudera.thunderhead.s" +
+      "ervice.common.usageB\nUsageProtoZ\031com/clo" +
+      "udera/cdp/protobufb\006proto3"
     };
     descriptor = com.google.protobuf.Descriptors.FileDescriptor
       .internalBuildGeneratedFileFrom(descriptorData,

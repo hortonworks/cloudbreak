@@ -5,9 +5,12 @@ import static com.cloudera.thunderhead.service.common.usage.UsageProto.CDPCluste
 import static com.cloudera.thunderhead.service.common.usage.UsageProto.CDPClusterStatus.Value.KRAFT_MIGRATION_FAILED;
 import static com.cloudera.thunderhead.service.common.usage.UsageProto.CDPClusterStatus.Value.KRAFT_MIGRATION_FINALIZATION_FAILED;
 import static com.cloudera.thunderhead.service.common.usage.UsageProto.CDPClusterStatus.Value.KRAFT_MIGRATION_FINALIZATION_FINISHED;
+import static com.cloudera.thunderhead.service.common.usage.UsageProto.CDPClusterStatus.Value.KRAFT_MIGRATION_FINALIZATION_STARTED;
 import static com.cloudera.thunderhead.service.common.usage.UsageProto.CDPClusterStatus.Value.KRAFT_MIGRATION_FINISHED;
 import static com.cloudera.thunderhead.service.common.usage.UsageProto.CDPClusterStatus.Value.KRAFT_MIGRATION_ROLLBACK_FAILED;
 import static com.cloudera.thunderhead.service.common.usage.UsageProto.CDPClusterStatus.Value.KRAFT_MIGRATION_ROLLBACK_FINISHED;
+import static com.cloudera.thunderhead.service.common.usage.UsageProto.CDPClusterStatus.Value.KRAFT_MIGRATION_ROLLBACK_STARTED;
+import static com.cloudera.thunderhead.service.common.usage.UsageProto.CDPClusterStatus.Value.KRAFT_MIGRATION_STARTED;
 import static com.cloudera.thunderhead.service.common.usage.UsageProto.CDPClusterStatus.Value.UNSET;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -61,26 +64,27 @@ class KraftMigrationTelemetryTest {
     }
 
     @ParameterizedTest
-    @MethodSource("outcomes")
-    void mapsKraftOutcome(AbstractFlowConfiguration<?, ?> config, Enum<? extends FlowState> state, Value expectedStatus) {
+    @MethodSource("standaloneStatuses")
+    void mapsStandaloneKraftStatus(AbstractFlowConfiguration<?, ?> config, Enum<? extends FlowState> state, Value expectedStatus) {
         FlowDetails flow = flowDetails(config, state, null);
 
         assertThat(mapper.useCase(flow)).isEqualTo(expectedStatus);
     }
 
     @ParameterizedTest
-    @MethodSource("chainedOutcomes")
-    void mapsKraftOutcomeInsideMigrationChain(AbstractFlowConfiguration<?, ?> config, Enum<? extends FlowState> state, Value expectedStatus) {
+    @MethodSource("chainedStatuses")
+    void mapsKraftStatusInsideMigrationChain(AbstractFlowConfiguration<?, ?> config, Enum<? extends FlowState> state, Value expectedStatus) {
         FlowDetails flow = flowDetails(config, state, MIGRATION_CHAIN);
 
         assertThat(mapper.useCase(flow)).isEqualTo(expectedStatus);
     }
 
     @ParameterizedTest
-    @MethodSource("nonOutcomeStates")
-    void ignoresNonOutcomeStates(AbstractFlowConfiguration<?, ?> config, Enum<? extends FlowState> state) {
+    @MethodSource("unmappedStandaloneStates")
+    void ignoresUnmappedStates(AbstractFlowConfiguration<?, ?> config, Enum<? extends FlowState> state) {
         assertThat(mapper.useCase(flowDetails(config, state, null))).isEqualTo(UNSET);
-        if (state instanceof MigrateZookeeperToKraftConfigurationState || state instanceof MigrateZookeeperToKraftMigrationState) {
+        if (state != MigrateZookeeperToKraftConfigurationState.INIT_STATE
+                && (state instanceof MigrateZookeeperToKraftConfigurationState || state instanceof MigrateZookeeperToKraftMigrationState)) {
             assertThat(mapper.useCase(flowDetails(config, state, MIGRATION_CHAIN))).isEqualTo(UNSET);
         }
     }
@@ -109,9 +113,11 @@ class KraftMigrationTelemetryTest {
         return flow;
     }
 
-    private static Stream<Arguments> chainedOutcomes() {
-        return outcomes().filter(arguments -> arguments.get()[1] instanceof MigrateZookeeperToKraftConfigurationState
+    private static Stream<Arguments> chainedStatuses() {
+        Stream<Arguments> outcomes = standaloneStatuses().filter(arguments -> arguments.get()[1] instanceof MigrateZookeeperToKraftConfigurationState
                 || arguments.get()[1] instanceof MigrateZookeeperToKraftMigrationState);
+        return Stream.concat(Stream.of(Arguments.of(new MigrateZookeeperToKraftConfigurationFlowConfig(),
+                MigrateZookeeperToKraftConfigurationState.INIT_STATE, KRAFT_MIGRATION_STARTED)), outcomes);
     }
 
     private static Stream<Arguments> upscaleFailures() {
@@ -120,16 +126,16 @@ class KraftMigrationTelemetryTest {
                 Arguments.of(new ClusterUpscaleFlowConfig(), ClusterUpscaleState.CLUSTER_UPSCALE_FAILED_STATE));
     }
 
-    private static Stream<Arguments> nonOutcomeStates() {
-        Set<Object> outcomes = outcomes().map(arguments -> arguments.get()[1]).collect(Collectors.toSet());
+    private static Stream<Arguments> unmappedStandaloneStates() {
+        Set<Object> mappedStates = standaloneStatuses().map(arguments -> arguments.get()[1]).collect(Collectors.toSet());
         List<AbstractFlowConfiguration<?, ?>> configs = List.of(
                 new MigrateZookeeperToKraftConfigurationFlowConfig(), new MigrateZookeeperToKraftMigrationFlowConfig(),
                 new MigrateZookeeperToKraftFinalizationFlowConfig(), new MigrateZookeeperToKraftRollbackFlowConfig());
         return configs.stream().flatMap(config -> Arrays.stream(config.getStateType().getEnumConstants())
-                .filter(state -> !outcomes.contains(state)).map(state -> Arguments.of(config, state)));
+                .filter(state -> !mappedStates.contains(state)).map(state -> Arguments.of(config, state)));
     }
 
-    private static Stream<Arguments> outcomes() {
+    private static Stream<Arguments> standaloneStatuses() {
         return Stream.of(
                 Arguments.of(new MigrateZookeeperToKraftConfigurationFlowConfig(),
                         MigrateZookeeperToKraftConfigurationState.MIGRATE_ZOOKEEPER_TO_KRAFT_CONFIGURATION_FINISHED_STATE,
@@ -144,11 +150,17 @@ class KraftMigrationTelemetryTest {
                         MigrateZookeeperToKraftMigrationState.MIGRATE_ZOOKEEPER_TO_KRAFT_FAILED_STATE,
                         KRAFT_MIGRATION_FAILED),
                 Arguments.of(new MigrateZookeeperToKraftFinalizationFlowConfig(),
+                        MigrateZookeeperToKraftFinalizationState.INIT_STATE,
+                        KRAFT_MIGRATION_FINALIZATION_STARTED),
+                Arguments.of(new MigrateZookeeperToKraftFinalizationFlowConfig(),
                         MigrateZookeeperToKraftFinalizationState.FINALIZE_ZOOKEEPER_TO_KRAFT_MIGRATION_FINISHED_STATE,
                         KRAFT_MIGRATION_FINALIZATION_FINISHED),
                 Arguments.of(new MigrateZookeeperToKraftFinalizationFlowConfig(),
                         MigrateZookeeperToKraftFinalizationState.FINALIZE_ZOOKEEPER_TO_KRAFT_MIGRATION_FAILED_STATE,
                         KRAFT_MIGRATION_FINALIZATION_FAILED),
+                Arguments.of(new MigrateZookeeperToKraftRollbackFlowConfig(),
+                        MigrateZookeeperToKraftRollbackState.INIT_STATE,
+                        KRAFT_MIGRATION_ROLLBACK_STARTED),
                 Arguments.of(new MigrateZookeeperToKraftRollbackFlowConfig(),
                         MigrateZookeeperToKraftRollbackState.ROLLBACK_ZOOKEEPER_TO_KRAFT_MIGRATION_FINISHED_STATE,
                         KRAFT_MIGRATION_ROLLBACK_FINISHED),

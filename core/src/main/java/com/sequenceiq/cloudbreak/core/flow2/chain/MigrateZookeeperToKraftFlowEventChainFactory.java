@@ -1,6 +1,7 @@
 package com.sequenceiq.cloudbreak.core.flow2.chain;
 
 import static com.cloudera.thunderhead.service.common.usage.UsageProto.CDPClusterStatus.Value.KRAFT_MIGRATION_FAILED;
+import static com.cloudera.thunderhead.service.common.usage.UsageProto.CDPClusterStatus.Value.KRAFT_MIGRATION_STARTED;
 import static com.cloudera.thunderhead.service.common.usage.UsageProto.CDPClusterStatus.Value.UNSET;
 import static com.cloudera.thunderhead.service.common.usage.UsageProto.CDPClusterStatus.Value.UPSCALE_FAILED;
 
@@ -57,7 +58,9 @@ public class MigrateZookeeperToKraftFlowEventChainFactory implements FlowEventCh
 
     @Override
     public Value getUseCaseForFlowState(Enum<? extends FlowState> flowState) {
-        if (flowState instanceof MigrateZookeeperToKraftConfigurationState) {
+        if (MigrateZookeeperToKraftConfigurationState.INIT_STATE.equals(flowState)) {
+            return KRAFT_MIGRATION_STARTED;
+        } else if (flowState instanceof MigrateZookeeperToKraftConfigurationState) {
             return configurationFlowConfig.getUseCaseForFlowState(flowState);
         } else if (flowState instanceof MigrateZookeeperToKraftMigrationState) {
             return migrationFlowConfig.getUseCaseForFlowState(flowState);

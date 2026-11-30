@@ -2799,6 +2799,13 @@ message CDPClusterStatus {
     DISABLE_ENCRYPTION_PROFILE_FINISHED = 98;
     // The status when disabling the encryption profile on the cluster has failed.
     DISABLE_ENCRYPTION_PROFILE_FAILED = 99;
+
+    // The status when ZooKeeper to KRaft migration has started.
+    KRAFT_MIGRATION_STARTED = 100;
+    // The status when ZooKeeper to KRaft migration finalization has started.
+    KRAFT_MIGRATION_FINALIZATION_STARTED = 101;
+    // The status when ZooKeeper to KRaft migration rollback has started.
+    KRAFT_MIGRATION_ROLLBACK_STARTED = 102;
   }
 }
 

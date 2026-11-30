@@ -2,6 +2,7 @@ package com.sequenceiq.cloudbreak.core.flow2.cluster.migration.kraft.config;
 
 import static com.cloudera.thunderhead.service.common.usage.UsageProto.CDPClusterStatus.Value.KRAFT_MIGRATION_FINALIZATION_FAILED;
 import static com.cloudera.thunderhead.service.common.usage.UsageProto.CDPClusterStatus.Value.KRAFT_MIGRATION_FINALIZATION_FINISHED;
+import static com.cloudera.thunderhead.service.common.usage.UsageProto.CDPClusterStatus.Value.KRAFT_MIGRATION_FINALIZATION_STARTED;
 import static com.cloudera.thunderhead.service.common.usage.UsageProto.CDPClusterStatus.Value.UNSET;
 import static com.sequenceiq.cloudbreak.core.flow2.cluster.migration.kraft.MigrateZookeeperToKraftFinalizationState.FINALIZE_ZOOKEEPER_TO_KRAFT_MIGRATION_FAILED_STATE;
 import static com.sequenceiq.cloudbreak.core.flow2.cluster.migration.kraft.MigrateZookeeperToKraftFinalizationState.FINALIZE_ZOOKEEPER_TO_KRAFT_MIGRATION_FINISHED_STATE;
@@ -107,7 +108,9 @@ public class MigrateZookeeperToKraftFinalizationFlowConfig extends StackStatusFi
 
     @Override
     public Value getUseCaseForFlowState(Enum<? extends FlowState> flowState) {
-        if (FINALIZE_ZOOKEEPER_TO_KRAFT_MIGRATION_FINISHED_STATE.equals(flowState)) {
+        if (INIT_STATE.equals(flowState)) {
+            return KRAFT_MIGRATION_FINALIZATION_STARTED;
+        } else if (FINALIZE_ZOOKEEPER_TO_KRAFT_MIGRATION_FINISHED_STATE.equals(flowState)) {
             return KRAFT_MIGRATION_FINALIZATION_FINISHED;
         } else if (FINALIZE_ZOOKEEPER_TO_KRAFT_MIGRATION_FAILED_STATE.equals(flowState)) {
             return KRAFT_MIGRATION_FINALIZATION_FAILED;

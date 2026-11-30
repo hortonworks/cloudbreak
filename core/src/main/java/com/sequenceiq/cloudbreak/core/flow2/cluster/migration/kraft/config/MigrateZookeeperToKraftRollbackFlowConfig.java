@@ -2,6 +2,7 @@ package com.sequenceiq.cloudbreak.core.flow2.cluster.migration.kraft.config;
 
 import static com.cloudera.thunderhead.service.common.usage.UsageProto.CDPClusterStatus.Value.KRAFT_MIGRATION_ROLLBACK_FAILED;
 import static com.cloudera.thunderhead.service.common.usage.UsageProto.CDPClusterStatus.Value.KRAFT_MIGRATION_ROLLBACK_FINISHED;
+import static com.cloudera.thunderhead.service.common.usage.UsageProto.CDPClusterStatus.Value.KRAFT_MIGRATION_ROLLBACK_STARTED;
 import static com.cloudera.thunderhead.service.common.usage.UsageProto.CDPClusterStatus.Value.UNSET;
 import static com.sequenceiq.cloudbreak.core.flow2.cluster.migration.kraft.MigrateZookeeperToKraftRollbackState.FINAL_STATE;
 import static com.sequenceiq.cloudbreak.core.flow2.cluster.migration.kraft.MigrateZookeeperToKraftRollbackState.INIT_STATE;
@@ -101,7 +102,9 @@ public class MigrateZookeeperToKraftRollbackFlowConfig extends StackStatusFinali
 
     @Override
     public Value getUseCaseForFlowState(Enum<? extends FlowState> flowState) {
-        if (ROLLBACK_ZOOKEEPER_TO_KRAFT_MIGRATION_FINISHED_STATE.equals(flowState)) {
+        if (INIT_STATE.equals(flowState)) {
+            return KRAFT_MIGRATION_ROLLBACK_STARTED;
+        } else if (ROLLBACK_ZOOKEEPER_TO_KRAFT_MIGRATION_FINISHED_STATE.equals(flowState)) {
             return KRAFT_MIGRATION_ROLLBACK_FINISHED;
         } else if (ROLLBACK_ZOOKEEPER_TO_KRAFT_MIGRATION_FAILED_STATE.equals(flowState)) {
             return KRAFT_MIGRATION_ROLLBACK_FAILED;
