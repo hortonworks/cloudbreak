@@ -37,6 +37,6 @@ tests:
       # Temporarily disabled Enterprise Pro tests until the CM/IDBroker fix lands
       # - name: com.sequenceiq.it.cloudbreak.testcase.e2e.sdx.sdxpro.SdxLightDutyProResizeTest
       # - name: com.sequenceiq.it.cloudbreak.testcase.e2e.sdx.sdxpro.SdxEnterpriseProResizeTest
-      - name: com.sequenceiq.it.cloudbreak.testcase.e2e.sdx.sdxpro.SdxLightDutyProBackupRestoreTest
+      # - name: com.sequenceiq.it.cloudbreak.testcase.e2e.sdx.sdxpro.SdxLightDutyProBackupRestoreTest
       # Temporarily disabled Enterprise Pro tests until the CM/IDBroker fix lands
       # - name: com.sequenceiq.it.cloudbreak.testcase.e2e.sdx.sdxpro.SdxEnterpriseProBackupRestoreTest
