@@ -101,6 +101,8 @@ public class DiagnosticsService {
         String databusEndpoint = dataBusEndpointProvider.getDataBusEndpoint(stack.getTelemetry().getDatabusEndpoint(), useDbusCnameEndpoint);
         DiagnosticParameters parameters = diagnosticsDataToParameterConverter.convert(request, stack.getTelemetry(), FREEIPA_CLUSTER_TYPE,
                 stack.getAppVersion(), stack.getAccountId(), stack.getRegion(), databusEndpoint);
+        parameters.setResourceCrn(stack.getResourceCrn());
+        parameters.setEnvironmentCrn(stack.getEnvironmentCrn());
         DiagnosticsCollectionEvent diagnosticsCollectionEvent = DiagnosticsCollectionEvent.builder()
                 .withAccepted(new Promise<>())
                 .withResourceId(stack.getId())

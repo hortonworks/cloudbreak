@@ -2,9 +2,15 @@
 udx-uuid: "{{ filecollector.uuid }}"
 udx-full-filename: "$filename"
 udx-hostname: "$hostname"
+{%- if filecollector.creatorCrn %}
 udx-creator-crn: "{{ filecollector.creatorCrn }}"
+{%- endif %}
+{%- if filecollector.environmentCrn %}
 udx-environment-crn: "{{ filecollector.environmentCrn }}"
+{%- endif %}
+{%- if filecollector.resourceCrn %}
 udx-resource-crn: "{{ filecollector.resourceCrn }}"
+{%- endif %}
 udx-accountid: "{{ filecollector.accountId }}"
 udx-part-number: "$filePartNum"
 udx-total-parts: "$fileTotalNum"

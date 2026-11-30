@@ -67,6 +67,10 @@ public class DiagnosticParameters {
 
     private String accountId;
 
+    private String resourceCrn;
+
+    private String environmentCrn;
+
     private String clusterType;
 
     private String clusterVersion;
@@ -114,6 +118,8 @@ public class DiagnosticParameters {
         parameters.put("additionalLogs", additionalLogs);
         parameters.put("uuid", uuid);
         parameters.put("accountId", accountId);
+        parameters.put("resourceCrn", resourceCrn);
+        parameters.put("environmentCrn", environmentCrn);
         parameters.put("clusterType", clusterType);
         parameters.put("clusterVersion", clusterVersion);
         parameters.put("mode", null);
@@ -215,6 +221,14 @@ public class DiagnosticParameters {
 
     public void setAccountId(String accountId) {
         this.accountId = accountId;
+    }
+
+    public void setResourceCrn(String resourceCrn) {
+        this.resourceCrn = resourceCrn;
+    }
+
+    public void setEnvironmentCrn(String environmentCrn) {
+        this.environmentCrn = environmentCrn;
     }
 
     public void setClusterType(String clusterType) {
@@ -337,6 +351,14 @@ public class DiagnosticParameters {
         return accountId;
     }
 
+    public String getResourceCrn() {
+        return resourceCrn;
+    }
+
+    public String getEnvironmentCrn() {
+        return environmentCrn;
+    }
+
     public String getClusterType() {
         return clusterType;
     }
@@ -435,6 +457,16 @@ public class DiagnosticParameters {
 
         public DiagnosticParametersBuilder withAccountId(String accountId) {
             diagnosticParameters.setAccountId(accountId);
+            return this;
+        }
+
+        public DiagnosticParametersBuilder withResourceCrn(String resourceCrn) {
+            diagnosticParameters.setResourceCrn(resourceCrn);
+            return this;
+        }
+
+        public DiagnosticParametersBuilder withEnvironmentCrn(String environmentCrn) {
+            diagnosticParameters.setEnvironmentCrn(environmentCrn);
             return this;
         }
 

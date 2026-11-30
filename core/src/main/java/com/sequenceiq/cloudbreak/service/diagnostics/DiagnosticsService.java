@@ -132,6 +132,8 @@ public class DiagnosticsService {
                 accountId, stack.getRegion(), databusEndpoint);
         // TODO: use DiagnosticParameters builder for UUID + decrease parameters in the converter above
         parameters.setUuid(uuid);
+        parameters.setResourceCrn(stack.getResourceCrn());
+        parameters.setEnvironmentCrn(stack.getEnvironmentCrn());
         DiagnosticsCollectionEvent diagnosticsCollectionEvent = DiagnosticsCollectionEvent.builder()
                 .withAccepted(new Promise<>())
                 .withResourceId(stack.getId())
