@@ -48,6 +48,9 @@ public class CloudbreakPoller extends AbstractFlowPoller {
     @Inject
     private FlowEndpoint flowEndpoint;
 
+    @Inject
+    private UnhealthyInstancesMessageBuilder unhealthyInstancesMessageBuilder;
+
     public void pollCreateUntilAvailable(SdxCluster sdxCluster, PollingConfig pollingConfig) {
         waitForState("Data Lake creation", sdxCluster, pollingConfig,
                 Status.getAvailableStatuses(), Sets.immutableEnumSet(Status.CREATE_FAILED));
@@ -157,7 +160,7 @@ public class CloudbreakPoller extends AbstractFlowPoller {
                     return graceResult.get();
                 }
             }
-            String message = sdxStatusService.getShortStatusMessage(statusResponse);
+            String message = getNotAvailableMessage(sdxCluster, statusResponse);
             LOGGER.info("{} flow finished, but stack or cluster is not available. {}", process, message);
             return failedPolling(process, sdxCluster, message);
         } else {
@@ -179,6 +182,18 @@ public class CloudbreakPoller extends AbstractFlowPoller {
             return statusResponse.getClusterStatusReason();
         } else {
             return null;
+        }
+    }
+
+    private String getNotAvailableMessage(SdxCluster sdxCluster, StackStatusV4Response statusResponse) {
+        String shortStatusMessage = sdxStatusService.getShortStatusMessage(statusResponse);
+        if (!hasNodeFailure(statusResponse)) {
+            return shortStatusMessage;
+        } else {
+            String separator = shortStatusMessage.endsWith("reason: ") ? "" : ". ";
+            return unhealthyInstancesMessageBuilder.describe(sdxCluster)
+                    .map(unhealthyInstances -> shortStatusMessage + separator + unhealthyInstances)
+                    .orElse(shortStatusMessage);
         }
     }
 

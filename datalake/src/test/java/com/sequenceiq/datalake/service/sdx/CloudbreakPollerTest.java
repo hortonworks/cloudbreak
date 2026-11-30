@@ -7,10 +7,12 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.AfterEach;
@@ -60,6 +62,9 @@ class CloudbreakPollerTest {
 
     @Mock
     private FlowEndpoint flowEndpoint;
+
+    @Mock
+    private UnhealthyInstancesMessageBuilder unhealthyInstancesMessageBuilder;
 
     @Spy
     private FlowCheckResponseToFlowStateConverter flowCheckResponseToFlowStateConverter;
@@ -112,6 +117,7 @@ class CloudbreakPollerTest {
         whenCheckStackStatus().thenReturn(statusResponse(Status.AVAILABLE, Status.AVAILABLE));
         underTest.pollStartUntilAvailable(sdxCluster, pollingConfig);
         verify(cloudbreakFlowService, atLeastOnce()).getLastKnownFlowCheckResult(sdxCluster);
+        verify(unhealthyInstancesMessageBuilder, never()).describe(any());
     }
 
     @Test
@@ -133,6 +139,7 @@ class CloudbreakPollerTest {
                 () -> underTest.pollStartUntilAvailable(sdxCluster, pollingConfig));
 
         assertEquals("Start failed on 'clusterName' cluster. Reason: Stack start failed", exception.getMessage());
+        verify(unhealthyInstancesMessageBuilder, never()).describe(any());
     }
 
     @Test
@@ -154,6 +161,7 @@ class CloudbreakPollerTest {
                 () -> underTest.pollStartUntilAvailable(sdxCluster, pollingConfig));
 
         assertEquals("Start failed on 'clusterName' cluster. Reason: testMessage", exception.getMessage());
+        verify(unhealthyInstancesMessageBuilder, never()).describe(any());
     }
 
     @Test
@@ -242,6 +250,7 @@ class CloudbreakPollerTest {
                 .thenReturn(statusResponse(Status.AVAILABLE, Status.AVAILABLE));
         underTest.pollUpdateUntilAvailable("Datahub Refresh", sdxCluster, gracePollingConfig);
         verify(cloudbreakFlowService, atLeastOnce()).getLastKnownFlowCheckResult(sdxCluster);
+        verify(unhealthyInstancesMessageBuilder, never()).describe(any());
     }
 
     @Test
@@ -250,6 +259,7 @@ class CloudbreakPollerTest {
         whenCheckStackStatus().thenReturn(statusResponse(Status.NODE_FAILURE, Status.NODE_FAILURE));
         when(sdxStatusService.getShortStatusMessage(any(StackStatusV4Response.class)))
                 .thenReturn("Stack status: NODE_FAILURE, cluster status: NODE_FAILURE");
+        when(unhealthyInstancesMessageBuilder.describe(sdxCluster)).thenReturn(Optional.empty());
         UserBreakException exception = assertThrows(UserBreakException.class,
                 () -> underTest.pollUpdateUntilAvailable("Datahub Refresh", sdxCluster, pollingConfig));
         assertEquals("Datahub Refresh failed on 'clusterName' cluster. Reason: Stack status: NODE_FAILURE, cluster status: NODE_FAILURE",
@@ -264,10 +274,62 @@ class CloudbreakPollerTest {
         whenCheckStackStatus().thenReturn(statusResponse(Status.NODE_FAILURE, Status.NODE_FAILURE));
         when(sdxStatusService.getShortStatusMessage(any(StackStatusV4Response.class)))
                 .thenReturn("Stack status: NODE_FAILURE, cluster status: NODE_FAILURE");
+        when(unhealthyInstancesMessageBuilder.describe(sdxCluster)).thenReturn(Optional.empty());
         UserBreakException exception = assertThrows(UserBreakException.class,
                 () -> underTest.pollUpdateUntilAvailable("Datahub Refresh", sdxCluster, gracePollingConfig));
         assertEquals("Datahub Refresh failed on 'clusterName' cluster. Reason: Stack status: NODE_FAILURE, cluster status: NODE_FAILURE",
                 exception.getMessage());
+    }
+
+    @Test
+    void pollUpdateUntilAvailableAppendsTheUnhealthyInstancesOnNodeFailureWithoutGrace() {
+        whenCheckFlowState().thenReturn(flowCheckResult(FlowState.FINISHED));
+        whenCheckStackStatus().thenReturn(statusResponse(Status.NODE_FAILURE, Status.NODE_FAILURE));
+        when(sdxStatusService.getShortStatusMessage(any(StackStatusV4Response.class)))
+                .thenReturn("Stack status: NODE_FAILURE, cluster status: NODE_FAILURE");
+        when(unhealthyInstancesMessageBuilder.describe(sdxCluster))
+                .thenReturn(Optional.of("Unhealthy instances (1): dl-master0: SERVICES_UNHEALTHY (bad host)"));
+
+        UserBreakException exception = assertThrows(UserBreakException.class,
+                () -> underTest.pollUpdateUntilAvailable("Datahub Refresh", sdxCluster, pollingConfig));
+
+        assertEquals("Datahub Refresh failed on 'clusterName' cluster. Reason: Stack status: NODE_FAILURE, cluster status: NODE_FAILURE. "
+                + "Unhealthy instances (1): dl-master0: SERVICES_UNHEALTHY (bad host)", exception.getMessage());
+    }
+
+    @Test
+    void pollUpdateUntilAvailableAppendsTheUnhealthyInstancesWithoutSeparatorWhenTheStatusReasonIsEmpty() {
+        whenCheckFlowState().thenReturn(flowCheckResult(FlowState.FINISHED));
+        whenCheckStackStatus().thenReturn(statusResponse(Status.NODE_FAILURE, Status.NODE_FAILURE));
+        when(sdxStatusService.getShortStatusMessage(any(StackStatusV4Response.class)))
+                .thenReturn("Stack status: NODE_FAILURE, cluster status: NODE_FAILURE, reason: ");
+        when(unhealthyInstancesMessageBuilder.describe(sdxCluster))
+                .thenReturn(Optional.of("Unhealthy instances (1): dl-idbroker0: STOPPED"));
+
+        UserBreakException exception = assertThrows(UserBreakException.class,
+                () -> underTest.pollUpdateUntilAvailable("Datahub Refresh", sdxCluster, pollingConfig));
+
+        assertEquals("Datahub Refresh failed on 'clusterName' cluster. Reason: Stack status: NODE_FAILURE, cluster status: NODE_FAILURE, reason: "
+                + "Unhealthy instances (1): dl-idbroker0: STOPPED", exception.getMessage());
+    }
+
+    @Test
+    void pollUpdateUntilAvailableAppendsTheUnhealthyInstancesAfterNodeFailureGraceExpires() {
+        PollingConfig gracePollingConfig = new PollingConfig(50, TimeUnit.MILLISECONDS, 2, TimeUnit.SECONDS)
+                .withNodeFailureGraceSec(1);
+        whenCheckFlowState().thenReturn(flowCheckResult(FlowState.FINISHED));
+        whenCheckStackStatus().thenReturn(statusResponse(Status.AVAILABLE, Status.NODE_FAILURE));
+        when(sdxStatusService.getShortStatusMessage(any(StackStatusV4Response.class)))
+                .thenReturn("Stack status: AVAILABLE, cluster status: NODE_FAILURE");
+        when(unhealthyInstancesMessageBuilder.describe(sdxCluster))
+                .thenReturn(Optional.of("Unhealthy instances (1): dl-idbroker0: STOPPED"));
+
+        UserBreakException exception = assertThrows(UserBreakException.class,
+                () -> underTest.pollUpdateUntilAvailable("Datahub Refresh", sdxCluster, gracePollingConfig));
+
+        assertEquals("Datahub Refresh failed on 'clusterName' cluster. Reason: Stack status: AVAILABLE, cluster status: NODE_FAILURE. "
+                + "Unhealthy instances (1): dl-idbroker0: STOPPED", exception.getMessage());
+        verify(unhealthyInstancesMessageBuilder, times(1)).describe(sdxCluster);
     }
 
     @Test
@@ -294,6 +356,7 @@ class CloudbreakPollerTest {
         assertEquals("Datahub Refresh failed on 'clusterName' cluster. Reason: Flow 'cluster sync' failed in state "
                 + "CLUSTER_SYNC_STATE: java.net.SocketTimeoutException: Read timed out", exception.getMessage());
         verify(sdxStatusService, never()).getShortStatusMessage(any(StackStatusV4Response.class));
+        verify(unhealthyInstancesMessageBuilder, never()).describe(any());
     }
 
     @Test

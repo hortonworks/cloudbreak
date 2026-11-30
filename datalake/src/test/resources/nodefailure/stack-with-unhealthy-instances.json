@@ -1,0 +1,39 @@
+{
+  "name": "clusterName",
+  "instanceGroups": [
+    {
+      "name": "master",
+      "metadata": [
+        {
+          "instanceId": "i-master0",
+          "discoveryFQDN": "dl-master0.dl.xcu2-8y8x.wl.cloudera.site",
+          "instanceGroup": "master",
+          "instanceStatus": "SERVICES_HEALTHY"
+        }
+      ]
+    },
+    {
+      "name": "idbroker",
+      "metadata": [
+        {
+          "instanceId": "i-idbroker0",
+          "discoveryFQDN": "dl-idbroker0.dl.xcu2-8y8x.wl.cloudera.site",
+          "instanceGroup": "idbroker",
+          "instanceStatus": "DELETED_ON_PROVIDER_SIDE",
+          "statusReason": "Instance was deleted on the provider side"
+        }
+      ]
+    },
+    {
+      "name": "gateway",
+      "metadata": [
+        {
+          "instanceId": "i-gateway0",
+          "discoveryFQDN": "dl-gateway0.dl.xcu2-8y8x.wl.cloudera.site",
+          "instanceGroup": "gateway",
+          "instanceStatus": "STOPPED"
+        }
+      ]
+    }
+  ]
+}
