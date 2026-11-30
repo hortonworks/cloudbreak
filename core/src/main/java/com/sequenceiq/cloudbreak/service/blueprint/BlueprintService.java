@@ -61,6 +61,7 @@ import com.sequenceiq.cloudbreak.common.service.TransactionService;
 import com.sequenceiq.cloudbreak.converter.v4.clustertemplate.PlatformRecommendationToPlatformRecommendationV4ResponseConverter;
 import com.sequenceiq.cloudbreak.domain.Blueprint;
 import com.sequenceiq.cloudbreak.domain.projection.BlueprintStatusView;
+import com.sequenceiq.cloudbreak.domain.stack.Stack;
 import com.sequenceiq.cloudbreak.domain.view.BaseBlueprintClusterView;
 import com.sequenceiq.cloudbreak.domain.view.BlueprintView;
 import com.sequenceiq.cloudbreak.domain.view.CompactView;
@@ -279,6 +280,10 @@ public class BlueprintService extends AbstractWorkspaceAwareResourceService<Blue
 
     public AutoscaleRecommendation getAutoscaleRecommendation(Long workspaceId, String blueprintName) {
         return cloudResourceAdvisor.getAutoscaleRecommendation(workspaceId, blueprintName);
+    }
+
+    public AutoscaleRecommendation getAutoscaleRecommendation(Stack stack) {
+        return cloudResourceAdvisor.getAutoscaleRecommendation(stack);
     }
 
     public ScaleRecommendation getScaleRecommendation(Long workspaceId, String blueprintName) {

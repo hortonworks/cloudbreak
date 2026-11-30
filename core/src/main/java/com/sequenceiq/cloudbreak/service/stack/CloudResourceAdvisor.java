@@ -3,6 +3,7 @@ package com.sequenceiq.cloudbreak.service.stack;
 import static com.sequenceiq.cloudbreak.cloud.model.Platform.platform;
 import static com.sequenceiq.cloudbreak.cmtemplate.CMRepositoryVersionUtil.CLOUDERAMANAGER_VERSION_7_2_1;
 import static com.sequenceiq.cloudbreak.cmtemplate.CMRepositoryVersionUtil.isVersionNewerOrEqualThanLimited;
+import static com.sequenceiq.cloudbreak.common.exception.NotFoundException.notFound;
 import static java.util.function.Predicate.not;
 
 import java.io.IOException;
@@ -220,7 +221,19 @@ public class CloudResourceAdvisor {
     public AutoscaleRecommendation getAutoscaleRecommendation(Long workspaceId, String blueprintName) {
         LOGGER.debug("Autoscale advice for blueprintName: {}.", blueprintName);
         BlueprintTextProcessor blueprintTextProcessor = getBlueprintTextProcessor(workspaceId, blueprintName);
-        Blueprint blueprint = getBlueprint(blueprintName, workspaceId);
+        List<String> entitlements = entitlementService.getEntitlements(ThreadBasedUserCrnProvider.getAccountId());
+        return recommendAutoscale(blueprintTextProcessor, entitlements);
+    }
+
+    public AutoscaleRecommendation getAutoscaleRecommendation(Stack stack) {
+        if (stack.getCluster() != null && stack.getCluster().getBlueprint() != null) {
+            return getAutoscaleRecommendation(stack.getWorkspaceId(), stack.getCluster().getBlueprint().getName());
+        }
+        String blueprintText = stack.getBlueprintJsonText();
+        if (StringUtils.isBlank(blueprintText)) {
+            throw notFound("Blueprint", stack.getResourceCrn()).get();
+        }
+        BlueprintTextProcessor blueprintTextProcessor = blueprintTextProcessorFactory.createBlueprintTextProcessor(blueprintText);
         List<String> entitlements = entitlementService.getEntitlements(ThreadBasedUserCrnProvider.getAccountId());
         return recommendAutoscale(blueprintTextProcessor, entitlements);
     }

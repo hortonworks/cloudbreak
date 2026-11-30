@@ -173,6 +173,8 @@ class DistroXAutoScaleClusterV1EndpointTest {
         autoscaleStackV4Response1.setStatus(AVAILABLE);
         autoscaleStackV4Response1.setStackType(StackType.WORKLOAD);
         autoscaleStackV4Response1.setStackCrn(TEST_CLUSTER_CRN);
+        autoscaleStackV4Response1.setName(TEST_CLUSTER_NAME);
+        autoscaleStackV4Response1.setStackId(1L);
         when(cloudbreakCommunicator.getAutoscaleClusterByCrn(TEST_CLUSTER_CRN)).thenReturn(autoscaleStackV4Response1);
         when(cloudbreakCommunicator.getAutoscaleClusterByName(TEST_CLUSTER_NAME, TEST_ACCOUNT_ID)).thenReturn(autoscaleStackV4Response1);
 
@@ -181,6 +183,8 @@ class DistroXAutoScaleClusterV1EndpointTest {
         autoscaleStackV4Response2.setStatus(AVAILABLE);
         autoscaleStackV4Response2.setStackType(StackType.WORKLOAD);
         autoscaleStackV4Response2.setStackCrn(TEST_CLUSTER_CRN_2);
+        autoscaleStackV4Response2.setName(TEST_CLUSTER_NAME_2);
+        autoscaleStackV4Response2.setStackId(2L);
         when(cloudbreakCommunicator.getAutoscaleClusterByCrn(TEST_CLUSTER_CRN_2)).thenReturn(autoscaleStackV4Response2);
         when(cloudbreakCommunicator.getAutoscaleClusterByName(TEST_CLUSTER_NAME_2, TEST_ACCOUNT_ID_2)).thenReturn(autoscaleStackV4Response2);
 
@@ -275,7 +279,7 @@ class DistroXAutoScaleClusterV1EndpointTest {
 
     @Test
     void testDisableAutoscaleForClusterCrn() {
-        Cluster cluster = clusterRepository.findByStackNameAndTenant(TEST_CLUSTER_NAME, TEST_ACCOUNT_ID).get();
+        Cluster cluster = clusterRepository.findAllByStackNameAndTenant(TEST_CLUSTER_NAME, TEST_ACCOUNT_ID).getFirst();
         DistroXAutoscaleClusterResponse xAutoscaleClusterResponse = distroXAutoScaleClusterV1Endpoint
                 .enableAutoscaleForClusterCrn(TEST_CLUSTER_CRN, AutoscaleClusterState.enable());
         assertTrue(xAutoscaleClusterResponse.isAutoscalingEnabled(), "Autoscaling should be enabled");

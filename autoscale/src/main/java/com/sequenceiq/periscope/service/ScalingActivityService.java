@@ -23,6 +23,7 @@ import jakarta.inject.Inject;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -38,6 +39,7 @@ import com.sequenceiq.cloudbreak.api.model.StatusKind;
 import com.sequenceiq.cloudbreak.common.exception.NotFoundException;
 import com.sequenceiq.flow.api.model.FlowIdentifier;
 import com.sequenceiq.periscope.api.model.ActivityStatus;
+import com.sequenceiq.periscope.controller.AutoScaleClusterCommonService;
 import com.sequenceiq.periscope.domain.Cluster;
 import com.sequenceiq.periscope.domain.ScalingActivity;
 import com.sequenceiq.periscope.model.NameOrCrn;
@@ -59,6 +61,10 @@ public class ScalingActivityService implements AuthorizationResourceCrnProvider,
     private ClusterService clusterService;
 
     @Inject
+    @Lazy
+    private AutoScaleClusterCommonService autoScaleClusterCommonService;
+
+    @Inject
     private CloudbreakCommunicator cloudbreakCommunicator;
 
     @Override
@@ -69,8 +75,7 @@ public class ScalingActivityService implements AuthorizationResourceCrnProvider,
     @Override
     @Retryable(value = NotFoundException.class, maxAttempts = 3, backoff = @Backoff(delay = 5000))
     public String getResourceCrnByResourceName(String clusterName) {
-        return clusterService.findOneByStackNameAndTenant(clusterName, restRequestThreadLocalService.getCloudbreakTenant())
-                .orElseGet(() -> fetchClusterFromCBUsingName(clusterName)).getStackCrn();
+        return autoScaleClusterCommonService.getClusterByStackName(clusterName).getStackCrn();
     }
 
     @Override

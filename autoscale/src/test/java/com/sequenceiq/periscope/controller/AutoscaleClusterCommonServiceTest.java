@@ -74,10 +74,16 @@ public class AutoscaleClusterCommonServiceTest {
     @Test
     public void testGetClusterByNameWhenPresentInDB() {
         AutoscaleStackV4Response autoscaleStackV4Response = mock(AutoscaleStackV4Response.class);
-        when(clusterService.findOneByStackNameAndTenant(TEST_CLUSTER_NAME, tenant)).thenReturn(getACluster());
+        Cluster cluster = getACluster().get();
         when(cloudbreakCommunicator.getAutoscaleClusterByName(TEST_CLUSTER_NAME, tenant)).thenReturn(autoscaleStackV4Response);
         when(autoscaleStackV4Response.getStackType()).thenReturn(StackType.WORKLOAD);
+        when(autoscaleStackV4Response.getStackCrn()).thenReturn(TEST_CLUSTER_CRN);
+        when(autoscaleStackV4Response.getName()).thenReturn(TEST_CLUSTER_NAME);
+        when(autoscaleStackV4Response.getStackId()).thenReturn(1L);
         when(autoscaleStackV4Response.getClusterStatus()).thenReturn(Status.AVAILABLE);
+        when(clusterService.findOneByStackCrnAndTenant(TEST_CLUSTER_CRN, tenant)).thenReturn(Optional.of(cluster));
+        when(clusterService.findNonDeletedByStackNameAndTenant(TEST_CLUSTER_NAME, tenant)).thenReturn(java.util.List.of(cluster));
+        when(clusterService.save(cluster)).thenReturn(cluster);
 
         underTest.getClusterByCrnOrName(NameOrCrn.ofName(TEST_CLUSTER_NAME));
         verify(clusterService, never()).create(any(AutoscaleStackV4Response.class));
@@ -100,10 +106,13 @@ public class AutoscaleClusterCommonServiceTest {
     @Test
     public void testGetClusterByNameWhenNotPresentInDBThenCBSyncByName() {
         AutoscaleStackV4Response autoscaleStackV4Response = mock(AutoscaleStackV4Response.class);
-        when(clusterService.findOneByStackNameAndTenant(TEST_CLUSTER_NAME, tenant)).thenReturn(Optional.empty());
         when(cloudbreakCommunicator.getAutoscaleClusterByName(TEST_CLUSTER_NAME, tenant)).thenReturn(autoscaleStackV4Response);
         when(autoscaleStackV4Response.getStackType()).thenReturn(StackType.WORKLOAD);
-        when(autoscaleStackV4Response.getClusterStatus()).thenReturn(Status.AVAILABLE);
+        when(autoscaleStackV4Response.getStackCrn()).thenReturn(TEST_CLUSTER_CRN);
+        when(clusterService.findOneByStackCrnAndTenant(TEST_CLUSTER_CRN, tenant)).thenReturn(Optional.empty());
+        when(clusterService.findNonDeletedByStackNameAndTenant(TEST_CLUSTER_NAME, tenant))
+                .thenReturn(java.util.List.of())
+                .thenReturn(java.util.List.of());
         when(clusterService.create(autoscaleStackV4Response)).thenReturn(getACluster().get());
 
         Cluster cluster = underTest.getClusterByCrnOrName(NameOrCrn.ofName(TEST_CLUSTER_NAME));
@@ -112,8 +121,30 @@ public class AutoscaleClusterCommonServiceTest {
     }
 
     @Test
+    public void testGetClusterByNameReconcilesSingleStaleRowWithLiveCrn() {
+        String staleCrn = "crn:stale";
+        AutoscaleStackV4Response autoscaleStackV4Response = mock(AutoscaleStackV4Response.class);
+        Cluster staleCluster = getACluster().get();
+        staleCluster.setStackCrn(staleCrn);
+        when(cloudbreakCommunicator.getAutoscaleClusterByName(TEST_CLUSTER_NAME, tenant)).thenReturn(autoscaleStackV4Response);
+        when(autoscaleStackV4Response.getStackType()).thenReturn(StackType.WORKLOAD);
+        when(autoscaleStackV4Response.getStackCrn()).thenReturn(TEST_CLUSTER_CRN);
+        when(autoscaleStackV4Response.getName()).thenReturn(TEST_CLUSTER_NAME);
+        when(autoscaleStackV4Response.getStackId()).thenReturn(99L);
+        when(autoscaleStackV4Response.getClusterStatus()).thenReturn(Status.AVAILABLE);
+        when(clusterService.findOneByStackCrnAndTenant(TEST_CLUSTER_CRN, tenant)).thenReturn(Optional.empty());
+        when(clusterService.findNonDeletedByStackNameAndTenant(TEST_CLUSTER_NAME, tenant))
+                .thenReturn(java.util.List.of(staleCluster))
+                .thenReturn(java.util.List.of(staleCluster));
+        when(clusterService.save(staleCluster)).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Cluster cluster = underTest.getClusterByCrnOrName(NameOrCrn.ofName(TEST_CLUSTER_NAME));
+        assertEquals(TEST_CLUSTER_CRN, cluster.getStackCrn());
+        verify(clusterService, never()).create(any(AutoscaleStackV4Response.class));
+    }
+
+    @Test
     public void testGetClusterByNameWhenNotFound() {
-        when(clusterService.findOneByStackNameAndTenant(TEST_CLUSTER_NAME, tenant)).thenReturn(Optional.empty());
         when(cloudbreakCommunicator.getAutoscaleClusterByName(TEST_CLUSTER_NAME, tenant)).thenThrow(NotFoundException.class);
 
         assertThrows(NotFoundException.class,

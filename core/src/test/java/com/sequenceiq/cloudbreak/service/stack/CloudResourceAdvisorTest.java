@@ -1,6 +1,7 @@
 package com.sequenceiq.cloudbreak.service.stack;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -35,9 +36,12 @@ import com.sequenceiq.cloudbreak.cloud.model.ScaleRecommendation;
 import com.sequenceiq.cloudbreak.cloud.model.VmType;
 import com.sequenceiq.cloudbreak.cloud.service.CloudParameterService;
 import com.sequenceiq.cloudbreak.cmtemplate.CmTemplateProcessorFactory;
+import com.sequenceiq.cloudbreak.common.exception.NotFoundException;
 import com.sequenceiq.cloudbreak.common.service.TransactionService;
 import com.sequenceiq.cloudbreak.converter.spi.CredentialToExtendedCloudCredentialConverter;
 import com.sequenceiq.cloudbreak.domain.Blueprint;
+import com.sequenceiq.cloudbreak.domain.stack.Stack;
+import com.sequenceiq.cloudbreak.domain.stack.cluster.Cluster;
 import com.sequenceiq.cloudbreak.dto.credential.Credential;
 import com.sequenceiq.cloudbreak.service.blueprint.BlueprintService;
 import com.sequenceiq.cloudbreak.service.blueprint.BlueprintTextProcessorFactory;
@@ -125,6 +129,34 @@ class CloudResourceAdvisorTest {
         when(blueprintService.getByNameForWorkspaceId(any(), anyLong())).thenReturn(blueprint);
         assertEquals(new AutoscaleRecommendation(Set.of("compute"), Set.of("compute")),
                 ThreadBasedUserCrnProvider.doAs(USER_CRN, () -> underTest.getAutoscaleRecommendation(workspace.getId(), TEST_BLUEPRINT_NAME)));
+    }
+
+    @Test
+    void testGetAutoscaleRecommendationForStackWithoutBlueprintEntity() {
+        when(blueprintTextProcessor.getVersion()).thenReturn(Optional.of(VERSION_7_2_1));
+        when(entitlementService.getEntitlements(anyString())).thenReturn(Collections.emptyList());
+        when(blueprintTextProcessorFactory.createBlueprintTextProcessor("{\"Blueprints\":{123:2}}")).thenReturn(blueprintTextProcessor);
+        when(blueprintTextProcessor.recommendAutoscale(any(), any())).thenReturn(new AutoscaleRecommendation(Set.of("compute"), Set.of("compute")));
+
+        Stack stack = new Stack();
+        stack.setResourceCrn("crn:cdp:datahub:us-west-1:account1:cluster:id");
+        Cluster cluster = new Cluster();
+        cluster.setExtendedBlueprintText("{\"Blueprints\":{123:2}}");
+        stack.setCluster(cluster);
+
+        assertEquals(new AutoscaleRecommendation(Set.of("compute"), Set.of("compute")),
+                ThreadBasedUserCrnProvider.doAs(USER_CRN, () -> underTest.getAutoscaleRecommendation(stack)));
+    }
+
+    @Test
+    void throwsNotFoundWhenStackHasNoBlueprintAtAll() {
+        Stack stack = new Stack();
+        stack.setResourceCrn("crn:cdp:datahub:us-west-1:account1:cluster:id");
+        Cluster cluster = new Cluster();
+        stack.setCluster(cluster);
+
+        assertThrows(NotFoundException.class,
+                () -> ThreadBasedUserCrnProvider.doAs(USER_CRN, () -> underTest.getAutoscaleRecommendation(stack)));
     }
 
     @Test

@@ -14,6 +14,7 @@ import java.util.stream.Collectors;
 import jakarta.inject.Inject;
 
 import org.apache.commons.lang3.ObjectUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.retry.annotation.Backoff;
@@ -211,29 +212,82 @@ public class AutoScaleClusterCommonService implements AuthorizationResourceCrnPr
 
     protected Cluster getClusterByCrnOrName(NameOrCrn nameOrCrn) {
         String accountId = restRequestThreadLocalService.getCloudbreakTenant();
-        Optional<Cluster> cluster = nameOrCrn.hasName()
-                ? clusterService.findOneByStackNameAndTenant(nameOrCrn.getName(), accountId)
-                : clusterService.findOneByStackCrnAndTenant(nameOrCrn.getCrn(), accountId);
+        if (nameOrCrn.hasName()) {
+            return getClusterByLiveStackName(nameOrCrn.getName(), accountId);
+        }
+        Optional<Cluster> cluster = clusterService.findOneByStackCrnAndTenant(nameOrCrn.getCrn(), accountId);
         return cluster.isEmpty()
                 ? syncCBCluster(nameOrCrn, accountId)
                 : refreshCluster(cluster.get(), nameOrCrn, accountId);
     }
 
+    private Cluster getClusterByLiveStackName(String stackName, String accountId) {
+        AutoscaleStackV4Response liveStack = getLiveWorkloadStackByName(stackName, accountId);
+        String liveStackCrn = liveStack.getStackCrn();
+        Optional<Cluster> clusterByCrn = clusterService.findOneByStackCrnAndTenant(liveStackCrn, accountId);
+        Cluster cluster;
+        if (clusterByCrn.isPresent()) {
+            cluster = reconcileClusterWithLiveStack(clusterByCrn.get(), liveStack);
+        } else {
+            List<Cluster> sameNameClusters = clusterService.findNonDeletedByStackNameAndTenant(stackName, accountId);
+            if (sameNameClusters.size() == 1) {
+                cluster = reconcileClusterWithLiveStack(sameNameClusters.getFirst(), liveStack);
+            } else {
+                if (sameNameClusters.size() > 1) {
+                    retireStaleClusters(stackName, accountId, null);
+                }
+                cluster = clusterService.create(liveStack);
+            }
+        }
+        retireStaleClusters(stackName, accountId, cluster.getId());
+        return cluster;
+    }
+
+    private AutoscaleStackV4Response getLiveWorkloadStackByName(String stackName, String accountId) {
+        return Optional.ofNullable(cloudbreakCommunicator.getAutoscaleClusterByName(stackName, accountId))
+                .filter(stack -> WORKLOAD.equals(stack.getStackType()))
+                .orElseThrow(NotFoundException.notFound("cluster", stackName));
+    }
+
+    private Cluster reconcileClusterWithLiveStack(Cluster cluster, AutoscaleStackV4Response liveStack) {
+        if (!Objects.equals(cluster.getStackCrn(), liveStack.getStackCrn())) {
+            LOGGER.warn("Reconciling periscope cluster id {} for name '{}' from CRN {} to live CRN {}",
+                    cluster.getId(), liveStack.getName(), cluster.getStackCrn(), liveStack.getStackCrn());
+        }
+        if (liveStack.getStackCrn() != null) {
+            cluster.setStackCrn(liveStack.getStackCrn());
+        }
+        if (liveStack.getStackId() != null) {
+            cluster.setStackId(liveStack.getStackId());
+        }
+        if (StringUtils.isNotBlank(liveStack.getName())) {
+            cluster.setStackName(liveStack.getName());
+        }
+        updateClusterState(cluster, liveStack);
+        return clusterService.save(cluster);
+    }
+
+    private void retireStaleClusters(String stackName, String accountId, Long keepClusterId) {
+        clusterService.findNonDeletedByStackNameAndTenant(stackName, accountId).stream()
+                .filter(cluster -> keepClusterId == null || cluster.getId() != keepClusterId)
+                .forEach(cluster -> {
+                    LOGGER.warn("Marking stale periscope cluster id {} (CRN {}) as DELETED for name '{}'",
+                            cluster.getId(), cluster.getStackCrn(), stackName);
+                    clusterService.setState(cluster.getId(), ClusterState.DELETED);
+                });
+    }
+
     private Cluster refreshCluster(Cluster cluster, NameOrCrn nameOrCrn, String accountId) {
         AutoscaleStackV4Response response;
         if (nameOrCrn.hasName()) {
-            response = Optional
-                    .ofNullable(cloudbreakCommunicator.getAutoscaleClusterByName(nameOrCrn.getName(), accountId))
-                    .filter(stack -> WORKLOAD.equals(stack.getStackType()))
-                    .orElseThrow(NotFoundException.notFound("cluster", nameOrCrn.getName()));
+            response = getLiveWorkloadStackByName(nameOrCrn.getName(), accountId);
         } else {
             response = Optional
                     .ofNullable(cloudbreakCommunicator.getAutoscaleClusterByCrn(nameOrCrn.getCrn()))
                     .filter(stack -> WORKLOAD.equals(stack.getStackType()))
                     .orElseThrow(NotFoundException.notFound("cluster", nameOrCrn.getCrn()));
         }
-        updateClusterState(cluster, response);
-        return clusterService.save(cluster);
+        return reconcileClusterWithLiveStack(cluster, response);
     }
 
     private void updateClusterState(Cluster cluster, AutoscaleStackV4Response response) {

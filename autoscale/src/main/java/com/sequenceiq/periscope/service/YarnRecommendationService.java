@@ -10,6 +10,7 @@ import jakarta.inject.Inject;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.retry.annotation.Backoff;
 import org.springframework.retry.annotation.Retryable;
 import org.springframework.stereotype.Service;
@@ -21,6 +22,7 @@ import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.response.StackV4Response
 import com.sequenceiq.cloudbreak.api.model.StatusKind;
 import com.sequenceiq.cloudbreak.common.exception.NotFoundException;
 import com.sequenceiq.periscope.config.YarnConfig;
+import com.sequenceiq.periscope.controller.AutoScaleClusterCommonService;
 import com.sequenceiq.periscope.domain.Cluster;
 import com.sequenceiq.periscope.domain.LoadAlert;
 import com.sequenceiq.periscope.model.yarn.YarnScalingServiceV1Response;
@@ -39,6 +41,10 @@ public class YarnRecommendationService implements AuthorizationResourceCrnProvid
 
     @Inject
     private ClusterService clusterService;
+
+    @Inject
+    @Lazy
+    private AutoScaleClusterCommonService autoScaleClusterCommonService;
 
     @Inject
     private CloudbreakCommunicator cloudbreakCommunicator;
@@ -63,8 +69,7 @@ public class YarnRecommendationService implements AuthorizationResourceCrnProvid
     @Override
     @Retryable(value = NotFoundException.class, maxAttempts = 3, backoff = @Backoff(delay = 5000))
     public String getResourceCrnByResourceName(String clusterName) {
-        return clusterService.findOneByStackNameAndTenant(clusterName, restRequestThreadLocalService.getCloudbreakTenant())
-                .orElseGet(() -> fetchClusterFromCBUsingName(clusterName)).getStackCrn();
+        return autoScaleClusterCommonService.getClusterByStackName(clusterName).getStackCrn();
     }
 
     @Override

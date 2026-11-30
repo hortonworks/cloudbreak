@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
@@ -19,11 +18,9 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import com.sequenceiq.cloudbreak.api.endpoint.v4.common.StackType;
-import com.sequenceiq.cloudbreak.api.endpoint.v4.common.Status;
-import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.response.AutoscaleStackV4Response;
 import com.sequenceiq.cloudbreak.auth.ThreadBasedUserCrnProvider;
 import com.sequenceiq.periscope.config.YarnConfig;
+import com.sequenceiq.periscope.controller.AutoScaleClusterCommonService;
 import com.sequenceiq.periscope.domain.Cluster;
 import com.sequenceiq.periscope.domain.ClusterPertain;
 import com.sequenceiq.periscope.domain.LoadAlert;
@@ -84,6 +81,9 @@ class YarnRecommendationServiceTest {
     private CloudbreakCommunicator cloudbreakCommunicator;
 
     @Mock
+    private AutoScaleClusterCommonService autoScaleClusterCommonService;
+
+    @Mock
     private StackResponseUtils stackResponseUtils;
 
     @Mock
@@ -91,14 +91,8 @@ class YarnRecommendationServiceTest {
 
     @Test
     void testGetResourceCrnByResourceName() {
-        when(restRequestThreadLocalService.getCloudbreakTenant()).thenReturn(tenant);
-        when(clusterService.findOneByStackNameAndTenant(TEST_CLUSTER_NAME, tenant)).thenReturn(Optional.empty());
-        AutoscaleStackV4Response autoscaleStackV4Response = mock(AutoscaleStackV4Response.class);
-        when(cloudbreakCommunicator.getAutoscaleClusterByName(TEST_CLUSTER_NAME, tenant)).thenReturn(autoscaleStackV4Response);
-        when(autoscaleStackV4Response.getStackType()).thenReturn(StackType.WORKLOAD);
-        when(autoscaleStackV4Response.getClusterStatus()).thenReturn(Status.AVAILABLE);
         Cluster cluster = getACluster();
-        when(clusterService.create(autoscaleStackV4Response)).thenReturn(cluster);
+        when(autoScaleClusterCommonService.getClusterByStackName(TEST_CLUSTER_NAME)).thenReturn(cluster);
 
         assertEquals(TEST_CLUSTERCRN, ThreadBasedUserCrnProvider.doAs(TEST_USER_CRN, () ->
                 underTest.getResourceCrnByResourceName(TEST_CLUSTER_NAME)));

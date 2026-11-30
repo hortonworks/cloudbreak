@@ -10,7 +10,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -27,9 +26,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import com.sequenceiq.cloudbreak.api.endpoint.v4.common.StackType;
-import com.sequenceiq.cloudbreak.api.endpoint.v4.common.Status;
-import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.response.AutoscaleStackV4Response;
 import com.sequenceiq.cloudbreak.auth.ThreadBasedUserCrnProvider;
 import com.sequenceiq.cloudbreak.auth.crn.CrnTestUtil;
 import com.sequenceiq.cloudbreak.auth.crn.RegionAwareCrnGenerator;
@@ -37,6 +33,7 @@ import com.sequenceiq.cloudbreak.common.exception.NotFoundException;
 import com.sequenceiq.flow.api.model.FlowIdentifier;
 import com.sequenceiq.flow.api.model.FlowType;
 import com.sequenceiq.periscope.api.model.ActivityStatus;
+import com.sequenceiq.periscope.controller.AutoScaleClusterCommonService;
 import com.sequenceiq.periscope.domain.Cluster;
 import com.sequenceiq.periscope.domain.ClusterPertain;
 import com.sequenceiq.periscope.domain.ScalingActivity;
@@ -83,6 +80,9 @@ class ScalingActivityServiceTest {
     private CloudbreakCommunicator cloudbreakCommunicator;
 
     @Mock
+    private AutoScaleClusterCommonService autoScaleClusterCommonService;
+
+    @Mock
     private AutoscaleRestRequestThreadLocalService restRequestThreadLocalService;
 
     @Captor
@@ -90,16 +90,10 @@ class ScalingActivityServiceTest {
 
     @Test
     void testGetResourceCrnByResourceName() {
-        when(restRequestThreadLocalService.getCloudbreakTenant()).thenReturn(TEST_TENANT);
-        when(clusterService.findOneByStackNameAndTenant(CLOUDBREAK_STACK_NAME, TEST_TENANT)).thenReturn(Optional.empty());
-        AutoscaleStackV4Response autoscaleStackV4Response = mock(AutoscaleStackV4Response.class);
-        when(cloudbreakCommunicator.getAutoscaleClusterByName(CLOUDBREAK_STACK_NAME, TEST_TENANT)).thenReturn(autoscaleStackV4Response);
-        when(autoscaleStackV4Response.getStackType()).thenReturn(StackType.WORKLOAD);
-        when(autoscaleStackV4Response.getClusterStatus()).thenReturn(Status.AVAILABLE);
         Cluster cluster = getCluster();
-        when(clusterService.create(autoscaleStackV4Response)).thenReturn(cluster);
-
         cluster.setStackCrn(CLOUDBREAK_STACK_CRN);
+        when(autoScaleClusterCommonService.getClusterByStackName(CLOUDBREAK_STACK_NAME)).thenReturn(cluster);
+
         assertEquals(CLOUDBREAK_STACK_CRN, ThreadBasedUserCrnProvider.doAs(TEST_USER_CRN, () ->
                 underTest.getResourceCrnByResourceName(CLOUDBREAK_STACK_NAME)));
     }

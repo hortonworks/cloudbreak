@@ -254,13 +254,8 @@ public class AutoscaleV4Controller implements AutoscaleV4Endpoint {
     @Override
     @InternalOnly
     public AutoscaleRecommendationV4Response getRecommendation(@ResourceCrn String crn) {
-        Stack stack = stackService.getByCrn(crn);
-
-        String blueprintName = stack.getCluster().getBlueprint().getName();
-        Long workspaceId = stack.getWorkspaceId();
-
-        AutoscaleRecommendation autoscaleRecommendation = blueprintService.getAutoscaleRecommendation(workspaceId, blueprintName);
-
+        Stack stack = stackService.getNotTerminatedByCrnInWorkspace(crn, restRequestThreadLocalService.getRequestedWorkspaceId());
+        AutoscaleRecommendation autoscaleRecommendation = blueprintService.getAutoscaleRecommendation(stack);
         return autoscaleRecommendationToAutoscaleRecommendationV4ResponseConverter.convert(autoscaleRecommendation);
     }
 

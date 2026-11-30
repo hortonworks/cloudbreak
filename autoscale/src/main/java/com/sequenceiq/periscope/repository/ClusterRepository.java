@@ -36,7 +36,7 @@ public interface ClusterRepository extends CrudRepository<Cluster, Long> {
 
     @Query(" SELECT c FROM Cluster c LEFT JOIN FETCH c.clusterPertain " +
             " WHERE c.stackName = :stackName and c.clusterPertain.tenant = :tenant")
-    Optional<Cluster> findByStackNameAndTenant(@Param("stackName") String stackName, @Param("tenant") String tenant);
+    List<Cluster> findAllByStackNameAndTenant(@Param("stackName") String stackName, @Param("tenant") String tenant);
 
     @Query("SELECT c.stackCrn FROM Cluster c WHERE c.id = :id")
     String findStackCrnById(@Param("id") Long id);

@@ -164,9 +164,23 @@ public class ClusterService {
         return clusterRepository.findByDeleteRetryCount(maxDeleteRetryCount);
     }
 
-    public Optional<Cluster> findOneByStackNameAndTenant(String stackName, String tenant) {
+    public List<Cluster> findNonDeletedByStackNameAndTenant(String stackName, String tenant) {
         LoggingUtils.buildMdcContextWithName(stackName);
-        return clusterRepository.findByStackNameAndTenant(stackName, tenant);
+        return clusterRepository.findAllByStackNameAndTenant(stackName, tenant).stream()
+                .filter(cluster -> cluster.getState() != ClusterState.DELETED)
+                .toList();
+    }
+
+    /**
+     * Pure DB lookup: returns a cluster only when exactly one non-deleted row exists for the name.
+     * Ambiguous or missing rows must be resolved via {@link com.sequenceiq.periscope.controller.AutoScaleClusterCommonService}.
+     */
+    public Optional<Cluster> findOneByStackNameAndTenant(String stackName, String tenant) {
+        List<Cluster> clusters = findNonDeletedByStackNameAndTenant(stackName, tenant);
+        if (clusters.size() == 1) {
+            return Optional.of(clusters.getFirst());
+        }
+        return Optional.empty();
     }
 
     public Cluster save(Cluster cluster) {
