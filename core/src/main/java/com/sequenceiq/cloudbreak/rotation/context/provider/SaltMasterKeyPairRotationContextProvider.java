@@ -16,7 +16,9 @@ import org.springframework.stereotype.Component;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.io.BaseEncoding;
 import com.sequenceiq.cloudbreak.certificate.PkiUtil;
+import com.sequenceiq.cloudbreak.common.exception.CloudbreakServiceException;
 import com.sequenceiq.cloudbreak.core.bootstrap.service.ClusterBootstrapper;
+import com.sequenceiq.cloudbreak.core.bootstrap.service.host.ClusterHostServiceRunner;
 import com.sequenceiq.cloudbreak.domain.SaltSecurityConfig;
 import com.sequenceiq.cloudbreak.dto.StackDto;
 import com.sequenceiq.cloudbreak.rotation.CloudbreakSecretType;
@@ -48,6 +50,9 @@ public class SaltMasterKeyPairRotationContextProvider implements RotationContext
 
     @Inject
     private ClusterBootstrapper clusterBootstrapper;
+
+    @Inject
+    private ClusterHostServiceRunner clusterHostServiceRunner;
 
     @Inject
     private SecretRotationSaltService secretRotationSaltService;
@@ -114,9 +119,10 @@ public class SaltMasterKeyPairRotationContextProvider implements RotationContext
         try {
             LOGGER.info("Bootstrap machines to upload new salt master key pair based on the rotation phase");
             clusterBootstrapper.bootstrapMachines(stackId, true);
-            LOGGER.info("Bootstrapping and restarting salt finished, salt master key pair uploaded.");
-        } catch (CloudbreakException e) {
-            LOGGER.warn("Bootstrapping and restarting salt failed", e);
+            LOGGER.info("Salt master key pair uploaded, saving pillars again as the salt state upload overwrote them with defaults");
+            clusterHostServiceRunner.redeployPillars(stackDtoService.getById(stackId));
+        } catch (CloudbreakException | CloudbreakServiceException e) {
+            LOGGER.warn("Bootstrapping salt or saving pillars failed", e);
             throw new SecretRotationException(e.getMessage(), e);
         }
     }

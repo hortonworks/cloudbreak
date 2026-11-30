@@ -552,6 +552,25 @@ public class ClusterHostServiceRunner {
         }
     }
 
+    public void redeployPillars(StackDto stackDto) {
+        try {
+            Set<Node> allNodes = stackUtil.collectNodes(stackDto, emptySet());
+            Set<Node> reachableNodes = stackUtil.collectReachableNodesByInstanceStates(stackDto);
+            List<GatewayConfig> gatewayConfigs = gatewayConfigService.getAllGatewayConfigs(stackDto);
+            List<GrainProperties> grainsProperties = grainPropertiesService.createGrainProperties(gatewayConfigs, stackDto, reachableNodes);
+            SaltConfig saltConfig = createSaltConfig(stackDto, grainsProperties);
+            ExitCriteriaModel exitCriteriaModel = clusterDeletionBasedModel(stackDto.getStack().getId(), stackDto.getCluster().getId());
+            LOGGER.debug("Calling orchestrator to upload pillars");
+            hostOrchestrator.initSaltConfig(stackDto, gatewayConfigs, allNodes, saltConfig, exitCriteriaModel);
+        } catch (CloudbreakOrchestratorCancelledException e) {
+            LOGGER.debug("Orchestration cancelled during redeploying pillars", e);
+            throw new CancellationException(e.getMessage());
+        } catch (CloudbreakOrchestratorException | IOException e) {
+            LOGGER.debug("Orchestration exception during redeploying pillars", e);
+            throw new CloudbreakServiceException(e.getMessage(), e);
+        }
+    }
+
     private SaltConfig createSaltConfig(StackDto stackDto, List<GrainProperties> grainsProperties)
             throws IOException, CloudbreakOrchestratorException {
         GatewayConfig primaryGatewayConfig = gatewayConfigService.getPrimaryGatewayConfig(stackDto);

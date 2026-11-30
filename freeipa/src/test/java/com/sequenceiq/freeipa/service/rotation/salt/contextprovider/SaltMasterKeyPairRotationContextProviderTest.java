@@ -10,6 +10,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -21,6 +22,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -44,6 +46,7 @@ import com.sequenceiq.freeipa.entity.SecurityConfig;
 import com.sequenceiq.freeipa.entity.Stack;
 import com.sequenceiq.freeipa.service.BootstrapService;
 import com.sequenceiq.freeipa.service.SaltSecurityConfigService;
+import com.sequenceiq.freeipa.service.freeipa.flow.FreeIpaOrchestrationConfigService;
 import com.sequenceiq.freeipa.service.orchestrator.FreeIpaSaltPingService;
 import com.sequenceiq.freeipa.service.orchestrator.SaltPingFailedException;
 import com.sequenceiq.freeipa.service.stack.StackService;
@@ -72,6 +75,9 @@ class SaltMasterKeyPairRotationContextProviderTest {
 
     @Mock
     private BootstrapService bootstrapService;
+
+    @Mock
+    private FreeIpaOrchestrationConfigService freeIpaOrchestrationConfigService;
 
     @Mock
     private FreeIpaSaltPingService freeIpaSaltPingService;
@@ -131,7 +137,9 @@ class SaltMasterKeyPairRotationContextProviderTest {
 
         verify(stackService, times(1)).getByEnvironmentCrnAndAccountIdWithLists(eq(ENVIRONMENT_CRN), anyString());
         verify(saltSecurityConfigService, never()).save(any());
-        verify(bootstrapService, times(1)).bootstrap(eq(STACK_ID), eq(Boolean.TRUE));
+        InOrder inOrder = inOrder(bootstrapService, freeIpaOrchestrationConfigService);
+        inOrder.verify(bootstrapService, times(1)).bootstrap(eq(STACK_ID), eq(Boolean.TRUE));
+        inOrder.verify(freeIpaOrchestrationConfigService, times(1)).configureOrchestrator(eq(STACK_ID));
     }
 
     @Test
@@ -145,7 +153,9 @@ class SaltMasterKeyPairRotationContextProviderTest {
 
         verify(stackService, times(1)).getByEnvironmentCrnAndAccountIdWithLists(eq(ENVIRONMENT_CRN), anyString());
         verify(saltSecurityConfigService, never()).save(any());
-        verify(bootstrapService, times(1)).bootstrap(eq(STACK_ID), eq(Boolean.TRUE));
+        InOrder inOrder = inOrder(bootstrapService, freeIpaOrchestrationConfigService);
+        inOrder.verify(bootstrapService, times(1)).bootstrap(eq(STACK_ID), eq(Boolean.TRUE));
+        inOrder.verify(freeIpaOrchestrationConfigService, times(1)).configureOrchestrator(eq(STACK_ID));
     }
 
     @Test
@@ -163,6 +173,23 @@ class SaltMasterKeyPairRotationContextProviderTest {
         verify(stackService, times(1)).getByEnvironmentCrnAndAccountIdWithLists(eq(ENVIRONMENT_CRN), anyString());
         verify(saltSecurityConfigService, never()).save(any());
         verify(bootstrapService, times(1)).bootstrap(eq(STACK_ID), eq(Boolean.TRUE));
+        verify(freeIpaOrchestrationConfigService, never()).configureOrchestrator(any());
+    }
+
+    @Test
+    void testSaltMasterKeyPairCustomJobRotationPhaseWhenPillarSaveFailed() throws CloudbreakOrchestratorException {
+        saltSecurityConfig.setSaltMasterPrivateKeyVault(new Secret(OLD_PRIVATE_KEY, PRIVATE_KEY_VAULT_PATH));
+        when(stack.getId()).thenReturn(STACK_ID);
+        doThrow(new CloudbreakOrchestratorFailedException("pillar save error")).when(freeIpaOrchestrationConfigService).configureOrchestrator(eq(STACK_ID));
+
+        Map<SecretRotationStep, RotationContext> contexts = underTest.getContexts(ENVIRONMENT_CRN);
+        CustomJobRotationContext customJobRotationContext = (CustomJobRotationContext) contexts.get(CommonSecretRotationStep.CUSTOM_JOB);
+        SecretRotationException secretRotationException = assertThrows(SecretRotationException.class,
+                () -> customJobRotationContext.getRotationJob().get().run());
+
+        assertEquals("pillar save error", secretRotationException.getMessage());
+        verify(bootstrapService, times(1)).bootstrap(eq(STACK_ID), eq(Boolean.TRUE));
+        verify(freeIpaOrchestrationConfigService, times(1)).configureOrchestrator(eq(STACK_ID));
     }
 
     @Test

@@ -4,9 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -17,6 +20,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -24,7 +28,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.google.common.io.BaseEncoding;
 import com.sequenceiq.cloudbreak.certificate.PkiUtil;
+import com.sequenceiq.cloudbreak.common.exception.CloudbreakServiceException;
 import com.sequenceiq.cloudbreak.core.bootstrap.service.ClusterBootstrapper;
+import com.sequenceiq.cloudbreak.core.bootstrap.service.host.ClusterHostServiceRunner;
 import com.sequenceiq.cloudbreak.domain.SaltSecurityConfig;
 import com.sequenceiq.cloudbreak.domain.SecurityConfig;
 import com.sequenceiq.cloudbreak.dto.StackDto;
@@ -66,6 +72,9 @@ class SaltSignKeyPairRotationContextProviderTest {
     private ClusterBootstrapper clusterBootstrapper;
 
     @Mock
+    private ClusterHostServiceRunner clusterHostServiceRunner;
+
+    @Mock
     private SecretRotationSaltService secretRotationSaltService;
 
     @Mock
@@ -99,26 +108,32 @@ class SaltSignKeyPairRotationContextProviderTest {
     void testSaltSignKeyPairCustomJobRotationPhase() throws CloudbreakException {
         saltSecurityConfig.setSaltSignPrivateKey(OLD_PRIVATE_KEY);
         when(stack.getId()).thenReturn(STACK_ID);
+        when(stackDtoService.getById(STACK_ID)).thenReturn(stack);
 
         Map<SecretRotationStep, RotationContext> contexts = underTest.getContexts(RESOURCE_CRN);
         CustomJobRotationContext customJobRotationContext = (CustomJobRotationContext) contexts.get(CommonSecretRotationStep.CUSTOM_JOB);
         customJobRotationContext.getRotationJob().get().run();
 
         verify(stackDtoService, times(1)).getByCrn(eq(RESOURCE_CRN));
-        verify(clusterBootstrapper, times(1)).bootstrapMachines(eq(STACK_ID), eq(Boolean.TRUE));
+        InOrder inOrder = inOrder(clusterBootstrapper, clusterHostServiceRunner);
+        inOrder.verify(clusterBootstrapper, times(1)).bootstrapMachines(eq(STACK_ID), eq(Boolean.TRUE));
+        inOrder.verify(clusterHostServiceRunner, times(1)).redeployPillars(eq(stack));
     }
 
     @Test
     void testSaltSignKeyPairCustomJobRollbackPhase() throws CloudbreakException {
         saltSecurityConfig.setSaltSignPrivateKey(OLD_PRIVATE_KEY);
         when(stack.getId()).thenReturn(STACK_ID);
+        when(stackDtoService.getById(STACK_ID)).thenReturn(stack);
 
         Map<SecretRotationStep, RotationContext> contexts = underTest.getContexts(RESOURCE_CRN);
         CustomJobRotationContext customJobRotationContext = (CustomJobRotationContext) contexts.get(CommonSecretRotationStep.CUSTOM_JOB);
         customJobRotationContext.getRollbackJob().get().run();
 
         verify(stackDtoService, times(1)).getByCrn(eq(RESOURCE_CRN));
-        verify(clusterBootstrapper, times(1)).bootstrapMachines(eq(STACK_ID), eq(Boolean.TRUE));
+        InOrder inOrder = inOrder(clusterBootstrapper, clusterHostServiceRunner);
+        inOrder.verify(clusterBootstrapper, times(1)).bootstrapMachines(eq(STACK_ID), eq(Boolean.TRUE));
+        inOrder.verify(clusterHostServiceRunner, times(1)).redeployPillars(eq(stack));
     }
 
     @Test
@@ -135,6 +150,24 @@ class SaltSignKeyPairRotationContextProviderTest {
         assertEquals("very serious error", secretRotationException.getMessage());
         verify(stackDtoService, times(1)).getByCrn(eq(RESOURCE_CRN));
         verify(clusterBootstrapper, times(1)).bootstrapMachines(eq(STACK_ID), eq(Boolean.TRUE));
+        verify(clusterHostServiceRunner, never()).redeployPillars(any());
+    }
+
+    @Test
+    void testSaltSignKeyPairCustomJobRotationPhaseWhenPillarRedeployFailed() throws CloudbreakException {
+        saltSecurityConfig.setSaltSignPrivateKey(OLD_PRIVATE_KEY);
+        when(stack.getId()).thenReturn(STACK_ID);
+        when(stackDtoService.getById(STACK_ID)).thenReturn(stack);
+        doThrow(new CloudbreakServiceException("pillar save error")).when(clusterHostServiceRunner).redeployPillars(eq(stack));
+
+        Map<SecretRotationStep, RotationContext> contexts = underTest.getContexts(RESOURCE_CRN);
+        CustomJobRotationContext customJobRotationContext = (CustomJobRotationContext) contexts.get(CommonSecretRotationStep.CUSTOM_JOB);
+        SecretRotationException secretRotationException = assertThrows(SecretRotationException.class,
+                () -> customJobRotationContext.getRotationJob().get().run());
+
+        assertEquals("pillar save error", secretRotationException.getMessage());
+        verify(clusterBootstrapper, times(1)).bootstrapMachines(eq(STACK_ID), eq(Boolean.TRUE));
+        verify(clusterHostServiceRunner, times(1)).redeployPillars(eq(stack));
     }
 
     @Test

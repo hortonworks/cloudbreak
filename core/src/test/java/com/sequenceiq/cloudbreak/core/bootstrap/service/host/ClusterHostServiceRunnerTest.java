@@ -65,6 +65,7 @@ import com.sequenceiq.cloudbreak.auth.altus.GrpcUmsClient;
 import com.sequenceiq.cloudbreak.auth.altus.VirtualGroupService;
 import com.sequenceiq.cloudbreak.cloud.aws.common.AwsConstants;
 import com.sequenceiq.cloudbreak.cloud.model.ClouderaManagerRepo;
+import com.sequenceiq.cloudbreak.cloud.model.StackTags;
 import com.sequenceiq.cloudbreak.cluster.api.ClusterPreCreationApi;
 import com.sequenceiq.cloudbreak.cluster.model.ServiceLocation;
 import com.sequenceiq.cloudbreak.cluster.model.ServiceLocationMap;
@@ -72,6 +73,7 @@ import com.sequenceiq.cloudbreak.cluster.service.ClusterComponentConfigProvider;
 import com.sequenceiq.cloudbreak.cmtemplate.configproviders.raz.RangerRazDatahubConfigProvider;
 import com.sequenceiq.cloudbreak.cmtemplate.configproviders.raz.RangerRazDatalakeConfigProvider;
 import com.sequenceiq.cloudbreak.common.exception.CloudbreakServiceException;
+import com.sequenceiq.cloudbreak.common.json.Json;
 import com.sequenceiq.cloudbreak.common.mappable.CloudPlatform;
 import com.sequenceiq.cloudbreak.common.orchestration.Node;
 import com.sequenceiq.cloudbreak.common.type.TemporaryStorage;
@@ -931,6 +933,31 @@ class ClusterHostServiceRunnerTest {
         verify(hostOrchestrator).uploadStates(gatewayConfigsCaptor.capture(), any());
         List<GatewayConfig> gatewayConfigs = gatewayConfigsCaptor.getValue();
         assertEquals(gwConfigs, gatewayConfigs);
+    }
+
+    @Test
+    void testRedeployPillars() throws CloudbreakOrchestratorException {
+        setupMocksForRunClusterServices();
+        when(stackView.getPlatformVariant()).thenReturn(AwsConstants.AWS_DEFAULT_VARIANT.value());
+        EncryptionProfileResponse encryptionProfileResponse = mock(EncryptionProfileResponse.class);
+        when(encryptionProfileResponse.getTlsVersions()).thenReturn(Set.of("TLSv1.2", "TLSv1.3"));
+        when(encryptionProfileService.getEffectiveEncryptionProfileCrn(any(), any())).thenReturn(ENCRYPTION_PROFILE_CRN);
+        when(encryptionProfileService.getEncryptionProfileByCrnOrDefault(ENCRYPTION_PROFILE_CRN)).thenReturn(encryptionProfileResponse);
+        when(encryptionProfileProvider.getOpenSslCipherSuites(any(), any(), anyBoolean()))
+                .thenReturn("cipher1,cipher2,ECDHE-RSA-AES256-GCM-SHA384");
+        when(encryptionProfileProvider.getIanaCipherSuites(any(), any(), anyBoolean()))
+                .thenReturn("cipher1,cipher2,TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384");
+        Map<String, String> defaultTags = Map.of("Cloudera-Resource-Name", TEST_CLUSTER_CRN);
+        when(stackView.getTags()).thenReturn(new Json(new StackTags(Map.of(), Map.of(), defaultTags)));
+
+        underTest.redeployPillars(stack);
+
+        ArgumentCaptor<SaltConfig> saltConfig = ArgumentCaptor.forClass(SaltConfig.class);
+        verify(hostOrchestrator).initSaltConfig(eq(stack), any(), any(), saltConfig.capture(), any());
+        verify(hostOrchestrator, never()).runService(any(), any(), any());
+        SaltPillarProperties tagsPillar = saltConfig.getValue().getServicePillarConfig().get("tags");
+        assertEquals("/tags/init.sls", tagsPillar.getPath());
+        assertEquals(Map.of("tags", defaultTags), tagsPillar.getProperties());
     }
 
     @Test

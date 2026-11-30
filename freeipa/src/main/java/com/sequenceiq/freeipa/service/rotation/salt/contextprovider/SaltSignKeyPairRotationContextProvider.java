@@ -28,6 +28,7 @@ import com.sequenceiq.freeipa.entity.Stack;
 import com.sequenceiq.freeipa.rotation.FreeIpaSecretType;
 import com.sequenceiq.freeipa.service.BootstrapService;
 import com.sequenceiq.freeipa.service.SaltSecurityConfigService;
+import com.sequenceiq.freeipa.service.freeipa.flow.FreeIpaOrchestrationConfigService;
 import com.sequenceiq.freeipa.service.orchestrator.FreeIpaSaltPingService;
 import com.sequenceiq.freeipa.service.orchestrator.SaltPingFailedException;
 import com.sequenceiq.freeipa.service.stack.StackService;
@@ -48,6 +49,9 @@ public class SaltSignKeyPairRotationContextProvider implements RotationContextPr
 
     @Inject
     private FreeIpaSaltPingService freeIpaSaltPingService;
+
+    @Inject
+    private FreeIpaOrchestrationConfigService freeIpaOrchestrationConfigService;
 
     @Override
     public SecretType getSecret() {
@@ -105,9 +109,10 @@ public class SaltSignKeyPairRotationContextProvider implements RotationContextPr
         try {
             LOGGER.info("Bootstrap machines to upload new salt sign key pair based on the rotation phase");
             bootstrapService.bootstrap(stackId, true);
-            LOGGER.info("Bootstrapping and restarting salt finished, salt sign key pair uploaded.");
+            LOGGER.info("Salt sign key pair uploaded, saving pillars again as the salt state upload overwrote them with defaults");
+            freeIpaOrchestrationConfigService.configureOrchestrator(stackId);
         } catch (CloudbreakOrchestratorException e) {
-            LOGGER.warn("Bootstrapping and restarting salt failed", e);
+            LOGGER.warn("Bootstrapping salt or saving pillars failed", e);
             throw new SecretRotationException(e.getMessage(), e);
         }
     }
