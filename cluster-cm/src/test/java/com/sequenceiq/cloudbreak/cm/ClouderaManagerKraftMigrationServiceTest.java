@@ -14,14 +14,20 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -35,8 +41,12 @@ import com.cloudera.api.swagger.ServicesResourceApi;
 import com.cloudera.api.swagger.client.ApiClient;
 import com.cloudera.api.swagger.client.ApiException;
 import com.cloudera.api.swagger.model.ApiCommand;
+import com.cloudera.api.swagger.model.ApiConfig;
+import com.cloudera.api.swagger.model.ApiConfigList;
 import com.cloudera.api.swagger.model.ApiHostRef;
 import com.cloudera.api.swagger.model.ApiRole;
+import com.cloudera.api.swagger.model.ApiRoleConfigGroup;
+import com.cloudera.api.swagger.model.ApiRoleConfigGroupList;
 import com.cloudera.api.swagger.model.ApiRoleList;
 import com.cloudera.api.swagger.model.ApiRoleState;
 import com.cloudera.api.swagger.model.ApiService;
@@ -62,6 +72,18 @@ class ClouderaManagerKraftMigrationServiceTest {
     private static final long COMMAND_ID = 1L;
 
     private static final String KRAFT_ROLE_TYPE = "KRAFT";
+
+    private static final String BASE_BROKER_ROLE_CONFIG_GROUP = "kafka-KAFKA_BROKER-BASE";
+
+    private static final String EXTERNAL_BROKER_ROLE_CONFIG_GROUP = "kafka-KAFKA_BROKER-EXTERNAL";
+
+    private static final String METADATA_STORE = "metadata.store";
+
+    private static final String ZOOKEEPER = "Zookeeper";
+
+    private static final String KRAFT = "KRaft";
+
+    private static final String FULL_VIEW = DataView.FULL.name();
 
     @InjectMocks
     private ClouderaManagerKraftMigrationService underTest;
@@ -191,6 +213,166 @@ class ClouderaManagerKraftMigrationServiceTest {
 
         assertThrows(ClouderaManagerOperationFailedException.class,
                 () -> underTest.configureZookeeperToKraftMigration(apiClient, stack));
+    }
+
+    @ParameterizedTest(name = "external value: {0}, external default: {1}, base value: {2}, base default: {3} -> aligned: {4}")
+    @MethodSource("alignKafkaBrokerMetadataStoreParameters")
+    void testAlignKafkaBrokerMetadataStoreByEffectiveValues(String externalValue, String externalDefault, String baseValue, String baseDefault,
+            boolean alignmentExpected) throws ApiException {
+        stubBrokerRoleConfigGroups(BASE_BROKER_ROLE_CONFIG_GROUP, EXTERNAL_BROKER_ROLE_CONFIG_GROUP);
+        stubBrokerRolesInRoleConfigGroups(BASE_BROKER_ROLE_CONFIG_GROUP);
+        stubMetadataStore(EXTERNAL_BROKER_ROLE_CONFIG_GROUP, externalValue, externalDefault);
+        stubMetadataStore(BASE_BROKER_ROLE_CONFIG_GROUP, baseValue, baseDefault);
+
+        underTest.alignKafkaBrokerMetadataStore(apiClient, stack);
+
+        if (alignmentExpected) {
+            verify(configService).modifyRoleConfigGroup(apiClient, STACK_NAME, KAFKA_SERVICE_NAME, EXTERNAL_BROKER_ROLE_CONFIG_GROUP,
+                    Map.of(METADATA_STORE, ZOOKEEPER));
+        } else {
+            verify(configService, never()).modifyRoleConfigGroup(any(), any(), any(), any(), any());
+        }
+    }
+
+    static Stream<Arguments> alignKafkaBrokerMetadataStoreParameters() {
+        return Stream.of(
+                // The repro: EXTERNAL stores nothing and inherits the KRaft CSD default, BASE has the Zookeeper pinned by the CM upgrade
+                Arguments.of(null, KRAFT, ZOOKEEPER, KRAFT, true),
+                Arguments.of(KRAFT, KRAFT, null, ZOOKEEPER, true),
+                Arguments.of(ZOOKEEPER, KRAFT, ZOOKEEPER, KRAFT, false),
+                Arguments.of(null, ZOOKEEPER, null, ZOOKEEPER, false),
+                Arguments.of(null, KRAFT, null, KRAFT, false),
+                Arguments.of(null, KRAFT, KRAFT, ZOOKEEPER, false),
+                Arguments.of(null, null, ZOOKEEPER, KRAFT, false)
+        );
+    }
+
+    @Test
+    @DisplayName("alignKafkaBrokerMetadataStore should align EXTERNAL when every other broker role config group is on Zookeeper")
+    void testAlignKafkaBrokerMetadataStoreWithMultipleOtherBrokerGroups() throws ApiException {
+        String customBrokerRoleConfigGroup = "kafka-KAFKA_BROKER-CUSTOM";
+        stubBrokerRoleConfigGroups(BASE_BROKER_ROLE_CONFIG_GROUP, customBrokerRoleConfigGroup, EXTERNAL_BROKER_ROLE_CONFIG_GROUP);
+        stubBrokerRolesInRoleConfigGroups(BASE_BROKER_ROLE_CONFIG_GROUP, customBrokerRoleConfigGroup);
+        stubMetadataStore(EXTERNAL_BROKER_ROLE_CONFIG_GROUP, null, KRAFT);
+        stubMetadataStore(BASE_BROKER_ROLE_CONFIG_GROUP, ZOOKEEPER, KRAFT);
+        stubMetadataStore(customBrokerRoleConfigGroup, ZOOKEEPER, KRAFT);
+
+        underTest.alignKafkaBrokerMetadataStore(apiClient, stack);
+
+        verify(configService).modifyRoleConfigGroup(apiClient, STACK_NAME, KAFKA_SERVICE_NAME, EXTERNAL_BROKER_ROLE_CONFIG_GROUP,
+                Map.of(METADATA_STORE, ZOOKEEPER));
+    }
+
+    @Test
+    @DisplayName("alignKafkaBrokerMetadataStore should not align EXTERNAL when another broker role config group is not on Zookeeper")
+    void testAlignKafkaBrokerMetadataStoreWhenOneOfMultipleOtherBrokerGroupsIsOnKraft() throws ApiException {
+        String customBrokerRoleConfigGroup = "kafka-KAFKA_BROKER-CUSTOM";
+        stubBrokerRoleConfigGroups(BASE_BROKER_ROLE_CONFIG_GROUP, customBrokerRoleConfigGroup, EXTERNAL_BROKER_ROLE_CONFIG_GROUP);
+        stubBrokerRolesInRoleConfigGroups(BASE_BROKER_ROLE_CONFIG_GROUP, customBrokerRoleConfigGroup);
+        stubMetadataStore(EXTERNAL_BROKER_ROLE_CONFIG_GROUP, null, KRAFT);
+        stubMetadataStore(BASE_BROKER_ROLE_CONFIG_GROUP, ZOOKEEPER, KRAFT);
+        stubMetadataStore(customBrokerRoleConfigGroup, null, KRAFT);
+
+        underTest.alignKafkaBrokerMetadataStore(apiClient, stack);
+
+        verify(configService, never()).modifyRoleConfigGroup(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("alignKafkaBrokerMetadataStore should treat EXTERNAL without a metadata.store config as not KRaft")
+    void testAlignKafkaBrokerMetadataStoreWhenExternalHasNoMetadataStoreConfig() throws ApiException {
+        stubBrokerRoleConfigGroups(BASE_BROKER_ROLE_CONFIG_GROUP, EXTERNAL_BROKER_ROLE_CONFIG_GROUP);
+        stubBrokerRolesInRoleConfigGroups(BASE_BROKER_ROLE_CONFIG_GROUP);
+        when(roleConfigGroupsResourceApi.readConfig(STACK_NAME, EXTERNAL_BROKER_ROLE_CONFIG_GROUP, KAFKA_SERVICE_NAME, FULL_VIEW))
+                .thenReturn(new ApiConfigList().items(null));
+        stubMetadataStore(BASE_BROKER_ROLE_CONFIG_GROUP, ZOOKEEPER, KRAFT);
+
+        underTest.alignKafkaBrokerMetadataStore(apiClient, stack);
+
+        verify(configService, never()).modifyRoleConfigGroup(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("alignKafkaBrokerMetadataStore should not align EXTERNAL when it has Kafka broker roles")
+    void testAlignKafkaBrokerMetadataStoreWhenExternalHasRoles() throws ApiException {
+        stubBrokerRoleConfigGroups(BASE_BROKER_ROLE_CONFIG_GROUP, EXTERNAL_BROKER_ROLE_CONFIG_GROUP);
+        stubBrokerRolesInRoleConfigGroups(BASE_BROKER_ROLE_CONFIG_GROUP, EXTERNAL_BROKER_ROLE_CONFIG_GROUP);
+
+        underTest.alignKafkaBrokerMetadataStore(apiClient, stack);
+
+        verify(roleConfigGroupsResourceApi, never()).readConfig(any(), any(), any(), any());
+        verify(configService, never()).modifyRoleConfigGroup(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("alignKafkaBrokerMetadataStore should do nothing when there is a single Kafka broker role config group")
+    void testAlignKafkaBrokerMetadataStoreWithSingleBrokerGroup() throws ApiException {
+        stubBrokerRoleConfigGroups(EXTERNAL_BROKER_ROLE_CONFIG_GROUP);
+
+        underTest.alignKafkaBrokerMetadataStore(apiClient, stack);
+
+        verify(configService, never()).getRoleConfigGroupNamesWithRoles(any(), any(), any(), any());
+        verify(roleConfigGroupsResourceApi, never()).readConfig(any(), any(), any(), any());
+        verify(configService, never()).modifyRoleConfigGroup(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("alignKafkaBrokerMetadataStore should do nothing when no Kafka broker role config group is named EXTERNAL")
+    void testAlignKafkaBrokerMetadataStoreWithoutExternalBrokerGroup() throws ApiException {
+        stubBrokerRoleConfigGroups(BASE_BROKER_ROLE_CONFIG_GROUP, "kafka-KAFKA_BROKER-CUSTOM");
+
+        underTest.alignKafkaBrokerMetadataStore(apiClient, stack);
+
+        verify(configService, never()).getRoleConfigGroupNamesWithRoles(any(), any(), any(), any());
+        verify(roleConfigGroupsResourceApi, never()).readConfig(any(), any(), any(), any());
+        verify(configService, never()).modifyRoleConfigGroup(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("alignKafkaBrokerMetadataStore should throw ClouderaManagerOperationFailedException when a CM call fails")
+    void testAlignKafkaBrokerMetadataStoreWhenApiExceptionOccurs() throws ApiException {
+        when(clouderaManagerApiFactory.getRoleConfigGroupsResourceApi(apiClient)).thenReturn(roleConfigGroupsResourceApi);
+        when(configService.getRoleConfigGroupList(STACK_NAME, KAFKA_SERVICE_NAME, roleConfigGroupsResourceApi))
+                .thenThrow(new ApiException("boom"));
+
+        ClouderaManagerOperationFailedException exception = assertThrows(ClouderaManagerOperationFailedException.class,
+                () -> underTest.alignKafkaBrokerMetadataStore(apiClient, stack));
+
+        assertEquals("boom", exception.getMessage());
+        verify(configService, never()).modifyRoleConfigGroup(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("alignKafkaBrokerMetadataStore should throw ClouderaManagerOperationFailedException when the Kafka service is missing")
+    void testAlignKafkaBrokerMetadataStoreWhenKafkaServiceNotFound() throws ApiException {
+        when(servicesResourceApi.readServices(eq(STACK_NAME), anyString())).thenReturn(new ApiServiceList().items(List.of()));
+
+        assertThrows(ClouderaManagerOperationFailedException.class, () -> underTest.alignKafkaBrokerMetadataStore(apiClient, stack));
+
+        verify(configService, never()).modifyRoleConfigGroup(any(), any(), any(), any(), any());
+    }
+
+    private void stubBrokerRoleConfigGroups(String... brokerRoleConfigGroupNames) throws ApiException {
+        when(clouderaManagerApiFactory.getRoleConfigGroupsResourceApi(apiClient)).thenReturn(roleConfigGroupsResourceApi);
+        ApiRoleConfigGroupList roleConfigGroups = new ApiRoleConfigGroupList()
+                .addItemsItem(new ApiRoleConfigGroup().name("kafka-GATEWAY-BASE").roleType("GATEWAY"));
+        Arrays.stream(brokerRoleConfigGroupNames)
+                .forEach(name -> roleConfigGroups.addItemsItem(new ApiRoleConfigGroup().name(name).roleType("KAFKA_BROKER")));
+        when(configService.getRoleConfigGroupList(STACK_NAME, KAFKA_SERVICE_NAME, roleConfigGroupsResourceApi)).thenReturn(roleConfigGroups);
+    }
+
+    private void stubBrokerRolesInRoleConfigGroups(String... roleConfigGroupNames) throws ApiException {
+        when(configService.getRoleConfigGroupNamesWithRoles(STACK_NAME, KAFKA_SERVICE_NAME, "KAFKA_BROKER", rolesResourceApi))
+                .thenReturn(Set.of(roleConfigGroupNames));
+    }
+
+    private void stubMetadataStore(String roleConfigGroupName, String value, String defaultValue) throws ApiException {
+        ApiConfig metadataStore = new ApiConfig().name(METADATA_STORE).value(value);
+        metadataStore.setDefault(defaultValue);
+        ApiConfigList configs = new ApiConfigList()
+                .addItemsItem(new ApiConfig().name("ssl_enabled").value("true"))
+                .addItemsItem(metadataStore);
+        when(roleConfigGroupsResourceApi.readConfig(STACK_NAME, roleConfigGroupName, KAFKA_SERVICE_NAME, FULL_VIEW)).thenReturn(configs);
     }
 
     @Test

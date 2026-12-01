@@ -787,6 +787,13 @@ class ClouderaManagerModificationServiceTest extends ClouderaManagerModification
     }
 
     @Test
+    public void testAlignKafkaBrokerMetadataStore() {
+        underTest.alignKafkaBrokerMetadataStore(stack);
+
+        verify(clouderaManagerKraftMigrationService).alignKafkaBrokerMetadataStore(eq(v31Client), eq(stack));
+    }
+
+    @Test
     public void testMigrateZookeeperToKraft() {
         underTest.migrateZookeeperToKraft(stack);
 

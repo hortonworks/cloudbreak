@@ -6,7 +6,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 import jakarta.inject.Inject;
 
@@ -18,13 +20,16 @@ import org.springframework.stereotype.Service;
 
 import com.cloudera.api.swagger.ClouderaManagerResourceApi;
 import com.cloudera.api.swagger.RoleConfigGroupsResourceApi;
+import com.cloudera.api.swagger.RolesResourceApi;
 import com.cloudera.api.swagger.ServicesResourceApi;
 import com.cloudera.api.swagger.client.ApiClient;
 import com.cloudera.api.swagger.client.ApiException;
 import com.cloudera.api.swagger.model.ApiConfig;
 import com.cloudera.api.swagger.model.ApiConfigList;
+import com.cloudera.api.swagger.model.ApiRole;
 import com.cloudera.api.swagger.model.ApiRoleConfigGroup;
 import com.cloudera.api.swagger.model.ApiRoleConfigGroupList;
+import com.cloudera.api.swagger.model.ApiRoleConfigGroupRef;
 import com.cloudera.api.swagger.model.ApiRoleList;
 import com.cloudera.api.swagger.model.ApiService;
 import com.cloudera.api.swagger.model.ApiServiceConfig;
@@ -200,6 +205,18 @@ public class ClouderaManagerConfigService {
     public ApiRoleConfigGroupList getRoleConfigGroupList(String clusterName, String serviceName, RoleConfigGroupsResourceApi roleConfigGroupsResourceApi)
             throws ApiException {
         return roleConfigGroupsResourceApi.readRoleConfigGroups(clusterName, serviceName);
+    }
+
+    public Set<String> getRoleConfigGroupNamesWithRoles(String clusterName, String serviceName, String roleType, RolesResourceApi rolesResourceApi)
+            throws ApiException {
+        return Optional.ofNullable(rolesResourceApi.readRoles(clusterName, serviceName, "type==" + roleType, DataView.FULL.name()).getItems())
+                .orElse(List.of())
+                .stream()
+                .map(ApiRole::getRoleConfigGroupRef)
+                .filter(Objects::nonNull)
+                .map(ApiRoleConfigGroupRef::getRoleConfigGroupName)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
     }
 
     String getRoleConfigGroupNameByTypeAndServiceName(String roleType, String clusterName, String serviceName,

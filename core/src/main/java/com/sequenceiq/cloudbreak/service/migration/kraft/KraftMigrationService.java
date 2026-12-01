@@ -39,6 +39,11 @@ public class KraftMigrationService {
         return getKraftMigrationStatus(stack, kraftMigrationSupported);
     }
 
+    public void alignKafkaBrokerMetadataStore(StackDto stack) {
+        LOGGER.info("Aligning the Kafka broker metadata store of the role config groups for stack with {} CRN", stack.getResourceCrn());
+        clusterApiConnectors.getConnector(stack).clusterModificationService().alignKafkaBrokerMetadataStore(stack);
+    }
+
     public KraftMigrationStatusResponse getKraftMigrationStatusResponse(StackDto stack) {
         String crn = stack.getResourceCrn();
         LOGGER.info("Getting KRaft migration status response for stack with {} CRN", crn);
