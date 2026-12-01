@@ -69,6 +69,7 @@ import com.sequenceiq.cloudbreak.common.type.TemporaryStorage;
 import com.sequenceiq.cloudbreak.orchestrator.OrchestratorBootstrap;
 import com.sequenceiq.cloudbreak.orchestrator.exception.CloudbreakOrchestratorException;
 import com.sequenceiq.cloudbreak.orchestrator.exception.CloudbreakOrchestratorFailedException;
+import com.sequenceiq.cloudbreak.orchestrator.host.OrchestratorRunParams;
 import com.sequenceiq.cloudbreak.orchestrator.host.OrchestratorStateParams;
 import com.sequenceiq.cloudbreak.orchestrator.model.BootstrapParams;
 import com.sequenceiq.cloudbreak.orchestrator.model.CmAgentStopFlags;
@@ -1551,5 +1552,28 @@ class SaltOrchestratorTest {
         assertEquals("State execution failed", exception.getMessage());
         verify(saltService).createSaltConnector(gatewayConfig);
         verify(saltCommandRunner, times(3)).runModifyGrainCommand(eq(saltConnector), any(ModifyGrainBase.class), eq(exitCriteriaModel), eq(exitCriteria));
+    }
+
+    @Test
+    void testRunShellCommandOnNodesClosesSaltConnector() throws Exception {
+        Map<String, String> expected = Map.of("10-0-0-1.example.com", "1000");
+        when(saltStateService.runCommandOnHosts(eq(saltConnector), any(Target.class), eq("df"))).thenReturn(expected);
+
+        Map<String, String> result = saltOrchestrator.runShellCommandOnNodes(
+                new OrchestratorRunParams(targets, List.of(gatewayConfig), "df", "Failed to run command."));
+
+        assertEquals(expected, result);
+        verify(saltConnector).close();
+    }
+
+    @Test
+    void testRunShellCommandOnNodesClosesSaltConnectorAndWrapsExceptionOnFailure() throws Exception {
+        when(saltStateService.runCommandOnHosts(eq(saltConnector), any(Target.class), eq("df"))).thenThrow(new RuntimeException("salt error"));
+
+        CloudbreakServiceException exception = assertThrows(CloudbreakServiceException.class,
+                () -> saltOrchestrator.runShellCommandOnNodes(new OrchestratorRunParams(targets, List.of(gatewayConfig), "df", "Failed to run command.")));
+
+        assertEquals("Failed to run command. Reason: salt error", exception.getMessage());
+        verify(saltConnector).close();
     }
 }

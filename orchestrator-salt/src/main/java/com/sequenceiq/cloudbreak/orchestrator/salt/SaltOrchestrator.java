@@ -1222,9 +1222,10 @@ public class SaltOrchestrator implements HostOrchestrator {
         Map<String, String> result;
         try {
             GatewayConfig primaryGateway = saltService.getPrimaryGatewayConfig(runParams.gatewayConfigs());
-            SaltConnector sc = saltService.createSaltConnector(primaryGateway);
-            Target<String> allHosts = new HostList(runParams.nodes().stream().map(Node::getHostname).collect(Collectors.toSet()));
-            result = saltStateService.runCommandOnHosts(sc, allHosts, runParams.command());
+            try (SaltConnector sc = saltService.createSaltConnector(primaryGateway)) {
+                Target<String> allHosts = new HostList(runParams.nodes().stream().map(Node::getHostname).collect(Collectors.toSet()));
+                result = saltStateService.runCommandOnHosts(sc, allHosts, runParams.command());
+            }
         } catch (Exception e) {
             String message = String.format("%s Reason: %s", runParams.errorMessage(), e.getMessage());
             LOGGER.warn(message, e);

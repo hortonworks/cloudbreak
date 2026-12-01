@@ -1,5 +1,6 @@
 package com.sequenceiq.cloudbreak.service.upgrade.validation;
 
+import static com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.base.InstanceStatus.REQUESTED;
 import static com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.base.InstanceStatus.STOPPED;
 
 import java.text.DecimalFormat;
@@ -8,11 +9,16 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 import jakarta.inject.Inject;
 
+import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -25,6 +31,7 @@ import com.sequenceiq.cloudbreak.orchestrator.host.OrchestratorRunParams;
 import com.sequenceiq.cloudbreak.orchestrator.model.GatewayConfig;
 import com.sequenceiq.cloudbreak.service.GatewayConfigService;
 import com.sequenceiq.cloudbreak.service.resource.ResourceService;
+import com.sequenceiq.cloudbreak.service.retry.Retry;
 import com.sequenceiq.cloudbreak.service.stack.InstanceMetaDataService;
 import com.sequenceiq.cloudbreak.util.StackUtil;
 import com.sequenceiq.cloudbreak.view.InstanceMetadataView;
@@ -41,6 +48,14 @@ public class DiskSpaceValidationService {
     private static final double GATEWAY_NODE_PARCEL_SIZE_MULTIPLIER = 3.5;
 
     private static final double PARCEL_SIZE_MULTIPLIER = 2.5;
+
+    private static final String MSG_BASE = "Failed to get free disk space from nodes";
+
+    private static final String NO_RESPONSE = "<no response>";
+
+    private static final String SALT_NO_RETURN = "false";
+
+    private static final int MAX_OUTPUT_LENGTH = 100;
 
     private static final String DISK_FREE_SPACE_COMMAND = "df -k / | tail -1 | awk '{print $4}'";
 
@@ -59,6 +74,9 @@ public class DiskSpaceValidationService {
     @Inject
     private InstanceMetaDataService instanceMetaDataService;
 
+    @Inject
+    private Retry retry;
+
     public void validateFreeSpaceForUpgrade(Stack stack, long requiredFreeSpace) {
         Map<String, Double> freeDiskSpaceByNodes = getFreeDiskSpaceByNodes(stack);
         LOGGER.debug("Required free space for parcels {} KB. Free space by nodes in KB: {}", requiredFreeSpace, freeDiskSpaceByNodes);
@@ -73,41 +91,138 @@ public class DiskSpaceValidationService {
 
     private Map<String, Double> getFreeDiskSpaceByNodes(Stack stack) {
         stack.setResources(new HashSet<>(resourceService.getAllByStackId(stack.getId())));
-        Set<Node> nodes = stackUtil.collectNodesWithDiskData(stack);
-        List<GatewayConfig> gatewayConfigs = gatewayConfigService.getAllGatewayConfigs(stack);
-        OrchestratorRunParams runParams = new OrchestratorRunParams(nodes, gatewayConfigs,
-                DISK_FREE_SPACE_COMMAND, "Failed to get free disk space on hosts.");
-        Map<String, String> result = hostOrchestrator.runShellCommandOnNodes(runParams);
-        List<String> failedNodes = new ArrayList<>();
-        Map<String, Double> freeDiskSpaceByNodes = new HashMap<>();
-        for (Map.Entry<String, String> freeDiskSpaceByNode : result.entrySet()) {
-            try {
-                freeDiskSpaceByNodes.put(freeDiskSpaceByNode.getKey(), Double.parseDouble(freeDiskSpaceByNode.getValue()));
-            } catch (NumberFormatException e) {
-                failedNodes.add(freeDiskSpaceByNode.getKey());
-            }
-        }
-
-        verifyFreeDiskSpaceCheckResultAndInstanceState(stack.getId(), failedNodes);
-        return freeDiskSpaceByNodes;
-    }
-
-    private void verifyFreeDiskSpaceCheckResultAndInstanceState(final Long stackId, final List<String> failedNodes) {
-        List<String> stoppedInstances = instanceMetaDataService.getAllNotTerminatedInstanceMetadataViewsByStackId(stackId)
-                .stream()
+        List<InstanceMetadataView> instanceMetadata = instanceMetaDataService.getAllNotTerminatedInstanceMetadataViewsByStackId(stack.getId());
+        List<String> stoppedInstances = instanceMetadata.stream()
                 .filter(metadata -> metadata.getInstanceStatus() == STOPPED)
                 .map(InstanceMetadataView::getInstanceId)
                 .toList();
-        final String msgBase = "Failed to get free disk space from nodes";
-        if (!stoppedInstances.isEmpty() & failedNodes.isEmpty()) {
-            throw new UpgradeValidationFailedException(String.format("%s due to their stopped state: %s. " +
-                    "Please start these instances and retry this operation.", msgBase, stoppedInstances));
-        } else if (stoppedInstances.isEmpty() && !failedNodes.isEmpty()) {
-            throw new UpgradeValidationFailedException(String.format("%s: %s", msgBase, failedNodes));
-        } else if (!stoppedInstances.isEmpty()) {
-            throw new UpgradeValidationFailedException(String.format("%s because the following nodes are stopped: %s" +
-                    ", and the following ones are in bad condition: %s", msgBase, stoppedInstances, failedNodes));
+        Set<Node> nodes = getReachableNodes(stack, instanceMetadata);
+        List<GatewayConfig> gatewayConfigs = gatewayConfigService.getAllGatewayConfigs(stack);
+        Map<String, Double> freeDiskSpaceByNodes = new HashMap<>();
+        Map<String, String> failedNodes = new HashMap<>();
+        RuntimeException orchestratorFailure = queryWithoutRetryingOrchestratorFailures(nodes, gatewayConfigs, freeDiskSpaceByNodes, failedNodes);
+        if (orchestratorFailure != null) {
+            if (failedNodes.isEmpty() && stoppedInstances.isEmpty()) {
+                throw orchestratorFailure;
+            }
+            LOGGER.warn("Free disk space query failed with an orchestrator error, reporting the already known problems instead", orchestratorFailure);
         }
+        verifyFreeDiskSpaceCheckResultAndInstanceState(stoppedInstances, failedNodes);
+        return freeDiskSpaceByNodes;
+    }
+
+    private Set<Node> getReachableNodes(Stack stack, List<InstanceMetadataView> instanceMetadata) {
+        List<InstanceMetadataView> skippedInstances = instanceMetadata.stream()
+                .filter(metadata -> !metadata.isReachable() || metadata.getInstanceStatus() == REQUESTED)
+                .toList();
+        List<String> skippedNonStoppedInstances = skippedInstances.stream()
+                .filter(metadata -> metadata.getInstanceStatus() != STOPPED)
+                .map(metadata -> (metadata.getInstanceId() != null ? metadata.getInstanceId() : metadata.getDiscoveryFQDN())
+                        + " (" + metadata.getInstanceStatus() + ")")
+                .toList();
+        if (!skippedNonStoppedInstances.isEmpty()) {
+            LOGGER.warn("Skipping unreachable or not yet provisioned instances from the free disk space check: {}", skippedNonStoppedInstances);
+        }
+        Set<String> skippedHostnames = skippedInstances.stream()
+                .map(InstanceMetadataView::getDiscoveryFQDN)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        return stackUtil.collectNodesWithDiskData(stack).stream()
+                .filter(node -> !skippedHostnames.contains(node.getHostname()))
+                .collect(Collectors.toSet());
+    }
+
+    /**
+     * Orchestrator failures are captured and returned instead of thrown from the retried action, because Spring Retry also matches
+     * {@link Retry.ActionFailedException} among the causes of the thrown exception, so throwing would repeat the whole Salt retry cycle 5 times.
+     *
+     * @return the captured orchestrator failure or null if there was none
+     */
+    private RuntimeException queryWithoutRetryingOrchestratorFailures(Set<Node> nodes, List<GatewayConfig> gatewayConfigs,
+            Map<String, Double> freeDiskSpaceByNodes, Map<String, String> failedNodes) {
+        AtomicReference<RuntimeException> orchestratorFailure = new AtomicReference<>();
+        try {
+            retry.testWith2SecDelayMax5Times(() -> {
+                try {
+                    return collectFreeDiskSpace(nodes, gatewayConfigs, freeDiskSpaceByNodes, failedNodes);
+                } catch (Retry.ActionFailedException e) {
+                    throw e;
+                } catch (RuntimeException e) {
+                    orchestratorFailure.set(e);
+                    return freeDiskSpaceByNodes;
+                }
+            });
+        } catch (Retry.ActionFailedException e) {
+            LOGGER.warn("Free disk space query still failing on nodes {} after retries", failedNodes.keySet());
+        }
+        return orchestratorFailure.get();
+    }
+
+    private Map<String, Double> collectFreeDiskSpace(Set<Node> nodes, List<GatewayConfig> gatewayConfigs,
+            Map<String, Double> freeDiskSpaceByNodes, Map<String, String> failedNodes) {
+        Set<Node> pendingNodes = nodes.stream()
+                .filter(node -> !freeDiskSpaceByNodes.containsKey(node.getHostname()))
+                .collect(Collectors.toSet());
+        if (pendingNodes.isEmpty()) {
+            return freeDiskSpaceByNodes;
+        }
+        OrchestratorRunParams runParams = new OrchestratorRunParams(pendingNodes, gatewayConfigs,
+                DISK_FREE_SPACE_COMMAND, "Failed to get free disk space on hosts.");
+        Map<String, String> result = hostOrchestrator.runShellCommandOnNodes(runParams);
+        failedNodes.clear();
+        for (Node node : pendingNodes) {
+            String hostname = node.getHostname();
+            String output = result.get(hostname);
+            try {
+                if (output == null) {
+                    failedNodes.put(hostname, NO_RESPONSE);
+                } else {
+                    freeDiskSpaceByNodes.put(hostname, Double.parseDouble(output));
+                }
+            } catch (NumberFormatException e) {
+                failedNodes.put(hostname, output);
+            }
+        }
+        if (!failedNodes.isEmpty()) {
+            LOGGER.warn("{}, raw outputs: {}", MSG_BASE, failedNodes);
+            throw new Retry.ActionFailedException(MSG_BASE + ": " + failedNodes.keySet());
+        }
+        return freeDiskSpaceByNodes;
+    }
+
+    private void verifyFreeDiskSpaceCheckResultAndInstanceState(List<String> stoppedInstances, Map<String, String> failedNodes) {
+        List<String> messages = new ArrayList<>();
+        if (!stoppedInstances.isEmpty()) {
+            messages.add(String.format("%s due to their stopped state: %s. Please start these instances and retry this operation.",
+                    MSG_BASE, stoppedInstances));
+        }
+        if (!failedNodes.isEmpty()) {
+            messages.add(getFailedNodesMessage(failedNodes));
+        }
+        if (!messages.isEmpty()) {
+            throw new UpgradeValidationFailedException(String.join(" ", messages));
+        }
+    }
+
+    private String getFailedNodesMessage(Map<String, String> failedNodes) {
+        Set<String> unresponsiveHosts = new TreeSet<>();
+        Map<String, String> badOutputs = new TreeMap<>();
+        failedNodes.forEach((hostname, output) -> {
+            if (NO_RESPONSE.equals(output) || SALT_NO_RETURN.equals(output)) {
+                unresponsiveHosts.add(hostname);
+            } else {
+                badOutputs.put(hostname, StringUtils.abbreviate(output, MAX_OUTPUT_LENGTH));
+            }
+        });
+        List<String> messages = new ArrayList<>();
+        if (!unresponsiveHosts.isEmpty()) {
+            messages.add(String.format("%s because their Salt minion is not responding: %s. Please make sure these nodes are running and " +
+                    "the salt-minion service is healthy on them, or repair the nodes, then retry the operation.", MSG_BASE, unresponsiveHosts));
+        }
+        if (!badOutputs.isEmpty()) {
+            messages.add(String.format("%s due to unexpected command output: %s", MSG_BASE, badOutputs));
+        }
+        return String.join(" ", messages);
     }
 
     private Map<String, String> getNotEligibleNodes(Map<String, Double> freeDiskSpaceByNodes, long parcelSize, List<InstanceMetadataView> gatewayInstances) {

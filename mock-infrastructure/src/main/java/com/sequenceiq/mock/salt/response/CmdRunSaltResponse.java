@@ -24,6 +24,8 @@ public class CmdRunSaltResponse implements SaltResponse {
 
     public static final String NINE_HUNDRED_MB = "943718400";
 
+    public static final String ONE_TB_IN_KB = "1073741824";
+
     // Keep in sync with ClouderaManagerBusyPollingGuard#CM_SERVER_STATE_COMMAND in cluster-cm
     public static final String CM_SERVER_STATE_COMMAND = "systemctl show -p ActiveState -p MainPID cloudera-scm-server";
 
@@ -54,6 +56,8 @@ public class CmdRunSaltResponse implements SaltResponse {
                     ClouderaManagerDto cmDto = clouderaManagerStoreService.read(mockUuid);
                     addDataToAllHost(cmDto, result, cmDto.getClusterTemplate().getCdhVersion());
                 },
+                "df -k / | tail -1 | awk '{print $4}'",
+                () -> addDataToTargets(targets, result, ONE_TB_IN_KB),
                 "df -k /dbfs | tail -1 | awk '{print $4}'",
                 () -> {
                     ClouderaManagerDto cmDto = clouderaManagerStoreService.read(mockUuid);
@@ -81,6 +85,12 @@ public class CmdRunSaltResponse implements SaltResponse {
         ApplyResponse response = new ApplyResponse();
         response.setResult(List.of(result));
         return response;
+    }
+
+    private void addDataToTargets(List<String> targets, Map<String, JsonNode> result, String data) {
+        if (targets != null) {
+            targets.forEach(target -> result.put(target, new TextNode(data)));
+        }
     }
 
     private void addDataToAllHost(ClouderaManagerDto cmDto, Map<String, JsonNode> result, String data) {
