@@ -63,9 +63,7 @@ public class CmRoleFailureConclusionStep extends ConclusionStep {
     @Inject
     private CloudbreakMessagesService cloudbreakMessagesService;
 
-    // Rollout gate for CB-35612: shares the fetcher's flag so the whole failed-role conclusion (and every CM call it
-    // makes) stays off until the feature is enabled. Defaults to off.
-    @Value("${cb.cm.role.stderr.fetch.enabled:false}")
+    @Value("${cb.cm.role.stderr.fetch.enabled:true}")
     private boolean stderrFetchEnabled;
 
     // Upper bound on how many failed roles are named in the (persisted) conclusion before collapsing to "and N more".

@@ -775,7 +775,7 @@ cb:
         interrupt.timeout.seconds: 120
     role:
       # Best-effort fetch of a failed role's stderr to enrich CM failure messages (CB-35612).
-      stderr.fetch.enabled: false
+      stderr.fetch.enabled: true
       stderr.fetch.max.roles: 3
       stderr.fetch.timeout.seconds: 10
       stderr.fetch.pool.size: 4

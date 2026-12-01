@@ -98,7 +98,7 @@ public class ClouderaManagerRoleLogFetcher {
 
     private final ExecutorService executorService;
 
-    @Value("${cb.cm.role.stderr.fetch.enabled:false}")
+    @Value("${cb.cm.role.stderr.fetch.enabled:true}")
     private boolean enabled;
 
     @Value("${cb.cm.role.stderr.fetch.max.roles:3}")
