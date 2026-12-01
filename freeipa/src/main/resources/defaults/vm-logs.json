@@ -206,5 +206,9 @@
   {
     "path": "/var/log/freeipa_replication_convergence.log",
     "label": "freeipa-replication-convergence"
+  },
+  {
+    "path": "/var/log/nifi-minifi-cpp/minifi-app.log",
+    "label": "minifi_app"
   }
 ]

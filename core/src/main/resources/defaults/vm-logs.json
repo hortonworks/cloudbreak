@@ -496,5 +496,9 @@
   {
     "path": "/var/log/yum.log",
     "label": "yum_log"
+  },
+  {
+    "path": "/var/log/nifi-minifi-cpp/minifi-app.log",
+    "label": "minifi_app"
   }
 ]

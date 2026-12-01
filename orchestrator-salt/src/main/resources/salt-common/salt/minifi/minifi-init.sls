@@ -61,6 +61,14 @@ cleanup_temp_render:
     - name: /tmp/rendered_temp
 {%- endif %}
 
+/etc/nifi-minifi-cpp/minifi-log.properties:
+  file.keyvalue:
+    - key_values:
+        "logger.org::apache::nifi::minifi::aws::utils::AWSSdkLogger": "ERROR,rolling"
+        "logger.org::apache::nifi::minifi::azure::utils::AzureSdkLogger": "ERROR,rolling"
+    - separator: '='
+    - append_if_not_found: True
+
 {%- if minifi.is_systemd %}
 /etc/systemd/system/minifi.d:
   file.directory:
@@ -86,6 +94,7 @@ minifi_systemd_reload_and_run:
     - watch:
        - file: /etc/systemd/system/minifi.service
        - file: /etc/nifi-minifi-cpp/config.yml
+       - file: /etc/nifi-minifi-cpp/minifi-log.properties
 {% else %}
 
 fs.file-max:
