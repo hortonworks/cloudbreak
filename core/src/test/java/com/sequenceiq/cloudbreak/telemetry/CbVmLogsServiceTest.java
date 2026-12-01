@@ -48,6 +48,12 @@ class CbVmLogsServiceTest {
     }
 
     @Test
+    void validateVmLogsAreCompatibleWithMinifi() {
+        List<String> incompatibleEntries = MinifiVmLogCompatibility.findIncompatibleEntries(underTest.getVmLogs());
+        assertTrue(incompatibleEntries.isEmpty(), "vm-logs.json entries that MiNiFi cannot ship: %s".formatted(incompatibleEntries));
+    }
+
+    @Test
     void validateWildcardPathsGiveLiteralMiNiFiTailBaseDirectory() {
         List<String> offenders = underTest.getVmLogs().stream()
                 .filter(vmLog -> vmLog.getPath().contains("*"))

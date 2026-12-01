@@ -9,6 +9,7 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import com.sequenceiq.cloudbreak.telemetry.MinifiVmLogCompatibility;
 import com.sequenceiq.cloudbreak.telemetry.VmLogsService;
 import com.sequenceiq.common.api.telemetry.model.VmLog;
 
@@ -46,6 +47,12 @@ class FreeipaVmLogsServiceTest {
                 .map(Map.Entry::getKey)
                 .collect(Collectors.toList());
         assertTrue(duplicateLabelEntries.isEmpty(), "Found duplicate labels in vm-logs.json. Duplicate labels are: %s".formatted(duplicateLabelEntries));
+    }
+
+    @Test
+    void validateVmLogsAreCompatibleWithMinifi() {
+        List<String> incompatibleEntries = MinifiVmLogCompatibility.findIncompatibleEntries(underTest.getVmLogs());
+        assertTrue(incompatibleEntries.isEmpty(), "vm-logs.json entries that MiNiFi cannot ship: %s".formatted(incompatibleEntries));
     }
 
     @Test
