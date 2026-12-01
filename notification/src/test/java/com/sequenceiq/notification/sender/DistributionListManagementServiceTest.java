@@ -7,9 +7,11 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
@@ -22,9 +24,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import com.cloudera.thunderhead.service.usermanagement.UserManagementProto;
 import com.sequenceiq.cloudbreak.auth.altus.GrpcUmsClient;
@@ -32,6 +34,7 @@ import com.sequenceiq.cloudbreak.auth.altus.model.UserWithResourceRole;
 import com.sequenceiq.cloudbreak.auth.altus.service.RoleCrnGenerator;
 import com.sequenceiq.cloudbreak.auth.crn.Crn;
 import com.sequenceiq.cloudbreak.notification.client.GrpcNotificationClient;
+import com.sequenceiq.cloudbreak.notification.client.dto.ChannelTypeDto;
 import com.sequenceiq.cloudbreak.notification.client.dto.CreateOrUpdateAccountMetadataDto;
 import com.sequenceiq.cloudbreak.notification.client.dto.CreateOrUpdateDistributionListRequestDto;
 import com.sequenceiq.cloudbreak.notification.client.dto.CreateOrUpdateDistributionListResponseDto;
@@ -44,10 +47,12 @@ import com.sequenceiq.cloudbreak.notification.client.dto.ListDistributionListsRe
 import com.sequenceiq.notification.config.NotificationConfig;
 import com.sequenceiq.notification.domain.ChannelType;
 import com.sequenceiq.notification.domain.DistributionList;
+import com.sequenceiq.notification.domain.DistributionListActionType;
 import com.sequenceiq.notification.domain.DistributionListManagementType;
 import com.sequenceiq.notification.domain.EventChannelPreference;
 import com.sequenceiq.notification.domain.NotificationSeverity;
 import com.sequenceiq.notification.sender.converter.EventChannelPreferenceToEventChannelPreferenceDtoConverter;
+import com.sequenceiq.notification.sender.converter.NotificationSeverityConverter;
 import com.sequenceiq.notification.sender.dto.CreateDistributionListRequest;
 
 @ExtendWith(MockitoExtension.class)
@@ -78,7 +83,6 @@ class DistributionListManagementServiceTest {
     @Mock
     private EventChannelPreferenceToEventChannelPreferenceDtoConverter channelPreferenceConverter;
 
-    @InjectMocks
     private DistributionListManagementService underTest;
 
     private EventChannelPreferenceDto samplePreferenceDto;
@@ -87,6 +91,10 @@ class DistributionListManagementServiceTest {
 
     @BeforeEach
     void setUp() {
+        underTest = new DistributionListManagementService(grpcNotificationClient, grpcUmsClient, roleCrnGenerator, notificationConfig,
+                channelPreferenceConverter, new DistributionListPreferenceMerger());
+        // convertToDomain runs for real on the mocked converter, so it needs its severity parser
+        ReflectionTestUtils.setField(channelPreferenceConverter, "notificationSeverityConverter", new NotificationSeverityConverter());
         samplePreferenceDto = new EventChannelPreferenceDto("EVENT_TYPE", Set.of(), Set.of(NotificationSeverity.INFO.name()));
         samplePreference = new EventChannelPreference("EVENT_TYPE", Set.of(ChannelType.EMAIL), Set.of(NotificationSeverity.INFO));
     }
@@ -132,6 +140,7 @@ class DistributionListManagementServiceTest {
                 null,
                 Set.of("slack-1"),
                 DistributionListManagementType.SYSTEM_MANAGED.name(),
+                List.of(),
                 List.of()
         );
         when(grpcNotificationClient.listDistributionLists(any(ListDistributionListsRequestDto.class)))
@@ -157,9 +166,6 @@ class DistributionListManagementServiceTest {
     @Test
     void createOrUpdateListWhenExistingUserManagedWithRegistrationUpdates() {
         when(notificationConfig.isEnabled(any(Crn.class))).thenReturn(true);
-        when(roleCrnGenerator.getBuiltInOwnerResourceRoleCrn(ACCOUNT_ID)).thenReturn("ownerRoleCrn");
-        when(grpcUmsClient.listUsersWithResourceRoles(eq(Set.of("ownerRoleCrn")), eq(RESOURCE_CRN))).thenReturn(List.of(userWithEmail("user1@example.com")));
-        when(grpcUmsClient.listUsers(eq(ACCOUNT_ID), any())).thenReturn(List.of(userProtoWithEmail("user1@example.com")));
         when(channelPreferenceConverter.convert(List.of(samplePreference))).thenReturn(List.of(samplePreferenceDto));
         DistributionListDetailsDto existingDto = new DistributionListDetailsDto(
                 "dl-2",
@@ -168,6 +174,7 @@ class DistributionListManagementServiceTest {
                 null,
                 Set.of("slack-1"),
                 DistributionListManagementType.USER_MANAGED.name(),
+                List.of(),
                 List.of()
         );
         when(grpcNotificationClient.listDistributionLists(any(ListDistributionListsRequestDto.class)))
@@ -246,6 +253,7 @@ class DistributionListManagementServiceTest {
                 null,
                 Set.of("slack-1"),
                 DistributionListManagementType.SYSTEM_MANAGED.name(),
+                List.of(),
                 List.of()
         );
         when(grpcNotificationClient.listDistributionLists(any(ListDistributionListsRequestDto.class)))
@@ -299,6 +307,7 @@ class DistributionListManagementServiceTest {
                 null,
                 Set.of("slack-1"),
                 DistributionListManagementType.SYSTEM_MANAGED.name(),
+                List.of(),
                 List.of()
         );
         when(grpcNotificationClient.listDistributionLists(any(ListDistributionListsRequestDto.class)))
@@ -388,6 +397,7 @@ class DistributionListManagementServiceTest {
                 null,
                 Set.of("slack-1"),
                 DistributionListManagementType.SYSTEM_MANAGED.name(),
+                List.of(),
                 List.of()
         );
         // First list call (target) empty, second list call (parent) returns the existing environment list
@@ -425,6 +435,7 @@ class DistributionListManagementServiceTest {
                 null,
                 Set.of("slack-1"),
                 DistributionListManagementType.SYSTEM_MANAGED.name(),
+                List.of(),
                 List.of()
         );
         // First list call (target CRN_B) empty, second (parent CRN_A) returns the existing environment list
@@ -490,6 +501,7 @@ class DistributionListManagementServiceTest {
                 null,
                 Set.of("slack-1"),
                 DistributionListManagementType.USER_MANAGED.name(),
+                List.of(),
                 List.of()
         );
         DistributionListDetailsDto d2 = new DistributionListDetailsDto(
@@ -499,6 +511,7 @@ class DistributionListManagementServiceTest {
                 null,
                 Set.of("slack-1"),
                 DistributionListManagementType.SYSTEM_MANAGED.name(),
+                List.of(),
                 List.of()
         );
         when(grpcNotificationClient.listDistributionLists(any(ListDistributionListsRequestDto.class)))
@@ -529,6 +542,7 @@ class DistributionListManagementServiceTest {
                 null,
                 Set.of("slack-1"),
                 DistributionListManagementType.USER_MANAGED.name(),
+                List.of(),
                 List.of()
         );
         DistributionListDetailsDto d2 = new DistributionListDetailsDto(
@@ -538,6 +552,7 @@ class DistributionListManagementServiceTest {
                 null,
                 Set.of("slack-1"),
                 DistributionListManagementType.SYSTEM_MANAGED.name(),
+                List.of(),
                 List.of()
         );
         when(grpcNotificationClient.listDistributionLists(any(ListDistributionListsRequestDto.class)))
@@ -549,5 +564,227 @@ class DistributionListManagementServiceTest {
         verify(grpcNotificationClient, times(2)).deleteDistributionList(any(DeleteDistributionListRequestDto.class));
         verify(grpcNotificationClient).deleteDistributionList(argThat(req -> "del1".equals(req.distributionListId())));
         verify(grpcNotificationClient).deleteDistributionList(argThat(req -> "del2".equals(req.distributionListId())));
+    }
+
+    @Test
+    void registeringErrorAfterInfoOnSystemManagedListKeepsBothSeverities() {
+        stubOwnerEmails(RESOURCE_CRN, "user1@example.com");
+        stubExistingList("dl-sys", DistributionListManagementType.SYSTEM_MANAGED, List.of("user1@example.com"),
+                new EventChannelPreferenceDto("EVENT_TYPE", Set.of(ChannelTypeDto.EMAIL), Set.of("INFO")));
+        stubUpdateResponse("dl-sys");
+
+        underTest.createOrUpdateList(request(preference("EVENT_TYPE", NotificationSeverity.ERROR), DistributionListActionType.REGISTRATION));
+
+        assertEquals(List.of(preference("EVENT_TYPE", NotificationSeverity.INFO, NotificationSeverity.ERROR)), sentPreferences());
+    }
+
+    @Test
+    void registrationAddsNewEventToUserManagedListAndKeepsItsSubscriptions() {
+        stubExistingList("dl-user", DistributionListManagementType.USER_MANAGED, List.of("user1@example.com"),
+                new EventChannelPreferenceDto("STACK_EVENT", Set.of(ChannelTypeDto.EMAIL), Set.of("ERROR")));
+        stubUpdateResponse("dl-user");
+
+        underTest.createOrUpdateList(request(preference("MAINTENANCE_EVENT", NotificationSeverity.INFO), DistributionListActionType.REGISTRATION));
+
+        assertEquals(List.of(preference("STACK_EVENT", NotificationSeverity.ERROR), preference("MAINTENANCE_EVENT", NotificationSeverity.INFO)),
+                sentPreferences());
+    }
+
+    @Test
+    void userManagedListRecipientsAreNeverChangedAndOwnersAreNotLookedUp() {
+        stubExistingList("dl-user", DistributionListManagementType.USER_MANAGED, List.of("customer@example.com"),
+                new EventChannelPreferenceDto("STACK_EVENT", Set.of(ChannelTypeDto.EMAIL), Set.of("ERROR")));
+
+        underTest.createOrUpdateList(request(preference("STACK_EVENT", NotificationSeverity.ERROR), DistributionListActionType.REGISTRATION));
+
+        verify(grpcNotificationClient, never()).createOrUpdateDistributionList(any());
+        verifyNoInteractions(grpcUmsClient);
+    }
+
+    @Test
+    void systemManagedListRecipientsAreTheResourceOwners() {
+        stubOwnerEmails(RESOURCE_CRN, "new-owner@example.com");
+        stubExistingList("dl-sys", DistributionListManagementType.SYSTEM_MANAGED, List.of("old-owner@example.com"),
+                new EventChannelPreferenceDto("STACK_EVENT", Set.of(ChannelTypeDto.EMAIL), Set.of("ERROR")));
+        stubUpdateResponse("dl-sys");
+
+        underTest.createOrUpdateList(request(preference("STACK_EVENT", NotificationSeverity.ERROR), DistributionListActionType.REGISTRATION));
+
+        ArgumentCaptor<CreateOrUpdateDistributionListRequestDto> captor = ArgumentCaptor.forClass(CreateOrUpdateDistributionListRequestDto.class);
+        verify(grpcNotificationClient).createOrUpdateDistributionList(captor.capture());
+        assertEquals(Set.of("new-owner@example.com"), captor.getValue().getEmailAddresses());
+    }
+
+    @Test
+    void userManagedListKeepsTheCustomersSeveritiesForAKnownEventType() {
+        stubExistingList("dl-user", DistributionListManagementType.USER_MANAGED, List.of("customer@example.com"),
+                new EventChannelPreferenceDto("STACK_EVENT", Set.of(ChannelTypeDto.EMAIL), Set.of("ERROR")));
+
+        underTest.createOrUpdateList(request(preference("STACK_EVENT", NotificationSeverity.INFO), DistributionListActionType.REGISTRATION));
+
+        verify(grpcNotificationClient, never()).createOrUpdateDistributionList(any());
+    }
+
+    @Test
+    void writeMergesIntoTheListReReadBeforeWriting() {
+        when(notificationConfig.isEnabled(any(Crn.class))).thenReturn(true);
+        when(channelPreferenceConverter.convertToDomain(any(List.class))).thenCallRealMethod();
+        when(channelPreferenceConverter.convertToDomain(any(EventChannelPreferenceDto.class))).thenCallRealMethod();
+        when(channelPreferenceConverter.convert(any(List.class))).thenReturn(List.of(samplePreferenceDto));
+        DistributionListDetailsDto fresh = new DistributionListDetailsDto("dl-user", RESOURCE_CRN, RESOURCE_NAME, null, Set.of(),
+                DistributionListManagementType.USER_MANAGED.name(), List.of("user1@example.com"),
+                List.of(new EventChannelPreferenceDto("ADDED_CONCURRENTLY", Set.of(ChannelTypeDto.EMAIL), Set.of("INFO"))));
+        when(grpcNotificationClient.listDistributionLists(any(ListDistributionListsRequestDto.class)))
+                .thenReturn(new ListDistributionListsResponseDto(List.of(existingDto("dl-user"))))
+                .thenReturn(new ListDistributionListsResponseDto(List.of(fresh)));
+        stubUpdateResponse("dl-user");
+
+        underTest.createOrUpdateList(request(preference("MAINTENANCE_EVENT", NotificationSeverity.INFO), DistributionListActionType.REGISTRATION));
+
+        verify(grpcNotificationClient, times(2)).listDistributionLists(any());
+        assertEquals(List.of(preference("ADDED_CONCURRENTLY", NotificationSeverity.INFO), preference("MAINTENANCE_EVENT", NotificationSeverity.INFO)),
+                sentPreferences());
+    }
+
+    @Test
+    void recipientOnlyUpdateOfSystemManagedListReReadsTheListBeforeWriting() {
+        stubOwnerEmails(RESOURCE_CRN, "new-owner@example.com");
+        when(notificationConfig.isEnabled(any(Crn.class))).thenReturn(true);
+        when(channelPreferenceConverter.convertToDomain(any(List.class))).thenCallRealMethod();
+        when(channelPreferenceConverter.convertToDomain(any(EventChannelPreferenceDto.class))).thenCallRealMethod();
+        when(channelPreferenceConverter.convert(any(List.class))).thenReturn(List.of(samplePreferenceDto));
+        DistributionListDetailsDto snapshot = new DistributionListDetailsDto("dl-sys", RESOURCE_CRN, RESOURCE_NAME, null, Set.of(),
+                DistributionListManagementType.SYSTEM_MANAGED.name(), List.of("old-owner@example.com"),
+                List.of(new EventChannelPreferenceDto("EVENT_TYPE", Set.of(ChannelTypeDto.EMAIL), Set.of("INFO"))));
+        DistributionListDetailsDto fresh = new DistributionListDetailsDto("dl-sys", RESOURCE_CRN, RESOURCE_NAME, null, Set.of(),
+                DistributionListManagementType.SYSTEM_MANAGED.name(), List.of("old-owner@example.com"),
+                List.of(new EventChannelPreferenceDto("EVENT_TYPE", Set.of(ChannelTypeDto.EMAIL), Set.of("INFO")),
+                        new EventChannelPreferenceDto("ADDED_CONCURRENTLY", Set.of(ChannelTypeDto.EMAIL), Set.of("INFO"))));
+        when(grpcNotificationClient.listDistributionLists(any(ListDistributionListsRequestDto.class)))
+                .thenReturn(new ListDistributionListsResponseDto(List.of(snapshot)))
+                .thenReturn(new ListDistributionListsResponseDto(List.of(fresh)));
+        stubUpdateResponse("dl-sys");
+
+        underTest.createOrUpdateList(request(preference("EVENT_TYPE", NotificationSeverity.INFO), DistributionListActionType.REGISTRATION));
+
+        assertEquals(List.of(preference("EVENT_TYPE", NotificationSeverity.INFO), preference("ADDED_CONCURRENTLY", NotificationSeverity.INFO)),
+                sentPreferences());
+        ArgumentCaptor<CreateOrUpdateDistributionListRequestDto> captor = ArgumentCaptor.forClass(CreateOrUpdateDistributionListRequestDto.class);
+        verify(grpcNotificationClient).createOrUpdateDistributionList(captor.capture());
+        assertEquals(Set.of("new-owner@example.com"), captor.getValue().getEmailAddresses());
+    }
+
+    @Test
+    void unchangedListIsNotReRead() {
+        stubExistingList("dl-user", DistributionListManagementType.USER_MANAGED, List.of("user1@example.com"),
+                new EventChannelPreferenceDto("EVENT_TYPE", Set.of(ChannelTypeDto.EMAIL), Set.of("INFO")));
+
+        underTest.createOrUpdateList(request(preference("EVENT_TYPE", NotificationSeverity.INFO), DistributionListActionType.REGISTRATION));
+
+        verify(grpcNotificationClient, times(1)).listDistributionLists(any());
+        verify(grpcNotificationClient, never()).createOrUpdateDistributionList(any());
+    }
+
+    @Test
+    void userManagedEnvironmentListReachedThroughDataHubGainsTheNewEventTypeButKeepsItsRecipients() {
+        String datahubCrn = "crn:cdp:datahub:us-west-1:" + ACCOUNT_ID + ":cluster:dh1";
+        when(notificationConfig.isEnabled(any(Crn.class))).thenReturn(true);
+        when(channelPreferenceConverter.convertToDomain(any(List.class))).thenCallRealMethod();
+        when(channelPreferenceConverter.convert(any(List.class))).thenReturn(List.of(samplePreferenceDto));
+        DistributionListDetailsDto envList = new DistributionListDetailsDto("env-dl", RESOURCE_CRN, RESOURCE_NAME, null, Set.of(),
+                DistributionListManagementType.USER_MANAGED.name(), List.of("env-owner@example.com"), List.of());
+        when(grpcNotificationClient.listDistributionLists(any(ListDistributionListsRequestDto.class)))
+                .thenReturn(new ListDistributionListsResponseDto(List.of()))
+                .thenReturn(new ListDistributionListsResponseDto(List.of(envList)));
+        stubUpdateResponse("env-dl");
+
+        underTest.createOrUpdateList(new CreateDistributionListRequest.Builder()
+                .withParentResourceCrn(RESOURCE_CRN)
+                .withParentResourceName(RESOURCE_NAME)
+                .withTargetResourceCrn(datahubCrn)
+                .withTargetResourceName("dh1")
+                .withEventChannelPreferences(List.of(samplePreference))
+                .build());
+
+        ArgumentCaptor<CreateOrUpdateDistributionListRequestDto> captor = ArgumentCaptor.forClass(CreateOrUpdateDistributionListRequestDto.class);
+        verify(grpcNotificationClient).createOrUpdateDistributionList(captor.capture());
+        assertEquals(Set.of("env-owner@example.com"), captor.getValue().getEmailAddresses());
+        verifyNoInteractions(grpcUmsClient);
+    }
+
+    @Test
+    void systemManagedEnvironmentListReachedThroughDataHubKeepsItsRecipients() {
+        String datahubCrn = "crn:cdp:datahub:us-west-1:" + ACCOUNT_ID + ":cluster:dh1";
+        stubOwnerEmails(datahubCrn, "dh-owner@example.com");
+        when(notificationConfig.isEnabled(any(Crn.class))).thenReturn(true);
+        when(channelPreferenceConverter.convertToDomain(any(List.class))).thenCallRealMethod();
+        when(channelPreferenceConverter.convert(any(List.class))).thenReturn(List.of(samplePreferenceDto));
+        DistributionListDetailsDto envList = new DistributionListDetailsDto("env-dl", RESOURCE_CRN, RESOURCE_NAME, null, Set.of(),
+                DistributionListManagementType.SYSTEM_MANAGED.name(), List.of("env-owner@example.com"), List.of());
+        when(grpcNotificationClient.listDistributionLists(any(ListDistributionListsRequestDto.class)))
+                .thenReturn(new ListDistributionListsResponseDto(List.of()))
+                .thenReturn(new ListDistributionListsResponseDto(List.of(envList)));
+        stubUpdateResponse("env-dl");
+
+        underTest.createOrUpdateList(new CreateDistributionListRequest.Builder()
+                .withParentResourceCrn(RESOURCE_CRN)
+                .withParentResourceName(RESOURCE_NAME)
+                .withTargetResourceCrn(datahubCrn)
+                .withTargetResourceName("dh1")
+                .withEventChannelPreferences(List.of(samplePreference))
+                .build());
+
+        ArgumentCaptor<CreateOrUpdateDistributionListRequestDto> captor = ArgumentCaptor.forClass(CreateOrUpdateDistributionListRequestDto.class);
+        verify(grpcNotificationClient).createOrUpdateDistributionList(captor.capture());
+        assertEquals(Set.of("env-owner@example.com", "dh-owner@example.com"), captor.getValue().getEmailAddresses());
+    }
+
+    private DistributionListDetailsDto existingDto(String id) {
+        return new DistributionListDetailsDto(id, RESOURCE_CRN, RESOURCE_NAME, null, Set.of(), DistributionListManagementType.USER_MANAGED.name(),
+                List.of("user1@example.com"), List.of());
+    }
+
+    private void stubOwnerEmails(String resourceCrn, String email) {
+        when(roleCrnGenerator.getBuiltInOwnerResourceRoleCrn(ACCOUNT_ID)).thenReturn("ownerRoleCrn");
+        when(grpcUmsClient.listUsersWithResourceRoles(eq(Set.of("ownerRoleCrn")), eq(resourceCrn))).thenReturn(List.of(userWithEmail(email)));
+        when(grpcUmsClient.listUsers(eq(ACCOUNT_ID), any())).thenReturn(List.of(userProtoWithEmail(email)));
+    }
+
+    private void stubExistingList(String id, DistributionListManagementType type, List<String> emails, EventChannelPreferenceDto... subscribed) {
+        lenient().when(notificationConfig.isEnabled(any(Crn.class))).thenReturn(true);
+        lenient().when(channelPreferenceConverter.convertToDomain(any(List.class))).thenCallRealMethod();
+        lenient().when(channelPreferenceConverter.convertToDomain(any(EventChannelPreferenceDto.class))).thenCallRealMethod();
+        lenient().when(channelPreferenceConverter.convert(any(List.class))).thenReturn(List.of(samplePreferenceDto));
+        DistributionListDetailsDto dto = new DistributionListDetailsDto(id, RESOURCE_CRN, RESOURCE_NAME, null, Set.of(), type.name(), emails,
+                List.of(subscribed));
+        when(grpcNotificationClient.listDistributionLists(any(ListDistributionListsRequestDto.class)))
+                .thenReturn(new ListDistributionListsResponseDto(List.of(dto)));
+    }
+
+    private void stubUpdateResponse(String id) {
+        when(grpcNotificationClient.createOrUpdateDistributionList(any(CreateOrUpdateDistributionListRequestDto.class)))
+                .thenReturn(new CreateOrUpdateDistributionListResponseDto(List.of(new DistributionListDto(id, RESOURCE_CRN))));
+    }
+
+    private CreateDistributionListRequest request(EventChannelPreference preference, DistributionListActionType actionType) {
+        return new CreateDistributionListRequest.Builder()
+                .withParentResourceCrn(RESOURCE_CRN)
+                .withParentResourceName(RESOURCE_NAME)
+                .withTargetResourceCrn(RESOURCE_CRN)
+                .withTargetResourceName(RESOURCE_NAME)
+                .withEventChannelPreferences(List.of(preference))
+                .withActionType(actionType)
+                .build();
+    }
+
+    private static EventChannelPreference preference(String eventType, NotificationSeverity... severities) {
+        return new EventChannelPreference(eventType, Set.of(ChannelType.EMAIL), Set.of(severities));
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<EventChannelPreference> sentPreferences() {
+        ArgumentCaptor<List<EventChannelPreference>> captor = ArgumentCaptor.forClass(List.class);
+        verify(channelPreferenceConverter).convert(captor.capture());
+        return captor.getValue();
     }
 }

@@ -1,5 +1,9 @@
 package com.sequenceiq.thunderhead.grpc.service.notification;
 
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -24,14 +28,18 @@ public class MockNotificationService extends NotificationAdminGrpc.NotificationA
 
     private static final Logger LOGGER = LoggerFactory.getLogger(MockNotificationService.class);
 
+    // The last preferences sent per resource CRN, returned as the list's subscribed events (like the real service does).
+    private final Map<String, List<NotificationAdminProto.EventChannelPreference>> preferencesByResourceCrn = new ConcurrentHashMap<>();
+
     @Override
     public void createOrUpdateDistributionList(
             CreateOrUpdateDistributionListRequest request,
             io.grpc.stub.StreamObserver<CreateOrUpdateDistributionListResponse> responseObserver) {
         LOGGER.info("Calling MOCK createOrUpdateDistributionList");
+        preferencesByResourceCrn.put(request.getResourceCrn(), List.copyOf(request.getEventChannelPreferencesList()));
         CreateOrUpdateDistributionListResponse response = CreateOrUpdateDistributionListResponse.newBuilder()
                 .addDistributionListDetails(NotificationAdminProto.DistributionListDetails.newBuilder()
-                        .setDistributionListId(request.getDistributionListId())
+                        .setDistributionListId(mockDistributionListId(request.getResourceCrn()))
                         .setResourceCrn(request.getResourceCrn())
                         .build())
                 .build();
@@ -69,6 +77,8 @@ public class MockNotificationService extends NotificationAdminGrpc.NotificationA
         LOGGER.info("Calling MOCK listDistributionLists");
         ListDistributionListsResponse response = ListDistributionListsResponse.newBuilder()
                 .addDistributionLists(NotificationAdminProto.DistributionList.newBuilder()
+                        .setDistributionListId(mockDistributionListId(request.getResourceCrn()))
+                        .addAllSubscribedEvents(subscribedEvents(request.getResourceCrn()))
                         .setResourceCrn(request.getResourceCrn())
                         .setParentResourceCrn(request.getResourceCrn())
                         .setResourceName(request.getResourceCrn())
@@ -91,4 +101,17 @@ public class MockNotificationService extends NotificationAdminGrpc.NotificationA
         responseObserver.onCompleted();
     }
 
+    private String mockDistributionListId(String resourceCrn) {
+        return "mock-dl-" + Integer.toHexString(resourceCrn.hashCode());
+    }
+
+    private List<NotificationAdminProto.SubscribedEvents> subscribedEvents(String resourceCrn) {
+        return preferencesByResourceCrn.getOrDefault(resourceCrn, List.of()).stream()
+                .map(preference -> NotificationAdminProto.SubscribedEvents.newBuilder()
+                        .setEventTypeId(preference.getEventTypeId())
+                        .addAllChannels(preference.getChannelList())
+                        .addAllEventSeverityList(preference.getEventSeverityListList())
+                        .build())
+                .toList();
+    }
 }

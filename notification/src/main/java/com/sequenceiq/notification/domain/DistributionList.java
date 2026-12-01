@@ -1,10 +1,17 @@
 package com.sequenceiq.notification.domain;
 
+import java.util.List;
+import java.util.Set;
+
 public class DistributionList extends Subscription {
 
     private String externalId;
 
     private DistributionListManagementType type;
+
+    private List<EventChannelPreference> subscribedEvents = List.of();
+
+    private Set<String> emailAddresses = Set.of();
 
     public String getExternalId() {
         return externalId;
@@ -22,6 +29,22 @@ public class DistributionList extends Subscription {
         this.type = type;
     }
 
+    public List<EventChannelPreference> getSubscribedEvents() {
+        return subscribedEvents;
+    }
+
+    public void setSubscribedEvents(List<EventChannelPreference> subscribedEvents) {
+        this.subscribedEvents = subscribedEvents == null ? List.of() : List.copyOf(subscribedEvents);
+    }
+
+    public Set<String> getEmailAddresses() {
+        return emailAddresses;
+    }
+
+    public void setEmailAddresses(Set<String> emailAddresses) {
+        this.emailAddresses = emailAddresses == null ? Set.of() : Set.copyOf(emailAddresses);
+    }
+
     public String generateDistributionListUuid() {
         return String.join("/", getResourceName(), getResourceCrn(), this.externalId);
     }
@@ -30,6 +53,7 @@ public class DistributionList extends Subscription {
         return super.toString() + " DistributionList{" +
                 "externalDistributionListId='" + externalId + '\'' +
                 ", type=" + type +
+                ", subscribedEvents=" + subscribedEvents +
                 '}';
     }
 
@@ -48,6 +72,10 @@ public class DistributionList extends Subscription {
         private String resourceName;
 
         private String parentResourceCrn;
+
+        private List<EventChannelPreference> subscribedEvents = List.of();
+
+        private Set<String> emailAddresses = Set.of();
 
         public Builder resourceCrn(String resourceCrn) {
             this.resourceCrn = resourceCrn;
@@ -74,6 +102,16 @@ public class DistributionList extends Subscription {
             return this;
         }
 
+        public Builder emailAddresses(Set<String> emailAddresses) {
+            this.emailAddresses = emailAddresses;
+            return this;
+        }
+
+        public Builder subscribedEvents(List<EventChannelPreference> subscribedEvents) {
+            this.subscribedEvents = subscribedEvents;
+            return this;
+        }
+
         public DistributionList build() {
             DistributionList distributionList = new DistributionList();
             distributionList.setResourceCrn(resourceCrn);
@@ -81,6 +119,8 @@ public class DistributionList extends Subscription {
             distributionList.setParentResourceCrn(parentResourceCrn);
             distributionList.setExternalId(externalDistributionListId);
             distributionList.setType(type);
+            distributionList.setSubscribedEvents(subscribedEvents);
+            distributionList.setEmailAddresses(emailAddresses);
             return distributionList;
         }
     }

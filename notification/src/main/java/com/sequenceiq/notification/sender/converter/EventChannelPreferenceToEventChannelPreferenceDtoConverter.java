@@ -1,6 +1,7 @@
 package com.sequenceiq.notification.sender.converter;
 
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -55,6 +56,53 @@ public class EventChannelPreferenceToEventChannelPreferenceDtoConverter {
                     .filter(Objects::nonNull)
                     .toList();
         }
+    }
+
+    /**
+     * Converts the subscribed events of an existing distribution list back to the domain model.
+     * Unknown severity names are dropped rather than guessed, so they can never widen a subscription. Because an updated list is written
+     * back in full, a dropped severity is also removed from the list on that write.
+     */
+    public EventChannelPreference convertToDomain(EventChannelPreferenceDto dto) {
+        if (dto == null) {
+            return null;
+        } else {
+            Set<ChannelType> channelTypes = EnumSet.noneOf(ChannelType.class);
+            if (dto.channelType() != null) {
+                dto.channelType().stream()
+                        .filter(Objects::nonNull)
+                        .map(this::convertChannelTypeDto)
+                        .forEach(channelTypes::add);
+            }
+            Set<NotificationSeverity> severities = EnumSet.noneOf(NotificationSeverity.class);
+            if (dto.eventSeverityList() != null) {
+                dto.eventSeverityList().stream()
+                        .map(notificationSeverityConverter::safeSeverity)
+                        .filter(Objects::nonNull)
+                        .forEach(severities::add);
+            }
+            return new EventChannelPreference(dto.eventType(), channelTypes, severities);
+        }
+    }
+
+    public List<EventChannelPreference> convertToDomain(List<EventChannelPreferenceDto> dtos) {
+        if (dtos == null || dtos.isEmpty()) {
+            return Collections.emptyList();
+        } else {
+            return dtos.stream()
+                    .map(this::convertToDomain)
+                    .filter(Objects::nonNull)
+                    .toList();
+        }
+    }
+
+    private ChannelType convertChannelTypeDto(ChannelTypeDto channelTypeDto) {
+        return switch (channelTypeDto) {
+            case EMAIL -> ChannelType.EMAIL;
+            case LOCAL_EMAIL -> ChannelType.LOCAL_EMAIL;
+            case IN_APP -> ChannelType.IN_APP;
+            case SLACK -> ChannelType.SLACK;
+        };
     }
 
     private ChannelTypeDto convertChannelType(ChannelType channelType) {

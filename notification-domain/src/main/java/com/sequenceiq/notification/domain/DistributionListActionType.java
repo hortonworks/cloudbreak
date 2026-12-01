@@ -4,9 +4,8 @@ import java.util.Locale;
 
 /**
  * Represents the action that triggered a distribution list create-or-update request.
- * The action type determines whether an existing user-managed distribution list may be
- * overwritten: during REGISTRATION (resource creation) the list is always updated,
- * whereas for other actions a user-managed list is left untouched.
+ * REGISTRATION: a resource is registered for notifications (on creation, and before every send). It never removes anything from an
+ * existing list: requested event preferences are merged into it, so event types added later (e.g. maintenance) reach existing lists.
  */
 public enum DistributionListActionType {
     REGISTRATION;

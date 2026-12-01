@@ -14,7 +14,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
-import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.sequenceiq.cloudbreak.notification.client.dto.ChannelTypeDto;
@@ -26,7 +26,7 @@ import com.sequenceiq.notification.domain.NotificationSeverity;
 @ExtendWith(MockitoExtension.class)
 public class EventChannelPreferenceToEventChannelPreferenceDtoConverterTest {
 
-    @Mock
+    @Spy
     private NotificationSeverityConverter notificationSeverityConverter;
 
     @InjectMocks
@@ -87,5 +87,25 @@ public class EventChannelPreferenceToEventChannelPreferenceDtoConverterTest {
         assertNotNull(dto.channelType());
         assertNotNull(dto.eventSeverityList());
     }
-}
 
+    @Test
+    @DisplayName("convertToDomain maps channels and severities and drops unknown severity names")
+    void testConvertDtoToDomain() {
+        Set<String> severities = new HashSet<>(Set.of("INFO", "ERROR", "NOT_A_SEVERITY"));
+        EventChannelPreferenceDto dto = new EventChannelPreferenceDto("EVENT_A", Set.of(ChannelTypeDto.EMAIL, ChannelTypeDto.SLACK), severities);
+
+        EventChannelPreference preference = underTest.convertToDomain(dto);
+
+        assertEquals(new EventChannelPreference("EVENT_A", Set.of(ChannelType.EMAIL, ChannelType.SLACK),
+                Set.of(NotificationSeverity.INFO, NotificationSeverity.ERROR)), preference);
+    }
+
+    @Test
+    @DisplayName("convertToDomain handles null and empty input")
+    void testConvertDtoToDomainNullAndEmpty() {
+        assertNull(underTest.convertToDomain((EventChannelPreferenceDto) null));
+        assertTrue(underTest.convertToDomain((List<EventChannelPreferenceDto>) null).isEmpty());
+        assertEquals(new EventChannelPreference("EVENT_B", Set.of(), Set.of()),
+                underTest.convertToDomain(new EventChannelPreferenceDto("EVENT_B", null, null)));
+    }
+}

@@ -76,6 +76,24 @@ public enum NotificationType {
             Set.of(DATAHUB, DATALAKE),
             "216b0ab7-f6ed-4e0a-a5d5-6a16a37d2e82",
             "Cloudera Data Platform - Health Alert: %s"
+    ),
+    MAINTENANCE_WINDOW_UPCOMING(
+            "templates/maintenance/email/maintenance_window_template.ftl",
+            Set.of(EMAIL),
+            DISTRIBUTION_LIST,
+            Set.of(INFO),
+            Set.of(DATAHUB, DATALAKE, ENVIRONMENT),
+            "216b0ab7-f6ed-4e0a-a5d5-6a16a37d2e88",
+            "Cloudera Data Platform - Upcoming Maintenance: %s"
+    ),
+    MAINTENANCE_WINDOW_DIGEST(
+            "templates/maintenance/email/maintenance_window_template.ftl",
+            Set.of(EMAIL),
+            DISTRIBUTION_LIST,
+            Set.of(INFO, ERROR),
+            Set.of(DATAHUB, DATALAKE, ENVIRONMENT),
+            "216b0ab7-f6ed-4e0a-a5d5-6a16a37d2e89",
+            "Cloudera Data Platform - Maintenance Summary: %s"
     );
 
     private final String template;

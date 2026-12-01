@@ -79,6 +79,8 @@ public class UsageReportingService {
             case STACK_REPAIR -> UsageProto.NotificationType.Value.STACK_REPAIR;
             case STACK_HEALTH -> UsageProto.NotificationType.Value.STACK_HEALTH;
             case AZURE_DEFAULT_OUTBOUND -> UsageProto.NotificationType.Value.AZURE_DEFAULT_OUTBOUND;
+            // The usage proto (owned by thunderhead) has no maintenance-window values yet.
+            case MAINTENANCE_WINDOW_UPCOMING, MAINTENANCE_WINDOW_DIGEST -> UsageProto.NotificationType.Value.UNSET;
         };
     }
 

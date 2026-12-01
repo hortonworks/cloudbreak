@@ -10,6 +10,11 @@ public record DistributionListDetailsDto(
         String parentResourceCrn,
         Set<String> slackChannelIds,
         String distributionListManagementType,
-        List<String> emailAddresses
+        List<String> emailAddresses,
+        List<EventChannelPreferenceDto> subscribedEvents
 ) {
+
+    public DistributionListDetailsDto {
+        subscribedEvents = subscribedEvents == null ? List.of() : List.copyOf(subscribedEvents);
+    }
 }

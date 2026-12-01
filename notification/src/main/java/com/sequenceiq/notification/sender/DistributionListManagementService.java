@@ -5,7 +5,9 @@ import static com.sequenceiq.notification.domain.NotificationGroupType.ENVIRONME
 import static com.sequenceiq.notification.domain.NotificationSeverity.ERROR;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -59,16 +61,20 @@ public class DistributionListManagementService {
 
     private final EventChannelPreferenceToEventChannelPreferenceDtoConverter channelPreferenceConverter;
 
+    private final DistributionListPreferenceMerger preferenceMerger;
+
     public DistributionListManagementService(GrpcNotificationClient grpcNotificationClient,
             GrpcUmsClient grpcUmsClient,
             RoleCrnGenerator roleCrnGenerator,
             NotificationConfig config,
-            EventChannelPreferenceToEventChannelPreferenceDtoConverter channelPreferenceConverter) {
+            EventChannelPreferenceToEventChannelPreferenceDtoConverter channelPreferenceConverter,
+            DistributionListPreferenceMerger preferenceMerger) {
         this.grpcNotificationClient = grpcNotificationClient;
         this.grpcUmsClient = grpcUmsClient;
         this.roleCrnGenerator = roleCrnGenerator;
         this.config = config;
         this.channelPreferenceConverter = channelPreferenceConverter;
+        this.preferenceMerger = preferenceMerger;
     }
 
     public List<DistributionList> createOrUpdateLists(Set<CreateDistributionListRequest> requests) {
@@ -115,15 +121,8 @@ public class DistributionListManagementService {
                 List<DistributionList> existingDistributionLists = queryTargetLists(request);
                 if (hasDistributionListForResource(existingDistributionLists)) {
                     LOGGER.info("Distribution list already exists for resourceCrn: {}, updating it now!", targetResourceCrnAsString);
-                    return insertorUpdateDistributionListConfig(
-                            existingDistributionLists,
-                            accountId,
-                            request.getParentResourceCrn(),
-                            request.getTargetResourceCrn(),
-                            request.getTargetResourceName(),
-                            eventChannelPreferences,
-                            request.getActionType()
-                    );
+                    return insertorUpdateDistributionListConfig(existingDistributionLists,
+                            ListUpdate.of(request, request.getTargetResourceCrn(), eventChannelPreferences));
                 } else {
                     List<DistributionList> distributionLists = queryParentLists(request);
                     if (noParentDistributionList(distributionLists)) {
@@ -136,15 +135,8 @@ public class DistributionListManagementService {
                     LOGGER.info("Distribution list already exists for resourceCrn: {}, updating it now!", targetResourceCrnAsString);
                     Optional<DistributionList> resourceDistributionList = Optional.empty();
                     if (!request.parentAndTargetIsTheSame()) {
-                        resourceDistributionList = insertorUpdateDistributionListConfig(
-                                distributionLists,
-                                accountId,
-                                request.getParentResourceCrn(),
-                                request.getTargetResourceCrn(),
-                                request.getTargetResourceName(),
-                                eventChannelPreferences,
-                                request.getActionType()
-                        );
+                        resourceDistributionList = insertorUpdateDistributionListConfig(distributionLists,
+                                ListUpdate.of(request, request.getParentResourceCrn(), eventChannelPreferences));
                     }
                     if (environmentListCreation(request, resourceDistributionList, distributionLists)) {
                         return getEnvironmentDistributionList(distributionLists);
@@ -199,43 +191,93 @@ public class DistributionListManagementService {
         );
     }
 
-    private Optional<DistributionList> insertorUpdateDistributionListConfig(
-            List<DistributionList> existingDistributionLists,
-            String accountId,
-            String parentResourceCrn,
-            String targetResourceCrn,
-            String targetResourceName,
-            List<EventChannelPreference> eventChannelPreferences,
-            DistributionListActionType actionType) {
+    private Optional<DistributionList> insertorUpdateDistributionListConfig(List<DistributionList> existingDistributionLists, ListUpdate update) {
         DistributionList existingDistributionList = existingDistributionLists.getFirst();
-        if (updateEnabled(actionType, existingDistributionList)) {
-            LOGGER.warn("Distribution list with id {} and non user-managed type {} exists for resourceCrn: {}, updating it now!",
-                    existingDistributionList.getExternalId(),
-                    existingDistributionList.getType(),
-                    targetResourceCrn);
-            DistributionList distributionList = updateDistributionList(
-                    parentResourceCrn,
-                    targetResourceCrn,
-                    targetResourceName,
-                    existingDistributionList,
-                    getEmailList(accountId, getResourceOwners(accountId, targetResourceCrn)),
-                    channelPreferenceConverter.convert(eventChannelPreferences)
-            );
-            return Optional.ofNullable(distributionList);
+        if (updateEnabled(update.actionType(), existingDistributionList)) {
+            // The recipients of a user-managed list are never changed, so its owners are not needed.
+            Set<String> owners = userManagedList(existingDistributionList) ? Set.of() : getTargetOwnerEmails(update.targetResourceCrn());
+            ListChange change = computeChange(existingDistributionList, owners, update);
+            if (!change.needed()) {
+                return skipUpdate(existingDistributionList, update);
+            }
+            // Re-read right before writing: the whole list is sent back, so it must not be built from an outdated copy.
+            DistributionList current = reloadDistributionList(update.listOwnerCrn(), existingDistributionList);
+            ListChange freshChange = current == existingDistributionList ? change : computeChange(current, owners, update);
+            return freshChange.needed() ? writeUpdate(current, freshChange, update) : skipUpdate(current, update);
         } else {
-            LOGGER.warn("Distribution list with id {} and type {} already exists for resourceCrn: {}, nothing to do..",
+            LOGGER.warn("Distribution list with id {} and type {} already exists for resourceCrn: {}, nothing to do for action {}",
                     existingDistributionList.getExternalId(),
                     existingDistributionList.getType(),
-                    parentResourceCrn);
+                    update.parentResourceCrn(),
+                    update.actionType());
         }
         return Optional.empty();
     }
 
+    private ListChange computeChange(DistributionList list, Set<String> owners, ListUpdate update) {
+        DistributionListPreferenceMerger.MergeResult merge =
+                preferenceMerger.merge(list.getType(), list.getSubscribedEvents(), update.preferences());
+        Set<String> recipients = recipients(list, owners, update);
+        return new ListChange(merge, recipients, merge.changed() || !recipients.equals(list.getEmailAddresses()));
+    }
+
+    private Optional<DistributionList> skipUpdate(DistributionList list, ListUpdate update) {
+        LOGGER.debug("Distribution list with id {} for resourceCrn {} already has the requested subscriptions and recipients, skipping update",
+                list.getExternalId(), update.targetResourceCrn());
+        return Optional.of(list);
+    }
+
+    private Optional<DistributionList> writeUpdate(DistributionList list, ListChange change, ListUpdate update) {
+        LOGGER.info("Updating distribution list with id {} and type {} for resourceCrn: {}, action: {}, newly subscribed: {}",
+                list.getExternalId(), list.getType(), update.targetResourceCrn(), update.actionType(), change.merge().changedEventTypes());
+        DistributionList distributionList = updateDistributionList(
+                update.parentResourceCrn(),
+                update.targetResourceCrn(),
+                update.targetResourceName(),
+                list,
+                change.recipients(),
+                channelPreferenceConverter.convert(change.merge().preferences())
+        );
+        return Optional.ofNullable(distributionList);
+    }
+
+    private Set<String> getTargetOwnerEmails(String targetResourceCrn) {
+        String accountId = Crn.safeFromString(targetResourceCrn).getAccountId();
+        return getEmailList(accountId, getResourceOwners(accountId, targetResourceCrn));
+    }
+
+    /**
+     * The recipients of a user-managed list belong to the customer, so they are never changed (an owner the customer removed stays
+     * removed; a Data Hub notified through a user-managed environment list does not add its owners to it). A system-managed list of
+     * the target itself is set to the target's owners, because Cloudbreak is its only editor. A system-managed environment list a Data
+     * Hub without its own list notifies through keeps its recipients and also gets the Data Hub owners.
+     */
+    private Set<String> recipients(DistributionList list, Set<String> owners, ListUpdate update) {
+        if (userManagedList(list)) {
+            return list.getEmailAddresses();
+        }
+        if (update.listBelongsToTarget()) {
+            return owners;
+        }
+        Set<String> recipients = new HashSet<>(list.getEmailAddresses());
+        recipients.addAll(owners);
+        return recipients;
+    }
+
+    private DistributionList reloadDistributionList(String listOwnerCrn, DistributionList snapshot) {
+        return listDistributionListsForResource(listOwnerCrn).stream()
+                .filter(list -> Objects.equals(list.getExternalId(), snapshot.getExternalId()))
+                .findFirst()
+                .orElseGet(() -> {
+                    LOGGER.debug("Distribution list {} not found again for {}, using the snapshot", snapshot.getExternalId(), listOwnerCrn);
+                    return snapshot;
+                });
+    }
+
     private boolean updateEnabled(DistributionListActionType actionType, DistributionList existingDistributionList) {
         boolean userManagedList = userManagedList(existingDistributionList);
-        boolean registration = DistributionListActionType.REGISTRATION.equals(actionType);
-        LOGGER.debug("User managed list: {}, registration: {}", userManagedList, registration);
-        return !userManagedList || registration;
+        LOGGER.debug("User managed list: {}, action: {}", userManagedList, actionType);
+        return !userManagedList || DistributionListActionType.REGISTRATION.equals(actionType);
     }
 
     private Optional<DistributionList> createDistributionList(String accountId, String parentResourceCrn,
@@ -381,6 +423,8 @@ public class DistributionListManagementService {
                         .resourceCrn(list.resourceCrn())
                         .resourceName(list.resourceName())
                         .type(type)
+                        .emailAddresses(list.emailAddresses() == null ? Set.of() : new HashSet<>(list.emailAddresses()))
+                        .subscribedEvents(channelPreferenceConverter.convertToDomain(list.subscribedEvents()))
                         .build();
                 lists.add(distributionList);
             }
@@ -410,5 +454,29 @@ public class DistributionListManagementService {
             LOGGER.warn("No distribution list details found in the response");
             return null;
         }
+    }
+
+    /**
+     * @param listOwnerCrn the resource CRN the existing distribution lists were listed for
+     */
+    private record ListUpdate(
+            String listOwnerCrn,
+            String parentResourceCrn,
+            String targetResourceCrn,
+            String targetResourceName,
+            List<EventChannelPreference> preferences,
+            DistributionListActionType actionType) {
+
+        static ListUpdate of(CreateDistributionListRequest request, String listOwnerCrn, List<EventChannelPreference> preferences) {
+            return new ListUpdate(listOwnerCrn, request.getParentResourceCrn(), request.getTargetResourceCrn(), request.getTargetResourceName(),
+                    preferences, request.getActionType());
+        }
+
+        boolean listBelongsToTarget() {
+            return Objects.equals(listOwnerCrn, targetResourceCrn);
+        }
+    }
+
+    private record ListChange(DistributionListPreferenceMerger.MergeResult merge, Set<String> recipients, boolean needed) {
     }
 }

@@ -12,7 +12,9 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 import com.cloudera.thunderhead.service.notificationadmin.NotificationAdminProto;
+import com.sequenceiq.cloudbreak.notification.client.dto.ChannelTypeDto;
 import com.sequenceiq.cloudbreak.notification.client.dto.DistributionListDetailsDto;
+import com.sequenceiq.cloudbreak.notification.client.dto.EventChannelPreferenceDto;
 import com.sequenceiq.cloudbreak.notification.client.dto.ListDistributionListsResponseDto;
 
 class ListDistributionListsResponseConverterTest {
@@ -92,6 +94,35 @@ class ListDistributionListsResponseConverterTest {
         assertEquals("SYSTEM_MANAGED", c2.distributionListManagementType());
         assertNotNull(c2.emailAddresses());
         assertTrue(c2.emailAddresses().isEmpty());
+        assertTrue(c2.subscribedEvents().isEmpty());
+    }
+
+    @Test
+    void testConvertSubscribedEvents() {
+        NotificationAdminProto.DistributionList list = NotificationAdminProto.DistributionList.newBuilder()
+                .setDistributionListId("dl-1")
+                .setDistributionListManagementType(NotificationAdminProto.DistributionListManagementType.Value.USER_MANAGED)
+                .addSubscribedEvents(NotificationAdminProto.SubscribedEvents.newBuilder()
+                        .setEventTypeId("event-1")
+                        .addChannels(NotificationAdminProto.ChannelType.Value.EMAIL)
+                        .addChannels(NotificationAdminProto.ChannelType.Value.IN_APP)
+                        .addChannels(NotificationAdminProto.ChannelType.Value.UNKNOWN)
+                        .addEventSeverityList("INFO")
+                        .addEventSeverityList("ERROR")
+                        .build())
+                .addSubscribedEvents(NotificationAdminProto.SubscribedEvents.newBuilder()
+                        .setEventTypeId("event-2")
+                        .build())
+                .build();
+
+        DistributionListDetailsDto converted = underTest.convert(NotificationAdminProto.ListDistributionListGroupsResponse.newBuilder()
+                .addDistributionLists(list)
+                .build()).distributionLists().getFirst();
+
+        assertEquals(List.of(
+                new EventChannelPreferenceDto("event-1", Set.of(ChannelTypeDto.EMAIL, ChannelTypeDto.IN_APP), Set.of("INFO", "ERROR")),
+                new EventChannelPreferenceDto("event-2", Set.of(), Set.of())
+        ), converted.subscribedEvents());
     }
 }
 
