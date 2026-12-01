@@ -386,7 +386,7 @@ public class EnvironmentModificationService {
             throw new BadRequestException(validationResult.getFormattedErrors());
         }
         environmentTagUpdatePermissionService.validate(environment);
-        Json tags = environmentTagsDtoConverter.getTagsAfterRemovingUserDefinedKeys(environmentTags, tagKeys);
+        Json tags = environmentTagsDtoConverter.getTagsAfterRemovingUserDefinedKeys(environmentTags, tagKeys, environment.getCloudPlatform());
         return environmentDtoConverter.environmentToDto(modifyTags(environment, tags, Map.of(), tagKeys));
     }
 

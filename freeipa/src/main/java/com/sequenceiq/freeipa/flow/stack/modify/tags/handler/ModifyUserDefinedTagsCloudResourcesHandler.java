@@ -17,6 +17,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import com.sequenceiq.cloudbreak.cloud.CloudConnector;
+import com.sequenceiq.cloudbreak.cloud.TagKeyNormalizer;
 import com.sequenceiq.cloudbreak.cloud.context.AuthenticatedContext;
 import com.sequenceiq.cloudbreak.cloud.context.CloudContext;
 import com.sequenceiq.cloudbreak.cloud.gcp.tag.CloudPlatformTagKeyNormalizerProvider;
@@ -103,13 +104,13 @@ public class ModifyUserDefinedTagsCloudResourcesHandler extends ExceptionCatcher
         AuthenticatedContext ac = cloudConnector.authentication().authenticate(cloudContext, cloudCredential);
 
         StackTags stackTags = stack.getTags().getUnchecked(StackTags.class);
-        Map<String, String> tagsToUpdate = stackTags.getUserDefinedTagsWithoutDefaultTags(userDefinedTags);
+        TagKeyNormalizer tagKeyNormalizer = tagKeyNormalizerProvider.forPlatform(stack.getCloudPlatform());
+        Map<String, String> tagsToUpdate = stackTags.getUserDefinedTagsWithoutDefaultTags(userDefinedTags, tagKeyNormalizer);
         if (!tagsToUpdate.isEmpty()) {
             cloudConnector.resources().updateTags(ac, cloudResources, tagsToUpdate);
         }
 
-        Set<String> tagKeysToDelete = stackTags.getUserDefinedTagKeysWithoutProtectedTags(tagsToRemove,
-                tagKeyNormalizerProvider.forPlatform(stack.getCloudPlatform()));
+        Set<String> tagKeysToDelete = stackTags.getUserDefinedTagKeysWithoutProtectedTags(tagsToRemove, tagKeyNormalizer);
         if (!tagKeysToDelete.isEmpty()) {
             cloudConnector.resources().deleteTags(ac, cloudResources, tagKeysToDelete);
         }

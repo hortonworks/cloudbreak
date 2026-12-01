@@ -13,6 +13,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Component;
 
+import com.sequenceiq.cloudbreak.cloud.gcp.tag.CloudPlatformTagKeyNormalizerProvider;
 import com.sequenceiq.cloudbreak.cloud.model.StackTags;
 import com.sequenceiq.cloudbreak.cloud.scheduler.PollGroup;
 import com.sequenceiq.cloudbreak.cloud.store.InMemoryStateStore;
@@ -48,6 +49,9 @@ public class StackUpdater {
 
     @Inject
     private InstanceMetadataUpdateProperties instanceMetadataUpdateProperties;
+
+    @Inject
+    private CloudPlatformTagKeyNormalizerProvider tagKeyNormalizerProvider;
 
     public Stack updateStackStatus(Long stackId, DetailedStackStatus detailedStatus, String statusReason) {
         return doUpdateStackStatus(stackId, detailedStatus, statusReason);
@@ -166,7 +170,7 @@ public class StackUpdater {
         if (tagKeys != null && !tagKeys.isEmpty()) {
             LOGGER.info("Removing user defined tags {} for {}", tagKeys, stack.getResourceCrn());
             StackTags stackTags = stack.getTags().getUnchecked(StackTags.class);
-            stackTags.removeUserDefinedTags(tagKeys);
+            stackTags.removeUserDefinedTags(tagKeys, tagKeyNormalizerProvider.forPlatform(stack.getCloudPlatform()));
             stack.setTags(new Json(stackTags));
             stackService.save(stack);
         }

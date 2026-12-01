@@ -18,7 +18,6 @@
     "Microsoft.Network/loadBalancers/read",
     "Microsoft.Network/loadBalancers/write",
     "Microsoft.Resources/subscriptions/resourceGroups/read",
-    "Microsoft.Resources/subscriptions/resourceGroups/write",
     "Microsoft.DBforPostgreSQL/flexibleServers/read",
     "Microsoft.DBforPostgreSQL/flexibleServers/write",
     "Microsoft.DBforPostgreSQL/servers/read",

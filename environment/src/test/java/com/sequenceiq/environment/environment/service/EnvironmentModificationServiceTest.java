@@ -1275,7 +1275,7 @@ class EnvironmentModificationServiceTest {
                 .thenReturn(ValidationResult.builder().build());
         Json updatedTags = new Json(new EnvironmentTags(new HashMap<>(Map.of("project", "atlas")),
                 new HashMap<>(Map.of("creation-timestamp", "1773042126"))));
-        when(environmentTagsDtoConverter.getTagsAfterRemovingUserDefinedKeys(any(EnvironmentTags.class), eq(Set.of("owner"))))
+        when(environmentTagsDtoConverter.getTagsAfterRemovingUserDefinedKeys(any(EnvironmentTags.class), eq(Set.of("owner")), eq("AWS")))
                 .thenReturn(updatedTags);
         when(environmentService.updateTags(environment, updatedTags)).thenReturn(environment);
         when(environmentReactorFlowManager.triggerEnvironmentTagsModification(environment, Map.of(), Set.of("owner")))
@@ -1309,7 +1309,7 @@ class EnvironmentModificationServiceTest {
 
         assertEquals("missing action:ec2:DeleteTags", thrown.getMessage());
         assertEquals(List.of("ec2:DeleteTags : *"), thrown.getFailedActions());
-        verify(environmentTagsDtoConverter, never()).getTagsAfterRemovingUserDefinedKeys(any(), any());
+        verify(environmentTagsDtoConverter, never()).getTagsAfterRemovingUserDefinedKeys(any(), any(), any());
         verify(environmentReactorFlowManager, never()).triggerEnvironmentTagsModification(any(), any(), any());
         verify(environmentService, never()).updateTags(any(), any());
     }
@@ -1323,7 +1323,7 @@ class EnvironmentModificationServiceTest {
         when(environmentService.findByNameAndAccountIdAndArchivedIsFalse(ENVIRONMENT_NAME, ACCOUNT_ID)).thenReturn(Optional.of(environment));
         when(validatorService.validateTagKeysToRemove(eq(Set.of("owner")), any(EnvironmentTags.class), eq("AWS")))
                 .thenReturn(ValidationResult.builder().build());
-        when(environmentTagsDtoConverter.getTagsAfterRemovingUserDefinedKeys(any(EnvironmentTags.class), eq(Set.of("owner"))))
+        when(environmentTagsDtoConverter.getTagsAfterRemovingUserDefinedKeys(any(EnvironmentTags.class), eq(Set.of("owner")), eq("AWS")))
                 .thenReturn(new Json(new EnvironmentTags(new HashMap<>(Map.of("project", "atlas")),
                         new HashMap<>(Map.of("creation-timestamp", "1773042126")))));
         when(environmentReactorFlowManager.triggerEnvironmentTagsModification(environment, Map.of(), Set.of("owner")))

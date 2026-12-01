@@ -328,7 +328,9 @@ class EnvironmentTagsDtoConverterTest {
                 new HashMap<>(Map.of("owner", "john doe", "project", "atlas")),
                 new HashMap<>(Map.of("creation-timestamp", "1773042126")));
 
-        Json result = underTest.getTagsAfterRemovingUserDefinedKeys(existingTags, List.of("owner"));
+        when(tagKeyNormalizerProvider.forPlatform(CLOUD_PLATFORM_AWS)).thenReturn(TagKeyNormalizer.IDENTITY);
+
+        Json result = underTest.getTagsAfterRemovingUserDefinedKeys(existingTags, List.of("owner"), CLOUD_PLATFORM_AWS);
 
         EnvironmentTags resultTags = JsonUtil.readValueOpt(result.getValue(), EnvironmentTags.class).orElseThrow();
         assertThat(resultTags.getUserDefinedTags()).containsExactly(Map.entry("project", "atlas"));

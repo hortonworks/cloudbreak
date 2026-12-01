@@ -6,11 +6,14 @@ import static com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility.NONE;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.sequenceiq.cloudbreak.cloud.TagKeyNormalizer;
 import com.sequenceiq.cloudbreak.common.json.Json;
 import com.sequenceiq.cloudbreak.common.json.JsonUtil;
 
@@ -37,10 +40,14 @@ public class EnvironmentTags {
         return defaultTags;
     }
 
-    public EnvironmentTags removeUserDefinedTags(Collection<String> keys) {
+    /**
+     * Keys are matched after normalization, so on a platform with case-insensitive tag names {@code Owner} removes the stored {@code owner} tag too.
+     */
+    public EnvironmentTags removeUserDefinedTags(Collection<String> keys, TagKeyNormalizer tagKeyNormalizer) {
         Map<String, String> remainingUserDefinedTags = userDefinedTags != null ? new HashMap<>(userDefinedTags) : new HashMap<>();
         if (keys != null) {
-            remainingUserDefinedTags.keySet().removeAll(keys);
+            Set<String> normalizedKeys = keys.stream().map(tagKeyNormalizer::normalize).collect(Collectors.toSet());
+            remainingUserDefinedTags.keySet().removeIf(key -> normalizedKeys.contains(tagKeyNormalizer.normalize(key)));
         }
         return new EnvironmentTags(remainingUserDefinedTags, defaultTags != null ? new HashMap<>(defaultTags) : new HashMap<>());
     }

@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
@@ -51,9 +52,14 @@ public class StackTags {
         }
     }
 
-    public void removeUserDefinedTags(Collection<String> keys) {
+    /**
+     * Removes every user-defined tag whose key matches one of the given keys once both are normalized, the way the cloud provider
+     * matches them (Azure tag names are case-insensitive, for example), so the stored tags follow what was removed from the resources.
+     */
+    public void removeUserDefinedTags(Collection<String> keys, TagKeyNormalizer tagKeyNormalizer) {
         if (keys != null) {
-            keys.forEach(userDefinedTags::remove);
+            Set<String> normalizedKeys = keys.stream().map(tagKeyNormalizer::normalize).collect(Collectors.toSet());
+            userDefinedTags.keySet().removeIf(key -> normalizedKeys.contains(tagKeyNormalizer.normalize(key)));
         }
     }
 
@@ -75,14 +81,12 @@ public class StackTags {
                 .anyMatch(protectedKey -> tagKeyNormalizer.normalize(protectedKey).equals(normalizedRequestedKey));
     }
 
-    public Map<String, String> getUserDefinedTagsWithoutDefaultTags(Map<String, String> userDefinedTags) {
+    public Map<String, String> getUserDefinedTagsWithoutDefaultTags(Map<String, String> userDefinedTags, TagKeyNormalizer tagKeyNormalizer) {
         if (userDefinedTags == null) {
             return Map.of();
         }
         Map<String, String> result = new HashMap<>(userDefinedTags);
-        if (defaultTags != null) {
-            result.keySet().removeAll(defaultTags.keySet());
-        }
+        result.keySet().removeIf(key -> isProtectedTagKey(key, defaultTags, tagKeyNormalizer));
         return result;
     }
 

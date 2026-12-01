@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 
 import com.sequenceiq.cloudbreak.api.endpoint.v4.common.DetailedStackStatus;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.common.Status;
+import com.sequenceiq.cloudbreak.cloud.gcp.tag.CloudPlatformTagKeyNormalizerProvider;
 import com.sequenceiq.cloudbreak.cloud.model.CloudPlatformVariant;
 import com.sequenceiq.cloudbreak.cloud.model.StackTags;
 import com.sequenceiq.cloudbreak.cloud.store.InMemoryStateStore;
@@ -62,6 +63,9 @@ public class StackUpdater {
 
     @Inject
     private ProviderSyncStateChangeUsageSenderService providerSyncStateChangeUsageSenderService;
+
+    @Inject
+    private CloudPlatformTagKeyNormalizerProvider tagKeyNormalizerProvider;
 
     public Stack updateStackStatus(Long stackId, DetailedStackStatus detailedStatus) {
         return doUpdateStackStatus(stackId, detailedStatus.getStatus(), detailedStatus, "");
@@ -211,7 +215,7 @@ public class StackUpdater {
         if (tagKeys != null && !tagKeys.isEmpty()) {
             LOGGER.info("Removing user defined tags {} for {}", tagKeys, stack.getResourceCrn());
             StackTags stackTags = stack.getTags().getUnchecked(StackTags.class);
-            stackTags.removeUserDefinedTags(tagKeys);
+            stackTags.removeUserDefinedTags(tagKeys, tagKeyNormalizerProvider.forPlatform(stack.getCloudPlatform()));
             stack.setTags(new Json(stackTags));
             stackService.save(stack);
         }

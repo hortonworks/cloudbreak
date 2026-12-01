@@ -105,8 +105,8 @@ public class EnvironmentTagsDtoConverter {
                 tagKeyNormalizerProvider.forPlatform(cloudPlatform));
     }
 
-    public Json getTagsAfterRemovingUserDefinedKeys(EnvironmentTags environmentTags, Collection<String> keys) {
-        return new Json(environmentTags.removeUserDefinedTags(keys));
+    public Json getTagsAfterRemovingUserDefinedKeys(EnvironmentTags environmentTags, Collection<String> keys, String cloudPlatform) {
+        return new Json(environmentTags.removeUserDefinedTags(keys, tagKeyNormalizerProvider.forPlatform(cloudPlatform)));
     }
 
     public Json getTags(EnvironmentEditDto editDto, EnvironmentTags environmentTags) {

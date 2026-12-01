@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -21,6 +22,8 @@ class StackTagsTest {
     private static final Map<String, String> DEFAULT_TAGS = new HashMap<>(Map.of("owner", "john doe", "creation-timestamp", "1773042126"));
 
     private static final Map<String, String> UPDATED_USER_DEFINED_TAGS = Map.of("custom", "value2", "application", "app");
+
+    private static final TagKeyNormalizer LOWER_CASE = key -> key.toLowerCase(Locale.ROOT);
 
     private StackTags stackTags;
 
@@ -49,16 +52,47 @@ class StackTagsTest {
 
     @Test
     void getUserDefinedTagsWithoutDefaultTags() {
-        assertEquals(Map.of("custom", "value"), stackTags.getUserDefinedTagsWithoutDefaultTags(Map.of("custom", "value", "owner", "jane doe")));
+        assertEquals(Map.of("custom", "value"), stackTags.getUserDefinedTagsWithoutDefaultTags(Map.of("custom", "value", "owner", "jane doe"),
+                TagKeyNormalizer.IDENTITY));
+    }
+
+    @Test
+    void getUserDefinedTagsWithoutDefaultTagsKeepsDifferentlyCasedKeysWithIdentityNormalizer() {
+        assertEquals(Map.of("custom", "value", "Owner", "jane doe"),
+                stackTags.getUserDefinedTagsWithoutDefaultTags(Map.of("custom", "value", "Owner", "jane doe"), TagKeyNormalizer.IDENTITY));
+    }
+
+    @Test
+    void getUserDefinedTagsWithoutDefaultTagsFiltersDefaultTagsCaseInsensitively() {
+        assertEquals(Map.of("custom", "value"),
+                stackTags.getUserDefinedTagsWithoutDefaultTags(Map.of("custom", "value", "Owner", "jane doe"), LOWER_CASE));
     }
 
     @Test
     void testRemoveUserDefinedTags() {
-        stackTags.removeUserDefinedTags(Set.of("custom"));
+        stackTags.removeUserDefinedTags(Set.of("custom"), TagKeyNormalizer.IDENTITY);
 
         assertEquals(Map.of(), stackTags.getUserDefinedTags());
         assertEquals(APPLICATION_TAGS, stackTags.getApplicationTags());
         assertEquals(DEFAULT_TAGS, stackTags.getDefaultTags());
+    }
+
+    @Test
+    void testRemoveUserDefinedTagsRemovesDifferentlyCasedKeyWithCaseInsensitiveNormalizer() {
+        StackTags tags = new StackTags(new HashMap<>(Map.of("Custom", "value", "other", "value")), APPLICATION_TAGS, DEFAULT_TAGS);
+
+        tags.removeUserDefinedTags(Set.of("custom"), LOWER_CASE);
+
+        assertEquals(Map.of("other", "value"), tags.getUserDefinedTags());
+    }
+
+    @Test
+    void testRemoveUserDefinedTagsKeepsDifferentlyCasedKeyWithIdentityNormalizer() {
+        StackTags tags = new StackTags(new HashMap<>(Map.of("Custom", "value")), APPLICATION_TAGS, DEFAULT_TAGS);
+
+        tags.removeUserDefinedTags(Set.of("custom"), TagKeyNormalizer.IDENTITY);
+
+        assertEquals(Map.of("Custom", "value"), tags.getUserDefinedTags());
     }
 
     @Test

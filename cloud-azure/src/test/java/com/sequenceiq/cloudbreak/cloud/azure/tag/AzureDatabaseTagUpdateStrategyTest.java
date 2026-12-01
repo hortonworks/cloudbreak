@@ -143,6 +143,28 @@ class AzureDatabaseTagUpdateStrategyTest {
         verifyNoInteractions(azureClient);
     }
 
+    @Test
+    void testUpdateTagsAzureFlexibleDatabaseServerReplacesExistingTagWithDifferentKeyCase() {
+        CloudResource cloudResource = buildResource(ResourceType.AZURE_DATABASE, null, FLEXIBLE_SERVER_RESOURCE_REFERENCE);
+        when(azureClientService.getClient(cloudContext, cloudCredential)).thenReturn(azureClient);
+        when(azureClient.getFlexibleServerTags(FLEXIBLE_SERVER_RESOURCE_REFERENCE)).thenReturn(Map.of("owner", "old", "existingKey", "existingValue"));
+
+        underTest.updateTags(authenticatedContext, cloudResource, Map.of("Owner", "new"));
+
+        verify(azureClient).updateFlexibleServerTags(FLEXIBLE_SERVER_RESOURCE_REFERENCE, Map.of("Owner", "new", "existingKey", "existingValue"));
+    }
+
+    @Test
+    void testDeleteTagsAzureSingleDatabaseServerRemovesExistingTagWithDifferentKeyCase() {
+        CloudResource cloudResource = buildResource(ResourceType.AZURE_DATABASE, null, SINGLE_SERVER_RESOURCE_REFERENCE);
+        when(azureClientService.getClient(cloudContext, cloudCredential)).thenReturn(azureClient);
+        when(azureClient.getSingleServerTags(SINGLE_SERVER_RESOURCE_REFERENCE)).thenReturn(Map.of("Owner", "value", "existingKey", "existingValue"));
+
+        underTest.deleteTags(authenticatedContext, cloudResource, Set.of("owner"));
+
+        verify(azureClient).updateSingleServerTags(SINGLE_SERVER_RESOURCE_REFERENCE, Map.of("existingKey", "existingValue"));
+    }
+
     private CloudResource buildResource(ResourceType type, String instanceId, String reference) {
         return CloudResource.builder()
                 .withType(type)

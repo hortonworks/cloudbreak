@@ -8,8 +8,10 @@ import static com.sequenceiq.common.api.type.ResourceType.AZURE_NETWORK_INTERFAC
 import static com.sequenceiq.common.api.type.ResourceType.AZURE_PUBLIC_IP;
 import static com.sequenceiq.common.api.type.ResourceType.AZURE_RESOURCE_GROUP;
 import static com.sequenceiq.common.api.type.ResourceType.AZURE_SECURITY_GROUP;
+import static com.sequenceiq.common.model.DefaultApplicationTag.RESOURCE_CRN;
 
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiFunction;
 
@@ -20,7 +22,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
-import com.sequenceiq.cloudbreak.cloud.TagUpdateStrategy;
 import com.sequenceiq.cloudbreak.cloud.azure.client.AzureClient;
 import com.sequenceiq.cloudbreak.cloud.azure.client.AzureClientService;
 import com.sequenceiq.cloudbreak.cloud.context.AuthenticatedContext;
@@ -34,7 +35,7 @@ import com.sequenceiq.common.api.type.ResourceType;
  * reference or by name) are captured in {@link #OPS_BY_TYPE} instead of one subclass per resource type.
  */
 @Service
-public class AzureSingleResourceTagUpdateStrategy implements TagUpdateStrategy {
+public class AzureSingleResourceTagUpdateStrategy implements AzureTagUpdateStrategy {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(AzureSingleResourceTagUpdateStrategy.class);
 
@@ -71,7 +72,11 @@ public class AzureSingleResourceTagUpdateStrategy implements TagUpdateStrategy {
         if (StringUtils.isBlank(resourceId)) {
             logSkippingTagUpdate(cloudResource, ops);
         } else {
-            applyTagUpdate(azureClient(authenticatedContext), ops, resourceId, tags);
+            AzureClient azureClient = azureClient(authenticatedContext);
+            Map<String, String> existingTags = ops.tagGetter().apply(azureClient, resourceId);
+            if (isOwnedByStack(authenticatedContext, cloudResource, existingTags, "update")) {
+                writeMergedTags(azureClient, ops, resourceId, existingTags, tags);
+            }
         }
     }
 
@@ -82,7 +87,11 @@ public class AzureSingleResourceTagUpdateStrategy implements TagUpdateStrategy {
         if (StringUtils.isBlank(resourceId)) {
             logSkippingTagDeletion(cloudResource, ops);
         } else {
-            applyTagDeletion(azureClient(authenticatedContext), ops, resourceId, tagKeys);
+            AzureClient azureClient = azureClient(authenticatedContext);
+            Map<String, String> existingTags = ops.tagGetter().apply(azureClient, resourceId);
+            if (isOwnedByStack(authenticatedContext, cloudResource, existingTags, "deletion")) {
+                writeRemainingTags(azureClient, ops, resourceId, existingTags, tagKeys);
+            }
         }
     }
 
@@ -91,7 +100,8 @@ public class AzureSingleResourceTagUpdateStrategy implements TagUpdateStrategy {
      * read-merge-write logic for a resource type owned by this class, without going through {@link CloudResource}.
      */
     void applyTagUpdate(AzureClient azureClient, ResourceType resourceType, String resourceId, Map<String, String> tags) {
-        applyTagUpdate(azureClient, OPS_BY_TYPE.get(resourceType), resourceId, tags);
+        ResourceOps ops = OPS_BY_TYPE.get(resourceType);
+        writeMergedTags(azureClient, ops, resourceId, ops.tagGetter().apply(azureClient, resourceId), tags);
     }
 
     /**
@@ -99,29 +109,39 @@ public class AzureSingleResourceTagUpdateStrategy implements TagUpdateStrategy {
      * read-remove-write logic for a resource type owned by this class, without going through {@link CloudResource}.
      */
     void applyTagDeletion(AzureClient azureClient, ResourceType resourceType, String resourceId, Set<String> tagKeys) {
-        applyTagDeletion(azureClient, OPS_BY_TYPE.get(resourceType), resourceId, tagKeys);
+        ResourceOps ops = OPS_BY_TYPE.get(resourceType);
+        writeRemainingTags(azureClient, ops, resourceId, ops.tagGetter().apply(azureClient, resourceId), tagKeys);
     }
 
-    private void applyTagUpdate(AzureClient azureClient, ResourceOps ops, String resourceId, Map<String, String> tags) {
-        Map<String, String> existingTags = ops.tagGetter().apply(azureClient, resourceId);
-        if (tagsAlreadyUpToDate(existingTags, tags)) {
-            LOGGER.debug("Tags for {} {} are already up to date, skipping update.", ops.label(), resourceId);
-        } else {
-            Map<String, String> mergedTags = mergeTags(existingTags, tags);
-            logTagUpdate(LOGGER, resourceId, mergedTags);
-            ops.tagUpdater().update(azureClient, resourceId, mergedTags);
-        }
+    private void writeMergedTags(AzureClient azureClient, ResourceOps ops, String resourceId, Map<String, String> existingTags,
+            Map<String, String> tags) {
+        mergeAndWriteTags(LOGGER, ops.label(), resourceId, existingTags, tags,
+                mergedTags -> ops.tagUpdater().update(azureClient, resourceId, mergedTags));
     }
 
-    private void applyTagDeletion(AzureClient azureClient, ResourceOps ops, String resourceId, Set<String> tagKeys) {
-        Map<String, String> existingTags = ops.tagGetter().apply(azureClient, resourceId);
-        if (hasTagKeysToDelete(existingTags, tagKeys)) {
-            Map<String, String> remainingTags = removeTagKeys(existingTags, tagKeys);
-            logTagDeletion(LOGGER, resourceId, tagKeys, existingTags, remainingTags.keySet());
-            ops.tagUpdater().update(azureClient, resourceId, remainingTags);
-        } else {
-            LOGGER.debug("No tags to delete for {} {}, skipping.", ops.label(), resourceId);
+    private void writeRemainingTags(AzureClient azureClient, ResourceOps ops, String resourceId, Map<String, String> existingTags,
+            Set<String> tagKeys) {
+        removeAndWriteTags(LOGGER, ops.label(), resourceId, existingTags, tagKeys,
+                remainingTags -> ops.tagUpdater().update(azureClient, resourceId, remainingTags));
+    }
+
+    /**
+     * A resource group is only re-tagged when CDP created it for this stack (MULTIPLE resource group usage), which its resource CRN tag
+     * tells. A group the customer brought (SINGLE usage) may hold other workloads, and its tags belong to the customer.
+     */
+    private boolean isOwnedByStack(AuthenticatedContext authenticatedContext, CloudResource cloudResource, Map<String, String> existingTags,
+            String operation) {
+        boolean owned = true;
+        if (cloudResource.getType() == AZURE_RESOURCE_GROUP) {
+            String stackCrn = authenticatedContext.getCloudContext().getCrn();
+            Optional<String> ownerCrn = findTagValue(existingTags, RESOURCE_CRN.key());
+            owned = stackCrn != null && ownerCrn.filter(stackCrn::equals).isPresent();
+            if (!owned) {
+                LOGGER.info("Skipping tag {} for resource group {}: it was not created for {}, its {} tag is {}.", operation,
+                        cloudResource.getName(), stackCrn, RESOURCE_CRN.key(), ownerCrn.orElse("missing"));
+            }
         }
+        return owned;
     }
 
     private String resolveResourceId(CloudResource cloudResource, ResourceOps ops) {

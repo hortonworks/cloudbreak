@@ -1,6 +1,7 @@
 package com.sequenceiq.freeipa.service.stack;
 
 import static com.sequenceiq.cloudbreak.common.mappable.CloudPlatform.AWS;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
@@ -16,7 +17,9 @@ import static org.mockito.Mockito.when;
 
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,6 +31,8 @@ import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
+import com.sequenceiq.cloudbreak.cloud.gcp.tag.CloudPlatformTagKeyNormalizerProvider;
+import com.sequenceiq.cloudbreak.cloud.model.StackTags;
 import com.sequenceiq.cloudbreak.cloud.scheduler.PollGroup;
 import com.sequenceiq.cloudbreak.cloud.store.InMemoryStateStore;
 import com.sequenceiq.cloudbreak.common.imdupdate.InstanceMetadataUpdateProperties;
@@ -69,6 +74,9 @@ public class StackUpdaterTest {
     @Mock
     private ServiceStatusRawMessageTransformer serviceStatusRawMessageTransformer;
 
+    @Mock
+    private CloudPlatformTagKeyNormalizerProvider tagKeyNormalizerProvider;
+
     @InjectMocks
     private StackUpdater underTest;
 
@@ -101,6 +109,19 @@ public class StackUpdaterTest {
         underTest.updateSupportedImdsVersion(1L, InstanceMetadataUpdateType.IMDS_HTTP_TOKEN_REQUIRED);
 
         verify(stackService).save(any());
+    }
+
+    @Test
+    void testRemoveUserDefinedTagsUsesNormalizerOfStackPlatform() {
+        stack = new Stack();
+        stack.setCloudPlatform("AZURE");
+        stack.setTags(new Json(new StackTags(new HashMap<>(Map.of("Custom", "value", "other", "value")), Map.of(), Map.of())));
+        when(tagKeyNormalizerProvider.forPlatform("AZURE")).thenReturn(key -> key.toLowerCase(Locale.ROOT));
+
+        underTest.removeUserDefinedTags(stack, Set.of("custom"));
+
+        assertThat(stack.getTags().getUnchecked(StackTags.class).getUserDefinedTags()).containsOnly(Map.entry("other", "value"));
+        verify(stackService).save(stack);
     }
 
     private void mockGetTypes() {

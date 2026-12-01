@@ -4,11 +4,13 @@ import static java.util.Map.entry;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
+import com.sequenceiq.cloudbreak.cloud.TagKeyNormalizer;
 import com.sequenceiq.cloudbreak.common.json.Json;
 
 class EnvironmentTagsTest {
@@ -78,17 +80,37 @@ class EnvironmentTagsTest {
                 new HashMap<>(Map.of("owner", "john doe", "project", "atlas")),
                 new HashMap<>(Map.of("creation-timestamp", "1773042126")));
 
-        EnvironmentTags result = environmentTags.removeUserDefinedTags(Set.of("owner"));
+        EnvironmentTags result = environmentTags.removeUserDefinedTags(Set.of("owner"), TagKeyNormalizer.IDENTITY);
 
         assertThat(result.getUserDefinedTags()).containsExactly(Map.entry("project", "atlas"));
         assertThat(result.getDefaultTags()).containsExactly(Map.entry("creation-timestamp", "1773042126"));
     }
 
     @Test
+    void removeUserDefinedTagsMatchesKeysAfterNormalization() {
+        EnvironmentTags environmentTags = new EnvironmentTags(
+                new HashMap<>(Map.of("Owner", "john doe", "project", "atlas")),
+                new HashMap<>(Map.of("creation-timestamp", "1773042126")));
+
+        EnvironmentTags result = environmentTags.removeUserDefinedTags(Set.of("owner"), key -> key.toLowerCase(Locale.ROOT));
+
+        assertThat(result.getUserDefinedTags()).containsExactly(Map.entry("project", "atlas"));
+    }
+
+    @Test
+    void removeUserDefinedTagsKeepsDifferentlyCasedKeyWithIdentityNormalizer() {
+        EnvironmentTags environmentTags = new EnvironmentTags(new HashMap<>(Map.of("Owner", "john doe")), Map.of());
+
+        EnvironmentTags result = environmentTags.removeUserDefinedTags(Set.of("owner"), TagKeyNormalizer.IDENTITY);
+
+        assertThat(result.getUserDefinedTags()).containsExactly(Map.entry("Owner", "john doe"));
+    }
+
+    @Test
     void removeUserDefinedTagsIsNoOpForMissingKeys() {
         EnvironmentTags environmentTags = new EnvironmentTags(Map.of("project", "atlas"), Map.of());
 
-        EnvironmentTags result = environmentTags.removeUserDefinedTags(Set.of("missing"));
+        EnvironmentTags result = environmentTags.removeUserDefinedTags(Set.of("missing"), TagKeyNormalizer.IDENTITY);
 
         assertThat(result.getUserDefinedTags()).containsExactly(Map.entry("project", "atlas"));
     }
@@ -97,7 +119,7 @@ class EnvironmentTagsTest {
     void removeUserDefinedTagsHandlesNullUserDefinedTags() {
         EnvironmentTags environmentTags = new EnvironmentTags(null, Map.of("creation-timestamp", "1773042126"));
 
-        EnvironmentTags result = environmentTags.removeUserDefinedTags(Set.of("owner"));
+        EnvironmentTags result = environmentTags.removeUserDefinedTags(Set.of("owner"), TagKeyNormalizer.IDENTITY);
 
         assertThat(result.getUserDefinedTags()).isEmpty();
         assertThat(result.getDefaultTags()).containsExactly(Map.entry("creation-timestamp", "1773042126"));

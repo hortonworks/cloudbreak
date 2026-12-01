@@ -27,6 +27,9 @@ import com.sequenceiq.cloudbreak.common.mappable.CloudPlatform;
  * <p>Every strategy reads the resource's current tags before writing the merged map back, so the read action is
  * required alongside the write one: missing only the read would let this check pass and then fail
  * mid-propagation. Keep each read next to its matching write in the role definition.</p>
+ *
+ * <p>Resource groups are the exception: only the read is required. A group is re-tagged only when CDP created it for the
+ * stack (MULTIPLE resource group usage), and a credential that can create resource groups can also write them.</p>
  */
 @Component
 public class AzureEnvironmentTagUpdatePermissionValidator implements EnvironmentTagUpdatePermissionValidator {

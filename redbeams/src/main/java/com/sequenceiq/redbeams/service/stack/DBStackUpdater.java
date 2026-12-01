@@ -14,6 +14,7 @@ import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 
 import com.sequenceiq.cloudbreak.cloud.context.CloudContext;
+import com.sequenceiq.cloudbreak.cloud.gcp.tag.CloudPlatformTagKeyNormalizerProvider;
 import com.sequenceiq.cloudbreak.cloud.model.CloudCredential;
 import com.sequenceiq.cloudbreak.cloud.model.DatabaseStack;
 import com.sequenceiq.cloudbreak.cloud.model.StackTags;
@@ -45,6 +46,9 @@ public class DBStackUpdater {
 
     @Inject
     private DatabaseServerSslCertificateSyncService databaseServerSslCertificateSyncService;
+
+    @Inject
+    private CloudPlatformTagKeyNormalizerProvider tagKeyNormalizerProvider;
 
     public void updateSslConfig(long id, CloudContext cloudContext, CloudCredential cloudCredential, DatabaseStack databaseStack) {
         Optional<DBStack> dbStackOpt = dbStackService.findById(id);
@@ -118,7 +122,7 @@ public class DBStackUpdater {
         LOGGER.info("Modifying user defined tags for {}, updating {}, removing {}", stack.getResourceCrn(), userDefinedTags, tagKeysToRemove);
         StackTags stackTags = stack.getTags().getUnchecked(StackTags.class);
         stackTags.updateUserDefinedTags(userDefinedTags);
-        stackTags.removeUserDefinedTags(tagKeysToRemove);
+        stackTags.removeUserDefinedTags(tagKeysToRemove, tagKeyNormalizerProvider.forPlatform(stack.getCloudPlatform()));
         stack.setTags(new Json(stackTags));
         dbStackService.save(stack);
     }

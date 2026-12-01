@@ -16,6 +16,7 @@ import static org.mockito.Mockito.when;
 import java.security.cert.X509Certificate;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -29,7 +30,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
+import com.sequenceiq.cloudbreak.cloud.TagKeyNormalizer;
 import com.sequenceiq.cloudbreak.cloud.context.CloudContext;
+import com.sequenceiq.cloudbreak.cloud.gcp.tag.CloudPlatformTagKeyNormalizerProvider;
 import com.sequenceiq.cloudbreak.cloud.model.CloudCredential;
 import com.sequenceiq.cloudbreak.cloud.model.DatabaseStack;
 import com.sequenceiq.cloudbreak.common.exception.NotFoundException;
@@ -76,6 +79,9 @@ public class DBStackUpdaterTest {
 
     @Mock
     private SslConfigService sslConfigService;
+
+    @Mock
+    private CloudPlatformTagKeyNormalizerProvider tagKeyNormalizerProvider;
 
     @Captor
     private ArgumentCaptor<SslConfig> sslConfigArgumentCaptor;
@@ -243,6 +249,7 @@ public class DBStackUpdaterTest {
     void testModifyUserDefinedTags() {
         DBStack stack = stack();
         when(dbStackService.getById(STACK_ID)).thenReturn(stack);
+        when(tagKeyNormalizerProvider.forPlatform("AWS")).thenReturn(TagKeyNormalizer.IDENTITY);
 
         underTest.modifyUserDefinedTags(STACK_ID, Map.of("owner", "jane doe", "custom", "custom"), Set.of("toRemove"));
 
@@ -251,11 +258,26 @@ public class DBStackUpdaterTest {
     }
 
     @Test
+    void testModifyUserDefinedTagsRemovesTagsWithNormalizerOfStackPlatform() {
+        DBStack stack = stack();
+        stack.setCloudPlatform("AZURE");
+        stack.setTags(stackTags(Map.of("Custom", "value", "other", "value")));
+        when(dbStackService.getById(STACK_ID)).thenReturn(stack);
+        when(tagKeyNormalizerProvider.forPlatform("AZURE")).thenReturn(key -> key.toLowerCase(Locale.ROOT));
+
+        underTest.modifyUserDefinedTags(STACK_ID, Map.of(), Set.of("custom"));
+
+        assertEquals(stackTags(Map.of("other", "value")), stack.getTags());
+        verify(dbStackService).save(stack);
+    }
+
+    @Test
     void testModifyUserDefinedTagsRetriesWithRefetchedStackOnConcurrentUpdate() {
         DBStack staleStack = stack();
         DBStack freshStack = stack();
         when(dbStackService.getById(STACK_ID)).thenReturn(staleStack, freshStack);
         when(dbStackService.save(staleStack)).thenThrow(new ObjectOptimisticLockingFailureException(DBStack.class, STACK_ID));
+        when(tagKeyNormalizerProvider.forPlatform("AWS")).thenReturn(TagKeyNormalizer.IDENTITY);
 
         underTest.modifyUserDefinedTags(STACK_ID, Map.of("custom", "custom"), Set.of("toRemove"));
 
@@ -266,6 +288,7 @@ public class DBStackUpdaterTest {
     @Test
     void testModifyUserDefinedTagsFailsWhenRetryAlsoConflicts() {
         when(dbStackService.getById(STACK_ID)).thenReturn(stack(), stack());
+        when(tagKeyNormalizerProvider.forPlatform("AWS")).thenReturn(TagKeyNormalizer.IDENTITY);
         when(dbStackService.save(any(DBStack.class))).thenThrow(new ObjectOptimisticLockingFailureException(DBStack.class, STACK_ID));
 
         assertThrows(ObjectOptimisticLockingFailureException.class,
@@ -284,6 +307,7 @@ public class DBStackUpdaterTest {
     private DBStack stack() {
         DBStack stack = new DBStack();
         stack.setResourceCrn("resourceCrn");
+        stack.setCloudPlatform("AWS");
         stack.setTags(stackTags(Map.of("owner", "john doe", "toRemove", "value")));
         return stack;
     }

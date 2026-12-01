@@ -1,6 +1,7 @@
 package com.sequenceiq.cloudbreak.repository;
 
 import static com.sequenceiq.cloudbreak.common.mappable.CloudPlatform.AWS;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -10,7 +11,10 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,11 +25,14 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import com.sequenceiq.cloudbreak.TestUtil;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.common.DetailedStackStatus;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.common.Status;
+import com.sequenceiq.cloudbreak.cloud.gcp.tag.CloudPlatformTagKeyNormalizerProvider;
+import com.sequenceiq.cloudbreak.cloud.model.StackTags;
 import com.sequenceiq.cloudbreak.cloud.scheduler.PollGroup;
 import com.sequenceiq.cloudbreak.common.imdupdate.InstanceMetadataUpdateProperties;
 import com.sequenceiq.cloudbreak.common.imdupdate.InstanceMetadataUpdateType;
 import com.sequenceiq.cloudbreak.common.imdupdate.InstanceMetadataUpdateTypeMetadata;
 import com.sequenceiq.cloudbreak.common.imdupdate.InstanceMetadataUpdateTypeProperty;
+import com.sequenceiq.cloudbreak.common.json.Json;
 import com.sequenceiq.cloudbreak.converter.scheduler.StatusToPollGroupConverter;
 import com.sequenceiq.cloudbreak.domain.stack.Stack;
 import com.sequenceiq.cloudbreak.domain.stack.StackStatus;
@@ -55,6 +62,9 @@ public class StackUpdaterTest {
 
     @Mock
     private InstanceMetadataUpdateProperties instanceMetadataUpdateProperties;
+
+    @Mock
+    private CloudPlatformTagKeyNormalizerProvider tagKeyNormalizerProvider;
 
     @InjectMocks
     private StackUpdater underTest;
@@ -155,6 +165,19 @@ public class StackUpdaterTest {
         underTest.updateSupportedImdsVersionIfNecessary(1L, InstanceMetadataUpdateType.IMDS_HTTP_TOKEN_REQUIRED);
 
         verify(stackService).save(any());
+    }
+
+    @Test
+    void testRemoveUserDefinedTagsUsesNormalizerOfStackPlatform() {
+        Stack stack = new Stack();
+        stack.setCloudPlatform("AZURE");
+        stack.setTags(new Json(new StackTags(new HashMap<>(Map.of("Custom", "value", "other", "value")), Map.of(), Map.of())));
+        when(tagKeyNormalizerProvider.forPlatform("AZURE")).thenReturn(key -> key.toLowerCase(Locale.ROOT));
+
+        underTest.removeUserDefinedTags(stack, Set.of("custom"));
+
+        assertThat(stack.getTags().getUnchecked(StackTags.class).getUserDefinedTags()).containsOnly(Map.entry("other", "value"));
+        verify(stackService).save(stack);
     }
 
     private void mockImdsUpdateTypes() {
