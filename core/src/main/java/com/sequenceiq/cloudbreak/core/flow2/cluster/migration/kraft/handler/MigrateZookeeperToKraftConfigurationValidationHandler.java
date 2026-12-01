@@ -68,6 +68,7 @@ public class MigrateZookeeperToKraftConfigurationValidationHandler extends Excep
             }
             zookeeperToKraftMigrationValidator.validateZookeeperToKraftMigrationState(kraftMigrationStatus);
             kraftAclValidationOrchestratorService.validateKraftAcls(stack);
+            kraftMigrationService.alignKafkaBrokerMetadataStore(stack);
         } catch (Exception e) {
             LOGGER.error("Migrate Zookeeper to KRaft configuration validation failed.", e);
             return new MigrateZookeeperToKraftConfigurationFailureEvent(stackId, e);

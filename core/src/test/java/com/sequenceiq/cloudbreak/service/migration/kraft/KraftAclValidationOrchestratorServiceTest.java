@@ -48,6 +48,8 @@ class KraftAclValidationOrchestratorServiceTest {
 
     private static final String SECOND_BROKER_FQDN = "broker1.example.com";
 
+    private static final String THIRD_BROKER_FQDN = "broker2.example.com";
+
     private static final String CHECK_KRAFT_ACLS_STATE = "kafka/check-kraft-acls";
 
     private static final int MAX_RETRY = 60;
@@ -169,6 +171,27 @@ class KraftAclValidationOrchestratorServiceTest {
 
         assertEquals("The KRaft cluster ACL validation failed on the Kafka broker nodes. " + BROKER_FQDN + ": No cluster ACL belongs to the KRaft principal",
                 result.getMessage());
+    }
+
+    @Test
+    void testValidateKraftAclsReportsEachFailureReasonOnceWithTheHostsThatFailedForIt() throws CloudbreakOrchestratorFailedException {
+        setUpKafkaBrokerLocations(BROKER_FQDN, SECOND_BROKER_FQDN, THIRD_BROKER_FQDN);
+        Set<Node> brokerNodes = Set.of(node(BROKER_FQDN), node(SECOND_BROKER_FQDN), node(THIRD_BROKER_FQDN));
+        when(stackUtil.collectReachableAndUnreachableNodes(stack, Set.of(BROKER_FQDN, SECOND_BROKER_FQDN, THIRD_BROKER_FQDN)))
+                .thenReturn(new NodeReachabilityResult(brokerNodes, Set.of()));
+        OrchestratorStateParams stateParams = setUpStateParams(brokerNodes);
+        Multimap<String, String> nodesWithErrors = ArrayListMultimap.create();
+        nodesWithErrors.put(THIRD_BROKER_FQDN, "Failed to load SSL keystore of type jks");
+        nodesWithErrors.put(SECOND_BROKER_FQDN, "Kerberos login failed");
+        nodesWithErrors.put(BROKER_FQDN, "Failed to load SSL keystore of type jks");
+        CloudbreakOrchestratorFailedException runnerFailure =
+                new CloudbreakOrchestratorFailedException("Failed: Orchestrator component went failed in 1 min(s)", nodesWithErrors);
+        doThrow(new CloudbreakOrchestratorFailedException(runnerFailure.getMessage(), runnerFailure)).when(hostOrchestrator).runOrchestratorState(stateParams);
+
+        CloudbreakServiceException result = assertThrows(CloudbreakServiceException.class, () -> underTest.validateKraftAcls(stack));
+
+        assertEquals("The KRaft cluster ACL validation failed on the Kafka broker nodes. " + BROKER_FQDN + ", " + THIRD_BROKER_FQDN
+                + ": Failed to load SSL keystore of type jks; " + SECOND_BROKER_FQDN + ": Kerberos login failed", result.getMessage());
     }
 
     @Test

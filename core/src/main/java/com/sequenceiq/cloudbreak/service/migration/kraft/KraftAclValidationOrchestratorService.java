@@ -1,7 +1,9 @@
 package com.sequenceiq.cloudbreak.service.migration.kraft;
 
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -101,9 +103,13 @@ public class KraftAclValidationOrchestratorService {
         while (current != null) {
             if (current instanceof CloudbreakOrchestratorException orchestratorException && !orchestratorException.getNodesWithErrors().isEmpty()) {
                 Multimap<String, String> nodesWithErrors = orchestratorException.getNodesWithErrors();
-                return nodesWithErrors.keySet().stream()
+                // The brokers usually fail for the same reason, so the hosts are grouped by their failure reason to report each reason once
+                Map<String, List<String>> hostsByFailureReason = nodesWithErrors.keySet().stream()
                         .sorted()
-                        .map(host -> String.format("%s: %s", host, String.join(" | ", nodesWithErrors.get(host))))
+                        .collect(Collectors.groupingBy(host -> String.join(" | ", nodesWithErrors.get(host)), LinkedHashMap::new, Collectors.toList()));
+                return hostsByFailureReason.entrySet().stream()
+                        .map(hostsWithFailureReason -> String.format("%s: %s", String.join(", ", hostsWithFailureReason.getValue()),
+                                hostsWithFailureReason.getKey()))
                         .collect(Collectors.joining("; "));
             }
             current = current.getCause();
