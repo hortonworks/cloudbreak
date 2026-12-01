@@ -27,6 +27,8 @@ public interface ClusterModificationService {
 
     void configureZookeeperToKraftMigration(StackDtoDelegate stackDtoDelegate) throws CloudbreakException;
 
+    void alignKafkaBrokerMetadataStore(StackDtoDelegate stackDtoDelegate);
+
     void migrateZookeeperToKraft(StackDtoDelegate stackDtoDelegate) throws CloudbreakException;
 
     void finalizeZookeeperToKraftMigration(StackDtoDelegate stackDtoDelegate) throws CloudbreakException;

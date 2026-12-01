@@ -261,6 +261,11 @@ public class ClouderaManagerModificationService implements ClusterModificationSe
     }
 
     @Override
+    public void alignKafkaBrokerMetadataStore(StackDtoDelegate stackDtoDelegate) {
+        clouderaManagerKraftMigrationService.alignKafkaBrokerMetadataStore(v31Client, stackDtoDelegate);
+    }
+
+    @Override
     public void migrateZookeeperToKraft(StackDtoDelegate stackDtoDelegate) {
         clouderaManagerKraftMigrationService.migrateZookeeperToKraft(v31Client, stackDtoDelegate);
     }
