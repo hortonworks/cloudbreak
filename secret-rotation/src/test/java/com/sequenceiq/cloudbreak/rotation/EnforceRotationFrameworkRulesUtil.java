@@ -8,7 +8,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
-import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -44,8 +43,6 @@ public class EnforceRotationFrameworkRulesUtil {
                             String.format("Rotation enum %s does not have corresponding entry in messages property file.", rotationEnum));
                 });
         getSecretTypeStream()
-                .map(rotationEnum -> (SecretType) rotationEnum)
-                .filter(Predicate.not(SecretType::internal))
                 .forEach(rotationEnum -> {
                     String code = rotationEnum.getClazz().getSimpleName() + "." + SecretListField.DISPLAY_NAME +  "." + rotationEnum.value();
                     assertDoesNotThrow(() -> messageSource.getMessage(code, null, Locale.getDefault()),

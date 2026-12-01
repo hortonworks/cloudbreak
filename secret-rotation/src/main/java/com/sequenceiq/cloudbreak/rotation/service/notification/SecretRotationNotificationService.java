@@ -19,11 +19,10 @@ public class SecretRotationNotificationService {
 
     public String getMessage(SerializableRotationEnum rotationEnum, SecretListField secretListField) {
         String code = rotationEnum.getClazz().getSimpleName() + "." + secretListField.name() + "." + rotationEnum.value();
-        try {
-            return cloudbreakMessagesService.getMessage(code);
-        } catch (Exception e) {
-            LOGGER.error("Failed to get message for property: {}", code, e);
-            return rotationEnum.value();
-        }
+        return cloudbreakMessagesService.getMessageIfExists(code)
+                .orElseGet(() -> {
+                    LOGGER.warn("No message found for property: {}, falling back to enum value", code);
+                    return rotationEnum.value();
+                });
     }
 }
