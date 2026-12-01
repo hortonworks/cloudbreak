@@ -2,13 +2,17 @@ package com.sequenceiq.freeipa.maintenancewindow;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
 
 import org.apache.commons.lang3.reflect.FieldUtils;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.sequenceiq.cloudbreak.common.exception.BadRequestException;
 import com.sequenceiq.cloudbreak.rotation.maintenance.MaintenanceWindowSecretRotationSupport;
@@ -17,48 +21,41 @@ import com.sequenceiq.flow.api.model.FlowType;
 import com.sequenceiq.freeipa.api.v1.maintenance.model.MaintenanceTaskDispatchRequest;
 import com.sequenceiq.maintenance.api.execution.MaintenanceWindowTaskExecuteHandler;
 
+/**
+ * This submitter's shim uses field injection + {@code @PostConstruct buildHandlerMap()}, so tests wire the handlers
+ * the way Spring does (shared routing is covered in maintenance-api).
+ */
+@ExtendWith(MockitoExtension.class)
 class MaintenanceWindowTaskExecuteServiceTest {
 
-    @Test
-    void executeRoutesToHandlerForTaskType() throws IllegalAccessException {
-        FlowIdentifier flowIdentifier = new FlowIdentifier(FlowType.FLOW, "flow-1");
-        MaintenanceWindowTaskExecuteHandler<MaintenanceTaskDispatchRequest> secretRotationHandler =
-                mock(MaintenanceWindowTaskExecuteHandler.class);
+    @Mock
+    private MaintenanceWindowTaskExecuteHandler<MaintenanceTaskDispatchRequest> secretRotationHandler;
+
+    private MaintenanceWindowTaskExecuteService underTest;
+
+    @BeforeEach
+    void setUp() throws IllegalAccessException {
         when(secretRotationHandler.taskType()).thenReturn(MaintenanceWindowSecretRotationSupport.TASK_TYPE);
-        MaintenanceTaskDispatchRequest request = MaintenanceTaskDispatchRequestTestBuilder.aDispatchRequest().build();
-        when(secretRotationHandler.execute(request)).thenReturn(flowIdentifier);
-
-        MaintenanceWindowTaskExecuteService underTest = serviceWith(List.of(secretRotationHandler));
-
-        assertThat(underTest.execute(request)).isSameAs(flowIdentifier);
+        underTest = serviceWith(List.of(secretRotationHandler));
     }
 
     @Test
-    void executeRejectsUnknownTaskType() throws IllegalAccessException {
-        MaintenanceWindowTaskExecuteHandler<MaintenanceTaskDispatchRequest> secretRotationHandler =
-                mock(MaintenanceWindowTaskExecuteHandler.class);
-        when(secretRotationHandler.taskType()).thenReturn(MaintenanceWindowSecretRotationSupport.TASK_TYPE);
-        MaintenanceWindowTaskExecuteService underTest = serviceWith(List.of(secretRotationHandler));
+    void executeDelegatesToHandlerForKnownTaskType() {
+        MaintenanceTaskDispatchRequest request = MaintenanceTaskDispatchRequestTestBuilder.aDispatchRequest().build();
+        FlowIdentifier flowIdentifier = new FlowIdentifier(FlowType.FLOW, "flow-1");
+        when(secretRotationHandler.execute(request)).thenReturn(flowIdentifier);
+
+        assertThat(underTest.execute(request)).isSameAs(flowIdentifier);
+        verify(secretRotationHandler).execute(request);
+    }
+
+    @Test
+    void executeRejectsUnsupportedTaskType() {
         MaintenanceTaskDispatchRequest request = MaintenanceTaskDispatchRequestTestBuilder.aDispatchRequest()
                 .withTaskType("OTHER")
                 .build();
 
-        assertThatThrownBy(() -> underTest.execute(request))
-                .isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("Unsupported task_type");
-    }
-
-    @Test
-    void duplicateTaskTypesFailAtStartup() throws IllegalAccessException {
-        MaintenanceWindowTaskExecuteHandler<MaintenanceTaskDispatchRequest> first = mock(MaintenanceWindowTaskExecuteHandler.class);
-        MaintenanceWindowTaskExecuteHandler<MaintenanceTaskDispatchRequest> duplicate = mock(MaintenanceWindowTaskExecuteHandler.class);
-        when(first.taskType()).thenReturn(MaintenanceWindowSecretRotationSupport.TASK_TYPE);
-        when(duplicate.taskType()).thenReturn(MaintenanceWindowSecretRotationSupport.TASK_TYPE);
-
-        MaintenanceWindowTaskExecuteService underTest = new MaintenanceWindowTaskExecuteService();
-        FieldUtils.writeField(underTest, "handlers", List.of(first, duplicate), true);
-
-        assertThatThrownBy(underTest::buildHandlerMap).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> underTest.execute(request)).isInstanceOf(BadRequestException.class);
     }
 
     private static MaintenanceWindowTaskExecuteService serviceWith(

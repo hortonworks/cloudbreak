@@ -2,7 +2,6 @@ package com.sequenceiq.datalake.maintenancewindow;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -23,8 +22,8 @@ import com.sequenceiq.maintenance.api.execution.MaintenanceWindowTaskExecuteHand
 import com.sequenceiq.sdx.api.v1.maintenance.model.MaintenanceTaskDispatchRequest;
 
 /**
- * {@link MaintenanceWindowTaskExecuteService} uses field injection ({@code NoInjectCtorService}), so tests wire the
- * handlers through {@link #serviceWith(List)} the way Spring does.
+ * This submitter's shim uses field injection + {@code @PostConstruct buildHandlerMap()}, so tests wire the handlers
+ * the way Spring does (shared routing is covered in maintenance-api).
  */
 @ExtendWith(MockitoExtension.class)
 class MaintenanceWindowTaskExecuteServiceTest {
@@ -46,9 +45,7 @@ class MaintenanceWindowTaskExecuteServiceTest {
         FlowIdentifier flowIdentifier = new FlowIdentifier(FlowType.FLOW, "flow-1");
         when(secretRotationHandler.execute(request)).thenReturn(flowIdentifier);
 
-        FlowIdentifier result = underTest.execute(request);
-
-        assertThat(result).isSameAs(flowIdentifier);
+        assertThat(underTest.execute(request)).isSameAs(flowIdentifier);
         verify(secretRotationHandler).execute(request);
     }
 
@@ -61,17 +58,8 @@ class MaintenanceWindowTaskExecuteServiceTest {
         assertThatThrownBy(() -> underTest.execute(request)).isInstanceOf(BadRequestException.class);
     }
 
-    @Test
-    void buildHandlerMapRejectsDuplicateTaskTypeHandlers() {
-        MaintenanceWindowTaskExecuteHandler<MaintenanceTaskDispatchRequest> duplicate = mock(MaintenanceWindowTaskExecuteHandler.class);
-        when(duplicate.taskType()).thenReturn(MaintenanceWindowSecretRotationSupport.TASK_TYPE);
-        assertThatThrownBy(() -> serviceWith(List.of(secretRotationHandler, duplicate)))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("Duplicate key");
-    }
-
-    private static MaintenanceWindowTaskExecuteService serviceWith(List<MaintenanceWindowTaskExecuteHandler<MaintenanceTaskDispatchRequest>> handlers)
-            throws IllegalAccessException {
+    private static MaintenanceWindowTaskExecuteService serviceWith(
+            List<MaintenanceWindowTaskExecuteHandler<MaintenanceTaskDispatchRequest>> handlers) throws IllegalAccessException {
         MaintenanceWindowTaskExecuteService service = new MaintenanceWindowTaskExecuteService();
         FieldUtils.writeField(service, "handlers", handlers, true);
         service.buildHandlerMap();
