@@ -133,7 +133,6 @@ public class AutoscaleClusterCommonServiceTest {
         when(cloudbreakCommunicator.getAutoscaleClusterByName(TEST_CLUSTER_NAME, tenant)).thenReturn(autoscaleStackV4Response);
         when(autoscaleStackV4Response.getStackType()).thenReturn(StackType.WORKLOAD);
         when(autoscaleStackV4Response.getStackCrn()).thenReturn(TEST_CLUSTER_CRN);
-        when(autoscaleStackV4Response.getName()).thenReturn(TEST_CLUSTER_NAME);
         when(autoscaleStackV4Response.getClusterStatus()).thenReturn(Status.AVAILABLE);
         when(clusterService.findOneByStackCrnAndTenant(TEST_CLUSTER_CRN, tenant)).thenReturn(Optional.empty());
         when(clusterService.findNonDeletedByStackNameAndTenant(TEST_CLUSTER_NAME, tenant))
