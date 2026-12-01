@@ -1,5 +1,9 @@
 package com.sequenceiq.cloudbreak.cm;
 
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
 import jakarta.annotation.PostConstruct;
 import jakarta.inject.Inject;
 
@@ -9,11 +13,13 @@ import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Service;
 
 import com.cloudera.api.swagger.RoleConfigGroupsResourceApi;
+import com.cloudera.api.swagger.RolesResourceApi;
 import com.cloudera.api.swagger.ServicesResourceApi;
 import com.cloudera.api.swagger.client.ApiClient;
 import com.cloudera.api.swagger.client.ApiException;
 import com.cloudera.api.swagger.model.ApiConfig;
 import com.cloudera.api.swagger.model.ApiConfigList;
+import com.cloudera.api.swagger.model.ApiRoleConfigGroup;
 import com.cloudera.api.swagger.model.ApiRoleConfigGroupList;
 import com.sequenceiq.cloudbreak.client.HttpClientConfig;
 import com.sequenceiq.cloudbreak.cluster.api.ClusterKraftMigrationStatusService;
@@ -113,7 +119,7 @@ public class ClouderaManagerClusterKraftMigrationStatusService implements Cluste
         long start = System.currentTimeMillis();
         ApiRoleConfigGroupList roleConfigGroupList = configService.getRoleConfigGroupList(clusterName, serviceName, roleConfigGroupsResourceApi);
         ApiConfigList kraftConfigList = getApiConfigListForType(roleConfigGroupList, KRAFT_ROLE_TYPE);
-        ApiConfigList kafkaBrokerConfigList = getApiConfigListForType(roleConfigGroupList, KAFKA_BROKER_ROLE_TYPE);
+        ApiConfigList kafkaBrokerConfigList = getKafkaBrokerConfigList(clusterName, serviceName, roleConfigGroupList);
         LOGGER.debug("Determining KRaft migration status for cluster {}. RoleConfigGroups read took {} ms", clusterName, System.currentTimeMillis() - start);
 
         ApiConfig metadataStoreConfig = retrieveConfig(kafkaBrokerConfigList, METADATA_STORE_CONFIG);
@@ -157,6 +163,27 @@ public class ClouderaManagerClusterKraftMigrationStatusService implements Cluste
             return KraftMigrationStatus.BROKERS_IN_MIGRATION;
         }
         return KraftMigrationStatus.NOT_APPLICABLE;
+    }
+
+    // A role config group without broker roles, like the kafka_scale_out one of the Enterprise Data Lake, does not tell the state of the running brokers
+    private ApiConfigList getKafkaBrokerConfigList(String clusterName, String serviceName, ApiRoleConfigGroupList roleConfigGroupList) throws ApiException {
+        List<ApiRoleConfigGroup> brokerRoleConfigGroups = roleConfigGroupList.getItems().stream()
+                .filter(roleConfigGroup -> KAFKA_BROKER_ROLE_TYPE.equals(roleConfigGroup.getRoleType()))
+                .toList();
+        if (brokerRoleConfigGroups.size() > 1) {
+            RolesResourceApi rolesResourceApi = clouderaManagerApiFactory.getRolesResourceApi(client);
+            Set<String> roleConfigGroupsWithRoles = configService.getRoleConfigGroupNamesWithRoles(clusterName, serviceName, KAFKA_BROKER_ROLE_TYPE,
+                    rolesResourceApi);
+            Optional<ApiRoleConfigGroup> roleConfigGroupWithRoles = brokerRoleConfigGroups.stream()
+                    .filter(roleConfigGroup -> roleConfigGroupsWithRoles.contains(roleConfigGroup.getName()))
+                    .findFirst();
+            if (roleConfigGroupWithRoles.isPresent()) {
+                LOGGER.debug("Reading the Kafka broker configs from the {} role config group, it has broker roles", roleConfigGroupWithRoles.get().getName());
+                return roleConfigGroupWithRoles.get().getConfig();
+            }
+            LOGGER.debug("None of the Kafka broker role config groups has broker roles, reading the configs from the first one");
+        }
+        return getApiConfigListForType(roleConfigGroupList, KAFKA_BROKER_ROLE_TYPE);
     }
 
     private ApiConfigList getApiConfigListForType(ApiRoleConfigGroupList roleConfigGroupList, String kraftRoleType) {

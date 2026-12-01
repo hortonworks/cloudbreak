@@ -300,6 +300,10 @@
     "label": "KAFKA_RANGER"
   },
   {
+    "path": "/var/log/kraft_acl_check.log",
+    "label": "kraft_acl_check"
+  },
+  {
     "path": "/var/log/hbase/*hbase-HBASETHRIFTSERVER*.log.out",
     "label": "HBASE_thriftserver"
   },

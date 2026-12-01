@@ -1,5 +1,6 @@
 package com.sequenceiq.cloudbreak.cm;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -24,6 +25,7 @@ import com.cloudera.api.swagger.client.ApiException;
 import com.cloudera.api.swagger.model.ApiCommand;
 import com.cloudera.api.swagger.model.ApiHostRef;
 import com.cloudera.api.swagger.model.ApiRole;
+import com.cloudera.api.swagger.model.ApiRoleConfigGroup;
 import com.cloudera.api.swagger.model.ApiRoleList;
 import com.cloudera.api.swagger.model.ApiRoleState;
 import com.cloudera.api.swagger.model.ApiService;
@@ -72,6 +74,17 @@ public class ClouderaManagerKraftMigrationService {
 
     private static final String METADATA_LOG_DIR_VALUE = "/hadoopfs/fs1/kraft";
 
+    private static final String KAFKA_BROKER_ROLE_TYPE = "KAFKA_BROKER";
+
+    private static final String METADATA_STORE_CONFIG = "metadata.store";
+
+    private static final String ZOOKEEPER_METADATA_STORE = "Zookeeper";
+
+    private static final String KRAFT_METADATA_STORE = "KRaft";
+
+    // Broker role config group of the Enterprise Data Lake kafka_scale_out host group, which has no hosts by default
+    private static final String ENTERPRISE_DL_EXTERNAL_BROKER_ROLE_CONFIG_GROUP = "kafka-KAFKA_BROKER-EXTERNAL";
+
     @Inject
     private ClouderaManagerApiFactory clouderaManagerApiFactory;
 
@@ -114,6 +127,80 @@ public class ClouderaManagerKraftMigrationService {
             LOGGER.debug("Error when retrieving {} for service {} in cluster {}.", KRAFT_ROLE_TYPE, serviceName, clusterName, e);
             throw new ClouderaManagerOperationFailedException(e.getMessage(), e);
         }
+    }
+
+    /**
+     * Works around OPSAPS-82145 before the {@code KRaftMigrationCommand} runs.
+     * <p>
+     * The CM 7.13.2 upgrade pins {@code metadata.store=Zookeeper} only on the Kafka broker role config groups that have roles
+     * (OPSAPS-82073). The role-less Enterprise Data Lake {@code kafka-KAFKA_BROKER-EXTERNAL} group stays unset and inherits the
+     * {@code KRaft} default of the 7.3.2+ CSD, so CM considers the migration already started. When the other broker groups are on
+     * {@code Zookeeper}, this sets {@code Zookeeper} on that group too. Every other layout is left untouched.
+     */
+    public void alignKafkaBrokerMetadataStore(ApiClient client, StackDtoDelegate stackDtoDelegate) {
+        String clusterName = stackDtoDelegate.getCluster().getName();
+        ServicesResourceApi servicesResourceApi = clouderaManagerApiFactory.getServicesResourceApi(client);
+        RoleConfigGroupsResourceApi roleConfigGroupsResourceApi = clouderaManagerApiFactory.getRoleConfigGroupsResourceApi(client);
+        RolesResourceApi rolesResourceApi = clouderaManagerApiFactory.getRolesResourceApi(client);
+        String serviceName = requireServiceName(clusterName, KAFKA_SERVICE_TYPE, servicesResourceApi);
+        try {
+            if (isExternalBrokerRoleConfigGroupMisaligned(clusterName, serviceName, roleConfigGroupsResourceApi, rolesResourceApi)) {
+                LOGGER.info("Setting {} from {} to {} on the role-less {} Kafka broker role config group in cluster {} (OPSAPS-82145)",
+                        METADATA_STORE_CONFIG, KRAFT_METADATA_STORE, ZOOKEEPER_METADATA_STORE, ENTERPRISE_DL_EXTERNAL_BROKER_ROLE_CONFIG_GROUP,
+                        clusterName);
+                configService.modifyRoleConfigGroup(client, clusterName, serviceName, ENTERPRISE_DL_EXTERNAL_BROKER_ROLE_CONFIG_GROUP,
+                        Map.of(METADATA_STORE_CONFIG, ZOOKEEPER_METADATA_STORE));
+            }
+        } catch (ApiException e) {
+            LOGGER.warn("Failed to align {} of the Kafka broker role config groups in cluster {}", METADATA_STORE_CONFIG, clusterName, e);
+            throw new ClouderaManagerOperationFailedException(e.getMessage(), e);
+        }
+    }
+
+    private boolean isExternalBrokerRoleConfigGroupMisaligned(String clusterName, String serviceName,
+            RoleConfigGroupsResourceApi roleConfigGroupsResourceApi, RolesResourceApi rolesResourceApi) throws ApiException {
+        List<String> brokerRoleConfigGroupNames = configService.getRoleConfigGroupList(clusterName, serviceName, roleConfigGroupsResourceApi)
+                .getItems().stream()
+                .filter(roleConfigGroup -> KAFKA_BROKER_ROLE_TYPE.equals(roleConfigGroup.getRoleType()))
+                .map(ApiRoleConfigGroup::getName)
+                .toList();
+        if (brokerRoleConfigGroupNames.size() < 2 || !brokerRoleConfigGroupNames.contains(ENTERPRISE_DL_EXTERNAL_BROKER_ROLE_CONFIG_GROUP)) {
+            LOGGER.debug("No {} next to other Kafka broker role config groups in {}, {} alignment is not needed",
+                    ENTERPRISE_DL_EXTERNAL_BROKER_ROLE_CONFIG_GROUP, brokerRoleConfigGroupNames, METADATA_STORE_CONFIG);
+            return false;
+        }
+        boolean externalGroupHasRoles = configService.getRoleConfigGroupNamesWithRoles(clusterName, serviceName, KAFKA_BROKER_ROLE_TYPE, rolesResourceApi)
+                .contains(ENTERPRISE_DL_EXTERNAL_BROKER_ROLE_CONFIG_GROUP);
+        if (externalGroupHasRoles) {
+            LOGGER.debug("{} has Kafka broker roles, {} alignment is skipped", ENTERPRISE_DL_EXTERNAL_BROKER_ROLE_CONFIG_GROUP, METADATA_STORE_CONFIG);
+            return false;
+        }
+        Map<String, String> metadataStoreByRoleConfigGroup = new LinkedHashMap<>();
+        for (String roleConfigGroupName : brokerRoleConfigGroupNames) {
+            metadataStoreByRoleConfigGroup.put(roleConfigGroupName,
+                    effectiveMetadataStore(clusterName, serviceName, roleConfigGroupName, roleConfigGroupsResourceApi));
+        }
+        boolean externalGroupOnKraft = KRAFT_METADATA_STORE.equals(metadataStoreByRoleConfigGroup.get(ENTERPRISE_DL_EXTERNAL_BROKER_ROLE_CONFIG_GROUP));
+        boolean otherGroupsOnZookeeper = metadataStoreByRoleConfigGroup.entrySet().stream()
+                .filter(entry -> !ENTERPRISE_DL_EXTERNAL_BROKER_ROLE_CONFIG_GROUP.equals(entry.getKey()))
+                .allMatch(entry -> ZOOKEEPER_METADATA_STORE.equals(entry.getValue()));
+        LOGGER.debug("Effective {} of the Kafka broker role config groups: {}, {} on {}: {}, other groups on {}: {}",
+                METADATA_STORE_CONFIG, metadataStoreByRoleConfigGroup, ENTERPRISE_DL_EXTERNAL_BROKER_ROLE_CONFIG_GROUP, KRAFT_METADATA_STORE,
+                externalGroupOnKraft, ZOOKEEPER_METADATA_STORE, otherGroupsOnZookeeper);
+        return externalGroupOnKraft && otherGroupsOnZookeeper;
+    }
+
+    // The full view is needed because a role config group without an explicit value only inherits the CSD default
+    private String effectiveMetadataStore(String clusterName, String serviceName, String roleConfigGroupName,
+            RoleConfigGroupsResourceApi roleConfigGroupsResourceApi) throws ApiException {
+        return Optional.ofNullable(roleConfigGroupsResourceApi.readConfig(clusterName, roleConfigGroupName, serviceName, DataView.FULL.name()).getItems())
+                .orElse(List.of())
+                .stream()
+                .filter(config -> METADATA_STORE_CONFIG.equals(config.getName()))
+                .map(config -> Optional.ofNullable(config.getValue()).orElse(config.getDefault()))
+                .filter(Objects::nonNull)
+                .findFirst()
+                .orElse(null);
     }
 
     public void migrateZookeeperToKraft(ApiClient client, StackDtoDelegate stackDtoDelegate) {

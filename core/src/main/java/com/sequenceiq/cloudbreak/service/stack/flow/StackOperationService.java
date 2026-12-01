@@ -795,6 +795,7 @@ public class StackOperationService {
 
     public KraftMigrationStatusResponse getKraftMigrationStatus(NameOrCrn name, String accountId) {
         StackDto stack = stackDtoService.getByNameOrCrn(name, accountId);
+        MDCBuilder.buildMdcContext(stack);
         return kraftMigrationService.getKraftMigrationStatusResponse(stack);
     }
 
