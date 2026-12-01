@@ -3,6 +3,7 @@ package com.sequenceiq.it.util.imagevalidation;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.ArgumentMatchers.any;
@@ -47,6 +48,7 @@ import com.sequenceiq.it.cloudbreak.cloud.v4.CommonCloudProperties;
 import com.sequenceiq.it.cloudbreak.cloud.v4.CommonCloudProperties.ImageValidation;
 import com.sequenceiq.it.cloudbreak.context.TestContext;
 import com.sequenceiq.it.cloudbreak.dto.imagecatalog.ImageCatalogTestDto;
+import com.sequenceiq.it.cloudbreak.exception.TestFailException;
 import com.sequenceiq.it.cloudbreak.microservice.CloudbreakClient;
 import com.sequenceiq.it.cloudbreak.testcase.e2e.imagevalidation.ImageContentValidatorE2ETest;
 import com.sequenceiq.it.cloudbreak.testcase.e2e.imagevalidation.PrewarmImageValidatorE2ETest;
@@ -295,7 +297,7 @@ class ImageValidatorE2ETestUtilTest {
     }
 
     @Test
-    void getImageUnderValidationReturnsEmptyAfterTimeout() {
+    void getImageUnderValidationFailsAfterTimeout() {
         ReflectionTestUtils.setField(underTest, "imageValidationType", ImageValidationType.RUNTIME);
         ReflectionTestUtils.setField(underTest, "imageLookupRetryIntervalInSeconds", 0);
         ReflectionTestUtils.setField(underTest, "imageWaitTimeoutInMinutes", 15);
@@ -328,9 +330,9 @@ class ImageValidatorE2ETestUtilTest {
         when(testContext.get(ImageCatalogTestDto.class)).thenReturn(imageCatalogTestDto);
         when(imageCatalogTestDto.getResponse()).thenReturn(cachedResponse);
 
-        Optional<ImageV4Response> result = underTest.getImageUnderValidation(testContext);
+        TestFailException exception = assertThrows(TestFailException.class, () -> underTest.getImageUnderValidation(testContext));
 
-        assertThat(result).isEmpty();
+        assertEquals("Image 'image-uuid' is not found in 'catalog-name' image catalog after 6 attempts in 15 minutes.", exception.getMessage());
         verify(imageCatalogTestDto, times(6)).validate();
     }
 

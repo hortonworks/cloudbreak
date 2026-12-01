@@ -177,9 +177,8 @@ public class ImageValidatorE2ETestUtil {
                                     + "Retrying in {} seconds.", imageUuid, getImageCatalogName(), attemptCount, imageLookupRetryIntervalInSeconds);
                             return AttemptResults.justContinue();
                         } else {
-                            LOGGER.warn("Image '{}' is not found in '{}' image catalog after {} attempts in {} minutes.", imageUuid,
-                                    getImageCatalogName(), attemptCount, imageWaitTimeoutInMinutes);
-                            return AttemptResults.finishWith(Optional.<ImageV4Response>empty());
+                            throw new TestFailException(String.format("Image '%s' is not found in '%s' image catalog after %d attempts in %d minutes.",
+                                    imageUuid, getImageCatalogName(), attemptCount, imageWaitTimeoutInMinutes));
                         }
                     });
         } catch (PollerStoppedException e) {
