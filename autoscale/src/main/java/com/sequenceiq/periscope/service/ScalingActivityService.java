@@ -1,7 +1,6 @@
 package com.sequenceiq.periscope.service;
 
 import static com.google.common.collect.Lists.newArrayList;
-import static com.sequenceiq.cloudbreak.api.endpoint.v4.common.StackType.WORKLOAD;
 import static com.sequenceiq.cloudbreak.common.exception.NotFoundException.notFound;
 import static com.sequenceiq.periscope.api.model.ActivityStatus.DOWNSCALE_TRIGGER_SUCCESS;
 import static com.sequenceiq.periscope.api.model.ActivityStatus.SCALING_FLOW_IN_PROGRESS;
@@ -35,7 +34,6 @@ import com.google.common.collect.Sets;
 import com.sequenceiq.authorization.resource.AuthorizationResourceType;
 import com.sequenceiq.authorization.service.AuthorizationEnvironmentCrnProvider;
 import com.sequenceiq.authorization.service.AuthorizationResourceCrnProvider;
-import com.sequenceiq.cloudbreak.api.model.StatusKind;
 import com.sequenceiq.cloudbreak.common.exception.NotFoundException;
 import com.sequenceiq.flow.api.model.FlowIdentifier;
 import com.sequenceiq.periscope.api.model.ActivityStatus;
@@ -43,7 +41,6 @@ import com.sequenceiq.periscope.controller.AutoScaleClusterCommonService;
 import com.sequenceiq.periscope.domain.Cluster;
 import com.sequenceiq.periscope.domain.ScalingActivity;
 import com.sequenceiq.periscope.model.NameOrCrn;
-import com.sequenceiq.periscope.monitor.handler.CloudbreakCommunicator;
 import com.sequenceiq.periscope.repository.ScalingActivityRepository;
 
 @Service
@@ -64,9 +61,6 @@ public class ScalingActivityService implements AuthorizationResourceCrnProvider,
     @Lazy
     private AutoScaleClusterCommonService autoScaleClusterCommonService;
 
-    @Inject
-    private CloudbreakCommunicator cloudbreakCommunicator;
-
     @Override
     public AuthorizationResourceType getSupportedAuthorizationResourceType() {
         return AuthorizationResourceType.DATAHUB;
@@ -81,14 +75,6 @@ public class ScalingActivityService implements AuthorizationResourceCrnProvider,
     @Override
     public Optional<String> getEnvironmentCrnByResourceCrn(String resourceCrn) {
         return clusterService.findOneByStackCrnAndTenant(resourceCrn, restRequestThreadLocalService.getCloudbreakTenant()).map(Cluster::getEnvironmentCrn);
-    }
-
-    protected Cluster fetchClusterFromCBUsingName(String stackName) {
-        String accountId = restRequestThreadLocalService.getCloudbreakTenant();
-        return Optional.ofNullable(cloudbreakCommunicator.getAutoscaleClusterByName(stackName, accountId))
-                .filter(stack -> WORKLOAD.equals(stack.getStackType()) && stack.getClusterStatus().getStatusKind().equals(StatusKind.FINAL))
-                .map(stack -> clusterService.create(stack))
-                .orElseThrow(NotFoundException.notFound("cluster", stackName));
     }
 
     public ScalingActivity create(Cluster cluster, ActivityStatus activityStatus, String reason, long creationTimestamp, long yarnRecommendationTime,

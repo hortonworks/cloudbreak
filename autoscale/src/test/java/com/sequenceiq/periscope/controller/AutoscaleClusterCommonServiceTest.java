@@ -23,6 +23,7 @@ import com.sequenceiq.cloudbreak.api.endpoint.v4.common.Status;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.response.AutoscaleStackV4Response;
 import com.sequenceiq.cloudbreak.common.exception.NotFoundException;
 import com.sequenceiq.common.api.type.Tunnel;
+import com.sequenceiq.periscope.api.model.ClusterState;
 import com.sequenceiq.periscope.domain.Cluster;
 import com.sequenceiq.periscope.model.NameOrCrn;
 import com.sequenceiq.periscope.monitor.handler.CloudbreakCommunicator;
@@ -109,9 +110,9 @@ public class AutoscaleClusterCommonServiceTest {
         when(cloudbreakCommunicator.getAutoscaleClusterByName(TEST_CLUSTER_NAME, tenant)).thenReturn(autoscaleStackV4Response);
         when(autoscaleStackV4Response.getStackType()).thenReturn(StackType.WORKLOAD);
         when(autoscaleStackV4Response.getStackCrn()).thenReturn(TEST_CLUSTER_CRN);
+        when(autoscaleStackV4Response.getClusterStatus()).thenReturn(Status.AVAILABLE);
         when(clusterService.findOneByStackCrnAndTenant(TEST_CLUSTER_CRN, tenant)).thenReturn(Optional.empty());
         when(clusterService.findNonDeletedByStackNameAndTenant(TEST_CLUSTER_NAME, tenant))
-                .thenReturn(java.util.List.of())
                 .thenReturn(java.util.List.of());
         when(clusterService.create(autoscaleStackV4Response)).thenReturn(getACluster().get());
 
@@ -121,26 +122,28 @@ public class AutoscaleClusterCommonServiceTest {
     }
 
     @Test
-    public void testGetClusterByNameReconcilesSingleStaleRowWithLiveCrn() {
+    public void testGetClusterByNameRetiresStaleRowAndCreatesWhenLiveCrnMissingInDb() {
         String staleCrn = "crn:stale";
         AutoscaleStackV4Response autoscaleStackV4Response = mock(AutoscaleStackV4Response.class);
         Cluster staleCluster = getACluster().get();
+        staleCluster.setId(1L);
         staleCluster.setStackCrn(staleCrn);
+        Cluster createdCluster = getACluster().get();
+        createdCluster.setId(2L);
         when(cloudbreakCommunicator.getAutoscaleClusterByName(TEST_CLUSTER_NAME, tenant)).thenReturn(autoscaleStackV4Response);
         when(autoscaleStackV4Response.getStackType()).thenReturn(StackType.WORKLOAD);
         when(autoscaleStackV4Response.getStackCrn()).thenReturn(TEST_CLUSTER_CRN);
         when(autoscaleStackV4Response.getName()).thenReturn(TEST_CLUSTER_NAME);
-        when(autoscaleStackV4Response.getStackId()).thenReturn(99L);
         when(autoscaleStackV4Response.getClusterStatus()).thenReturn(Status.AVAILABLE);
         when(clusterService.findOneByStackCrnAndTenant(TEST_CLUSTER_CRN, tenant)).thenReturn(Optional.empty());
         when(clusterService.findNonDeletedByStackNameAndTenant(TEST_CLUSTER_NAME, tenant))
-                .thenReturn(java.util.List.of(staleCluster))
                 .thenReturn(java.util.List.of(staleCluster));
-        when(clusterService.save(staleCluster)).thenAnswer(invocation -> invocation.getArgument(0));
+        when(clusterService.create(autoscaleStackV4Response)).thenReturn(createdCluster);
 
         Cluster cluster = underTest.getClusterByCrnOrName(NameOrCrn.ofName(TEST_CLUSTER_NAME));
         assertEquals(TEST_CLUSTER_CRN, cluster.getStackCrn());
-        verify(clusterService, never()).create(any(AutoscaleStackV4Response.class));
+        verify(clusterService).create(autoscaleStackV4Response);
+        verify(clusterService).setState(1L, ClusterState.DELETED);
     }
 
     @Test

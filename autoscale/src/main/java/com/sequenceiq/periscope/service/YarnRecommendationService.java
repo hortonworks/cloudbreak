@@ -1,7 +1,5 @@
 package com.sequenceiq.periscope.service;
 
-import static com.sequenceiq.cloudbreak.api.endpoint.v4.common.StackType.WORKLOAD;
-
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -19,7 +17,6 @@ import com.sequenceiq.authorization.resource.AuthorizationResourceType;
 import com.sequenceiq.authorization.service.AuthorizationEnvironmentCrnProvider;
 import com.sequenceiq.authorization.service.AuthorizationResourceCrnProvider;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.response.StackV4Response;
-import com.sequenceiq.cloudbreak.api.model.StatusKind;
 import com.sequenceiq.cloudbreak.common.exception.NotFoundException;
 import com.sequenceiq.periscope.config.YarnConfig;
 import com.sequenceiq.periscope.controller.AutoScaleClusterCommonService;
@@ -75,14 +72,6 @@ public class YarnRecommendationService implements AuthorizationResourceCrnProvid
     @Override
     public Optional<String> getEnvironmentCrnByResourceCrn(String resourceCrn) {
         return clusterService.findOneByStackCrnAndTenant(resourceCrn, restRequestThreadLocalService.getCloudbreakTenant()).map(Cluster::getEnvironmentCrn);
-    }
-
-    protected Cluster fetchClusterFromCBUsingName(String stackName) {
-        String accountId = restRequestThreadLocalService.getCloudbreakTenant();
-        return Optional.ofNullable(cloudbreakCommunicator.getAutoscaleClusterByName(stackName, accountId))
-                .filter(stack -> WORKLOAD.equals(stack.getStackType()) && stack.getClusterStatus().getStatusKind().equals(StatusKind.FINAL))
-                .map(stack -> clusterService.create(stack))
-                .orElseThrow(NotFoundException.notFound("cluster", stackName));
     }
 
     public List<String> getRecommendationFromYarn(String clusterCrn) throws Exception {

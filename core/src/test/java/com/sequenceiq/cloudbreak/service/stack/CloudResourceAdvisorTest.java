@@ -132,23 +132,6 @@ class CloudResourceAdvisorTest {
     }
 
     @Test
-    void testGetAutoscaleRecommendationForStackWithoutBlueprintEntity() {
-        when(blueprintTextProcessor.getVersion()).thenReturn(Optional.of(VERSION_7_2_1));
-        when(entitlementService.getEntitlements(anyString())).thenReturn(Collections.emptyList());
-        when(blueprintTextProcessorFactory.createBlueprintTextProcessor("{\"Blueprints\":{123:2}}")).thenReturn(blueprintTextProcessor);
-        when(blueprintTextProcessor.recommendAutoscale(any(), any())).thenReturn(new AutoscaleRecommendation(Set.of("compute"), Set.of("compute")));
-
-        Stack stack = new Stack();
-        stack.setResourceCrn("crn:cdp:datahub:us-west-1:account1:cluster:id");
-        Cluster cluster = new Cluster();
-        cluster.setExtendedBlueprintText("{\"Blueprints\":{123:2}}");
-        stack.setCluster(cluster);
-
-        assertEquals(new AutoscaleRecommendation(Set.of("compute"), Set.of("compute")),
-                ThreadBasedUserCrnProvider.doAs(USER_CRN, () -> underTest.getAutoscaleRecommendation(stack)));
-    }
-
-    @Test
     void throwsNotFoundWhenStackHasNoBlueprintAtAll() {
         Stack stack = new Stack();
         stack.setResourceCrn("crn:cdp:datahub:us-west-1:account1:cluster:id");

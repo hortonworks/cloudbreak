@@ -229,18 +229,19 @@ public class AutoScaleClusterCommonService implements AuthorizationResourceCrnPr
         if (clusterByCrn.isPresent()) {
             cluster = reconcileClusterWithLiveStack(clusterByCrn.get(), liveStack);
         } else {
-            List<Cluster> sameNameClusters = clusterService.findNonDeletedByStackNameAndTenant(stackName, accountId);
-            if (sameNameClusters.size() == 1) {
-                cluster = reconcileClusterWithLiveStack(sameNameClusters.getFirst(), liveStack);
-            } else {
-                if (sameNameClusters.size() > 1) {
-                    retireStaleClusters(stackName, accountId, null);
-                }
-                cluster = clusterService.create(liveStack);
-            }
+            cluster = createClusterFromLiveStackIfFinal(liveStack);
         }
         retireStaleClusters(stackName, accountId, cluster.getId());
         return cluster;
+    }
+
+    private Cluster createClusterFromLiveStackIfFinal(AutoscaleStackV4Response liveStack) {
+        if (!WORKLOAD.equals(liveStack.getStackType())
+                || !StatusKind.FINAL.equals(liveStack.getClusterStatus().getStatusKind())) {
+            String resource = StringUtils.isNotBlank(liveStack.getName()) ? liveStack.getName() : liveStack.getStackCrn();
+            throw NotFoundException.notFound("cluster", resource).get();
+        }
+        return clusterService.create(liveStack);
     }
 
     private AutoscaleStackV4Response getLiveWorkloadStackByName(String stackName, String accountId) {
@@ -301,15 +302,11 @@ public class AutoScaleClusterCommonService implements AuthorizationResourceCrnPr
     protected Cluster syncCBCluster(NameOrCrn nameOrCrn, String accountId) {
         if (nameOrCrn.hasName()) {
             return Optional.ofNullable(cloudbreakCommunicator.getAutoscaleClusterByName(nameOrCrn.getName(), accountId))
-                    .filter(stack -> WORKLOAD.equals(stack.getStackType())
-                            && stack.getClusterStatus().getStatusKind().equals(StatusKind.FINAL))
-                    .map(stack -> clusterService.create(stack))
+                    .map(this::createClusterFromLiveStackIfFinal)
                     .orElseThrow(NotFoundException.notFound("cluster", nameOrCrn.getName()));
         } else {
             return Optional.ofNullable(cloudbreakCommunicator.getAutoscaleClusterByCrn(nameOrCrn.getCrn()))
-                    .filter(stack -> WORKLOAD.equals(stack.getStackType())
-                            && stack.getClusterStatus().getStatusKind().equals(StatusKind.FINAL))
-                    .map(stack -> clusterService.create(stack))
+                    .map(this::createClusterFromLiveStackIfFinal)
                     .orElseThrow(NotFoundException.notFound("cluster", nameOrCrn.getCrn()));
         }
     }

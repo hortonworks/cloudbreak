@@ -226,16 +226,10 @@ public class CloudResourceAdvisor {
     }
 
     public AutoscaleRecommendation getAutoscaleRecommendation(Stack stack) {
-        if (stack.getCluster() != null && stack.getCluster().getBlueprint() != null) {
-            return getAutoscaleRecommendation(stack.getWorkspaceId(), stack.getCluster().getBlueprint().getName());
-        }
-        String blueprintText = stack.getBlueprintJsonText();
-        if (StringUtils.isBlank(blueprintText)) {
+        if (stack.getCluster() == null || stack.getCluster().getBlueprint() == null) {
             throw notFound("Blueprint", stack.getResourceCrn()).get();
         }
-        BlueprintTextProcessor blueprintTextProcessor = blueprintTextProcessorFactory.createBlueprintTextProcessor(blueprintText);
-        List<String> entitlements = entitlementService.getEntitlements(ThreadBasedUserCrnProvider.getAccountId());
-        return recommendAutoscale(blueprintTextProcessor, entitlements);
+        return getAutoscaleRecommendation(stack.getWorkspaceId(), stack.getCluster().getBlueprint().getName());
     }
 
     private Map<String, String> getInfoFromClusterTemplate(String definitionName, Long workspaceId) {
