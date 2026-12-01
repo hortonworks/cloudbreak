@@ -10,6 +10,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -169,6 +170,88 @@ class AzureDatabaseFallbackDeploymentServiceTest {
                 () -> underTest.deployWithFallback(STACK_NAME, RESOURCE_GROUP, client, cloudContext, databaseStack));
 
         assertEquals(nonCapacityException, thrown);
+        verify(client, times(1)).createTemplateDeployment(eq(RESOURCE_GROUP), eq(STACK_NAME), eq(TEMPLATE), anyString());
+    }
+
+    @Test
+    void deployWithFallbackWrappedCapacityErrorFallsBackToNextSku() {
+        DatabaseStack databaseStack = createDatabaseStack(PRIMARY_SKU, List.of(FALLBACK_SKU_1, FALLBACK_SKU_2));
+
+        when(azureDatabaseTemplateBuilder.build(eq(cloudContext), any(DatabaseStack.class))).thenReturn(TEMPLATE);
+        mockRetryThrowsThenSucceeds(createWrappedCapacityException("SkuNotAvailable"));
+
+        String result = underTest.deployWithFallback(STACK_NAME, RESOURCE_GROUP, client, cloudContext, databaseStack);
+
+        assertEquals(FALLBACK_SKU_1, result);
+        ArgumentCaptor<DatabaseStack> stackCaptor = ArgumentCaptor.forClass(DatabaseStack.class);
+        verify(azureDatabaseTemplateBuilder, times(2)).build(eq(cloudContext), stackCaptor.capture());
+        assertThat(stackCaptor.getAllValues()).extracting(stack -> stack.getDatabaseServer().getFlavor())
+                .containsExactly(PRIMARY_SKU, FALLBACK_SKU_1);
+        verify(client, times(2)).createTemplateDeployment(eq(RESOURCE_GROUP), eq(STACK_NAME), eq(TEMPLATE), anyString());
+        verify(azureExceptionHandler, never()).isCapacityError(any());
+        assertThat(logAppender.list)
+                .anySatisfy(event -> {
+                    assertThat(event.getLevel()).isEqualTo(Level.INFO);
+                    assertThat(event.getFormattedMessage()).isEqualTo("DB ARM deployment test-rg/test-stack failed with capacity error "
+                            + "on attempt 0 for SKU Standard_D4s_v3; will try next fallback.");
+                });
+    }
+
+    @Test
+    void deployWithFallbackWrappedCapacityErrorOnAllSkusThrowsExhausted() {
+        DatabaseStack databaseStack = createDatabaseStack(PRIMARY_SKU, List.of(FALLBACK_SKU_1, FALLBACK_SKU_2));
+        InsufficientCapacityException capacityException = createWrappedCapacityException("AllocationFailed");
+
+        when(azureDatabaseTemplateBuilder.build(eq(cloudContext), any(DatabaseStack.class))).thenReturn(TEMPLATE);
+        mockRetryAlwaysThrows(capacityException);
+
+        InsufficientCapacityException thrown = assertThrows(InsufficientCapacityException.class,
+                () -> underTest.deployWithFallback(STACK_NAME, RESOURCE_GROUP, client, cloudContext, databaseStack));
+
+        assertSame(capacityException, thrown.getCause());
+        assertTrue(thrown.getMessage().contains(String.format("all instance types [%s, %s, %s] exhausted due to capacity shortage",
+                PRIMARY_SKU, FALLBACK_SKU_1, FALLBACK_SKU_2)), thrown.getMessage());
+        assertTrue(thrown.getMessage().contains("Azure operation failed, status code AllocationFailed"), thrown.getMessage());
+        verify(client, times(3)).createTemplateDeployment(eq(RESOURCE_GROUP), eq(STACK_NAME), eq(TEMPLATE), anyString());
+    }
+
+    @Test
+    void deployWithFallbackTransientFailureThenWrappedCapacityErrorFallsBackToNextSku() {
+        DatabaseStack databaseStack = createDatabaseStack(PRIMARY_SKU, List.of(FALLBACK_SKU_1, FALLBACK_SKU_2));
+        ManagementException transientException = createManagementException("DeploymentFailed");
+        InsufficientCapacityException capacityException = createWrappedCapacityException("SkuNotAvailable");
+        String fallbackTemplate = "{\"template\":\"fallback\"}";
+
+        when(azureDatabaseTemplateBuilder.build(eq(cloudContext), any(DatabaseStack.class))).thenReturn(TEMPLATE, fallbackTemplate);
+        when(azureExceptionHandler.isTransientProvisioningFailure(transientException)).thenReturn(true);
+        mockRetryRunsAction();
+        when(client.createTemplateDeployment(eq(RESOURCE_GROUP), eq(STACK_NAME), eq(TEMPLATE), anyString()))
+                .thenThrow(transientException, capacityException);
+
+        String result = underTest.deployWithFallback(STACK_NAME, RESOURCE_GROUP, client, cloudContext, databaseStack);
+
+        assertEquals(FALLBACK_SKU_1, result);
+        assertThat(capacityException.getSuppressed()).containsExactly(transientException);
+        ArgumentCaptor<DatabaseStack> stackCaptor = ArgumentCaptor.forClass(DatabaseStack.class);
+        verify(azureDatabaseTemplateBuilder, times(2)).build(eq(cloudContext), stackCaptor.capture());
+        assertThat(stackCaptor.getAllValues()).extracting(stack -> stack.getDatabaseServer().getFlavor())
+                .containsExactly(PRIMARY_SKU, FALLBACK_SKU_1);
+        verify(client, times(2)).createTemplateDeployment(eq(RESOURCE_GROUP), eq(STACK_NAME), eq(TEMPLATE), anyString());
+        verify(client).createTemplateDeployment(eq(RESOURCE_GROUP), eq(STACK_NAME), eq(fallbackTemplate), anyString());
+    }
+
+    @Test
+    void deployWithFallbackWrappedCapacityErrorWithoutFallbackTypesIsRethrown() {
+        DatabaseStack databaseStack = createDatabaseStack(PRIMARY_SKU, List.of());
+        InsufficientCapacityException capacityException = createWrappedCapacityException("SkuNotAvailable");
+
+        when(azureDatabaseTemplateBuilder.build(cloudContext, databaseStack)).thenReturn(TEMPLATE);
+        mockRetryAlwaysThrows(capacityException);
+
+        InsufficientCapacityException thrown = assertThrows(InsufficientCapacityException.class,
+                () -> underTest.deployWithFallback(STACK_NAME, RESOURCE_GROUP, client, cloudContext, databaseStack));
+
+        assertSame(capacityException, thrown);
         verify(client, times(1)).createTemplateDeployment(eq(RESOURCE_GROUP), eq(STACK_NAME), eq(TEMPLATE), anyString());
     }
 
@@ -383,6 +466,12 @@ class AzureDatabaseFallbackDeploymentServiceTest {
         return new ManagementException("Deployment failed: " + code, null, new ManagementError(code, "Deployment failed."));
     }
 
+    // this is what AzureClient.createTemplateDeployment throws for capacity errors
+    private InsufficientCapacityException createWrappedCapacityException(String code) {
+        ManagementException managementException = createManagementException(code);
+        return new InsufficientCapacityException("Azure operation failed, status code " + code, managementException);
+    }
+
     private void mockRetryRunsAction() {
         doAnswer(invocation -> {
             Runnable action = invocation.getArgument(0);
@@ -391,7 +480,7 @@ class AzureDatabaseFallbackDeploymentServiceTest {
         }).when(retryService).testWith2SecDelayMax5Times(any(Runnable.class));
     }
 
-    private void mockRetryThrowsThenSucceeds(ManagementException exceptionOnFirstCall) {
+    private void mockRetryThrowsThenSucceeds(RuntimeException exceptionOnFirstCall) {
         doAnswer(invocation -> {
             Runnable action = invocation.getArgument(0);
             action.run();
@@ -403,7 +492,7 @@ class AzureDatabaseFallbackDeploymentServiceTest {
                 .thenReturn(null);
     }
 
-    private void mockRetryAlwaysThrows(ManagementException exception) {
+    private void mockRetryAlwaysThrows(RuntimeException exception) {
         doAnswer(invocation -> {
             Runnable action = invocation.getArgument(0);
             action.run();

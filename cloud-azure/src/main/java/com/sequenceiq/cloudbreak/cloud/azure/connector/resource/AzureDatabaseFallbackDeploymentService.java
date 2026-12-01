@@ -56,7 +56,7 @@ public class AzureDatabaseFallbackDeploymentService {
         List<String> skus = new ArrayList<>();
         skus.add(databaseServer.getFlavor());
         skus.addAll(fallbackTypes);
-        ManagementException lastException = null;
+        RuntimeException lastException = null;
         String lastReason = null;
         int simulatedCapacityFailures = databaseServer.getSimulatedCapacityFailures();
 
@@ -87,6 +87,12 @@ public class AzureDatabaseFallbackDeploymentService {
                             resourceGroupName, stackName, attempt, skuForAttempt);
                     throw e;
                 }
+                LOGGER.info("DB ARM deployment {}/{} failed with capacity error on attempt {} for SKU {}; will try next fallback.",
+                        resourceGroupName, stackName, attempt, skuForAttempt);
+            } catch (InsufficientCapacityException e) {
+                // AzureClient.createTemplateDeployment rethrows capacity errors as InsufficientCapacityException, see AzureExceptionHandler
+                lastException = e;
+                lastReason = e.getMessage();
                 LOGGER.info("DB ARM deployment {}/{} failed with capacity error on attempt {} for SKU {}; will try next fallback.",
                         resourceGroupName, stackName, attempt, skuForAttempt);
             }
@@ -132,7 +138,7 @@ public class AzureDatabaseFallbackDeploymentService {
             LOGGER.warn("DB ARM deployment {}/{} failed with a transient Azure provisioning error, redeploying once.", resourceGroupName, stackName, e);
             try {
                 submitDeploymentWithConflictRetry(stackName, resourceGroupName, template, client);
-            } catch (ManagementException redeployFailure) {
+            } catch (ManagementException | InsufficientCapacityException redeployFailure) {
                 if (redeployFailure != e) {
                     redeployFailure.addSuppressed(e);
                 }
