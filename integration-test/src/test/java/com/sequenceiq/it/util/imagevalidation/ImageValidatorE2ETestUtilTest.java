@@ -9,11 +9,15 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -291,10 +295,21 @@ class ImageValidatorE2ETestUtilTest {
     }
 
     @Test
-    void getImageUnderValidationReturnsEmptyAfterMaxAttempts() {
+    void getImageUnderValidationReturnsEmptyAfterTimeout() {
         ReflectionTestUtils.setField(underTest, "imageValidationType", ImageValidationType.RUNTIME);
         ReflectionTestUtils.setField(underTest, "imageLookupRetryIntervalInSeconds", 0);
         ReflectionTestUtils.setField(underTest, "imageWaitTimeoutInMinutes", 15);
+        Clock clock = mock(Clock.class);
+        Instant start = Instant.parse("2026-12-01T10:00:00Z");
+        when(clock.instant()).thenReturn(
+                start,
+                start.plus(Duration.ofMinutes(1)),
+                start.plus(Duration.ofMinutes(2)),
+                start.plus(Duration.ofMinutes(3)),
+                start.plus(Duration.ofMinutes(4)),
+                start.plus(Duration.ofMinutes(5)),
+                start.plus(Duration.ofMinutes(15)));
+        ReflectionTestUtils.setField(underTest, "clock", clock);
         ImageV4Response cachedImage = new ImageV4Response();
         cachedImage.setUuid("cached-image");
         ImagesV4Response cachedImages = new ImagesV4Response();
@@ -316,7 +331,7 @@ class ImageValidatorE2ETestUtilTest {
         Optional<ImageV4Response> result = underTest.getImageUnderValidation(testContext);
 
         assertThat(result).isEmpty();
-        verify(imageCatalogTestDto, times(ImageValidatorE2ETestUtil.IMAGE_LOOKUP_MAX_ATTEMPTS)).validate();
+        verify(imageCatalogTestDto, times(6)).validate();
     }
 
     static Stream<Arguments> imageValidationTypeAndCloudPlatform() {

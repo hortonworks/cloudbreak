@@ -3,6 +3,9 @@ package com.sequenceiq.it.util.imagevalidation;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.LinkedList;
@@ -58,10 +61,6 @@ import com.sequenceiq.it.util.TestNGUtil;
 @Component
 public class ImageValidatorE2ETestUtil {
 
-    // 1 initial attempt + 10 seconds retries (6 retrys/minutes) for up to 15 minutes to outlast the 15 minutes image catalog cache TTL
-    @VisibleForTesting
-    static final int IMAGE_LOOKUP_MAX_ATTEMPTS = 1 + 6 * 15;
-
     @VisibleForTesting
     static final Map<String, Class<?>> ALL_TESTS_FOR_FREEIPA = Map.of(
             "testAddUsersToEnvironment", BasicEnvironmentVirtualGroupTest.class,
@@ -113,6 +112,8 @@ public class ImageValidatorE2ETestUtil {
     @Value("${integrationtest.imageValidation.imageLookup.retryIntervalInSeconds:10}")
     private int imageLookupRetryIntervalInSeconds;
 
+    private final Clock clock = Clock.systemUTC();
+
     public void setupTest(TestContext testContext) {
         createDefaultUser(testContext);
         testContext.getCloudProvider().getCloudFunctionality().cloudStorageInitialize();
@@ -162,27 +163,30 @@ public class ImageValidatorE2ETestUtil {
             return queryImageUnderValidation(testContext);
         }
         AtomicInteger attempt = new AtomicInteger();
+        Instant deadline = clock.instant().plus(Duration.ofMinutes(imageWaitTimeoutInMinutes));
         try {
-            return Optional.of(Polling.waitPeriodly(imageLookupRetryIntervalInSeconds, TimeUnit.SECONDS)
-                    .stopAfterAttempt(IMAGE_LOOKUP_MAX_ATTEMPTS)
-                    .stopAfterDelay(imageWaitTimeoutInMinutes, TimeUnit.MINUTES)
+            return Polling.waitPeriodly(imageLookupRetryIntervalInSeconds, TimeUnit.SECONDS)
                     .stopIfException(true)
-                    .run(() -> queryImageUnderValidation(testContext)
-                            .map(AttemptResults::finishWith)
-                            .orElseGet(() -> {
-                                LOGGER.info("Image '{}' is not found in '{}' image catalog (attempt {}/{}), it might be served from a stale cache. "
-                                                + "Retrying in {} seconds.", imageUuid, getImageCatalogName(), attempt.incrementAndGet(),
-                                        IMAGE_LOOKUP_MAX_ATTEMPTS, imageLookupRetryIntervalInSeconds);
-                                return AttemptResults.justContinue();
-                            })));
+                    .run(() -> {
+                        Optional<ImageV4Response> image = queryImageUnderValidation(testContext);
+                        int attemptCount = attempt.incrementAndGet();
+                        if (image.isPresent()) {
+                            return AttemptResults.finishWith(image);
+                        } else if (clock.instant().isBefore(deadline)) {
+                            LOGGER.info("Image '{}' is not found in '{}' image catalog (attempt {}), it might be served from a stale cache. "
+                                    + "Retrying in {} seconds.", imageUuid, getImageCatalogName(), attemptCount, imageLookupRetryIntervalInSeconds);
+                            return AttemptResults.justContinue();
+                        } else {
+                            LOGGER.warn("Image '{}' is not found in '{}' image catalog after {} attempts in {} minutes.", imageUuid,
+                                    getImageCatalogName(), attemptCount, imageWaitTimeoutInMinutes);
+                            return AttemptResults.finishWith(Optional.<ImageV4Response>empty());
+                        }
+                    });
         } catch (PollerStoppedException e) {
             if (e.getCause() instanceof RuntimeException cause) {
                 throw cause;
-            } else if (e.getCause() != null) {
-                throw new TestFailException("Failed to query image for validation!", e.getCause());
             }
-            LOGGER.warn("Image '{}' is not found in '{}' image catalog after {} attempts.", imageUuid, getImageCatalogName(), IMAGE_LOOKUP_MAX_ATTEMPTS);
-            return Optional.empty();
+            throw new TestFailException("Failed to query image for validation!", e.getCause() != null ? e.getCause() : e);
         }
     }
 
