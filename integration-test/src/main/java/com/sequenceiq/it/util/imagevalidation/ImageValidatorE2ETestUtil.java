@@ -159,7 +159,7 @@ public class ImageValidatorE2ETestUtil {
     // TODO CB-35749 temporary workaround: retry while the image catalog cache still serves stale content without the new image
     public Optional<ImageV4Response> getImageUnderValidation(TestContext testContext) {
         String imageUuid = getImageUuid();
-        if (!isImageValidation() || Strings.isNullOrEmpty(imageUuid)) {
+        if (!isImageValidation() || isFreeIpaImageValidation() || Strings.isNullOrEmpty(imageUuid)) {
             return queryImageUnderValidation(testContext);
         }
         AtomicInteger attempt = new AtomicInteger();
