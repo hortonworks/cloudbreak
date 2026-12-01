@@ -46,4 +46,31 @@ class CbVmLogsServiceTest {
                 .collect(Collectors.toList());
         assertTrue(duplicateLabelEntries.isEmpty(), "Found duplicate labels in vm-logs.json. Duplicate labels are: %s".formatted(duplicateLabelEntries));
     }
+
+    @Test
+    void validateWildcardPathsGiveLiteralMiNiFiTailBaseDirectory() {
+        List<String> offenders = underTest.getVmLogs().stream()
+                .filter(vmLog -> vmLog.getPath().contains("*"))
+                .filter(vmLog -> {
+                    String baseDirectory = getMiNiFiTailBaseDirectory(vmLog.getPath());
+                    return baseDirectory.contains("*") || baseDirectory.contains("?") || baseDirectory.contains("[");
+                })
+                .map(vmLog -> "label=%s, path=%s".formatted(vmLog.getLabel(), vmLog.getPath()))
+                .collect(Collectors.toList());
+        assertTrue(offenders.isEmpty(),
+                "MiNiFi treats tail-base-directory literally (no glob), but the derived tail-base-directory contains a wildcard for: %s"
+                        .formatted(offenders));
+    }
+
+    /**
+     * Mirrors the tail-base-directory derivation of the MiNiFi salt template
+     * (orchestrator-salt/src/main/resources/salt-common/salt/minifi/template/config.yml.j2), applied to paths containing '*'.
+     * Update or drop together with the template when its base-dir derivation is fixed (CB-35957).
+     */
+    private static String getMiNiFiTailBaseDirectory(String path) {
+        if (path.contains("/*")) {
+            return path.split("/\\*", -1)[0];
+        }
+        return path.substring(0, path.lastIndexOf('/'));
+    }
 }

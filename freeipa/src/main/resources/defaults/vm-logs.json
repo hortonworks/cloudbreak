@@ -60,11 +60,11 @@
     "label": "krb5kdc"
   },
   {
-    "path": "/var/log/dirsrv/slapd-**/access",
+    "path": "/var/log/dirsrv/*/access",
     "label": "slapd_access"
   },
   {
-    "path": "/var/log/dirsrv/slapd-**/errors",
+    "path": "/var/log/dirsrv/*/errors",
     "label": "slapd_errors"
   },
   {
