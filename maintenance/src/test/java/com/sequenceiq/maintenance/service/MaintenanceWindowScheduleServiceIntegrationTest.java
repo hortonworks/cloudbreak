@@ -44,6 +44,8 @@ class MaintenanceWindowScheduleServiceIntegrationTest {
 
     private static final String ENV_CRN = "crn:cdp:environments:us-west-1:acc-1:environment:env-1";
 
+    private static final String DATAHUB_CRN = "crn:cdp:datahub:us-west-1:acc-1:cluster:dh-1";
+
     private static final long NOW = 1_735_689_600_000L;
 
     @Autowired
@@ -105,6 +107,18 @@ class MaintenanceWindowScheduleServiceIntegrationTest {
     }
 
     @Test
+    void hasEffectiveScheduleResolvesTenantScheduleForResourceWithNoCloserScope() {
+        scheduleService.create(tenantWeeklyRequest(), ACCOUNT_ID, USER_CRN);
+
+        assertThat(scheduleService.hasEffectiveSchedule(ACCOUNT_ID, DATAHUB_CRN, null).isConfigured()).isTrue();
+    }
+
+    @Test
+    void hasEffectiveScheduleReturnsNotConfiguredWhenNoScheduleAtAnyScope() {
+        assertThat(scheduleService.hasEffectiveSchedule(ACCOUNT_ID, DATAHUB_CRN, null).isConfigured()).isFalse();
+    }
+
+    @Test
     void invalidEnvironmentScopeIdThrowsBadRequest() {
         MaintenanceWindowScheduleRequest request = environmentWeeklyRequest();
         request.setScopeId("not-a-crn");
@@ -113,10 +127,18 @@ class MaintenanceWindowScheduleServiceIntegrationTest {
     }
 
     private MaintenanceWindowScheduleRequest environmentWeeklyRequest() {
+        return weeklyRequest("env-weekly", MaintenanceScopeType.ENVIRONMENT, ENV_CRN);
+    }
+
+    private MaintenanceWindowScheduleRequest tenantWeeklyRequest() {
+        return weeklyRequest("tenant-weekly", MaintenanceScopeType.TENANT, ACCOUNT_ID);
+    }
+
+    private MaintenanceWindowScheduleRequest weeklyRequest(String name, MaintenanceScopeType scopeType, String scopeId) {
         MaintenanceWindowScheduleRequest request = new MaintenanceWindowScheduleRequest();
-        request.setName("env-weekly");
-        request.setScopeType(MaintenanceScopeType.ENVIRONMENT.name());
-        request.setScopeId(ENV_CRN);
+        request.setName(name);
+        request.setScopeType(scopeType.name());
+        request.setScopeId(scopeId);
         request.setRecurrenceKind(MaintenanceRecurrenceKind.WEEKLY.name());
         request.setTimezone("America/Los_Angeles");
         request.setDurationMinutes(120);

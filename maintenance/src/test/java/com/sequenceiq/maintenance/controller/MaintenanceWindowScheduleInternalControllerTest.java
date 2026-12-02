@@ -12,7 +12,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.sequenceiq.maintenance.api.model.MaintenanceScopeType;
+import com.sequenceiq.maintenance.api.v1.schedule.model.request.MaintenanceWindowEffectiveScheduleParams;
 import com.sequenceiq.maintenance.api.v1.schedule.model.request.MaintenanceWindowScheduleRequest;
+import com.sequenceiq.maintenance.api.v1.schedule.model.response.MaintenanceWindowScheduleExistenceResponse;
 import com.sequenceiq.maintenance.api.v1.schedule.model.response.MaintenanceWindowScheduleResponse;
 import com.sequenceiq.maintenance.service.MaintenanceWindowScheduleService;
 
@@ -56,6 +58,22 @@ class MaintenanceWindowScheduleInternalControllerTest {
         when(scheduleService.get(ACCOUNT_ID, MaintenanceScopeType.DATALAKE, SCOPE_ID)).thenReturn(response);
 
         MaintenanceWindowScheduleResponse result = underTest.get(ACCOUNT_ID, MaintenanceScopeType.DATALAKE.name(), SCOPE_ID);
+
+        assertThat(result).isSameAs(response);
+    }
+
+    @Test
+    void hasEffectiveScheduleDelegatesToServiceWithExplicitAccountId() {
+        String environmentCrn = "crn:cdp:environments:us-west-1:" + ACCOUNT_ID + ":environment:env-1";
+        MaintenanceWindowScheduleExistenceResponse response = new MaintenanceWindowScheduleExistenceResponse(true);
+        MaintenanceWindowEffectiveScheduleParams params = new MaintenanceWindowEffectiveScheduleParams();
+        params.setResourceCrn(SCOPE_ID);
+        params.setEnvironmentCrn(environmentCrn);
+        when(scheduleService.hasEffectiveSchedule(ACCOUNT_ID, SCOPE_ID, environmentCrn))
+                .thenReturn(response);
+
+        MaintenanceWindowScheduleExistenceResponse result =
+                underTest.hasEffectiveSchedule(ACCOUNT_ID, params);
 
         assertThat(result).isSameAs(response);
     }

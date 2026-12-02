@@ -3,6 +3,7 @@ package com.sequenceiq.datalake.maintenancewindow;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
@@ -12,6 +13,7 @@ import static org.mockito.Mockito.when;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Supplier;
 
 import jakarta.ws.rs.core.Response;
@@ -33,8 +35,8 @@ import com.sequenceiq.cloudbreak.rotation.maintenance.MaintenanceWindowSecretRot
 import com.sequenceiq.datalake.entity.SdxCluster;
 import com.sequenceiq.datalake.service.sdx.SdxService;
 import com.sequenceiq.maintenance.api.internal.schedule.endpoint.MaintenanceWindowScheduleInternalEndpoint;
-import com.sequenceiq.maintenance.api.model.MaintenanceScopeType;
-import com.sequenceiq.maintenance.api.v1.schedule.model.response.MaintenanceWindowScheduleResponse;
+import com.sequenceiq.maintenance.api.v1.schedule.model.request.MaintenanceWindowEffectiveScheduleParams;
+import com.sequenceiq.maintenance.api.v1.schedule.model.response.MaintenanceWindowScheduleExistenceResponse;
 import com.sequenceiq.maintenance.api.v1.task.endpoint.MaintenanceWindowTaskEndpoint;
 import com.sequenceiq.maintenance.api.v1.task.model.request.MaintenanceWindowTaskRequest;
 import com.sequenceiq.maintenance.api.v1.task.model.response.MaintenanceWindowTaskResponse;
@@ -82,8 +84,14 @@ class MaintenanceWindowSecretRotationTaskRegistrarTest {
     }
 
     private void givenScheduleExists() {
-        when(scheduleInternalEndpoint.get("acc-12345", MaintenanceScopeType.DATALAKE.name(), RESOURCE_CRN))
-                .thenReturn(new MaintenanceWindowScheduleResponse());
+        when(scheduleInternalEndpoint.hasEffectiveSchedule(eq("acc-12345"), paramsFor(RESOURCE_CRN, ENV_CRN)))
+                .thenReturn(new MaintenanceWindowScheduleExistenceResponse(true));
+    }
+
+    private static MaintenanceWindowEffectiveScheduleParams paramsFor(String resourceCrn, String environmentCrn) {
+        return argThat(params -> params != null
+                && resourceCrn.equals(params.getResourceCrn())
+                && Objects.equals(environmentCrn, params.getEnvironmentCrn()));
     }
 
     @AfterEach

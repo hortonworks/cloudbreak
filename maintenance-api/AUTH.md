@@ -65,6 +65,7 @@ Service-to-service schedule lookups and compensation: **`@InternalOnly`** with `
 | Operation | Purpose |
 |-----------|---------|
 | `get` | Describe-time schedule lookup under an internal actor (no public UMS check) |
+| `hasEffectiveSchedule` (`GET .../effective/exists`) | One-call existence check resolving resource → environment → tenant precedence; returns `{configured}` only (no schedule body), always HTTP 200. Resource scope is derived from `resourceCrn`; account scope via `accountId` |
 | `restore` (`PUT .../restore`) | Full-state restore by id to compensate a failed cross-service edit; reactivates the existing row (preserving its id and attached skips) and overwrites every field, including nulls |
 
 ## Internal schedule lookup (`/internal/maintenance-schedules`)

@@ -2,6 +2,7 @@ package com.sequenceiq.maintenance.api.internal.schedule.endpoint;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.ws.rs.BeanParam;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
@@ -16,8 +17,10 @@ import jakarta.ws.rs.core.MediaType;
 import com.sequenceiq.cloudbreak.util.OneOfEnum;
 import com.sequenceiq.maintenance.api.doc.MaintenanceWindowScheduleInternalOpDescription;
 import com.sequenceiq.maintenance.api.model.MaintenanceScopeType;
+import com.sequenceiq.maintenance.api.v1.schedule.model.request.MaintenanceWindowEffectiveScheduleParams;
 import com.sequenceiq.maintenance.api.v1.schedule.model.request.MaintenanceWindowScheduleRequest;
 import com.sequenceiq.maintenance.api.v1.schedule.model.request.MaintenanceWindowScheduleRestoreRequest;
+import com.sequenceiq.maintenance.api.v1.schedule.model.response.MaintenanceWindowScheduleExistenceResponse;
 import com.sequenceiq.maintenance.api.v1.schedule.model.response.MaintenanceWindowScheduleResponse;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -48,6 +51,18 @@ public interface MaintenanceWindowScheduleInternalEndpoint {
             @PathParam("scopeType") String scopeType,
             @Parameter(description = MaintenanceWindowScheduleInternalOpDescription.SCOPE_ID, required = true)
             @PathParam("scopeId") String scopeId);
+
+    @GET
+    @Path("effective/exists")
+    @Operation(summary = MaintenanceWindowScheduleInternalOpDescription.HAS_EFFECTIVE,
+            description = MaintenanceWindowScheduleInternalOpDescription.HAS_EFFECTIVE_NOTES,
+            operationId = "hasEffectiveMaintenanceWindowScheduleInternal")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Whether an effective schedule applies", useReturnTypeSchema = true)
+    })
+    MaintenanceWindowScheduleExistenceResponse hasEffectiveSchedule(
+            @QueryParam("accountId") @NotEmpty String accountId,
+            @Valid @BeanParam MaintenanceWindowEffectiveScheduleParams params);
 
     @PUT
     @Path("scope/{scopeType}/scopeId/{scopeId}/restore")

@@ -5,10 +5,10 @@ import org.slf4j.LoggerFactory;
 
 import com.sequenceiq.cloudbreak.auth.ThreadBasedUserCrnProvider;
 import com.sequenceiq.maintenance.api.internal.schedule.endpoint.MaintenanceWindowScheduleInternalEndpoint;
-import com.sequenceiq.maintenance.api.model.MaintenanceScopeType;
 import com.sequenceiq.maintenance.api.model.MaintenanceScopeTypes;
 import com.sequenceiq.maintenance.api.model.MaintenanceSubmitterService;
 import com.sequenceiq.maintenance.api.util.MaintenanceNotFoundExceptions;
+import com.sequenceiq.maintenance.api.v1.schedule.model.request.MaintenanceWindowEffectiveScheduleParams;
 
 /**
  * Resolves whether a maintenance window schedule exists for a resource (resource → environment → tenant).
@@ -43,27 +43,21 @@ public class MaintenanceWindowScheduleLookup {
     }
 
     private boolean hasConfiguredScheduleInternal(String tenantAccountId, String resourceCrn, String environmentCrn) {
-        MaintenanceScopeType resourceScope = submitter.validateResourceScope(
-                resourceCrn, MaintenanceScopeTypes.fromResourceCrn(resourceCrn));
-        if (scheduleExists(tenantAccountId, resourceScope.name(), resourceCrn)) {
-            return true;
-        }
-        if (scheduleExists(tenantAccountId, MaintenanceScopeType.ENVIRONMENT.name(), environmentCrn)) {
-            return true;
-        }
-        return scheduleExists(tenantAccountId, MaintenanceScopeType.TENANT.name(), tenantAccountId);
-    }
-
-    private boolean scheduleExists(String accountId, String scopeType, String scopeId) {
+        submitter.validateResourceScope(resourceCrn, MaintenanceScopeTypes.fromResourceCrn(resourceCrn));
+        MaintenanceWindowEffectiveScheduleParams params = new MaintenanceWindowEffectiveScheduleParams();
+        params.setResourceCrn(resourceCrn);
+        params.setEnvironmentCrn(environmentCrn);
         try {
-            scheduleInternalEndpoint.get(accountId, scopeType, scopeId);
-            return true;
+            return scheduleInternalEndpoint.hasEffectiveSchedule(tenantAccountId, params).isConfigured();
         } catch (RuntimeException e) {
             if (MaintenanceNotFoundExceptions.isNotFound(e)) {
+                // TODO CB-36049 remove once maintenance exposes /effective/exists everywhere
+                LOGGER.warn("Effective maintenance schedule endpoint returned not-found for accountId={} resourceCrn={}; "
+                        + "treating as no schedule and skipping registration this tick", tenantAccountId, resourceCrn);
                 return false;
             }
-            LOGGER.warn("Failed to resolve maintenance schedule for accountId={} scopeType={} scopeId={}",
-                    accountId, scopeType, scopeId, e);
+            LOGGER.warn("Failed to resolve effective maintenance schedule for accountId={} resourceCrn={}",
+                    tenantAccountId, resourceCrn, e);
             throw e;
         }
     }

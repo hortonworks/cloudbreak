@@ -3,13 +3,14 @@ package com.sequenceiq.maintenance.client.schedule;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.Objects;
 import java.util.function.Supplier;
 
 import jakarta.ws.rs.WebApplicationException;
@@ -20,7 +21,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -30,7 +30,8 @@ import com.sequenceiq.cloudbreak.common.exception.BadRequestException;
 import com.sequenceiq.maintenance.api.internal.schedule.endpoint.MaintenanceWindowScheduleInternalEndpoint;
 import com.sequenceiq.maintenance.api.model.MaintenanceScopeType;
 import com.sequenceiq.maintenance.api.model.MaintenanceSubmitterService;
-import com.sequenceiq.maintenance.api.v1.schedule.model.response.MaintenanceWindowScheduleResponse;
+import com.sequenceiq.maintenance.api.v1.schedule.model.request.MaintenanceWindowEffectiveScheduleParams;
+import com.sequenceiq.maintenance.api.v1.schedule.model.response.MaintenanceWindowScheduleExistenceResponse;
 
 @ExtendWith(MockitoExtension.class)
 class MaintenanceWindowScheduleLookupTest {
@@ -62,12 +63,22 @@ class MaintenanceWindowScheduleLookupTest {
         userCrnProvider.close();
     }
 
-    private static WebApplicationException notFound() {
-        return new WebApplicationException(Response.status(404).build());
+    private static MaintenanceWindowScheduleExistenceResponse configured(boolean value) {
+        return new MaintenanceWindowScheduleExistenceResponse(value);
+    }
+
+    private static MaintenanceWindowEffectiveScheduleParams paramsFor(String resourceCrn, String environmentCrn) {
+        return argThat(params -> params != null
+                && resourceCrn.equals(params.getResourceCrn())
+                && Objects.equals(environmentCrn, params.getEnvironmentCrn()));
     }
 
     private static WebApplicationException serviceUnavailable() {
         return new WebApplicationException(Response.status(503).build());
+    }
+
+    private static WebApplicationException notFound() {
+        return new WebApplicationException(Response.status(404).build());
     }
 
     @Nested
@@ -81,14 +92,13 @@ class MaintenanceWindowScheduleLookupTest {
         }
 
         @Test
-        void returnsTrueWhenDatahubScheduleExistsWithoutCheckingWeakerScopes() {
-            when(scheduleInternalEndpoint.get(ACCOUNT_ID, MaintenanceScopeType.DATAHUB.name(), DATAHUB_CRN))
-                    .thenReturn(new MaintenanceWindowScheduleResponse());
+        void resolvesEffectiveScheduleWithResourceScopeInOneCall() {
+            when(scheduleInternalEndpoint.hasEffectiveSchedule(eq(ACCOUNT_ID), paramsFor(DATAHUB_CRN, ENV_CRN)))
+                    .thenReturn(configured(true));
 
             assertThat(underTest.hasConfiguredSchedule(ACCOUNT_ID, DATAHUB_CRN, ENV_CRN)).isTrue();
 
-            verify(scheduleInternalEndpoint).get(ACCOUNT_ID, MaintenanceScopeType.DATAHUB.name(), DATAHUB_CRN);
-            verify(scheduleInternalEndpoint, never()).get(ACCOUNT_ID, MaintenanceScopeType.ENVIRONMENT.name(), ENV_CRN);
+            verify(scheduleInternalEndpoint).hasEffectiveSchedule(eq(ACCOUNT_ID), paramsFor(DATAHUB_CRN, ENV_CRN));
         }
 
         /**
@@ -101,19 +111,7 @@ class MaintenanceWindowScheduleLookupTest {
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining(MaintenanceScopeType.DATALAKE.name());
 
-            verify(scheduleInternalEndpoint, never()).get(any(), any(), any());
-        }
-
-        @Test
-        void returnsTrueWhenTenantScheduleExistsAfterStrongerScopesNotFound() {
-            when(scheduleInternalEndpoint.get(ACCOUNT_ID, MaintenanceScopeType.DATAHUB.name(), DATAHUB_CRN))
-                    .thenThrow(notFound());
-            when(scheduleInternalEndpoint.get(ACCOUNT_ID, MaintenanceScopeType.ENVIRONMENT.name(), ENV_CRN))
-                    .thenThrow(notFound());
-            when(scheduleInternalEndpoint.get(ACCOUNT_ID, MaintenanceScopeType.TENANT.name(), ACCOUNT_ID))
-                    .thenReturn(new MaintenanceWindowScheduleResponse());
-
-            assertThat(underTest.hasConfiguredSchedule(ACCOUNT_ID, DATAHUB_CRN, ENV_CRN)).isTrue();
+            verify(scheduleInternalEndpoint, never()).hasEffectiveSchedule(any(), any());
         }
 
         @Test
@@ -123,7 +121,7 @@ class MaintenanceWindowScheduleLookupTest {
                     .hasMessageContaining("cloudbreak")
                     .hasMessageContaining(MaintenanceScopeType.FREEIPA.name());
 
-            verify(scheduleInternalEndpoint, never()).get(any(), any(), any());
+            verify(scheduleInternalEndpoint, never()).hasEffectiveSchedule(any(), any());
         }
     }
 
@@ -138,28 +136,13 @@ class MaintenanceWindowScheduleLookupTest {
         }
 
         @Test
-        void returnsTrueWhenDatalakeScheduleExistsWithoutCheckingWeakerScopes() {
-            when(scheduleInternalEndpoint.get(ACCOUNT_ID, MaintenanceScopeType.DATALAKE.name(), DATALAKE_CRN))
-                    .thenReturn(new MaintenanceWindowScheduleResponse());
+        void resolvesEffectiveScheduleWithDatalakeResourceScope() {
+            when(scheduleInternalEndpoint.hasEffectiveSchedule(eq(ACCOUNT_ID), paramsFor(DATALAKE_CRN, ENV_CRN)))
+                    .thenReturn(configured(true));
 
             assertThat(underTest.hasConfiguredSchedule(ACCOUNT_ID, DATALAKE_CRN, ENV_CRN)).isTrue();
 
-            verify(scheduleInternalEndpoint).get(ACCOUNT_ID, MaintenanceScopeType.DATALAKE.name(), DATALAKE_CRN);
-            verify(scheduleInternalEndpoint, never()).get(ACCOUNT_ID, MaintenanceScopeType.ENVIRONMENT.name(), ENV_CRN);
-        }
-
-        @Test
-        void fallsBackToEnvironmentWhenDatalakeResourceScheduleNotFound() {
-            when(scheduleInternalEndpoint.get(ACCOUNT_ID, MaintenanceScopeType.DATALAKE.name(), DATALAKE_CRN))
-                    .thenThrow(notFound());
-            when(scheduleInternalEndpoint.get(ACCOUNT_ID, MaintenanceScopeType.ENVIRONMENT.name(), ENV_CRN))
-                    .thenReturn(new MaintenanceWindowScheduleResponse());
-
-            assertThat(underTest.hasConfiguredSchedule(ACCOUNT_ID, DATALAKE_CRN, ENV_CRN)).isTrue();
-
-            InOrder inOrder = inOrder(scheduleInternalEndpoint);
-            inOrder.verify(scheduleInternalEndpoint).get(ACCOUNT_ID, MaintenanceScopeType.DATALAKE.name(), DATALAKE_CRN);
-            inOrder.verify(scheduleInternalEndpoint).get(ACCOUNT_ID, MaintenanceScopeType.ENVIRONMENT.name(), ENV_CRN);
+            verify(scheduleInternalEndpoint).hasEffectiveSchedule(eq(ACCOUNT_ID), paramsFor(DATALAKE_CRN, ENV_CRN));
         }
 
         @Test
@@ -169,7 +152,7 @@ class MaintenanceWindowScheduleLookupTest {
                     .hasMessageContaining("datalake")
                     .hasMessageContaining(MaintenanceScopeType.DATAHUB.name());
 
-            verify(scheduleInternalEndpoint, never()).get(any(), any(), any());
+            verify(scheduleInternalEndpoint, never()).hasEffectiveSchedule(any(), any());
         }
     }
 
@@ -184,20 +167,16 @@ class MaintenanceWindowScheduleLookupTest {
         }
 
         @Test
-        void returnsFalseWhenAllScopesReturnNotFound() {
-            when(scheduleInternalEndpoint.get(eq(ACCOUNT_ID), eq(MaintenanceScopeType.DATAHUB.name()), eq(DATAHUB_CRN)))
-                    .thenThrow(notFound());
-            when(scheduleInternalEndpoint.get(eq(ACCOUNT_ID), eq(MaintenanceScopeType.ENVIRONMENT.name()), eq(ENV_CRN)))
-                    .thenThrow(notFound());
-            when(scheduleInternalEndpoint.get(eq(ACCOUNT_ID), eq(MaintenanceScopeType.TENANT.name()), eq(ACCOUNT_ID)))
-                    .thenThrow(notFound());
+        void returnsFalseWhenNoEffectiveScheduleExists() {
+            when(scheduleInternalEndpoint.hasEffectiveSchedule(eq(ACCOUNT_ID), paramsFor(DATAHUB_CRN, ENV_CRN)))
+                    .thenReturn(configured(false));
 
             assertThat(underTest.hasConfiguredSchedule(ACCOUNT_ID, DATAHUB_CRN, ENV_CRN)).isFalse();
         }
 
         @Test
-        void propagatesNonNotFoundErrorsFromFirstScope() {
-            when(scheduleInternalEndpoint.get(ACCOUNT_ID, MaintenanceScopeType.DATAHUB.name(), DATAHUB_CRN))
+        void propagatesError() {
+            when(scheduleInternalEndpoint.hasEffectiveSchedule(eq(ACCOUNT_ID), paramsFor(DATAHUB_CRN, ENV_CRN)))
                     .thenThrow(serviceUnavailable());
 
             assertThatThrownBy(() -> underTest.hasConfiguredSchedule(ACCOUNT_ID, DATAHUB_CRN, ENV_CRN))
@@ -205,13 +184,17 @@ class MaintenanceWindowScheduleLookupTest {
         }
 
         @Test
+        void returnsFalseWhenEffectiveEndpointNotAvailable() {
+            when(scheduleInternalEndpoint.hasEffectiveSchedule(eq(ACCOUNT_ID), paramsFor(DATAHUB_CRN, ENV_CRN)))
+                    .thenThrow(notFound());
+
+            assertThat(underTest.hasConfiguredSchedule(ACCOUNT_ID, DATAHUB_CRN, ENV_CRN)).isFalse();
+        }
+
+        @Test
         void usesInternalActorWithTenantAccountId() {
-            when(scheduleInternalEndpoint.get(eq(ACCOUNT_ID), eq(MaintenanceScopeType.DATAHUB.name()), eq(DATAHUB_CRN)))
-                    .thenThrow(notFound());
-            when(scheduleInternalEndpoint.get(eq(ACCOUNT_ID), eq(MaintenanceScopeType.ENVIRONMENT.name()), eq(ENV_CRN)))
-                    .thenThrow(notFound());
-            when(scheduleInternalEndpoint.get(eq(ACCOUNT_ID), eq(MaintenanceScopeType.TENANT.name()), eq(ACCOUNT_ID)))
-                    .thenThrow(notFound());
+            when(scheduleInternalEndpoint.hasEffectiveSchedule(eq(ACCOUNT_ID), paramsFor(DATAHUB_CRN, ENV_CRN)))
+                    .thenReturn(configured(false));
 
             underTest.hasConfiguredSchedule(ACCOUNT_ID, DATAHUB_CRN, ENV_CRN);
 
@@ -223,7 +206,7 @@ class MaintenanceWindowScheduleLookupTest {
             assertThatThrownBy(() -> underTest.hasConfiguredSchedule(ACCOUNT_ID, "not-a-crn", ENV_CRN))
                     .isInstanceOf(BadRequestException.class);
 
-            verify(scheduleInternalEndpoint, never()).get(any(), any(), any());
+            verify(scheduleInternalEndpoint, never()).hasEffectiveSchedule(any(), any());
         }
     }
 }

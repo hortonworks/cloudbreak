@@ -30,6 +30,7 @@ import com.sequenceiq.maintenance.api.v1.schedule.model.request.MaintenanceWindo
 import com.sequenceiq.maintenance.api.v1.schedule.model.request.MaintenanceWindowScheduleRestoreRequest;
 import com.sequenceiq.maintenance.api.v1.schedule.model.request.UpdateMaintenanceWindowScheduleRequest;
 import com.sequenceiq.maintenance.api.v1.schedule.model.response.MaintenanceWindowEffectiveScheduleResponse;
+import com.sequenceiq.maintenance.api.v1.schedule.model.response.MaintenanceWindowScheduleExistenceResponse;
 import com.sequenceiq.maintenance.api.v1.schedule.model.response.MaintenanceWindowScheduleListResponse;
 import com.sequenceiq.maintenance.api.v1.schedule.model.response.MaintenanceWindowScheduleResponse;
 import com.sequenceiq.maintenance.domain.MaintenanceWindowSchedule;
@@ -280,6 +281,34 @@ class MaintenanceWindowScheduleServiceTest {
         assertThat(response.getSchedule().getScopeId()).isEqualTo(resourceCrn);
         verify(scheduleEligibilityService).resolveEffectiveScheduleWithSource(
                 new MaintenanceWindowResourceIdentity(ACCOUNT_ID, environmentCrn, resourceCrn, MaintenanceScopeType.DATAHUB));
+    }
+
+    @Test
+    void hasEffectiveScheduleReturnsConfiguredWhenScheduleApplies() {
+        String resourceCrn = "crn:cdp:datahub:us-west-1:acc-1:cluster:dh-1";
+        String environmentCrn = "crn:cdp:environments:us-west-1:acc-1:environment:env-1";
+        MaintenanceWindowSchedule schedule = entityFromRequest(request("resource-default"));
+        schedule.setScopeType(MaintenanceScopeType.DATAHUB);
+        schedule.setScopeId(resourceCrn);
+        when(scheduleEligibilityService.resolveEffectiveSchedule(any())).thenReturn(Optional.of(schedule));
+
+        MaintenanceWindowScheduleExistenceResponse response =
+                scheduleService.hasEffectiveSchedule(ACCOUNT_ID, resourceCrn, environmentCrn);
+
+        assertThat(response.isConfigured()).isTrue();
+        verify(scheduleEligibilityService).resolveEffectiveSchedule(
+                new MaintenanceWindowResourceIdentity(ACCOUNT_ID, environmentCrn, resourceCrn, MaintenanceScopeType.DATAHUB));
+    }
+
+    @Test
+    void hasEffectiveScheduleReturnsNotConfiguredWhenNoScheduleApplies() {
+        String resourceCrn = "crn:cdp:datahub:us-west-1:acc-1:cluster:dh-1";
+        when(scheduleEligibilityService.resolveEffectiveSchedule(any())).thenReturn(Optional.empty());
+
+        MaintenanceWindowScheduleExistenceResponse response =
+                scheduleService.hasEffectiveSchedule(ACCOUNT_ID, resourceCrn, null);
+
+        assertThat(response.isConfigured()).isFalse();
     }
 
     @Test

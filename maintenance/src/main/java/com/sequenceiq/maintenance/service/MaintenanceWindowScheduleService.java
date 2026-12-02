@@ -26,6 +26,7 @@ import com.sequenceiq.maintenance.api.v1.schedule.model.request.MaintenanceWindo
 import com.sequenceiq.maintenance.api.v1.schedule.model.request.MaintenanceWindowScheduleRestoreRequest;
 import com.sequenceiq.maintenance.api.v1.schedule.model.request.UpdateMaintenanceWindowScheduleRequest;
 import com.sequenceiq.maintenance.api.v1.schedule.model.response.MaintenanceWindowEffectiveScheduleResponse;
+import com.sequenceiq.maintenance.api.v1.schedule.model.response.MaintenanceWindowScheduleExistenceResponse;
 import com.sequenceiq.maintenance.api.v1.schedule.model.response.MaintenanceWindowScheduleListResponse;
 import com.sequenceiq.maintenance.api.v1.schedule.model.response.MaintenanceWindowScheduleResponse;
 import com.sequenceiq.maintenance.domain.MaintenanceWindowSchedule;
@@ -195,6 +196,14 @@ public class MaintenanceWindowScheduleService {
     public MaintenanceWindowScheduleResponse get(String accountId, MaintenanceScopeType scopeType, String scopeId) {
         validateScope(scopeType, scopeId, accountId);
         return scheduleConverter.toResponse(findRequired(accountId, scopeType, scopeId));
+    }
+
+    public MaintenanceWindowScheduleExistenceResponse hasEffectiveSchedule(String accountId, String resourceCrn, String environmentCrn) {
+        MaintenanceScopeType resourceScopeType = MaintenanceScopeTypes.fromResourceCrn(resourceCrn);
+        MaintenanceWindowResourceIdentity identity =
+                new MaintenanceWindowResourceIdentity(accountId, environmentCrn, resourceCrn, resourceScopeType);
+        return new MaintenanceWindowScheduleExistenceResponse(
+                scheduleEligibilityService.resolveEffectiveSchedule(identity).isPresent());
     }
 
     public EffectiveScheduleResolution resolveEffectiveSchedule(EffectiveScheduleLookupContext lookup) {

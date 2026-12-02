@@ -10,6 +10,13 @@ public final class MaintenanceWindowScheduleInternalOpDescription {
 
     public static final String GET_NOTES = "Account scope is supplied explicitly via accountId for internal actors.";
 
+    public static final String HAS_EFFECTIVE = "Check whether an effective maintenance window schedule applies to a resource (internal)";
+
+    public static final String HAS_EFFECTIVE_NOTES = "Resolves in one call whether any schedule applies to a resource, using the same "
+            + "precedence as dispatch: resource scope → environment → tenant (most specific wins). Returns {configured: true|false} so "
+            + "submitters can check per tick without a request per scope; always HTTP 200 (no schedule is not an error). Account scope is "
+            + "supplied explicitly via accountId; the resource scope is derived from resourceCrn.";
+
     public static final String RESTORE = "Restore a maintenance window schedule to a prior state (internal)";
 
     public static final String RESTORE_NOTES = "Reactivates the schedule row identified by id (preserving its id and attached skips) "
