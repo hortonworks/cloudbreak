@@ -165,10 +165,11 @@ integrationtest:
   proShapeMinimumQualifiedRuntimeVersion: 7.3.2.10000
   upgrade:
     matrix:
-      7.2.17: 7.2.16
-      7.2.18: 7.2.17
       7.3.1: 7.2.18
       7.3.2: 7.3.1
+      7.3.3: 7.3.2
+      7.3.4: 7.3.3
+      7.3.5: 7.3.4
     currentHARuntimeVersion: 7.3.1
     currentGovHARuntimeVersion: 7.3.2
     currentRuntimeVersion: 7.3.1

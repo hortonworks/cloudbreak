@@ -302,7 +302,7 @@ public class ImageValidatorE2ETestUtil {
                 .filter(img -> Objects.equals(imageUnderValidation.getOs(), img.getOs()))
                 .filter(img -> Objects.equals(architecture, Architecture.fromStringWithFallback(img.getArchitecture())))
                 .filter(img -> Objects.equals(runtimeVersion, img.getVersion()))
-                .filter(img -> compareVersions(img.getTags().get("release-version"), validatedReleaseVersion) > 0)
+                .filter(img -> compareVersions(img.getTags().get("release-version"), validatedReleaseVersion) < 0)
                 .max(Comparator.comparing(ImageV4Response::getCreated))
                 .orElseThrow(() -> new TestFailException("No upgrade source image found for " + imageUnderValidation.getUuid()));
     }
