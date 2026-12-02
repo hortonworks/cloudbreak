@@ -4,6 +4,7 @@ import static java.lang.String.format;
 
 import java.io.IOException;
 import java.net.URI;
+import java.nio.file.Paths;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -152,6 +153,24 @@ public class S3ClientActions extends S3Client {
             }
         }
 
+    }
+
+    public List<String> listObjectNames(String baseLocation, String relativePath) {
+        String bucketName = getBucketName(baseLocation);
+        String objectPrefix = Paths.get(getKeyPrefix(baseLocation), relativePath) + "/";
+        Log.log(LOGGER, format(" Listing Amazon S3 objects in bucket '%s' with prefix '%s'", bucketName, objectPrefix));
+        try (software.amazon.awssdk.services.s3.S3Client s3Client = buildS3Client()) {
+            ListObjectsV2Request listObjectsRequest = ListObjectsV2Request.builder()
+                    .bucket(bucketName)
+                    .prefix(objectPrefix)
+                    .build();
+            return s3Client.listObjectsV2Paginator(listObjectsRequest).contents().stream()
+                    .map(S3Object::key)
+                    .toList();
+        } catch (AwsServiceException | SdkClientException e) {
+            LOGGER.error("Amazon S3 objects could not be listed in bucket '{}' with prefix '{}'", bucketName, objectPrefix, e);
+            throw new TestFailException(format("Amazon S3 objects could not be listed in bucket '%s' with prefix '%s'", bucketName, objectPrefix), e);
+        }
     }
 
     public String getLoggingUrl(String baseLocation, String clusterLogPath) {

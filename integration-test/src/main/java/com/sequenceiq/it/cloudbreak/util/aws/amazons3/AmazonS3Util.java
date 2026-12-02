@@ -1,5 +1,7 @@
 package com.sequenceiq.it.cloudbreak.util.aws.amazons3;
 
+import java.util.List;
+
 import jakarta.inject.Inject;
 
 import org.springframework.stereotype.Component;
@@ -31,6 +33,10 @@ public class AmazonS3Util {
     public void listDataLakeObject(String baseLocation) {
         s3ClientActions.listBucketSelectedObject(baseLocation, "cluster-logs/datalake",
                 false);
+    }
+
+    public List<String> listObjectNames(String baseLocation, String relativePath) {
+        return s3ClientActions.listObjectNames(baseLocation, relativePath);
     }
 
     public String getFreeIpaLogsUrl(String clusterName, String crn, String baseLocation) {

@@ -4,6 +4,7 @@ import static com.azure.storage.blob.models.BlobErrorCode.CONTAINER_ALREADY_EXIS
 import static java.lang.String.format;
 
 import java.net.URI;
+import java.nio.file.Paths;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -170,6 +171,27 @@ public class AzureCloudBlobClientActions extends AzureCloudBlobClient {
         } catch (Exception e) {
             LOGGER.error("Azure Adls Gen 2 Blob couldn't process the call. So returning with error!", e);
             throw new TestFailException("Azure Adls Gen 2 Blob couldn't process the call.", e);
+        }
+    }
+
+    public List<String> listFileNames(String baseLocation, String relativePath) {
+        String containerName = getContainerName(baseLocation);
+        String directoryPath = Paths.get(getKeyPrefix(baseLocation), relativePath).toString();
+        Log.log(LOGGER, format(" Listing Azure Adls Gen 2 files in container '%s' under directory '%s'", containerName, directoryPath));
+        try {
+            DataLakeDirectoryClient directoryClient = getDataLakeFileSystemClient(containerName).getDirectoryClient(directoryPath);
+            if (!directoryClient.exists()) {
+                LOGGER.info("Azure Adls Gen 2 directory '{}' does not exist in container '{}' yet", directoryPath, containerName);
+                return List.of();
+            }
+            return directoryClient.listPaths(true, false, null, null).stream()
+                    .filter(pathItem -> !pathItem.isDirectory())
+                    .map(PathItem::getName)
+                    .toList();
+        } catch (DataLakeStorageException e) {
+            LOGGER.error("Azure Adls Gen 2 files could not be listed in container '{}' under directory '{}'", containerName, directoryPath, e);
+            throw new TestFailException(format("Azure Adls Gen 2 files could not be listed in container '%s' under directory '%s'", containerName,
+                    directoryPath), e);
         }
     }
 

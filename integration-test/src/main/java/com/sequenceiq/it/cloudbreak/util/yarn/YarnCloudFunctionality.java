@@ -81,6 +81,11 @@ public class YarnCloudFunctionality implements CloudFunctionality {
     }
 
     @Override
+    public List<String> cloudStorageListObjectNames(String baseLocation, String relativePath) {
+        return List.of();
+    }
+
+    @Override
     public void cloudStorageDeleteContainer(String baseLocation) {
     }
 

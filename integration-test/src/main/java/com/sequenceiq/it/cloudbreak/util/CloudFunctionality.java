@@ -118,6 +118,12 @@ public interface CloudFunctionality {
             maxAttempts = ATTEMPTS,
             backoff = @Backoff(delay = DELAY, multiplier = MULTIPLIER, maxDelay = MAX_DELAY)
     )
+    List<String> cloudStorageListObjectNames(String baseLocation, String relativePath);
+
+    @Retryable(
+            maxAttempts = ATTEMPTS,
+            backoff = @Backoff(delay = DELAY, multiplier = MULTIPLIER, maxDelay = MAX_DELAY)
+    )
     void cloudStorageDeleteContainer(String baseLocation);
 
     @Retryable(

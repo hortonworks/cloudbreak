@@ -4,6 +4,7 @@ import static java.lang.String.format;
 
 import java.io.IOException;
 import java.net.URI;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -391,6 +392,21 @@ public class GcpClientActions extends GcpClient {
                     }
                 }
             }
+        }
+    }
+
+    public List<String> listObjectNames(String baseLocation, String relativePath) {
+        String bucketName = getBucketName(baseLocation);
+        String objectPrefix = Paths.get(getKeyPrefix(baseLocation), relativePath) + "/";
+        Log.log(LOGGER, format(" Listing Google GCS objects in bucket '%s' with prefix '%s'", bucketName, objectPrefix));
+        try (Storage storage = buildStorage()) {
+            return StreamSupport.stream(storage.list(bucketName, BlobListOption.prefix(objectPrefix)).iterateAll().spliterator(), false)
+                    .filter(blob -> !blob.isDirectory())
+                    .map(Blob::getName)
+                    .toList();
+        } catch (Exception e) {
+            Log.error(LOGGER, format("Google GCS objects could not be listed in bucket '%s' with prefix '%s'", bucketName, objectPrefix), e);
+            throw new TestFailException(format("Google GCS objects could not be listed in bucket '%s' with prefix '%s'", bucketName, objectPrefix), e);
         }
     }
 

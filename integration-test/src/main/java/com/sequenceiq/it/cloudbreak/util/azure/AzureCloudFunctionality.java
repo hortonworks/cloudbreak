@@ -114,6 +114,11 @@ public class AzureCloudFunctionality implements CloudFunctionality {
     }
 
     @Override
+    public List<String> cloudStorageListObjectNames(String baseLocation, String relativePath) {
+        return azureCloudBlobUtil.listFileNamesInAContainer(baseLocation, relativePath);
+    }
+
+    @Override
     public void cloudStorageDeleteContainer(String baseLocation) {
         azureCloudBlobUtil.cleanupContainer(baseLocation);
     }

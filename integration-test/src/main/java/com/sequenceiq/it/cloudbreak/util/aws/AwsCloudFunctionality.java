@@ -115,6 +115,11 @@ public class AwsCloudFunctionality implements CloudFunctionality {
     }
 
     @Override
+    public List<String> cloudStorageListObjectNames(String baseLocation, String relativePath) {
+        return amazonS3Util.listObjectNames(baseLocation, relativePath);
+    }
+
+    @Override
     public void cloudStorageDeleteContainer(String baseLocation) {
         amazonS3Util.deleteNonVersionedBucket(baseLocation);
     }

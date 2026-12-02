@@ -37,6 +37,7 @@ import com.sequenceiq.environment.api.v1.environment.model.response.EnvironmentS
 import com.sequenceiq.freeipa.api.v1.freeipa.stack.model.common.instance.InstanceGroupResponse;
 import com.sequenceiq.freeipa.api.v1.freeipa.stack.model.common.instance.InstanceMetaDataResponse;
 import com.sequenceiq.it.cloudbreak.assertion.recipe.RecipeTestAssertion;
+import com.sequenceiq.it.cloudbreak.assertion.storage.ClusterLogsShippingAssertion;
 import com.sequenceiq.it.cloudbreak.assertion.util.CloudProviderSideTagAssertion;
 import com.sequenceiq.it.cloudbreak.client.CredentialTestClient;
 import com.sequenceiq.it.cloudbreak.client.DistroXTestClient;
@@ -119,6 +120,9 @@ public class EnvironmentStopStartTests extends AbstractE2ETest {
     @Inject
     private RecipeTestAssertion recipeTestAssertion;
 
+    @Inject
+    private ClusterLogsShippingAssertion clusterLogsShippingAssertion;
+
     private String freeipaRequestedInstanceType;
 
     private String datalakeRequestedInstanceType;
@@ -185,7 +189,7 @@ public class EnvironmentStopStartTests extends AbstractE2ETest {
                 .given(EnvironmentTestDto.class)
                 .awaitForCreationFlow()
                 .then(cloudProviderSideTagAssertion.verifyEnvironmentTags(ENV_TAGS))
-                .init(FreeIpaTestDto.class)
+                .given(FreeIpaTestDto.class)
                 .when(freeIpaTestClient.describe())
                 .then(recipeTestAssertion.validateFilesOnFreeIpa(filePath, fileName, 1))
                 .given(SdxInternalTestDto.class)
@@ -314,6 +318,9 @@ public class EnvironmentStopStartTests extends AbstractE2ETest {
 
     private EnvironmentTestDto validateClusterLogsArePresent(TestContext testContext, EnvironmentTestDto testDto, EnvironmentClient client) {
         testContext.getCloudProvider().getCloudFunctionality().cloudStorageListContainer(telemetryStorageLocation, "cluster-logs", true);
+        clusterLogsShippingAssertion.validateFreeIpaLogsAreShipped(testContext, telemetryStorageLocation, testContext.get(FreeIpaTestDto.class));
+        clusterLogsShippingAssertion.validateDataLakeLogsAreShipped(testContext, telemetryStorageLocation, testContext.get(SdxInternalTestDto.class));
+        clusterLogsShippingAssertion.validateDataHubLogsAreShipped(testContext, telemetryStorageLocation, testContext.get("dx1", DistroXTestDto.class));
         return testDto;
     }
 

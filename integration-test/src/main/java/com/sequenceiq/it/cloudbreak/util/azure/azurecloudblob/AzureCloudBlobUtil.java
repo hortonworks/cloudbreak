@@ -1,5 +1,7 @@
 package com.sequenceiq.it.cloudbreak.util.azure.azurecloudblob;
 
+import java.util.List;
+
 import jakarta.inject.Inject;
 
 import org.springframework.stereotype.Component;
@@ -31,6 +33,10 @@ public class AzureCloudBlobUtil {
     public void listDataLakeFoldersInAContainer(String baseLocation, String clusterName, String crn) {
         azureCloudBlobClientActions.listSelectedDirectory(baseLocation,
                 "cluster-logs/datalake/" + clusterName + "_" + Crn.fromString(crn).getResource(), false);
+    }
+
+    public List<String> listFileNamesInAContainer(String baseLocation, String relativePath) {
+        return azureCloudBlobClientActions.listFileNames(baseLocation, relativePath);
     }
 
     public void listFreeIpaFoldersInAContainer(String baseLocation, String clusterName, String crn) {

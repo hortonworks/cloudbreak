@@ -116,6 +116,11 @@ public class GcpCloudFunctionality implements CloudFunctionality {
     }
 
     @Override
+    public List<String> cloudStorageListObjectNames(String baseLocation, String relativePath) {
+        return gcpUtil.cloudStorageListObjectNames(baseLocation, relativePath);
+    }
+
+    @Override
     public void cloudStorageDeleteContainer(String baseLocation) {
         gcpUtil.cloudStorageDeleteContainer(baseLocation);
     }

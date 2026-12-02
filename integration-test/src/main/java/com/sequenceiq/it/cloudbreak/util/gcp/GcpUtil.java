@@ -78,6 +78,10 @@ public class GcpUtil {
         gcpClientActions.listBucketSelectedObject(baseLocation, "cluster-logs/datalake", false);
     }
 
+    public List<String> cloudStorageListObjectNames(String baseLocation, String relativePath) {
+        return gcpClientActions.listObjectNames(baseLocation, relativePath);
+    }
+
     public void cloudStorageDeleteContainer(String baseLocation) {
         String bucketName = gcpStackUtil.getBucketName(baseLocation);
         gcpClientActions.deleteNonVersionedBucket(bucketName);
