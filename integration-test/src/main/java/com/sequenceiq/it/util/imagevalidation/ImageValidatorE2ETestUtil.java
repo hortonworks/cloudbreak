@@ -106,10 +106,10 @@ public class ImageValidatorE2ETestUtil {
     @Value("${integrationtest.imageValidation.runAdditionalTests:false}")
     private String runAdditionalTests;
 
-    @Value("${integrationtest.imageValidation.imageWait.timeoutInMinutes:15}")
+    @Value("${integrationtest.imageValidation.imageWait.timeoutInMinutes}")
     private int imageWaitTimeoutInMinutes;
 
-    @Value("${integrationtest.imageValidation.imageLookup.retryIntervalInSeconds:10}")
+    @Value("${integrationtest.imageValidation.imageLookup.retryIntervalInSeconds}")
     private int imageLookupRetryIntervalInSeconds;
 
     private final Clock clock = Clock.systemUTC();
