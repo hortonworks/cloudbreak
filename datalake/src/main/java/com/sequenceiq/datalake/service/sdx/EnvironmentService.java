@@ -29,7 +29,6 @@ import com.sequenceiq.authorization.service.list.Resource;
 import com.sequenceiq.authorization.service.list.ResourceWithId;
 import com.sequenceiq.cloudbreak.auth.ThreadBasedUserCrnProvider;
 import com.sequenceiq.cloudbreak.auth.altus.EntitlementService;
-import com.sequenceiq.cloudbreak.cloud.scheduler.PollGroup;
 import com.sequenceiq.cloudbreak.common.exception.BadRequestException;
 import com.sequenceiq.cloudbreak.common.exception.NotFoundException;
 import com.sequenceiq.cloudbreak.common.exception.WebApplicationExceptionHandler;
@@ -41,7 +40,6 @@ import com.sequenceiq.common.api.type.EnvironmentType;
 import com.sequenceiq.datalake.entity.DatalakeStatusEnum;
 import com.sequenceiq.datalake.entity.SdxCluster;
 import com.sequenceiq.datalake.entity.SdxClusterView;
-import com.sequenceiq.datalake.flow.statestore.DatalakeInMemoryStateStore;
 import com.sequenceiq.datalake.repository.SdxClusterRepository;
 import com.sequenceiq.datalake.repository.SdxClusterViewRepository;
 import com.sequenceiq.datalake.service.sdx.status.SdxStatusService;
@@ -72,6 +70,9 @@ public class EnvironmentService implements EnvironmentPropertyProvider, Composit
 
     @Inject
     private SdxStatusService sdxStatusService;
+
+    @Inject
+    private DatalakePollingCancellationService datalakePollingCancellationService;
 
     @Inject
     private EnvironmentEndpoint environmentEndpoint;
@@ -168,9 +169,8 @@ public class EnvironmentService implements EnvironmentPropertyProvider, Composit
                     .stopIfException(pollingConfig.getStopPollingIfExceptionOccurred())
                     .stopAfterDelay(pollingConfig.getDuration(), pollingConfig.getDurationTimeUnit())
                     .run(() -> {
-                        if (PollGroup.CANCELLED.equals(DatalakeInMemoryStateStore.get(sdxCluster.getId()))) {
-                            LOGGER.info("Environment wait polling cancelled in inmemory store, id: {}", sdxCluster.getId());
-                            return AttemptResults.breakFor("Environment wait polling cancelled in inmemory store, id: " + sdxCluster.getId());
+                        if (datalakePollingCancellationService.isCancelled(sdxCluster.getId())) {
+                            return AttemptResults.breakFor(datalakePollingCancellationService.cancelledMessage("Environment wait", sdxCluster));
                         }
                         LOGGER.info("Creation polling environment for environment status: '{}' in '{}' env",
                                 sdxCluster.getClusterName(), sdxCluster.getEnvName());

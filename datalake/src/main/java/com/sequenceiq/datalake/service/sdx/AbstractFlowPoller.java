@@ -16,9 +16,7 @@ import com.dyngr.core.AttemptResult;
 import com.dyngr.core.AttemptResults;
 import com.google.common.collect.Sets;
 import com.sequenceiq.cloudbreak.auth.ThreadBasedUserCrnProvider;
-import com.sequenceiq.cloudbreak.cloud.scheduler.PollGroup;
 import com.sequenceiq.cloudbreak.common.exception.CloudbreakServiceException;
-import com.sequenceiq.datalake.flow.statestore.DatalakeInMemoryStateStore;
 import com.sequenceiq.datalake.service.sdx.flowcheck.FlowCheckResponseToFlowStateConverter;
 import com.sequenceiq.datalake.service.sdx.flowcheck.FlowState;
 import com.sequenceiq.flow.api.FlowEndpoint;
@@ -37,10 +35,17 @@ public abstract class AbstractFlowPoller {
     @Inject
     private FlowFailureReasonBuilder flowFailureReasonBuilder;
 
+    @Inject
+    private DatalakePollingCancellationService datalakePollingCancellationService;
+
     protected abstract FlowEndpoint flowEndpoint();
 
     protected FlowFailureReasonBuilder flowFailureReasonBuilder() {
         return flowFailureReasonBuilder;
+    }
+
+    protected DatalakePollingCancellationService datalakePollingCancellationService() {
+        return datalakePollingCancellationService;
     }
 
     public void pollFlowStateByFlowIdentifierUntilComplete(String process, FlowIdentifier flowIdentifier, Long sdxId, PollingConfig pollingConfig) {
@@ -64,10 +69,9 @@ public abstract class AbstractFlowPoller {
             Set<FlowState> failedStates) {
         LOGGER.info("Polling {} for {} state of process '{}' with pollable id '{}'.",
                 getClass().getSimpleName(), flowIdentifier.getType(), process, flowIdentifier.getPollableId());
-        if (PollGroup.CANCELLED.equals(DatalakeInMemoryStateStore.get(sdxId))) {
-            LOGGER.info("{} polling cancelled in inmemory store, id: {}", process, sdxId);
-            return AttemptResults.breakFor(String.format("%s polling cancelled for %s: %s",
-                    process, flowIdentifier.getType(), flowIdentifier.getPollableId()));
+        if (datalakePollingCancellationService.isCancelled(sdxId)) {
+            return AttemptResults.breakFor(String.format("%s Polled %s: %s.", datalakePollingCancellationService.cancelledMessage(process, sdxId),
+                    flowIdentifier.getType(), flowIdentifier.getPollableId()));
         }
         FlowCheckResponse flowCheckResponse;
         if (flowIdentifier.getType() == FlowType.FLOW) {

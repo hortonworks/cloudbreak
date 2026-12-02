@@ -33,6 +33,7 @@ import static com.sequenceiq.datalake.entity.DatalakeStatusEnum.DATALAKE_ZOOKEEP
 import static com.sequenceiq.datalake.entity.DatalakeStatusEnum.DATALAKE_ZOOKEEPER_TO_KRAFT_ROLLBACK_FAILED;
 import static com.sequenceiq.datalake.entity.DatalakeStatusEnum.DATALAKE_ZOOKEEPER_TO_KRAFT_ROLLBACK_IN_PROGRESS;
 import static com.sequenceiq.datalake.entity.DatalakeStatusEnum.DELETED;
+import static com.sequenceiq.datalake.entity.DatalakeStatusEnum.DELETED_ON_PROVIDER_SIDE;
 import static com.sequenceiq.datalake.entity.DatalakeStatusEnum.DELETE_FAILED;
 import static com.sequenceiq.datalake.entity.DatalakeStatusEnum.DELETE_REQUESTED;
 import static com.sequenceiq.datalake.entity.DatalakeStatusEnum.ENVIRONMENT_CREATED;
@@ -71,6 +72,10 @@ class DatalakeStatusEnumTest {
     private static final Set<DatalakeStatusEnum> DELETE_IN_PROGRESS_OR_COMPLETED_SET = EnumSet.of(EXTERNAL_DATABASE_DELETION_IN_PROGRESS, STACK_DELETED,
             STACK_DELETION_IN_PROGRESS, DELETE_REQUESTED, DELETED, DELETE_FAILED);
 
+    private static final Set<DatalakeStatusEnum> DELETE_IN_PROGRESS_OR_COMPLETED_OR_DELETED_ON_PROVIDER_SIDE_SET = EnumSet.of(
+            EXTERNAL_DATABASE_DELETION_IN_PROGRESS, STACK_DELETED, STACK_DELETION_IN_PROGRESS, DELETE_REQUESTED, DELETED, DELETE_FAILED,
+            DELETED_ON_PROVIDER_SIDE);
+
     private static final Map<DatalakeStatusEnum, DatalakeStatusEnum> IN_PROGRESS_TO_FAILED_MAP = new EnumMap<>(
             Map.ofEntries(entry(START_IN_PROGRESS, START_FAILED), entry(STOP_IN_PROGRESS, STOP_FAILED), entry(REQUESTED, PROVISIONING_FAILED),
                     entry(WAIT_FOR_ENVIRONMENT, PROVISIONING_FAILED), entry(STACK_CREATION_IN_PROGRESS, PROVISIONING_FAILED),
@@ -101,6 +106,13 @@ class DatalakeStatusEnumTest {
     @EnumSource(DatalakeStatusEnum.class)
     void isDeleteInProgressOrCompletedTest(DatalakeStatusEnum datalakeStatusEnum) {
         assertThat(datalakeStatusEnum.isDeleteInProgressOrCompleted()).isEqualTo(DELETE_IN_PROGRESS_OR_COMPLETED_SET.contains(datalakeStatusEnum));
+    }
+
+    @ParameterizedTest(name = "datalakeStatusEnum={0}")
+    @EnumSource(DatalakeStatusEnum.class)
+    void isDeleteInProgressOrCompletedOrDeletedOnProviderSideTest(DatalakeStatusEnum datalakeStatusEnum) {
+        assertThat(datalakeStatusEnum.isDeleteInProgressOrCompletedOrDeletedOnProviderSide())
+                .isEqualTo(DELETE_IN_PROGRESS_OR_COMPLETED_OR_DELETED_ON_PROVIDER_SIDE_SET.contains(datalakeStatusEnum));
     }
 
     @ParameterizedTest(name = "datalakeStatusEnum={0}")

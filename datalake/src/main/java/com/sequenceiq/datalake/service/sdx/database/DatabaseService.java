@@ -29,7 +29,6 @@ import com.google.common.annotations.VisibleForTesting;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.response.database.StackDatabaseServerResponse;
 import com.sequenceiq.cloudbreak.auth.ThreadBasedUserCrnProvider;
 import com.sequenceiq.cloudbreak.auth.altus.EntitlementService;
-import com.sequenceiq.cloudbreak.cloud.scheduler.PollGroup;
 import com.sequenceiq.cloudbreak.common.exception.CloudbreakServiceException;
 import com.sequenceiq.cloudbreak.common.json.JsonUtil;
 import com.sequenceiq.cloudbreak.common.mappable.CloudPlatform;
@@ -46,9 +45,9 @@ import com.sequenceiq.datalake.entity.DatalakeStatusEnum;
 import com.sequenceiq.datalake.entity.SdxCluster;
 import com.sequenceiq.datalake.entity.SdxDatabase;
 import com.sequenceiq.datalake.events.EventSenderService;
-import com.sequenceiq.datalake.flow.statestore.DatalakeInMemoryStateStore;
 import com.sequenceiq.datalake.repository.SdxClusterRepository;
 import com.sequenceiq.datalake.repository.SdxDatabaseRepository;
+import com.sequenceiq.datalake.service.sdx.DatalakePollingCancellationService;
 import com.sequenceiq.datalake.service.sdx.PollingConfig;
 import com.sequenceiq.datalake.service.sdx.SdxDatabaseOperation;
 import com.sequenceiq.datalake.service.sdx.SdxNotificationService;
@@ -101,6 +100,9 @@ public class DatabaseService {
 
     @Inject
     private SdxStatusService sdxStatusService;
+
+    @Inject
+    private DatalakePollingCancellationService datalakePollingCancellationService;
 
     @Inject
     private SdxService sdxService;
@@ -392,9 +394,8 @@ public class DatabaseService {
                 .stopIfException(pollingConfig.getStopPollingIfExceptionOccurred())
                 .stopAfterDelay(pollingConfig.getDuration(), pollingConfig.getDurationTimeUnit())
                 .run(() -> {
-                    if (cancellable && PollGroup.CANCELLED.equals(DatalakeInMemoryStateStore.get(sdxCluster.getId()))) {
-                        LOGGER.info("Database wait polling cancelled in inmemory store, id: {}", sdxCluster.getId());
-                        return AttemptResults.breakFor("Database wait polling cancelled in inmemory store, id: " + sdxCluster.getId());
+                    if (cancellable && datalakePollingCancellationService.isCancelled(sdxCluster.getId())) {
+                        return AttemptResults.breakFor(datalakePollingCancellationService.cancelledMessage("Database wait", sdxCluster));
                     }
                     try {
                         LOGGER.info("Creation polling redbeams for database status: '{}' in '{}' env",

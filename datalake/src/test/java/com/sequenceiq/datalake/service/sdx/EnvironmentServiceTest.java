@@ -29,6 +29,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.dyngr.exception.UserBreakException;
 import com.sequenceiq.authorization.service.list.ResourceWithId;
 import com.sequenceiq.cloudbreak.auth.ThreadBasedUserCrnProvider;
 import com.sequenceiq.cloudbreak.auth.altus.EntitlementService;
@@ -58,6 +59,9 @@ class EnvironmentServiceTest {
 
     @Mock
     private SdxStatusService sdxStatusService;
+
+    @Mock
+    private DatalakePollingCancellationService datalakePollingCancellationService;
 
     @Mock
     private EnvironmentEndpoint environmentEndpoint;
@@ -160,6 +164,28 @@ class EnvironmentServiceTest {
         verify(sdxClusterRepository).findById(sdxId);
         verifyNoMoreInteractions(sdxClusterRepository);
         verify(environmentEndpoint, times(5)).getByCrn("crn");
+        verifyNoMoreInteractions(environmentEndpoint);
+    }
+
+    @Test
+    void testWaitEnvironmentCancelled() {
+        Long sdxId = 42L;
+        SdxCluster sdxCluster = new SdxCluster();
+        sdxCluster.setId(sdxId);
+        sdxCluster.setClusterShape(SdxClusterShape.LIGHT_DUTY);
+        sdxCluster.setEnvName("env");
+        sdxCluster.setEnvCrn("crn");
+        sdxCluster.setClusterName("cluster");
+        when(sdxClusterRepository.findById(sdxId)).thenReturn(Optional.of(sdxCluster));
+        when(datalakePollingCancellationService.isCancelled(sdxId)).thenReturn(true);
+        when(datalakePollingCancellationService.cancelledMessage("Environment wait", sdxCluster)).thenReturn("cancelled message");
+        PollingConfig pollingConfig = new PollingConfig(100, TimeUnit.MILLISECONDS, 10, TimeUnit.SECONDS);
+
+        UserBreakException exception = assertThrows(UserBreakException.class,
+                () -> underTest.waitAndGetEnvironment(sdxId, pollingConfig, EnvironmentStatus::isAvailable));
+
+        assertThat(exception.getMessage(), is("cancelled message"));
+        verify(datalakePollingCancellationService).cancelledMessage("Environment wait", sdxCluster);
         verifyNoMoreInteractions(environmentEndpoint);
     }
 

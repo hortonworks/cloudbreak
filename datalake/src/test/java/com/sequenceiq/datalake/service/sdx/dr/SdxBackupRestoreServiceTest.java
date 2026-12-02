@@ -12,6 +12,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
@@ -20,6 +21,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
 import jakarta.ws.rs.WebApplicationException;
 
@@ -35,6 +37,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import com.cloudera.thunderhead.service.datalakedr.datalakeDRProto;
 import com.dyngr.core.AttemptResult;
 import com.dyngr.core.AttemptState;
+import com.dyngr.exception.UserBreakException;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.common.Status;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.StackV4Endpoint;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.response.StackV4Response;
@@ -65,7 +68,9 @@ import com.sequenceiq.datalake.flow.dr.restore.event.DatalakeDatabaseRestoreStar
 import com.sequenceiq.datalake.repository.SdxBackupRestoreSettingsRepository;
 import com.sequenceiq.datalake.repository.SdxClusterRepository;
 import com.sequenceiq.datalake.repository.SdxOperationRepository;
+import com.sequenceiq.datalake.service.sdx.DatalakePollingCancellationService;
 import com.sequenceiq.datalake.service.sdx.EnvironmentService;
+import com.sequenceiq.datalake.service.sdx.PollingConfig;
 import com.sequenceiq.datalake.service.sdx.SdxService;
 import com.sequenceiq.datalake.service.sdx.flowcheck.CloudbreakFlowService;
 import com.sequenceiq.datalake.service.sdx.flowcheck.FlowState;
@@ -124,6 +129,9 @@ public class SdxBackupRestoreServiceTest {
 
     @Mock
     private CloudbreakFlowService cloudbreakFlowService;
+
+    @Mock
+    private DatalakePollingCancellationService datalakePollingCancellationService;
 
     @Mock
     private SdxService sdxService;
@@ -888,6 +896,60 @@ public class SdxBackupRestoreServiceTest {
         assertEquals(60, response.getBackupTimeoutInMinutes());
         assertEquals("/var/tmp", response.getRestoreTempLocation());
         assertEquals(0, response.getRestoreTimeoutInMinutes());
+    }
+
+    private void mockCancelled(String pollingMessage) {
+        when(sdxClusterRepository.findById(1L)).thenReturn(Optional.of(sdxCluster));
+        when(datalakePollingCancellationService.isCancelled(1L)).thenReturn(true);
+        when(datalakePollingCancellationService.cancelledMessage(pollingMessage, sdxCluster)).thenReturn("cancelled message");
+    }
+
+    private PollingConfig cancelPollingConfig() {
+        return new PollingConfig(100, TimeUnit.MILLISECONDS, 10, TimeUnit.SECONDS);
+    }
+
+    @Test
+    public void testWaitCloudbreakFlowCancelled() {
+        mockCancelled("DB backup");
+
+        UserBreakException exception = assertThrows(UserBreakException.class,
+                () -> underTest.waitCloudbreakFlow(1L, cancelPollingConfig(), "DB backup"));
+
+        assertEquals("cancelled message", exception.getMessage());
+        verifyNoInteractions(cloudbreakFlowService);
+    }
+
+    @Test
+    public void testWaitForServiceToBeStoppedCancelled() {
+        mockCancelled("Stop services");
+
+        UserBreakException exception = assertThrows(UserBreakException.class,
+                () -> underTest.waitForServiceToBeStopped(1L, "operationId", USER_CRN, cancelPollingConfig(), "Stop services", SdxOperationType.BACKUP));
+
+        assertEquals("cancelled message", exception.getMessage());
+        verifyNoInteractions(datalakeDrClient);
+    }
+
+    @Test
+    public void testWaitForDatalakeDrBackupToCompleteCancelled() {
+        mockCancelled("Backup");
+
+        UserBreakException exception = assertThrows(UserBreakException.class,
+                () -> underTest.waitForDatalakeDrBackupToComplete(1L, BACKUP_ID, USER_CRN, cancelPollingConfig(), "Backup"));
+
+        assertEquals("cancelled message", exception.getMessage());
+        verifyNoInteractions(datalakeDrClient);
+    }
+
+    @Test
+    public void testWaitForDatalakeDrRestoreToCompleteCancelled() {
+        mockCancelled("Restore");
+
+        UserBreakException exception = assertThrows(UserBreakException.class,
+                () -> underTest.waitForDatalakeDrRestoreToComplete(1L, RESTORE_ID, USER_CRN, cancelPollingConfig(), "Restore"));
+
+        assertEquals("cancelled message", exception.getMessage());
+        verifyNoInteractions(datalakeDrClient);
     }
 
     private SdxCluster getValidSdxCluster() {

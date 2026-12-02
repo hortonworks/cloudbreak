@@ -41,7 +41,6 @@ import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.response.cluster.Cluster
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.response.dr.BackupV4Response;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.response.dr.RestoreV4Response;
 import com.sequenceiq.cloudbreak.auth.ThreadBasedUserCrnProvider;
-import com.sequenceiq.cloudbreak.cloud.scheduler.PollGroup;
 import com.sequenceiq.cloudbreak.common.exception.BadRequestException;
 import com.sequenceiq.cloudbreak.common.exception.CloudbreakServiceException;
 import com.sequenceiq.cloudbreak.common.exception.NotFoundException;
@@ -69,10 +68,10 @@ import com.sequenceiq.datalake.flow.dr.backup.event.DatalakeTriggerBackupEvent;
 import com.sequenceiq.datalake.flow.dr.restore.DatalakeRestoreFailureReason;
 import com.sequenceiq.datalake.flow.dr.restore.event.DatalakeDatabaseRestoreStartEvent;
 import com.sequenceiq.datalake.flow.dr.restore.event.DatalakeTriggerRestoreEvent;
-import com.sequenceiq.datalake.flow.statestore.DatalakeInMemoryStateStore;
 import com.sequenceiq.datalake.repository.SdxBackupRestoreSettingsRepository;
 import com.sequenceiq.datalake.repository.SdxClusterRepository;
 import com.sequenceiq.datalake.repository.SdxOperationRepository;
+import com.sequenceiq.datalake.service.sdx.DatalakePollingCancellationService;
 import com.sequenceiq.datalake.service.sdx.EnvironmentService;
 import com.sequenceiq.datalake.service.sdx.PollingConfig;
 import com.sequenceiq.datalake.service.sdx.SdxService;
@@ -118,6 +117,9 @@ public class SdxBackupRestoreService {
 
     @Inject
     private CloudbreakFlowService cloudbreakFlowService;
+
+    @Inject
+    private DatalakePollingCancellationService datalakePollingCancellationService;
 
     @Inject
     private SdxClusterRepository sdxClusterRepository;
@@ -319,9 +321,8 @@ public class SdxBackupRestoreService {
     private AttemptResult<StackV4Response> checkDatabaseDrStatus(SdxCluster sdxCluster, String pollingMessage) throws JsonProcessingException {
         LOGGER.info("{} polling cloudbreak for stack status: '{}' in '{}' env", pollingMessage, sdxCluster.getClusterName(), sdxCluster.getEnvName());
         try {
-            if (PollGroup.CANCELLED.equals(DatalakeInMemoryStateStore.get(sdxCluster.getId()))) {
-                LOGGER.info("{} polling cancelled in in-memory store, id: {}", pollingMessage, sdxCluster.getId());
-                return AttemptResults.breakFor(pollingMessage + " polling cancelled in inmemory store, id: " + sdxCluster.getId());
+            if (datalakePollingCancellationService.isCancelled(sdxCluster.getId())) {
+                return AttemptResults.breakFor(datalakePollingCancellationService.cancelledMessage(pollingMessage, sdxCluster));
             } else {
                 FlowState flowState = cloudbreakFlowService.getLastKnownFlowState(sdxCluster);
                 if (RUNNING.equals(flowState)) {
@@ -575,9 +576,8 @@ public class SdxBackupRestoreService {
         LOGGER.info("{} polling Data Lake DR service for status: '{}' in '{}' env", pollingMessage,
                 sdxCluster.getClusterName(), sdxCluster.getEnvName());
         try {
-            if (PollGroup.CANCELLED.equals(DatalakeInMemoryStateStore.get(sdxCluster.getId()))) {
-                LOGGER.info("{} polling cancelled in in-memory store, id: {}", pollingMessage, sdxCluster.getId());
-                return AttemptResults.breakFor(pollingMessage + " polling cancelled in inmemory store, id: " + sdxCluster.getId());
+            if (datalakePollingCancellationService.isCancelled(sdxCluster.getId())) {
+                return AttemptResults.breakFor(datalakePollingCancellationService.cancelledMessage(pollingMessage, sdxCluster));
             } else {
                 DatalakeOperationStatus statusResponse = (type.equals(SdxOperationType.BACKUP)) ?
                         datalakeDrClient.getBackupStatusByBackupId(sdxCluster.getClusterName(), operationId, userCrn) :
@@ -620,9 +620,8 @@ public class SdxBackupRestoreService {
         LOGGER.info("{} polling Data Lake DR service for backup status: '{}' in '{}' env", pollingMessage,
                 sdxCluster.getClusterName(), sdxCluster.getEnvName());
         try {
-            if (PollGroup.CANCELLED.equals(DatalakeInMemoryStateStore.get(sdxCluster.getId()))) {
-                LOGGER.info("{} polling cancelled in in-memory store, id: {}", pollingMessage, sdxCluster.getId());
-                return AttemptResults.breakFor(pollingMessage + " polling cancelled in inmemory store, id: " + sdxCluster.getId());
+            if (datalakePollingCancellationService.isCancelled(sdxCluster.getId())) {
+                return AttemptResults.breakFor(datalakePollingCancellationService.cancelledMessage(pollingMessage, sdxCluster));
             } else {
                 DatalakeBackupStatusResponse response = datalakeDrClient.getBackupStatusByBackupId(
                         sdxCluster.getClusterName(), backupId, userCrn);
@@ -699,9 +698,8 @@ public class SdxBackupRestoreService {
         LOGGER.info("{} polling Data Lake DR service for restore status: '{}' in '{}' env", pollingMessage,
                 sdxCluster.getClusterName(), sdxCluster.getEnvName());
         try {
-            if (PollGroup.CANCELLED.equals(DatalakeInMemoryStateStore.get(sdxCluster.getId()))) {
-                LOGGER.info("{} polling cancelled in in-memory store, id: {}", pollingMessage, sdxCluster.getId());
-                return AttemptResults.breakFor(pollingMessage + " polling cancelled in inmemory store, id: " + sdxCluster.getId());
+            if (datalakePollingCancellationService.isCancelled(sdxCluster.getId())) {
+                return AttemptResults.breakFor(datalakePollingCancellationService.cancelledMessage(pollingMessage, sdxCluster));
             } else {
                 DatalakeRestoreStatusResponse response = datalakeDrClient.getRestoreStatusByRestoreId(
                         sdxCluster.getClusterName(), restoreId, userCrn);

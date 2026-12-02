@@ -228,6 +228,7 @@ class CloudbreakPollerNodeFailureComponentTest {
     @Configuration
     @Import({
             CloudbreakPoller.class,
+            DatalakePollingCancellationService.class,
             UnhealthyInstancesMessageBuilder.class,
             CloudbreakStackService.class,
             CloudbreakFlowService.class,

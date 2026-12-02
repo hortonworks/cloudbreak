@@ -19,6 +19,7 @@ import static org.mockito.Mockito.when;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,6 +33,7 @@ import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.dyngr.exception.UserBreakException;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.response.database.DatabaseServerStatus;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.response.database.StackDatabaseServerResponse;
 import com.sequenceiq.cloudbreak.auth.ThreadBasedUserCrnProvider;
@@ -52,6 +54,9 @@ import com.sequenceiq.datalake.entity.SdxStatusEntity;
 import com.sequenceiq.datalake.events.EventSenderService;
 import com.sequenceiq.datalake.repository.SdxClusterRepository;
 import com.sequenceiq.datalake.repository.SdxDatabaseRepository;
+import com.sequenceiq.datalake.service.sdx.DatalakePollingCancellationService;
+import com.sequenceiq.datalake.service.sdx.PollingConfig;
+import com.sequenceiq.datalake.service.sdx.SdxDatabaseOperation;
 import com.sequenceiq.datalake.service.sdx.SdxNotificationService;
 import com.sequenceiq.datalake.service.sdx.SdxService;
 import com.sequenceiq.datalake.service.sdx.status.SdxStatusService;
@@ -101,6 +106,9 @@ public class DatabaseServiceTest {
 
     @Mock
     private SdxStatusService sdxStatusService;
+
+    @Mock
+    private DatalakePollingCancellationService datalakePollingCancellationService;
 
     @Mock
     private SdxService sdxService;
@@ -1162,5 +1170,32 @@ public class DatabaseServiceTest {
         verify(azureDatabaseAttributesService, never()).updateDatabaseType(any(), any());
         verify(sdxDatabaseRepository, never()).save(any());
         assertEquals(sdxDatabase, result);
+    }
+
+    @Test
+    void testWaitAndGetDatabaseCancelled() {
+        PollingConfig pollingConfig = new PollingConfig(100, TimeUnit.MILLISECONDS, 10, TimeUnit.SECONDS);
+        when(datalakePollingCancellationService.isCancelled(999L)).thenReturn(true);
+        when(datalakePollingCancellationService.cancelledMessage("Database wait", defaultSdxCluster)).thenReturn("cancelled message");
+
+        UserBreakException exception = assertThrows(UserBreakException.class,
+                () -> underTest.waitAndGetDatabase(defaultSdxCluster, DATABASE_CRN, pollingConfig, SdxDatabaseOperation.CREATION, true));
+
+        assertEquals("cancelled message", exception.getMessage());
+        verifyNoInteractions(databaseServerV4Endpoint);
+    }
+
+    @Test
+    void testWaitAndGetDatabaseNotCancellableIgnoresCancellation() {
+        PollingConfig pollingConfig = new PollingConfig(100, TimeUnit.MILLISECONDS, 10, TimeUnit.SECONDS);
+        DatabaseServerV4Response databaseServerV4Response = new DatabaseServerV4Response();
+        databaseServerV4Response.setStatus(Status.AVAILABLE);
+        when(databaseServerV4Endpoint.getByCrn(DATABASE_CRN)).thenReturn(databaseServerV4Response);
+
+        DatabaseServerStatusV4Response result = underTest.waitAndGetDatabase(defaultSdxCluster, DATABASE_CRN, pollingConfig,
+                SdxDatabaseOperation.CREATION, false);
+
+        assertEquals(Status.AVAILABLE, result.getStatus());
+        verifyNoInteractions(datalakePollingCancellationService);
     }
 }

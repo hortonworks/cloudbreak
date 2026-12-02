@@ -145,6 +145,10 @@ public enum DatalakeStatusEnum {
         return DELETED_ON_PROVIDER_SIDE.equals(this);
     }
 
+    public boolean isDeleteInProgressOrCompletedOrDeletedOnProviderSide() {
+        return isDeleteInProgressOrCompleted() || isDeletedOnProviderSide();
+    }
+
     @SuppressWarnings("checkstyle:CyclomaticComplexity")
     public DatalakeStatusEnum mapToFailedIfInProgress() {
         switch (this) {

@@ -61,6 +61,9 @@ class CloudbreakPollerTest {
     private SdxStatusService sdxStatusService;
 
     @Mock
+    private DatalakePollingCancellationService datalakePollingCancellationService;
+
+    @Mock
     private FlowEndpoint flowEndpoint;
 
     @Mock
@@ -102,12 +105,13 @@ class CloudbreakPollerTest {
 
     @Test
     void testCancelledFlow() {
-        DatalakeInMemoryStateStore.put(ID, PollGroup.CANCELLED);
+        when(datalakePollingCancellationService.isCancelled(ID)).thenReturn(true);
+        when(datalakePollingCancellationService.cancelledMessage("Start", sdxCluster)).thenReturn("Start polling cancelled: mocked reason");
 
         UserBreakException exception = assertThrows(UserBreakException.class,
                 () -> underTest.pollStartUntilAvailable(sdxCluster, pollingConfig));
 
-        assertEquals("Start polling cancelled on 'clusterName' cluster.", exception.getMessage());
+        assertEquals("Start polling cancelled: mocked reason", exception.getMessage());
         verifyNoInteractions(cloudbreakFlowService, stackV4Endpoint, sdxStatusService);
     }
 

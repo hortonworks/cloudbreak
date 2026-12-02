@@ -23,9 +23,7 @@ import com.sequenceiq.cloudbreak.api.endpoint.v4.common.Status;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.StackV4Endpoint;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.response.StackStatusV4Response;
 import com.sequenceiq.cloudbreak.auth.ThreadBasedUserCrnProvider;
-import com.sequenceiq.cloudbreak.cloud.scheduler.PollGroup;
 import com.sequenceiq.datalake.entity.SdxCluster;
-import com.sequenceiq.datalake.flow.statestore.DatalakeInMemoryStateStore;
 import com.sequenceiq.datalake.service.sdx.flowcheck.CloudbreakFlowService;
 import com.sequenceiq.datalake.service.sdx.flowcheck.FlowCheckResult;
 import com.sequenceiq.datalake.service.sdx.status.SdxStatusService;
@@ -112,9 +110,8 @@ public class CloudbreakPoller extends AbstractFlowPoller {
             NodeFailureGrace nodeFailureGrace) {
         LOGGER.info("{} polling Cloudbreak for stack status: '{}' in '{}' env", process, sdxCluster.getClusterName(), sdxCluster.getEnvName());
         try {
-            if (PollGroup.CANCELLED.equals(DatalakeInMemoryStateStore.get(sdxCluster.getId()))) {
-                LOGGER.info("{} polling cancelled in inmemory store, id: {}", process, sdxCluster.getId());
-                return AttemptResults.breakFor(process + " polling cancelled on '" + sdxCluster.getClusterName() + "' cluster.");
+            if (datalakePollingCancellationService().isCancelled(sdxCluster.getId())) {
+                return AttemptResults.breakFor(datalakePollingCancellationService().cancelledMessage(process, sdxCluster));
             }
             FlowCheckResult flowCheckResult = cloudbreakFlowService.getLastKnownFlowCheckResult(sdxCluster);
             if (RUNNING.equals(flowCheckResult.flowState())) {

@@ -13,9 +13,12 @@ import java.util.Collections;
 import java.util.Optional;
 import java.util.Set;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.InjectMocks;
@@ -27,6 +30,7 @@ import com.sequenceiq.cloudbreak.api.endpoint.v4.common.Status;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.response.StackStatusV4Response;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.response.StackV4Response;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.response.cluster.ClusterV4Response;
+import com.sequenceiq.cloudbreak.cloud.scheduler.PollGroup;
 import com.sequenceiq.cloudbreak.common.service.Clock;
 import com.sequenceiq.cloudbreak.common.service.TransactionService;
 import com.sequenceiq.cloudbreak.event.ResourceEvent;
@@ -34,6 +38,7 @@ import com.sequenceiq.datalake.entity.DatalakeStatusEnum;
 import com.sequenceiq.datalake.entity.SdxCluster;
 import com.sequenceiq.datalake.entity.SdxStatusEntity;
 import com.sequenceiq.datalake.events.EventSenderService;
+import com.sequenceiq.datalake.flow.statestore.DatalakeInMemoryStateStore;
 import com.sequenceiq.datalake.repository.SdxClusterRepository;
 import com.sequenceiq.datalake.repository.SdxStatusRepository;
 import com.sequenceiq.datalake.service.sdx.SdxNotificationService;
@@ -87,6 +92,32 @@ class SdxStatusServiceTest {
         oldStatus.setStatusReason("stack deleted");
         oldStatus.setId(1L);
         oldStatus.setDatalake(sdxCluster);
+    }
+
+    @AfterEach
+    void tearDown() {
+        DatalakeInMemoryStateStore.delete(sdxCluster.getId());
+    }
+
+    @ParameterizedTest(name = "status={0}")
+    @EnumSource(DatalakeStatusEnum.class)
+    void updateInMemoryStateStore(DatalakeStatusEnum status) {
+        oldStatus.setStatus(status);
+        when(sdxStatusRepository.findFirstByDatalakeIsOrderByIdDesc(sdxCluster)).thenReturn(oldStatus);
+
+        underTest.updateInMemoryStateStore(sdxCluster);
+
+        assertEquals(status.isDeleteInProgressOrCompletedOrDeletedOnProviderSide() ? PollGroup.CANCELLED : PollGroup.POLLABLE,
+                DatalakeInMemoryStateStore.get(sdxCluster.getId()));
+    }
+
+    @Test
+    void updateInMemoryStateStoreWhenNoStatusExists() {
+        when(sdxStatusRepository.findFirstByDatalakeIsOrderByIdDesc(sdxCluster)).thenReturn(null);
+
+        underTest.updateInMemoryStateStore(sdxCluster);
+
+        assertEquals(PollGroup.POLLABLE, DatalakeInMemoryStateStore.get(sdxCluster.getId()));
     }
 
     @Test
