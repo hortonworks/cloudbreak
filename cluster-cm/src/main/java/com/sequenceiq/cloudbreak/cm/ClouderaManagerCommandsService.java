@@ -43,8 +43,13 @@ public class ClouderaManagerCommandsService {
 
     public ApiCommand retryApiCommand(ApiClient client, Long commandId) throws ApiException {
         CommandsResourceApi commandsResourceApi = clouderaManagerApiFactory.getCommandsResourceApi(client);
-        ApiCommand retryApiCommand = commandsResourceApi.retry(commandId);
-        LOGGER.debug("Retry Api command by id {} result is {}", commandId, retryApiCommand);
-        return retryApiCommand;
+        try {
+            ApiCommand retryApiCommand = commandsResourceApi.retry(commandId);
+            LOGGER.debug("Retry Api command by id {} result is {}", commandId, retryApiCommand);
+            return retryApiCommand;
+        } catch (ApiException e) {
+            LOGGER.warn("Retry of CM command {} failed with HTTP {}, response body: {}", commandId, e.getCode(), e.getResponseBody());
+            throw e;
+        }
     }
 }

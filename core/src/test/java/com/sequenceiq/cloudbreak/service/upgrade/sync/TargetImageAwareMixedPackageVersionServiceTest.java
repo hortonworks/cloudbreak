@@ -2,6 +2,7 @@ package com.sequenceiq.cloudbreak.service.upgrade.sync;
 
 import static com.sequenceiq.cloudbreak.cloud.model.catalog.ImagePackageVersion.CM;
 import static com.sequenceiq.cloudbreak.event.ResourceEvent.STACK_CM_MIXED_PACKAGE_VERSIONS_FAILED;
+import static com.sequenceiq.cloudbreak.event.ResourceEvent.STACK_CM_MIXED_PACKAGE_VERSIONS_FAILED_SYNC;
 import static com.sequenceiq.cloudbreak.event.ResourceEvent.STACK_CM_MIXED_PACKAGE_VERSIONS_NEWER_FAILED;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -231,6 +232,29 @@ public class TargetImageAwareMixedPackageVersionServiceTest {
         verify(mixedPackageVersionComparator).areAllComponentVersionsMatchingWithImage(CM_VERSION_AND_BUILD, targetProducts, CM_VERSION, activeParcels);
         verify(mixedPackageVersionComparator).getComponentsWithNewerVersionThanTheTarget(targetProducts, CM_VERSION_AND_BUILD, activeParcels, CM_VERSION);
         verify(mixedPackageMessageProvider).createActiveParcelsMessage(activeParcels);
+        verify(mixedPackageNotificationService).sendNotification(STACK_ID, STACK_CM_MIXED_PACKAGE_VERSIONS_FAILED_SYNC,
+                List.of(CM_VERSION, "CDH 7.2.2", "Cloudera Manager 7.2.0, CDH 7.2.9"));
+    }
+
+    @Test
+    void testExaminePackageVersionsWithTargetPropertiesShouldSendRetryNotificationWhenTheVersionsDoNotMatchAndNoneIsNewerThanTheTarget() {
+        ClouderaManagerProduct cdh = new ClouderaManagerProduct().withName(CDH_KEY).withVersion("7.2.9");
+        ClouderaManagerRepo repo = new ClouderaManagerRepo().withVersion(CM_VERSION).withBuildNumber(CM_BUILD_NUMBER);
+        ClusterUpgradeProperties properties = ClusterUpgradePropertiesTestUtils.withTargetProducts(
+                "7.2.9", "base", OsType.RHEL8, "x86_64", cdh, Set.of(), repo);
+        Map<String, String> targetProducts = Map.of(CDH_KEY, "7.2.9");
+        Set<ParcelInfo> activeParcels = createParcelInfo(Map.of(CDH_KEY, V_7_2_2));
+
+        when(mixedPackageVersionComparator.areAllComponentVersionsMatchingWithImage(CM_VERSION_AND_BUILD, targetProducts, CM_VERSION, activeParcels))
+                .thenReturn(false);
+        when(mixedPackageVersionComparator.getComponentsWithNewerVersionThanTheTarget(targetProducts, CM_VERSION_AND_BUILD, activeParcels, CM_VERSION))
+                .thenReturn(Collections.emptyMap());
+        when(mixedPackageMessageProvider.createActiveParcelsMessage(activeParcels)).thenReturn("CDH 7.2.2");
+        when(mixedPackageMessageProvider.createSuggestedVersionsMessage(targetProducts, activeParcels, CM_VERSION_AND_BUILD))
+                .thenReturn("Cloudera Manager 7.2.0, CDH 7.2.9");
+
+        underTest.examinePackageVersionsWithTargetProperties(STACK_ID, properties, CM_VERSION, activeParcels);
+
         verify(mixedPackageNotificationService).sendNotification(STACK_ID, STACK_CM_MIXED_PACKAGE_VERSIONS_FAILED,
                 List.of(CM_VERSION, "CDH 7.2.2", "Cloudera Manager 7.2.0, CDH 7.2.9"));
     }

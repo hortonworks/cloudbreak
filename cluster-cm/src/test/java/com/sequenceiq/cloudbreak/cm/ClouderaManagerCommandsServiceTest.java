@@ -1,10 +1,12 @@
 package com.sequenceiq.cloudbreak.cm;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
+import java.util.Collections;
 import java.util.Optional;
 
 import org.apache.http.HttpStatus;
@@ -58,6 +60,17 @@ class ClouderaManagerCommandsServiceTest {
         ApiCommand actualApiCommand = underTest.retryApiCommand(apiClient, COMMAND_ID);
 
         assertEquals(actualApiCommand, apiCommand);
+    }
+
+    @Test
+    public void testRetryApiCommandRethrowsApiException() throws ApiException {
+        ApiException apiException = new ApiException(HttpStatus.SC_BAD_REQUEST, "Bad Request", Collections.emptyMap(), "{\"message\":\"rejected\"}");
+        when(clouderaManagerApiFactory.getCommandsResourceApi(apiClient)).thenReturn(commandsResourceApi);
+        when(commandsResourceApi.retry(1L)).thenThrow(apiException);
+
+        ApiException actual = assertThrows(ApiException.class, () -> underTest.retryApiCommand(apiClient, COMMAND_ID));
+
+        assertSame(apiException, actual);
     }
 
     @Test

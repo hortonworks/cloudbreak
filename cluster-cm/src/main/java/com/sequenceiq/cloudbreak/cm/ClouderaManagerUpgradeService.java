@@ -5,6 +5,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import jakarta.inject.Inject;
 
+import org.apache.http.HttpStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -20,6 +21,7 @@ import com.sequenceiq.cloudbreak.cm.commands.SyncApiCommandRetriever;
 import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerOperationFailedException;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerPollingServiceProvider;
 import com.sequenceiq.cloudbreak.cm.polling.PollingResultErrorHandler;
+import com.sequenceiq.cloudbreak.cm.util.ClouderaManagerApiExceptionUtil;
 import com.sequenceiq.cloudbreak.dto.StackDtoDelegate;
 import com.sequenceiq.cloudbreak.polling.ExtendedPollingResult;
 import com.sequenceiq.cloudbreak.service.CloudbreakException;
@@ -32,6 +34,10 @@ class ClouderaManagerUpgradeService {
     private static final String RUNTIME_UPGRADE_COMMAND = "UpgradeCluster";
 
     private static final String POST_RUNTIME_UPGRADE_COMMAND = "PostClouderaRuntimeUpgradeCommand";
+
+    private static final String ALREADY_UPGRADED_MESSAGE = "Cannot upgrade because the version is already CDH";
+
+    private static final String SESSION_NOT_FOUND_MESSAGE = "Session not found";
 
     @Inject
     private ClouderaManagerPollingServiceProvider clouderaManagerPollingServiceProvider;
@@ -52,8 +58,7 @@ class ClouderaManagerUpgradeService {
         try {
             tryCallUpgradeCdhCommand(earlierUpgradeCommandId, stackProductVersion, clustersResourceApi, stack, apiClient, rollingUpgradeEnabled);
         } catch (ApiException ex) {
-            String responseBody = ex.getResponseBody();
-            if (StringUtils.hasText(responseBody) && responseBody.contains("Cannot upgrade because the version is already CDH")) {
+            if (isAlreadyUpgraded(ex)) {
                 LOGGER.info("The Runtime has already been upgraded to {}", stackProductVersion);
             } else {
                 throw ex;
@@ -88,7 +93,8 @@ class ClouderaManagerUpgradeService {
     }
 
     private Long determineUpgradeLogic(Optional<Long> earlierUpgradeCommandId, String stackProductVersion, ClustersResourceApi clustersResourceApi,
-            StackDtoDelegate stack, ApiClient apiClient, boolean postRuntimeUpgrade, boolean rollingUpgradeEnabled) throws ApiException {
+            StackDtoDelegate stack, ApiClient apiClient, boolean postRuntimeUpgrade, boolean rollingUpgradeEnabled)
+            throws ApiException, CloudbreakException {
         String command = postRuntimeUpgrade ? POST_RUNTIME_UPGRADE_COMMAND : RUNTIME_UPGRADE_COMMAND;
         LOGGER.debug("Upgrade command to execute: {}", command);
         Optional<Long> optionalUpgradeCommand = earlierUpgradeCommandId.or(() -> findUpgradeApiCommandId(clustersResourceApi, stack, command));
@@ -104,7 +110,8 @@ class ClouderaManagerUpgradeService {
             } else {
                 if (!commandSuccess && commandCanRetry) {
                     LOGGER.debug("Retrying previous failed upgrade with command id {}", upgradeCommandId);
-                    upgradeCommandId = clouderaManagerCommandsService.retryApiCommand(apiClient, upgradeCommandId).getId();
+                    upgradeCommandId = retryOrResubmitUpgrade(apiClient, upgradeCommandId, stackProductVersion, clustersResourceApi, stack,
+                            postRuntimeUpgrade, rollingUpgradeEnabled);
                 } else if (earlierUpgradeCommandId.isEmpty()) {
                     LOGGER.debug("Last upgrade command ({}) is not active, was{} successful and is{} retryable, submitting it now", upgradeCommandId,
                             commandSuccess ? "" : " not",
@@ -117,6 +124,48 @@ class ClouderaManagerUpgradeService {
             upgradeCommandId = executeUpgrade(stackProductVersion, clustersResourceApi, stack, postRuntimeUpgrade, rollingUpgradeEnabled);
         }
         return upgradeCommandId;
+    }
+
+    private Long retryOrResubmitUpgrade(ApiClient apiClient, Long upgradeCommandId, String stackProductVersion, ClustersResourceApi clustersResourceApi,
+            StackDtoDelegate stack, boolean postRuntimeUpgrade, boolean rollingUpgradeEnabled) throws ApiException, CloudbreakException {
+        try {
+            return clouderaManagerCommandsService.retryApiCommand(apiClient, upgradeCommandId).getId();
+        } catch (ApiException e) {
+            if (isRetryRejectedForMissingSession(e)) {
+                LOGGER.warn("Cloudera Manager refused to retry command {}: {}. Submitting a new upgrade instead.", upgradeCommandId,
+                        ClouderaManagerApiExceptionUtil.extractMessage(e));
+                return resubmitUpgrade(upgradeCommandId, stackProductVersion, clustersResourceApi, stack, postRuntimeUpgrade, rollingUpgradeEnabled);
+            }
+            throw e;
+        }
+    }
+
+    private boolean isRetryRejectedForMissingSession(ApiException e) {
+        if (HttpStatus.SC_BAD_REQUEST != e.getCode()) {
+            return false;
+        }
+        String message = ClouderaManagerApiExceptionUtil.extractMessage(e);
+        return message != null && message.contains(SESSION_NOT_FOUND_MESSAGE);
+    }
+
+    private Long resubmitUpgrade(Long upgradeCommandId, String stackProductVersion, ClustersResourceApi clustersResourceApi, StackDtoDelegate stack,
+            boolean postRuntimeUpgrade, boolean rollingUpgradeEnabled) throws ApiException, CloudbreakException {
+        try {
+            return executeUpgrade(stackProductVersion, clustersResourceApi, stack, postRuntimeUpgrade, rollingUpgradeEnabled);
+        } catch (ApiException e) {
+            if (HttpStatus.SC_BAD_REQUEST == e.getCode() || isAlreadyUpgraded(e)) {
+                throw new CloudbreakException(String.format("Cloudera Manager refused to retry the failed %s command %s and rejected a new one: %s. "
+                        + "Check the upgrade commands of the cluster in Cloudera Manager and resolve the reported problem, then retry the upgrade.",
+                        postRuntimeUpgrade ? POST_RUNTIME_UPGRADE_COMMAND : RUNTIME_UPGRADE_COMMAND, upgradeCommandId,
+                        ClouderaManagerApiExceptionUtil.extractMessage(e)), e);
+            }
+            throw e;
+        }
+    }
+
+    private boolean isAlreadyUpgraded(ApiException e) {
+        String responseBody = e.getResponseBody();
+        return StringUtils.hasText(responseBody) && responseBody.contains(ALREADY_UPGRADED_MESSAGE);
     }
 
     private Long executeUpgrade(String stackProductVersion, ClustersResourceApi clustersResourceApi, StackDtoDelegate stack,

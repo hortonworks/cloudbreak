@@ -2,9 +2,9 @@ package com.sequenceiq.cloudbreak.service.upgrade.sync;
 
 import static com.sequenceiq.cloudbreak.cloud.model.catalog.ImagePackageVersion.CM;
 import static com.sequenceiq.cloudbreak.cloud.model.catalog.ImagePackageVersion.CM_BUILD_NUMBER;
-import static com.sequenceiq.cloudbreak.event.ResourceEvent.STACK_CM_MIXED_PACKAGE_VERSIONS_FAILED;
 import static com.sequenceiq.cloudbreak.event.ResourceEvent.STACK_CM_MIXED_PACKAGE_VERSIONS_FAILED_MULTIPLE;
 import static com.sequenceiq.cloudbreak.event.ResourceEvent.STACK_CM_MIXED_PACKAGE_VERSIONS_FAILED_NO_CANDIDATE;
+import static com.sequenceiq.cloudbreak.event.ResourceEvent.STACK_CM_MIXED_PACKAGE_VERSIONS_FAILED_SYNC;
 
 import java.util.Comparator;
 import java.util.List;
@@ -60,7 +60,7 @@ public class CandidateImageAwareMixedPackageVersionService {
             } else {
                 LOGGER.debug("There is only one image with the same CM version.");
                 String suggestedVersions = createSuggestedVersionsMessage(imagesWithSameCmVersion.iterator().next(), activeParcels);
-                sendNotification(stackId, STACK_CM_MIXED_PACKAGE_VERSIONS_FAILED, List.of(currentCmVersion, activeParcelsMessage, suggestedVersions));
+                sendNotification(stackId, STACK_CM_MIXED_PACKAGE_VERSIONS_FAILED_SYNC, List.of(currentCmVersion, activeParcelsMessage, suggestedVersions));
             }
         }
     }

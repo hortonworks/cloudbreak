@@ -1,9 +1,9 @@
 package com.sequenceiq.cloudbreak.service.upgrade.sync;
 
 import static com.sequenceiq.cloudbreak.cloud.model.catalog.ImagePackageVersion.CM;
-import static com.sequenceiq.cloudbreak.event.ResourceEvent.STACK_CM_MIXED_PACKAGE_VERSIONS_FAILED;
 import static com.sequenceiq.cloudbreak.event.ResourceEvent.STACK_CM_MIXED_PACKAGE_VERSIONS_FAILED_MULTIPLE;
 import static com.sequenceiq.cloudbreak.event.ResourceEvent.STACK_CM_MIXED_PACKAGE_VERSIONS_FAILED_NO_CANDIDATE;
+import static com.sequenceiq.cloudbreak.event.ResourceEvent.STACK_CM_MIXED_PACKAGE_VERSIONS_FAILED_SYNC;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -174,7 +174,7 @@ public class CandidateImageAwareMixedPackageVersionServiceTest {
         verify(mixedPackageVersionComparator).matchParcelVersions(activeParcels, products3);
         verify(mixedPackageMessageProvider).createActiveParcelsMessage(activeParcels);
         verify(mixedPackageMessageProvider).createSuggestedVersionsMessage(products3, activeParcels, activeCmVersion);
-        verify(mixedPackageNotificationService).sendNotification(STACK_ID, STACK_CM_MIXED_PACKAGE_VERSIONS_FAILED,
+        verify(mixedPackageNotificationService).sendNotification(STACK_ID, STACK_CM_MIXED_PACKAGE_VERSIONS_FAILED_SYNC,
                 List.of("7.4.0-1000", "CDH 7.2.2", "Cloudera Manager 7.4.0-1000, CDH 7.2.8"));
     }
 

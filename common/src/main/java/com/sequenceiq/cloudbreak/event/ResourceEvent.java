@@ -332,6 +332,7 @@ public enum ResourceEvent {
     STACK_CM_DIAGNOSTICS_COLLECTION_FINISHED("stack.cm.diagnostics.collection.finished"),
     STACK_CM_DIAGNOSTICS_COLLECTION_FAILED("stack.cm.diagnostics.collection.failed"),
     STACK_CM_MIXED_PACKAGE_VERSIONS_FAILED("stack.cm.mixed.package.versions.failed"),
+    STACK_CM_MIXED_PACKAGE_VERSIONS_FAILED_SYNC("stack.cm.mixed.package.versions.failed.sync"),
     STACK_CM_MIXED_PACKAGE_VERSIONS_FAILED_NO_CANDIDATE("stack.cm.mixed.package.versions.failed.no.candidate"),
     STACK_CM_MIXED_PACKAGE_VERSIONS_FAILED_MULTIPLE("stack.cm.mixed.package.versions.failed.multiple"),
     STACK_CM_MIXED_PACKAGE_VERSIONS_NEWER_FAILED("stack.cm.mixed.package.versions.newer.failed"),

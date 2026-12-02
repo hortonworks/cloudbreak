@@ -3,6 +3,7 @@ package com.sequenceiq.cloudbreak.service.upgrade.sync;
 import static com.sequenceiq.cloudbreak.cloud.model.catalog.ImagePackageVersion.CM;
 import static com.sequenceiq.cloudbreak.cloud.model.catalog.ImagePackageVersion.CM_BUILD_NUMBER;
 import static com.sequenceiq.cloudbreak.event.ResourceEvent.STACK_CM_MIXED_PACKAGE_VERSIONS_FAILED;
+import static com.sequenceiq.cloudbreak.event.ResourceEvent.STACK_CM_MIXED_PACKAGE_VERSIONS_FAILED_SYNC;
 import static com.sequenceiq.cloudbreak.event.ResourceEvent.STACK_CM_MIXED_PACKAGE_VERSIONS_NEWER_FAILED;
 
 import java.util.HashMap;
@@ -42,7 +43,8 @@ public class TargetImageAwareMixedPackageVersionService {
     private MixedPackageNotificationService mixedPackageNotificationService;
 
     public void examinePackageVersionsWithTargetImage(Long stackId, Image targetImage, String activeCmVersion, Set<ParcelInfo> activeParcels) {
-        examinePackageVersions(stackId, getProductsFromImage(targetImage), getCmVersion(targetImage.getPackageVersions()), activeCmVersion, activeParcels);
+        examinePackageVersions(stackId, getProductsFromImage(targetImage), getCmVersion(targetImage.getPackageVersions()), activeCmVersion, activeParcels,
+                STACK_CM_MIXED_PACKAGE_VERSIONS_FAILED_SYNC);
     }
 
     public void examinePackageVersionsWithTargetProperties(Long stackId, ClusterUpgradeProperties properties, String activeCmVersion,
@@ -64,11 +66,12 @@ public class TargetImageAwareMixedPackageVersionService {
                 return;
             }
         }
-        examinePackageVersions(stackId, targetProducts, properties.targetImage().clouderaManagerRepo().getFullVersion(), activeCmVersion, activeParcels);
+        examinePackageVersions(stackId, targetProducts, properties.targetImage().clouderaManagerRepo().getFullVersion(), activeCmVersion, activeParcels,
+                STACK_CM_MIXED_PACKAGE_VERSIONS_FAILED);
     }
 
     private void examinePackageVersions(Long stackId, Map<String, String> targetProducts, String targetCmVersion, String activeCmVersion,
-            Set<ParcelInfo> activeParcels) {
+            Set<ParcelInfo> activeParcels, ResourceEvent notNewerEvent) {
         LOGGER.debug("Comparing active parcels {} and CM {} with target parcels {} and CM {}", activeParcels, activeCmVersion, targetProducts, targetCmVersion);
         if (mixedPackageVersionComparator.areAllComponentVersionsMatchingWithImage(targetCmVersion, targetProducts, activeCmVersion, activeParcels)) {
             LOGGER.debug("The parcel versions {} and CM {} match the target components", activeParcels, activeCmVersion);
@@ -77,7 +80,7 @@ public class TargetImageAwareMixedPackageVersionService {
                     targetProducts, targetCmVersion, activeParcels, activeCmVersion);
             String activeParcelsMessage = createActiveParcelsMessage(activeParcels);
             if (newerComponents.isEmpty()) {
-                sendNotification(stackId, STACK_CM_MIXED_PACKAGE_VERSIONS_FAILED,
+                sendNotification(stackId, notNewerEvent,
                         List.of(activeCmVersion, activeParcelsMessage,
                                 mixedPackageMessageProvider.createSuggestedVersionsMessage(targetProducts, activeParcels, targetCmVersion)));
             } else {

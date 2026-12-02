@@ -120,6 +120,32 @@ class CmAndStackVersionUpgradeImageFilterTest {
         assertTrue(actual.getReason().isEmpty());
     }
 
+    @Test
+    public void testFilterShouldReturnRuntimeUpgradeNotPermittedMessageWhenTargetImageIsGivenAndStackPermitCheckIsFalse() {
+        ImageFilterParams imageFilterParams = createImageFilterParamsWithTargetImage();
+        when(upgradePermissionProvider.permitCmUpgrade(imageFilterParams, candidateImage)).thenReturn(Boolean.TRUE);
+        when(upgradePermissionProvider.permitStackUpgrade(imageFilterParams, candidateImage)).thenReturn(Boolean.FALSE);
+        when(candidateImage.getPackageVersion(ImagePackageVersion.STACK)).thenReturn("7.3.1");
+        when(candidateImage.getPackageVersion(ImagePackageVersion.CDH_BUILD_NUMBER)).thenReturn("222");
+
+        ImageFilterResult actual = underTest.filter(new ImageFilterResult(List.of(candidateImage)), imageFilterParams);
+
+        assertTrue(actual.getImages().isEmpty());
+        assertEquals("Can't upgrade to 'target-image' image from 'current-image' image. "
+                + "Can't upgrade Cloudera Runtime from 7.2.17 gbn: 111 to 7.3.1 gbn: 222.", actual.getReason());
+    }
+
+    private ImageFilterParams createImageFilterParamsWithTargetImage() {
+        com.sequenceiq.cloudbreak.cloud.model.Image currentImage = com.sequenceiq.cloudbreak.cloud.model.Image.builder()
+                .withImageId("current-image")
+                .withOs("centos7")
+                .withOsType("redhat7")
+                .withPackageVersions(Map.of(ImagePackageVersion.STACK.getKey(), "7.2.17", ImagePackageVersion.CDH_BUILD_NUMBER.getKey(), "111")).build();
+        return new ImageFilterParams("target-image", currentImage, null, false, false, activatedParcels, StackType.DATALAKE, null, 1L,
+                InternalUpgradeSettings.builder().withUpgradePreparation(true).withRollingUpgradeEnabled(true).build(),
+                imageCatalogPlatform("AWS"), null, null, false);
+    }
+
     private ImageFilterParams createImageFilterParams(boolean lockComponents) {
         com.sequenceiq.cloudbreak.cloud.model.Image currentImage1 = com.sequenceiq.cloudbreak.cloud.model.Image.builder()
                 .withOs("centos7")

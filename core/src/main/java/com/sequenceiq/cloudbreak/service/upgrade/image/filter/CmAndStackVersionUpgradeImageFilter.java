@@ -70,7 +70,7 @@ public class CmAndStackVersionUpgradeImageFilter implements UpgradeImageFilter {
                             candidateImage.getPackageVersion(ImagePackageVersion.CM),
                             candidateImage.getPackageVersion(ImagePackageVersion.CM_BUILD_NUMBER))));
             case STACK_UPGRADE_NOT_PERMITTED -> new ImageFilterResult(List.of(), getCantUpgradeToImageMessage(imageFilterParams,
-                    String.format("Can't upgrade Cloudera Manager from %s gbn: %s to %s gbn: %s.",
+                    String.format("Can't upgrade Cloudera Runtime from %s gbn: %s to %s gbn: %s.",
                             imageFilterParams.getCurrentImage().getPackageVersion(ImagePackageVersion.STACK),
                             imageFilterParams.getCurrentImage().getPackageVersion(ImagePackageVersion.CDH_BUILD_NUMBER),
                             candidateImage.getPackageVersion(ImagePackageVersion.STACK),
