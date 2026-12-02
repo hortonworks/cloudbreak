@@ -53,7 +53,11 @@ public enum MetricType implements Metric {
     VOLUME_MOUNT_SIZE_MISMATCH("volume.mount.size.mismatch"),
 
     MODIFY_SELINUX_SUCCESSFUL("stack.modify.selinux.successful"),
-    MODIFY_SELINUX_FAILED("stack.modify.selinux.failed");
+    MODIFY_SELINUX_FAILED("stack.modify.selinux.failed"),
+
+    IMAGE_CATALOG_REQUEST("image.catalog.request"),
+    IMAGE_CATALOG_SERVED("image.catalog.served"),
+    IMAGE_CATALOG_DOWNLOADED_BYTES("image.catalog.downloaded.bytes");
 
     private final String metricName;
 

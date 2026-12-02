@@ -6,5 +6,8 @@ public enum CloudbreakMetricTag {
     CLOUD_PLATFORM,
     TUNNEL,
     ISSUE_TYPE,
-    PLATFORM_VARIANT
+    PLATFORM_VARIANT,
+    CATALOG_TYPE,
+    RESULT,
+    SOURCE
 }
