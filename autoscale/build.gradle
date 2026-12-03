@@ -156,7 +156,7 @@ dependencies {
     implementation group: 'org.springframework.boot',           name: 'spring-boot-starter-actuator'
     implementation group: 'org.springframework.boot',           name: 'spring-boot-starter-freemarker'
     implementation group: 'org.springframework.boot',           name: 'spring-boot-starter-jersey'
-    implementation group: 'org.glassfish.jersey.ext',           name: 'jersey-micrometer',              version: "$jerseyMicrometerVersion"
+    implementation group: 'org.glassfish.jersey.ext',           name: 'jersey-micrometer',              version: "$jerseyCoreVersion"
 
     implementation group: 'com.google.code.gson',          name: 'gson',                                version: "$gsonVersion"
     implementation group: 'org.freemarker',                name: 'freemarker'

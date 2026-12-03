@@ -97,9 +97,6 @@ allprojects {
   ext['spring-framework.version'] = springFrameworkVersion
   ext['reactor-bom.version'] = reactorBomVersion
   ext['jersey.version'] = jerseyCoreVersion
-  // Jersey 3.1.x implements Jakarta REST 3.1, so the API has to be held back with it; the BOM would
-  // otherwise pair our Jersey 3.1.11 with API 4.0.0, which is not a supported combination (CB-35263).
-  ext['jakarta-ws-rs.version'] = jakartaWsRsApiVersion
   ext['logback.version'] = logbackVersion
   ext['mockito.version'] = mockitoVersion
   ext['quartz.version'] = quartzVersion

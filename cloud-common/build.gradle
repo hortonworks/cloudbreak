@@ -47,7 +47,6 @@ dependencies {
     implementation group: 'org.glassfish.jersey.media',            name: 'jersey-media-json-jackson',      version: "$jerseyCoreVersion"
     implementation group: 'org.glassfish.jersey.media',            name: 'jersey-media-multipart',         version: "$jerseyCoreVersion"
     implementation group: 'org.glassfish.jersey.ext',              name: 'jersey-proxy-client',            version: "$jerseyCoreVersion"
-    implementation group: 'org.glassfish.jersey.connectors',       name: 'jersey-apache-connector',        version: "$jerseyCoreVersion"
     implementation group: 'org.postgresql',                        name: 'postgresql',                     version: "$postgreSQLVersion"
     implementation group: 'org.apache.commons',                    name: 'commons-lang3',                  version: "$apacheCommonsLangVersion"
     implementation group: 'com.dyngr',                             name: 'polling',                        version: "$dyngrPollingVersion"

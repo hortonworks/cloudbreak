@@ -25,14 +25,16 @@ ext {
   jakartaActivationVersion = '2.1.4'
   jakartaServletApiVersion = '6.1.0'
   jakartaValidationVersion = '3.1.1'
-  jerseyCoreVersion = '3.1.11'
-  jakartaWsRsApiVersion = '3.1.0'
-  jerseyMicrometerVersion = '4.0.3'
+  jerseyCoreVersion = '4.0.3'
   swaggerCoreVersion = '2.2.20'
 
   // Network
   dnsjavaVersion = '3.6.5'
   httpClientVersion = '5.6.4'
+  // HttpClient 4, used directly by our own code (Salt, GCP, FreeIPA, CM clients). It used to arrive
+  // transitively via jersey-apache-connector, which Jersey 4 removed - see CB-35265.
+  httpClient4Version = '4.5.14'
+  httpCore4Version = '4.4.16'
   httpCoreVersion = '5.4.3'
   nettyVersion = '4.2.19.Final'
   reactorNettyHttp = '1.3.8'

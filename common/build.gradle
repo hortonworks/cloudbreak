@@ -28,6 +28,8 @@ dependencies {
   implementation group: 'io.github.mweirauch',              name: 'micrometer-jvm-extras',          version: "$microMeterJvmExtrasVersion"
   api group: 'commons-io',                                  name: 'commons-io',                     version: "$apacheCommonsIoVersion"
   api group: 'commons-net',                                 name: 'commons-net',                    version: '3.13.0'
+  // Used directly; declared explicitly since CB-35265 (was transitive via jersey-apache-connector).
+  api group: 'commons-codec',                               name: 'commons-codec',                  version: "$commonsCodecVersion"
   api group: 'org.apache.commons',                          name: 'commons-collections4',           version: "$commonsCollections4Version"
   api group: 'com.google.guava',                            name: 'guava',                          version: "$guavaVersion"
   api group: 'com.google.code.gson',                        name: 'gson',                           version: "$gsonVersion"
@@ -43,10 +45,17 @@ dependencies {
   api group: 'org.reflections',                             name: 'reflections',                    version: '0.10.2'
 
   implementation group: 'com.github.ben-manes.caffeine',    name: 'caffeine',                       version: "$caffeineVersion"
-  implementation group: 'org.glassfish.jersey.core',        name: 'jersey-client',                  version: "$jerseyCoreVersion"
+  // api scope on purpose: jersey-client reached the 9 downstream modules that use its APIs through the
+  // api-scoped jersey-apache5-connector, which CB-35265 removed as unused. Declaring it directly keeps
+  // that visibility without carrying a connector jar nothing registers.
+  api group: 'org.glassfish.jersey.core',                   name: 'jersey-client',                  version: "$jerseyCoreVersion"
   api group: 'org.glassfish.jersey.media',                  name: 'jersey-media-json-jackson',      version: "$jerseyCoreVersion"
   api group: 'org.glassfish.jersey.ext',                    name: 'jersey-proxy-client',            version: "$jerseyCoreVersion"
-  api group: 'org.glassfish.jersey.connectors',             name: 'jersey-apache-connector',        version: "$jerseyCoreVersion"
+  // api scope on purpose: HttpClient 4 reached the downstream modules transitively through the old
+  // jersey-apache-connector, and our own code still uses the org.apache.http APIs. Migrating to
+  // org.apache.hc is tracked by CB-36044; 24 of the 38 files only import HttpStatus.
+  api group: 'org.apache.httpcomponents',                   name: 'httpclient',                     version: "$httpClient4Version"
+  api group: 'org.apache.httpcomponents',                   name: 'httpcore',                       version: "$httpCore4Version"
   implementation group: 'org.glassfish.jersey.media',       name: 'jersey-media-multipart',         version: "$jerseyCoreVersion"
   implementation group: 'org.bouncycastle',                 name: 'bc-fips',                        version: "$bouncycastleFipsVersion"
   implementation group: 'org.bouncycastle',                 name: 'bcpkix-fips',                    version: "$bouncycastlePkixFipsVersion"
@@ -100,13 +109,4 @@ configurations {
 
 artifacts {
   tests testJar
-}
-
-sourceSets {
-  main {
-    java {
-      if (!project.hasProperty("integrationTest"))
-        exclude 'com/sequenceiq/cloudbreak/_patch/glassfish/**'
-    }
-  }
 }
