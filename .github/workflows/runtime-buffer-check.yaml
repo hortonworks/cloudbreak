@@ -1,0 +1,104 @@
+name: runtime-buffer-check
+
+# Daily check: is cb.runtimes.latest still far enough ahead of the newest runtime in the test image catalog?
+# CB adds runtimes to cb.runtimes.supported/latest ahead of their images, so QA never waits for a CB change;
+# stage/prod only offer a runtime once the prod image catalog has an image for it. When latest is fewer than
+# MIN_HEADROOM patch versions ahead of the newest runtime of its minor line, or the catalog has a runtime of a
+# newer minor line, the next NEW_RUNTIME_COUNT runtimes are added and a PR is opened. Its review is requested from
+# the RUNTIME_PR_TEAM team (team slug, e.g. cloudbreak-raven) and it is assigned to RUNTIME_PR_ASSIGNEES
+# (optional, comma-separated GitHub logins); both are repository Actions variables, at least one must be set.
+
+on:
+  schedule:
+    - cron: '0 6 * * *'   # 06:00 UTC daily
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only print the config change: no push, no PR, no Slack message'
+        type: boolean
+        default: false
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  check-runtime-buffer:
+    # Least privilege: the job's own GITHUB_TOKEN only reads the repo and its pull requests; the branch push and
+    # PR creation use the Vault PAT, fetched only when a PR is due.
+    permissions:
+      contents: read
+      pull-requests: read
+    name: Add runtimes when the runtime buffer runs out
+    runs-on: [cb-ubuntu22]
+    env:
+      CONFIG_FILE: service-common/src/main/resources/service-common-config.yml
+      BRANCH_NAME: chore/runtime-buffer
+      REVIEW_TEAM: ${{ vars.RUNTIME_PR_TEAM }}
+      ASSIGNEES: ${{ vars.RUNTIME_PR_ASSIGNEES }}
+      DRY_RUN: ${{ inputs.dry_run || false }}
+    steps:
+      - name: checkout master
+        uses: actions/checkout@v3
+        with:
+          ref: master
+          # Otherwise the job's read-only GITHUB_TOKEN stays in .git/config as an extraheader and
+          # overrides the Vault PAT in the push URL, so the push is rejected with 403.
+          persist-credentials: false
+
+      - name: install jq
+        run: command -v jq > /dev/null || { sudo apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y jq; }
+
+      - name: find open pull request
+        id: open
+        env:
+          GH_TOKEN: ${{ github.token }}
+          API_URL: ${{ github.api_url }}
+          REPO: ${{ github.repository }}
+        run: ./.github/scripts/runtime-buffer-check/find-open-pull-request.sh
+
+      - name: check runtime buffer
+        if: steps.open.outputs.open_pr == ''
+        id: check
+        env:
+          CATALOG_URL: https://cloudbreak-imagecatalog.s3.amazonaws.com/v3-test-cb-image-catalog.json
+          MIN_HEADROOM: 3
+          NEW_RUNTIME_COUNT: 5
+        run: ./.github/scripts/runtime-buffer-check/check-runtime-buffer.sh
+
+      - name: get GitHub token
+        if: steps.check.outputs.has_changes == 'true' && env.DRY_RUN != 'true'
+        id: vault
+        uses: Kitchen/RE-thirdparty-actions/actions/vault@main
+        with:
+          url: https://re-vault.eng.cloudera.com/
+          method: kubernetes
+          path: rke_re_jenkins
+          role: cb
+          secrets: |
+            cb/data/CI_CD/GITHUB_INTERNAL JENKINS_TOKEN | GITHUB_TOKEN;
+
+      - name: create pull request
+        if: steps.check.outputs.has_changes == 'true' && env.DRY_RUN != 'true'
+        id: pr
+        env:
+          GH_TOKEN: ${{ steps.vault.outputs.GITHUB_TOKEN }}
+          API_URL: ${{ github.api_url }}
+          SERVER_URL: ${{ github.server_url }}
+          REPO: ${{ github.repository }}
+          LATEST: ${{ steps.check.outputs.latest }}
+          NEWEST: ${{ steps.check.outputs.newest }}
+          FIRST_DATE: ${{ steps.check.outputs.first_date }}
+          ADDED: ${{ steps.check.outputs.added }}
+          NEW_LATEST: ${{ steps.check.outputs.new_latest }}
+        run: ./.github/scripts/runtime-buffer-check/create-pull-request.sh
+
+      # Only a newly created PR is announced.
+      - name: notify Slack
+        if: steps.pr.outputs.pr_created == 'true'
+        env:
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_CHANNEL: ${{ secrets.SLACK_CHANNEL }}
+          PR_URL: ${{ steps.pr.outputs.pr_url }}
+          PR_TITLE: ${{ steps.pr.outputs.pr_title }}
+        run: ./.github/scripts/runtime-buffer-check/notify-slack.sh

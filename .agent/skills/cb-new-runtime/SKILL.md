@@ -17,6 +17,23 @@ So adding a CR is usually **two config lines in one file, not a directory copy**
 case where the new CR is identical to the base except for the version strings, you author **zero**
 template files.
 
+**Runtimes are buffered ahead of their images.** `cb.runtimes.supported` already lists the next few patch
+versions and `cb.runtimes.latest` is the top of that buffer. The daily `runtime-buffer-check` workflow
+(`.github/workflows/runtime-buffer-check.yaml`, scripts in `.github/scripts/runtime-buffer-check/`) keeps
+`latest` at least 3 patch versions ahead of the newest runtime in the **test** image catalog; when the buffer runs
+low, or the catalog has a runtime of a newer minor line, it opens a `CB-00000` PR (branch `chore/runtime-buffer`)
+that adds the next 5 versions and announces it on Slack. So when RE raises a new-CR ticket, the version is
+normally **already supported** and Phase 1 shrinks to:
+
+- check whether the new CR needs its own template delta (section 1.2 onwards); if it does, the delta **must be
+  merged before RE publishes the CR's prod images** — stage/prod offer a runtime as soon as the prod image
+  catalog has it, and nothing on the CB side stops the inherited templates going live;
+- whoever picks up the auto-PR replaces `CB-00000` with a real ticket and does the same check for the runtimes it
+  adds.
+
+Only if the version is not in `supported` yet (the buffer ran out, or the workflow did not run) do section 1.1 by
+hand.
+
 - **Phase 1 — Introduce the runtime** (land as soon as RE raises the Jira). Section 1.
 - **Phase 2 — Make it the default** (only after a prewarmed prod image exists and the CR is stable,
   else e2e goes red). Section 2.
@@ -59,7 +76,8 @@ the model can be disabled in production without a code rollback; turn it off onl
   (`CDPConfigService`), the **blueprint** and **cluster-template** overlays via
   `RuntimeVersions.patched()` (= supported versions above the base), and the datalake versions offered
   in the UI, which fall back to `supported` when `cb.runtimes.advertised` is left blank.
-- **Set `latest: "<NEW_CR>"`.** Mandatory, and deliberately **not** derived from `supported` — see the
+- **Set `latest` to the highest version in `supported`** (`<NEW_CR>`, or the top of the buffer if you add
+  more versions after it). Mandatory, and deliberately **not** derived from `supported` — see the
   UI-invisibility gotcha. Same for `default`, which stays put: promoting it is Phase 2.
 - **`advertised` is a pin, not a list to maintain** — leave it blank. Set it only
   for a staged rollout (materialize `<NEW_CR>` but keep the UI on the previous version).
