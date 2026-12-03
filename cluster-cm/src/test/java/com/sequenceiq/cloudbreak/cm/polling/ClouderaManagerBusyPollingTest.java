@@ -27,6 +27,7 @@ import com.cloudera.api.swagger.model.ApiCommand;
 import com.sequenceiq.cloudbreak.cloud.scheduler.PollGroup;
 import com.sequenceiq.cloudbreak.cloud.store.InMemoryStateStore;
 import com.sequenceiq.cloudbreak.cluster.service.ClusterEventService;
+import com.sequenceiq.cloudbreak.cluster.status.ClusterManagerServerProcessState;
 import com.sequenceiq.cloudbreak.cm.client.ClouderaManagerApiPojoFactory;
 import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerOperationFailedException;
 import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerRoleLogFetcher;
@@ -57,7 +58,7 @@ class ClouderaManagerBusyPollingTest {
 
     private static final int TOLERATED_CONSECUTIVE_FAILURES = 5;
 
-    private static final ClouderaManagerServerProcessState RUNNING = new ClouderaManagerServerProcessState("active", "1234");
+    private static final ClusterManagerServerProcessState RUNNING = new ClusterManagerServerProcessState("active", "1234");
 
     @Mock
     private ClouderaManagerApiPojoFactory clouderaManagerApiPojoFactory;
@@ -146,7 +147,7 @@ class ClouderaManagerBusyPollingTest {
     @Test
     void testPollingFailsAfterTheConsecutiveFailureLimitWhenClouderaManagerProcessIsNotRunning() throws ApiException {
         when(commandsResourceApi.readCommand(COMMAND_ID)).thenThrow(gatewayTimeout());
-        when(clouderaManagerBusyPollingGuard.probe(stack)).thenReturn(Optional.of(new ClouderaManagerServerProcessState("failed", "0")));
+        when(clouderaManagerBusyPollingGuard.probe(stack)).thenReturn(Optional.of(new ClusterManagerServerProcessState("failed", "0")));
 
         CloudbreakServiceException exception = assertThrows(ClouderaManagerOperationFailedException.class,
                 () -> pollingService.pollWithAbsoluteTimeout(underTest, pollerObject, INTERVAL_MS, TIMEOUT_SECONDS));

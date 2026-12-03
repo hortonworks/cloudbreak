@@ -4,6 +4,7 @@ import static com.sequenceiq.cloudbreak.cm.ClouderaManagerClusterStatusService.F
 import static com.sequenceiq.cloudbreak.cm.ClouderaManagerClusterStatusService.SUMMARY;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -56,6 +57,8 @@ import com.cloudera.api.swagger.model.ApiVersionInfo;
 import com.sequenceiq.cloudbreak.client.HttpClientConfig;
 import com.sequenceiq.cloudbreak.cluster.model.ClusterManagerCommand;
 import com.sequenceiq.cloudbreak.cluster.service.ClusterClientInitException;
+import com.sequenceiq.cloudbreak.cluster.status.ClusterManagerQuickCheckResult;
+import com.sequenceiq.cloudbreak.cluster.status.ClusterManagerServerProcessState;
 import com.sequenceiq.cloudbreak.cluster.status.ClusterStatus;
 import com.sequenceiq.cloudbreak.cluster.status.ClusterStatusResult;
 import com.sequenceiq.cloudbreak.cm.client.ClouderaManagerApiClientProvider;
@@ -408,6 +411,24 @@ public class ClouderaManagerClusterStatusServiceTest {
     }
 
     @Test
+    void testClusterManagerQuickCheckReturnsHttpStatusOfFailure() throws ApiException {
+        doThrow(new ApiException(401, new HashMap<>(), "{\"code\":\"errorCode\"}")).when(clouderaManagerResourceApi).getVersion();
+
+        ClusterManagerQuickCheckResult result = subject.clusterManagerQuickCheck();
+
+        assertFalse(result.isReachable());
+        assertEquals(Integer.valueOf(401), result.failureHttpStatus());
+    }
+
+    @Test
+    void testClusterManagerQuickCheckReachable() {
+        ClusterManagerQuickCheckResult result = subject.clusterManagerQuickCheck();
+
+        assertTrue(result.isReachable());
+        assertNull(result.failureHttpStatus());
+    }
+
+    @Test
     void testWaitForHostHealthyServicesDelegatesToPollingProvider() throws ClusterClientInitException {
         Set<InstanceMetadataView> hosts = Set.of(mock(InstanceMetadataView.class));
         Optional<String> runtimeVersion = Optional.of("7.2.17");
@@ -521,6 +542,21 @@ public class ClouderaManagerClusterStatusServiceTest {
     private void servicesAre(ApiService... services) throws ApiException {
         ApiServiceList serviceList = new ApiServiceList().items(Arrays.asList(services));
         when(servicesResourceApi.readServices(CLUSTER_NAME, FULL_VIEW)).thenReturn(serviceList);
+    }
+
+    @Test
+    void getClusterManagerServerProcessStateDelegatesToGuard() {
+        ClusterManagerServerProcessState processState = new ClusterManagerServerProcessState("active", "1234");
+        when(clouderaManagerBusyPollingGuard.probe(stack)).thenReturn(Optional.of(processState));
+
+        assertEquals(Optional.of(processState), subject.getClusterManagerServerProcessState());
+    }
+
+    @Test
+    void getClusterManagerServerProcessStateReturnsEmptyWhenGuardCannotDetermineIt() {
+        when(clouderaManagerBusyPollingGuard.probe(stack)).thenReturn(Optional.empty());
+
+        assertTrue(subject.getClusterManagerServerProcessState().isEmpty());
     }
 
     private void rolesAre(String service, ApiRole... roles) throws ApiException {

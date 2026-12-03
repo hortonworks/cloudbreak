@@ -12,6 +12,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -31,13 +32,18 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.azure.resourcemanager.compute.models.InstanceViewStatus;
 import com.azure.resourcemanager.compute.models.VirtualMachine;
+import com.azure.resourcemanager.compute.models.VirtualMachineAgentInstanceView;
+import com.azure.resourcemanager.compute.models.VirtualMachineInstanceView;
 import com.sequenceiq.cloudbreak.cloud.azure.client.AzureClient;
 import com.sequenceiq.cloudbreak.cloud.azure.util.AzureCapacityErrorMessageProvider;
 import com.sequenceiq.cloudbreak.cloud.azure.util.SchedulerProvider;
 import com.sequenceiq.cloudbreak.cloud.context.AuthenticatedContext;
 import com.sequenceiq.cloudbreak.cloud.exception.InsufficientCapacityException;
 import com.sequenceiq.cloudbreak.cloud.model.CloudInstance;
+import com.sequenceiq.cloudbreak.cloud.model.CloudVmInstanceProviderHealth;
+import com.sequenceiq.cloudbreak.cloud.model.CloudVmInstanceProviderHealth.ProviderHealthStatus;
 import com.sequenceiq.cloudbreak.cloud.model.CloudVmInstanceStatus;
 import com.sequenceiq.cloudbreak.cloud.model.InstanceStatus;
 import com.sequenceiq.cloudbreak.cloud.model.generic.DynamicModel;
@@ -224,5 +230,81 @@ class AzureInstanceConnectorTest {
             }
         }
         return virtualMachineMap;
+    }
+
+    @Test
+    void checkProviderHealthReadyIsOk() {
+        CloudInstance instance = inputList.get(0);
+        mockVm(instance.getInstanceId(), "Ready", "Guest Agent is running", "2.7.0");
+
+        List<CloudVmInstanceProviderHealth> result = underTest.checkProviderHealth(mock(AuthenticatedContext.class), List.of(instance));
+
+        Assertions.assertThat(result).containsExactly(new CloudVmInstanceProviderHealth(instance, ProviderHealthStatus.OK,
+                "Azure VM agent status: Ready (Guest Agent is running), agent version 2.7.0"));
+    }
+
+    @Test
+    void checkProviderHealthNotReadyIsUnknown() {
+        CloudInstance instance = inputList.get(0);
+        mockVm(instance.getInstanceId(), "Not Ready", "VM Agent is unresponsive", null);
+
+        List<CloudVmInstanceProviderHealth> result = underTest.checkProviderHealth(mock(AuthenticatedContext.class), List.of(instance));
+
+        Assertions.assertThat(result).containsExactly(new CloudVmInstanceProviderHealth(instance, ProviderHealthStatus.UNKNOWN,
+                "Azure VM agent status: Not Ready (VM Agent is unresponsive)"));
+    }
+
+    @Test
+    void checkProviderHealthNullVmAgentIsUnknown() {
+        CloudInstance instance = inputList.get(0);
+        VirtualMachine vm = mock();
+        VirtualMachineInstanceView instanceView = mock();
+        when(instanceView.vmAgent()).thenReturn(null);
+        when(vm.instanceView()).thenReturn(instanceView);
+        when(azureVirtualMachineService.getVmsAndVmStatusesFromAzureWithoutRetry(any(), anyList()))
+                .thenReturn(new AzureVirtualMachinesWithStatuses(Map.of(instance.getInstanceId(), vm), List.of()));
+
+        List<CloudVmInstanceProviderHealth> result = underTest.checkProviderHealth(mock(AuthenticatedContext.class), List.of(instance));
+
+        Assertions.assertThat(result).containsExactly(new CloudVmInstanceProviderHealth(instance, ProviderHealthStatus.UNKNOWN,
+                "Azure VM agent status: unknown"));
+    }
+
+    @Test
+    void checkProviderHealthEmptyInputDoesNotCallAzure() {
+        Assertions.assertThat(underTest.checkProviderHealth(mock(AuthenticatedContext.class), List.of())).isEmpty();
+
+        verify(azureVirtualMachineService, never()).getVmsAndVmStatusesFromAzureWithoutRetry(any(), anyList());
+    }
+
+    @Test
+    void checkProviderHealthSkipsInstanceWithoutInstanceId() {
+        CloudInstance noId = new CloudInstance(null, mock(), mock(), "", "");
+
+        Assertions.assertThat(underTest.checkProviderHealth(mock(AuthenticatedContext.class), List.of(noId))).isEmpty();
+
+        verify(azureVirtualMachineService, never()).getVmsAndVmStatusesFromAzureWithoutRetry(any(), anyList());
+    }
+
+    @Test
+    void checkProviderHealthExceptionReturnsEmptyList() {
+        when(azureVirtualMachineService.getVmsAndVmStatusesFromAzureWithoutRetry(any(), anyList())).thenThrow(new RuntimeException("boom"));
+
+        Assertions.assertThat(underTest.checkProviderHealth(mock(AuthenticatedContext.class), List.of(inputList.get(0)))).isEmpty();
+    }
+
+    private void mockVm(String instanceId, String displayStatus, String message, String agentVersion) {
+        InstanceViewStatus status = mock();
+        when(status.displayStatus()).thenReturn(displayStatus);
+        when(status.message()).thenReturn(message);
+        VirtualMachineAgentInstanceView vmAgent = mock();
+        when(vmAgent.statuses()).thenReturn(List.of(status));
+        when(vmAgent.vmAgentVersion()).thenReturn(agentVersion);
+        VirtualMachineInstanceView instanceView = mock();
+        when(instanceView.vmAgent()).thenReturn(vmAgent);
+        VirtualMachine vm = mock();
+        when(vm.instanceView()).thenReturn(instanceView);
+        when(azureVirtualMachineService.getVmsAndVmStatusesFromAzureWithoutRetry(any(), anyList()))
+                .thenReturn(new AzureVirtualMachinesWithStatuses(Map.of(instanceId, vm), List.of()));
     }
 }

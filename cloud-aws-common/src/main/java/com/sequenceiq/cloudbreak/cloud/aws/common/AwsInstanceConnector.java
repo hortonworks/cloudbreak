@@ -40,17 +40,23 @@ import com.sequenceiq.cloudbreak.cloud.exception.CloudOperationNotSupportedExcep
 import com.sequenceiq.cloudbreak.cloud.exception.InsufficientCapacityException;
 import com.sequenceiq.cloudbreak.cloud.model.CloudInstance;
 import com.sequenceiq.cloudbreak.cloud.model.CloudResource;
+import com.sequenceiq.cloudbreak.cloud.model.CloudVmInstanceProviderHealth;
+import com.sequenceiq.cloudbreak.cloud.model.CloudVmInstanceProviderHealth.ProviderHealthStatus;
 import com.sequenceiq.cloudbreak.cloud.model.CloudVmInstanceStatus;
 import com.sequenceiq.cloudbreak.cloud.model.InstanceStatus;
 import com.sequenceiq.cloudbreak.common.base64.Base64Util;
 
+import software.amazon.awssdk.awscore.exception.AwsServiceException;
 import software.amazon.awssdk.core.exception.SdkClientException;
+import software.amazon.awssdk.services.ec2.model.DescribeInstanceStatusRequest;
+import software.amazon.awssdk.services.ec2.model.DescribeInstanceStatusResponse;
 import software.amazon.awssdk.services.ec2.model.DescribeInstancesRequest;
 import software.amazon.awssdk.services.ec2.model.DescribeInstancesResponse;
 import software.amazon.awssdk.services.ec2.model.Ec2Exception;
 import software.amazon.awssdk.services.ec2.model.GetConsoleOutputRequest;
 import software.amazon.awssdk.services.ec2.model.GetConsoleOutputResponse;
 import software.amazon.awssdk.services.ec2.model.Instance;
+import software.amazon.awssdk.services.ec2.model.InstanceStatusDetails;
 import software.amazon.awssdk.services.ec2.model.Reservation;
 import software.amazon.awssdk.services.ec2.model.StartInstancesRequest;
 import software.amazon.awssdk.services.ec2.model.StopInstancesRequest;
@@ -63,6 +69,12 @@ public class AwsInstanceConnector implements InstanceConnector {
     private static final Integer RESILIENT_START_CHUNK_SIZE = 5;
 
     private static final Integer RESILIENT_START_SMALL_GROUP_THRESHOLD = 5;
+
+    private static final String IMPAIRED = "impaired";
+
+    private static final String OK = "ok";
+
+    private static final String PASSED = "passed";
 
     private static final Logger LOGGER = LoggerFactory.getLogger(AwsInstanceConnector.class);
 
@@ -422,6 +434,83 @@ public class AwsInstanceConnector implements InstanceConnector {
             throw e;
         }
         return Collections.emptyList();
+    }
+
+    @Override
+    public List<CloudVmInstanceProviderHealth> checkProviderHealth(AuthenticatedContext ac, List<CloudInstance> vms) {
+        Map<String, CloudInstance> instancesById = new HashMap<>();
+        if (vms != null) {
+            vms.stream()
+                    .filter(vm -> vm.getInstanceId() != null)
+                    .forEach(vm -> instancesById.putIfAbsent(vm.getInstanceId(), vm));
+        }
+        if (instancesById.isEmpty()) {
+            return List.of();
+        }
+        try {
+            AmazonEc2Client ec2Client = new AuthenticatedContextView(ac).getAmazonEC2Client();
+            List<CloudVmInstanceProviderHealth> result = new ArrayList<>();
+            String nextToken = null;
+            do {
+                DescribeInstanceStatusResponse response = ec2Client.describeInstanceStatus(DescribeInstanceStatusRequest.builder()
+                        .instanceIds(instancesById.keySet())
+                        .includeAllInstances(true)
+                        .nextToken(nextToken)
+                        .build());
+                for (software.amazon.awssdk.services.ec2.model.InstanceStatus status : response.instanceStatuses()) {
+                    CloudInstance cloudInstance = instancesById.get(status.instanceId());
+                    if (cloudInstance != null) {
+                        result.add(toProviderHealth(cloudInstance, status));
+                    }
+                }
+                nextToken = response.nextToken();
+            } while (nextToken != null);
+            LOGGER.info("Provider health of the instances on AWS: {}", result);
+            return result;
+        } catch (AwsServiceException e) {
+            if (e.awsErrorDetails() != null && AwsSdkErrorCodes.UNAUTHORIZED_OPERATION.equals(e.awsErrorDetails().errorCode())) {
+                LOGGER.info("The credential lacks the ec2:DescribeInstanceStatus permission, skipping the provider health of the instances: {}", e.getMessage());
+            } else {
+                LOGGER.warn("Failed to query the EC2 instance status checks", e);
+            }
+        } catch (RuntimeException e) {
+            LOGGER.warn("Failed to query the EC2 instance status checks", e);
+        }
+        return List.of();
+    }
+
+    private CloudVmInstanceProviderHealth toProviderHealth(CloudInstance cloudInstance, software.amazon.awssdk.services.ec2.model.InstanceStatus status) {
+        String system = status.systemStatus() == null ? null : status.systemStatus().statusAsString();
+        String instance = status.instanceStatus() == null ? null : status.instanceStatus().statusAsString();
+        ProviderHealthStatus healthStatus;
+        if (IMPAIRED.equals(system) || IMPAIRED.equals(instance)) {
+            healthStatus = ProviderHealthStatus.IMPAIRED;
+        } else if (OK.equals(system) && OK.equals(instance)) {
+            healthStatus = ProviderHealthStatus.OK;
+        } else {
+            healthStatus = ProviderHealthStatus.UNKNOWN;
+        }
+        List<String> detailParts = new ArrayList<>();
+        if (system != null) {
+            detailParts.add("EC2 system status check: " + system + statusDetails(status.systemStatus().details()));
+        }
+        if (instance != null) {
+            detailParts.add("instance status check: " + instance + statusDetails(status.instanceStatus().details()));
+        }
+        if (CollectionUtils.isNotEmpty(status.events())) {
+            detailParts.add("scheduled events: " + status.events().stream()
+                    .map(event -> event.codeAsString() + " (not before " + event.notBefore() + "): " + event.description())
+                    .collect(Collectors.joining(", ", "[", "]")));
+        }
+        return new CloudVmInstanceProviderHealth(cloudInstance, healthStatus, String.join(", ", detailParts));
+    }
+
+    private String statusDetails(List<InstanceStatusDetails> details) {
+        List<String> failed = CollectionUtils.emptyIfNull(details).stream()
+                .filter(detail -> !PASSED.equals(detail.statusAsString()))
+                .map(detail -> detail.nameAsString() + ": " + detail.statusAsString())
+                .toList();
+        return failed.isEmpty() ? "" : failed.stream().collect(Collectors.joining(", ", " (", ")"));
     }
 
     private List<CloudVmInstanceStatus> fillCloudVmInstanceStatuses(AuthenticatedContext ac, List<CloudInstance> cloudIntancesWithInstanceId, String region,

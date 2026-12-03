@@ -42,6 +42,18 @@ class ConclusionMessage {
 
     public static final String CM_SERVER_UNREACHABLE = "conclusion.cm.server.unreachable";
 
+    public static final String CM_SERVER_RUNNING_UNRESPONSIVE = "conclusion.cm.server.running.unresponsive";
+
+    public static final String CM_SERVER_NOT_RUNNING = "conclusion.cm.server.not.running";
+
+    public static final String GATEWAY_UNRESPONSIVE = "conclusion.gateway.unresponsive";
+
+    public static final String GATEWAY_UNRESPONSIVE_PROVIDER_UNKNOWN = "conclusion.gateway.unresponsive.provider.unknown";
+
+    public static final String GATEWAY_UNRESPONSIVE_PROVIDER_OK = "conclusion.gateway.unresponsive.provider.ok";
+
+    public static final String GATEWAY_UNRESPONSIVE_PROVIDER_IMPAIRED = "conclusion.gateway.unresponsive.provider.impaired";
+
     public static final String CM_UNHEALTHY_VMS_FOUND = "conclusion.cm.unhealthy.vms.found";
 
     public static final String CM_UNHEALTHY_VMS_FOUND_DETAILS = "conclusion.cm.unhealthy.vms.found.details";

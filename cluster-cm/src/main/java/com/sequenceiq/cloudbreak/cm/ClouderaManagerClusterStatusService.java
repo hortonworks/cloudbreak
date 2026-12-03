@@ -51,6 +51,8 @@ import com.sequenceiq.cloudbreak.cluster.api.ClusterStatusService;
 import com.sequenceiq.cloudbreak.cluster.model.ClusterManagerCommand;
 import com.sequenceiq.cloudbreak.cluster.service.ClusterClientInitException;
 import com.sequenceiq.cloudbreak.cluster.service.ClusterComponentConfigProvider;
+import com.sequenceiq.cloudbreak.cluster.status.ClusterManagerQuickCheckResult;
+import com.sequenceiq.cloudbreak.cluster.status.ClusterManagerServerProcessState;
 import com.sequenceiq.cloudbreak.cluster.status.ClusterStatus;
 import com.sequenceiq.cloudbreak.cluster.status.ClusterStatusResult;
 import com.sequenceiq.cloudbreak.cluster.status.ExtendedHostStatuses;
@@ -373,16 +375,26 @@ public class ClouderaManagerClusterStatusService implements ClusterStatusService
     }
 
     @Override
+    public Optional<ClusterManagerServerProcessState> getClusterManagerServerProcessState() {
+        return clouderaManagerBusyPollingGuard.probe(stack);
+    }
+
+    @Override
     public boolean isClusterManagerRunningQuickCheck() {
+        return clusterManagerQuickCheck().isReachable();
+    }
+
+    @Override
+    public ClusterManagerQuickCheckResult clusterManagerQuickCheck() {
         try {
             clouderaManagerApiFactory.getClouderaManagerResourceApi(fastClient).getVersion();
-            return true;
+            return ClusterManagerQuickCheckResult.success();
         } catch (ApiException e) {
             LOGGER.info("Failed to get version from CM", e);
             metricService.incrementMetricCounter(STACK_SYNC_CM_UNREACHABLE,
                     STATUS_CODE, String.valueOf(e.getCode()),
                     ERROR_CODE, extractErrorCode(e));
-            return false;
+            return ClusterManagerQuickCheckResult.failure(e.getCode());
         }
     }
 

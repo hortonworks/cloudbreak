@@ -12,6 +12,7 @@ import com.sequenceiq.cloudbreak.cloud.context.CloudContext;
 import com.sequenceiq.cloudbreak.cloud.init.CloudPlatformConnectors;
 import com.sequenceiq.cloudbreak.cloud.model.CloudCredential;
 import com.sequenceiq.cloudbreak.cloud.model.CloudInstance;
+import com.sequenceiq.cloudbreak.cloud.model.CloudVmInstanceProviderHealth;
 import com.sequenceiq.cloudbreak.cloud.model.CloudVmInstanceStatus;
 
 @Component
@@ -32,6 +33,13 @@ public class InstanceStateQuery {
         CloudConnector connector = cloudPlatformConnectors.get(cloudContext.getPlatformVariant());
         AuthenticatedContext auth = connector.authentication().authenticate(cloudContext, cloudCredential);
         return connector.instances().checkWithoutRetry(auth, instances);
+    }
+
+    public List<CloudVmInstanceProviderHealth> getCloudVmInstanceProviderHealth(
+            CloudCredential cloudCredential, CloudContext cloudContext, List<CloudInstance> instances) {
+        CloudConnector connector = cloudPlatformConnectors.get(cloudContext.getPlatformVariant());
+        AuthenticatedContext auth = connector.authentication().authenticate(cloudContext, cloudCredential);
+        return connector.instances().checkProviderHealth(auth, instances);
     }
 
 }

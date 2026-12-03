@@ -22,6 +22,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -71,6 +72,8 @@ import com.sequenceiq.cloudbreak.cloud.exception.InsufficientCapacityException;
 import com.sequenceiq.cloudbreak.cloud.model.CloudCredential;
 import com.sequenceiq.cloudbreak.cloud.model.CloudInstance;
 import com.sequenceiq.cloudbreak.cloud.model.CloudResource;
+import com.sequenceiq.cloudbreak.cloud.model.CloudVmInstanceProviderHealth;
+import com.sequenceiq.cloudbreak.cloud.model.CloudVmInstanceProviderHealth.ProviderHealthStatus;
 import com.sequenceiq.cloudbreak.cloud.model.CloudVmInstanceStatus;
 import com.sequenceiq.cloudbreak.cloud.model.InstanceStatus;
 import com.sequenceiq.cloudbreak.cloud.model.InstanceTemplate;
@@ -83,11 +86,17 @@ import com.sequenceiq.cloudbreak.tls.EncryptionProfileProvider;
 import software.amazon.awssdk.awscore.exception.AwsErrorDetails;
 import software.amazon.awssdk.awscore.exception.AwsServiceException;
 import software.amazon.awssdk.core.exception.SdkClientException;
+import software.amazon.awssdk.services.ec2.model.DescribeInstanceStatusRequest;
+import software.amazon.awssdk.services.ec2.model.DescribeInstanceStatusResponse;
 import software.amazon.awssdk.services.ec2.model.DescribeInstancesRequest;
 import software.amazon.awssdk.services.ec2.model.DescribeInstancesResponse;
 import software.amazon.awssdk.services.ec2.model.Ec2Exception;
+import software.amazon.awssdk.services.ec2.model.EventCode;
 import software.amazon.awssdk.services.ec2.model.Instance;
 import software.amazon.awssdk.services.ec2.model.InstanceState;
+import software.amazon.awssdk.services.ec2.model.InstanceStatusDetails;
+import software.amazon.awssdk.services.ec2.model.InstanceStatusEvent;
+import software.amazon.awssdk.services.ec2.model.InstanceStatusSummary;
 import software.amazon.awssdk.services.ec2.model.Reservation;
 import software.amazon.awssdk.services.ec2.model.StartInstancesRequest;
 import software.amazon.awssdk.services.ec2.model.StartInstancesResponse;
@@ -251,6 +260,109 @@ class AwsInstanceConnectorTest {
         List<CloudVmInstanceStatus> result = underTest.check(authenticatedContext, list);
         verify(amazonEC2Client, times(3)).describeInstances(any(DescribeInstancesRequest.class));
         assertThat(result, hasSize(2));
+    }
+
+    @Test
+    void testCheckProviderHealthImpaired() {
+        when(amazonEC2Client.describeInstanceStatus(any(DescribeInstanceStatusRequest.class))).thenReturn(DescribeInstanceStatusResponse.builder()
+                .instanceStatuses(software.amazon.awssdk.services.ec2.model.InstanceStatus.builder().instanceId("i-1")
+                        .systemStatus(summary("impaired", InstanceStatusDetails.builder().name("reachability").status("failed").build()))
+                        .instanceStatus(summary("ok", InstanceStatusDetails.builder().name("reachability").status("passed").build()))
+                        .build())
+                .build());
+        List<CloudVmInstanceProviderHealth> result = underTest.checkProviderHealth(authenticatedContext, inputList);
+        assertEquals(1, result.size());
+        assertEquals(ProviderHealthStatus.IMPAIRED, result.get(0).status());
+        assertEquals(inputList.get(0), result.get(0).cloudInstance());
+        assertEquals("EC2 system status check: impaired (reachability: failed), instance status check: ok", result.get(0).details());
+        ArgumentCaptor<DescribeInstanceStatusRequest> captor = ArgumentCaptor.forClass(DescribeInstanceStatusRequest.class);
+        verify(amazonEC2Client).describeInstanceStatus(captor.capture());
+        assertEquals(List.of("i-1", "i-2"), captor.getValue().instanceIds());
+        assertTrue(captor.getValue().includeAllInstances());
+    }
+
+    @Test
+    void testCheckProviderHealthOkUnknownAndEvents() {
+        InstanceStatusEvent event = InstanceStatusEvent.builder().code(EventCode.INSTANCE_RETIREMENT)
+                .notBefore(Instant.parse("2026-12-10T00:00:00Z")).description("retiring").build();
+        when(amazonEC2Client.describeInstanceStatus(any(DescribeInstanceStatusRequest.class))).thenReturn(DescribeInstanceStatusResponse.builder()
+                .instanceStatuses(
+                        software.amazon.awssdk.services.ec2.model.InstanceStatus.builder().instanceId("i-1")
+                                .systemStatus(summary("ok")).instanceStatus(summary("ok")).events(event).build(),
+                        software.amazon.awssdk.services.ec2.model.InstanceStatus.builder().instanceId("i-2")
+                                .systemStatus(summary("initializing")).instanceStatus(summary("insufficient-data")).build())
+                .build());
+        List<CloudVmInstanceProviderHealth> result = underTest.checkProviderHealth(authenticatedContext, inputList);
+        assertEquals(2, result.size());
+        assertEquals(ProviderHealthStatus.OK, result.get(0).status());
+        assertEquals("EC2 system status check: ok, instance status check: ok, scheduled events: "
+                + "[instance-retirement (not before 2026-12-10T00:00:00Z): retiring]", result.get(0).details());
+        assertEquals(ProviderHealthStatus.UNKNOWN, result.get(1).status());
+    }
+
+    @Test
+    void testCheckProviderHealthPagination() {
+        when(amazonEC2Client.describeInstanceStatus(any(DescribeInstanceStatusRequest.class))).thenReturn(
+                DescribeInstanceStatusResponse.builder().nextToken("t").instanceStatuses(
+                        software.amazon.awssdk.services.ec2.model.InstanceStatus.builder().instanceId("i-1")
+                                .systemStatus(summary("ok")).instanceStatus(summary("ok")).build()).build(),
+                DescribeInstanceStatusResponse.builder().instanceStatuses(
+                        software.amazon.awssdk.services.ec2.model.InstanceStatus.builder().instanceId("i-2")
+                                .systemStatus(summary("ok")).instanceStatus(summary("ok")).build()).build());
+        assertEquals(2, underTest.checkProviderHealth(authenticatedContext, inputList).size());
+        verify(amazonEC2Client, times(2)).describeInstanceStatus(any(DescribeInstanceStatusRequest.class));
+    }
+
+    @Test
+    void testCheckProviderHealthNoInstanceIdOrEmptyInput() {
+        assertTrue(underTest.checkProviderHealth(authenticatedContext, List.of()).isEmpty());
+        assertTrue(underTest.checkProviderHealth(authenticatedContext, List.of(new CloudInstance(null, null, null, "subnet-123", "az1"))).isEmpty());
+        verify(amazonEC2Client, never()).describeInstanceStatus(any(DescribeInstanceStatusRequest.class));
+    }
+
+    @Test
+    void testCheckProviderHealthSkipsInstanceWithoutId() {
+        when(amazonEC2Client.describeInstanceStatus(any(DescribeInstanceStatusRequest.class))).thenReturn(DescribeInstanceStatusResponse.builder().build());
+        underTest.checkProviderHealth(authenticatedContext, List.of(new CloudInstance(null, null, null, "s", "az"), inputList.get(0)));
+        ArgumentCaptor<DescribeInstanceStatusRequest> captor = ArgumentCaptor.forClass(DescribeInstanceStatusRequest.class);
+        verify(amazonEC2Client).describeInstanceStatus(captor.capture());
+        assertEquals(List.of("i-1"), captor.getValue().instanceIds());
+    }
+
+    @Test
+    void testCheckProviderHealthUnauthorized() {
+        when(amazonEC2Client.describeInstanceStatus(any(DescribeInstanceStatusRequest.class))).thenThrow(Ec2Exception.builder()
+                .awsErrorDetails(AwsErrorDetails.builder().errorCode("UnauthorizedOperation").errorMessage("denied").build()).build());
+        assertTrue(underTest.checkProviderHealth(authenticatedContext, inputList).isEmpty());
+        verify(amazonEC2Client, times(1)).describeInstanceStatus(any(DescribeInstanceStatusRequest.class));
+    }
+
+    @Test
+    void testCheckProviderHealthThrottled() {
+        when(amazonEC2Client.describeInstanceStatus(any(DescribeInstanceStatusRequest.class))).thenThrow(Ec2Exception.builder()
+                .awsErrorDetails(AwsErrorDetails.builder().errorCode("RequestLimitExceeded").errorMessage("throttled").build()).build());
+        assertTrue(underTest.checkProviderHealth(authenticatedContext, inputList).isEmpty());
+    }
+
+    @Test
+    void testCheckProviderHealthNullStatusesAreNotPrintedInDetails() {
+        when(amazonEC2Client.describeInstanceStatus(any(DescribeInstanceStatusRequest.class))).thenReturn(DescribeInstanceStatusResponse.builder()
+                .instanceStatuses(software.amazon.awssdk.services.ec2.model.InstanceStatus.builder().instanceId("i-1")
+                        .instanceStatus(summary("ok")).build())
+                .build());
+        List<CloudVmInstanceProviderHealth> result = underTest.checkProviderHealth(authenticatedContext, inputList);
+        assertEquals(ProviderHealthStatus.UNKNOWN, result.get(0).status());
+        assertEquals("instance status check: ok", result.get(0).details());
+    }
+
+    @Test
+    void testCheckProviderHealthRuntimeException() {
+        when(amazonEC2Client.describeInstanceStatus(any(DescribeInstanceStatusRequest.class))).thenThrow(new IllegalStateException("boom"));
+        assertTrue(underTest.checkProviderHealth(authenticatedContext, inputList).isEmpty());
+    }
+
+    private InstanceStatusSummary summary(String status, InstanceStatusDetails... details) {
+        return InstanceStatusSummary.builder().status(status).details(details).build();
     }
 
     @Test

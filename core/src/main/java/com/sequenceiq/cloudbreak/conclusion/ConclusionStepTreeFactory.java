@@ -8,12 +8,14 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.sequenceiq.cloudbreak.conclusion.step.CmResponsivenessConclusionStep;
 import com.sequenceiq.cloudbreak.conclusion.step.CmRoleFailureConclusionStep;
 import com.sequenceiq.cloudbreak.conclusion.step.CmStatusCheckerConclusionStep;
 import com.sequenceiq.cloudbreak.conclusion.step.InfoCollectorConclusionStep;
 import com.sequenceiq.cloudbreak.conclusion.step.NetworkCheckerConclusionStep;
 import com.sequenceiq.cloudbreak.conclusion.step.NodeServicesCheckerConclusionStep;
 import com.sequenceiq.cloudbreak.conclusion.step.SaltCheckerConclusionStep;
+import com.sequenceiq.cloudbreak.conclusion.step.UnresponsiveGatewayConclusionStep;
 import com.sequenceiq.cloudbreak.conclusion.step.VmStatusCheckerConclusionStep;
 
 class ConclusionStepTreeFactory {
@@ -47,13 +49,14 @@ class ConclusionStepTreeFactory {
     private static ConclusionStepNode initDefaultConclusionStepTree() {
         ConclusionStepNode root = stepNode(InfoCollectorConclusionStep.class)
                 .withSuccessNode(stepNode(SaltCheckerConclusionStep.class)
-                        .withSuccessNode(stepNode(NodeServicesCheckerConclusionStep.class)
-                                .withSuccessNode(stepNode(CmRoleFailureConclusionStep.class)
-                                        .withSuccessNode(stepNode(NetworkCheckerConclusionStep.class))
-                                        .withFailureNode(stepNode(NetworkCheckerConclusionStep.class))))
-                        .withFailureNode(stepNode(CmStatusCheckerConclusionStep.class)
-                                .withSuccessNode(stepNode(NetworkCheckerConclusionStep.class))
-                                .withFailureNode(stepNode(VmStatusCheckerConclusionStep.class))));
+                        .withSuccessNode(stepNode(CmResponsivenessConclusionStep.class)
+                                .withSuccessNode(stepNode(NodeServicesCheckerConclusionStep.class)
+                                        .withSuccessNode(stepNode(CmRoleFailureConclusionStep.class)
+                                                .withSuccessNode(stepNode(NetworkCheckerConclusionStep.class))
+                                                .withFailureNode(stepNode(NetworkCheckerConclusionStep.class))))
+                                .withFailureNode(stepNode(NodeServicesCheckerConclusionStep.class)
+                                        .withSuccessNode(stepNode(NetworkCheckerConclusionStep.class))))
+                        .withFailureNode(createCmStatusFailureTree()));
         return root;
     }
 
@@ -63,12 +66,20 @@ class ConclusionStepTreeFactory {
     private static ConclusionStepNode initClusterStopConclusionStepTree() {
         ConclusionStepNode root = stepNode(InfoCollectorConclusionStep.class)
                 .withSuccessNode(stepNode(SaltCheckerConclusionStep.class)
-                        .withSuccessNode(stepNode(NodeServicesCheckerConclusionStep.class)
-                                .withSuccessNode(stepNode(NetworkCheckerConclusionStep.class)))
-                        .withFailureNode(stepNode(CmStatusCheckerConclusionStep.class)
-                                .withSuccessNode(stepNode(NetworkCheckerConclusionStep.class))
-                                .withFailureNode(stepNode(VmStatusCheckerConclusionStep.class))));
+                        .withSuccessNode(stepNode(CmResponsivenessConclusionStep.class)
+                                .withSuccessNode(stepNode(NodeServicesCheckerConclusionStep.class)
+                                        .withSuccessNode(stepNode(NetworkCheckerConclusionStep.class)))
+                                .withFailureNode(stepNode(NodeServicesCheckerConclusionStep.class)
+                                        .withSuccessNode(stepNode(NetworkCheckerConclusionStep.class))))
+                        .withFailureNode(createCmStatusFailureTree()));
         return root;
+    }
+
+    private static ConclusionStepNode createCmStatusFailureTree() {
+        return stepNode(CmStatusCheckerConclusionStep.class)
+                .withSuccessNode(stepNode(NetworkCheckerConclusionStep.class))
+                .withFailureNode(stepNode(VmStatusCheckerConclusionStep.class)
+                        .withSuccessNode(stepNode(UnresponsiveGatewayConclusionStep.class)));
     }
 
     private static ConclusionStepNode initClusterProvisionBeforeSaltBootstrapConclusionStepTree() {

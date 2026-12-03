@@ -2,6 +2,7 @@ package com.sequenceiq.cloudbreak.cloud.azure;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
@@ -12,6 +13,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import com.azure.resourcemanager.compute.models.InstanceViewStatus;
+import com.azure.resourcemanager.compute.models.VirtualMachine;
+import com.azure.resourcemanager.compute.models.VirtualMachineAgentInstanceView;
+import com.azure.resourcemanager.compute.models.VirtualMachineInstanceView;
 import com.sequenceiq.cloudbreak.cloud.InstanceConnector;
 import com.sequenceiq.cloudbreak.cloud.azure.client.AzureClient;
 import com.sequenceiq.cloudbreak.cloud.azure.util.AzureCapacityErrorMessageProvider;
@@ -23,6 +28,8 @@ import com.sequenceiq.cloudbreak.cloud.exception.CloudOperationNotSupportedExcep
 import com.sequenceiq.cloudbreak.cloud.exception.InsufficientCapacityException;
 import com.sequenceiq.cloudbreak.cloud.model.CloudInstance;
 import com.sequenceiq.cloudbreak.cloud.model.CloudResource;
+import com.sequenceiq.cloudbreak.cloud.model.CloudVmInstanceProviderHealth;
+import com.sequenceiq.cloudbreak.cloud.model.CloudVmInstanceProviderHealth.ProviderHealthStatus;
 import com.sequenceiq.cloudbreak.cloud.model.CloudVmInstanceStatus;
 import com.sequenceiq.cloudbreak.cloud.model.InstanceStatus;
 import com.sequenceiq.cloudbreak.common.exception.CloudbreakServiceException;
@@ -34,6 +41,10 @@ import reactor.core.publisher.Mono;
 public class AzureInstanceConnector implements InstanceConnector {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(AzureInstanceConnector.class);
+
+    private static final String VM_AGENT_READY = "Ready";
+
+    private static final String VM_AGENT_NOT_READY = "Not Ready";
 
     @Inject
     private AzureUtils azureUtils;
@@ -192,5 +203,55 @@ public class AzureInstanceConnector implements InstanceConnector {
     public List<CloudVmInstanceStatus> checkWithoutRetry(AuthenticatedContext ac, List<CloudInstance> cloudInstances) {
         LOGGER.info("Check instances on Azure: {}", cloudInstances.stream().map(CloudInstance::getInstanceId).collect(Collectors.toList()));
         return azureVirtualMachineService.getVmsAndVmStatusesFromAzureWithoutRetry(ac, cloudInstances).getStatuses();
+    }
+
+    @Override
+    public List<CloudVmInstanceProviderHealth> checkProviderHealth(AuthenticatedContext ac, List<CloudInstance> vms) {
+        List<CloudInstance> instances = vms == null ? List.of() : vms.stream().filter(vm -> vm.getInstanceId() != null).toList();
+        if (instances.isEmpty()) {
+            return List.of();
+        }
+        try {
+            Map<String, VirtualMachine> virtualMachines = azureVirtualMachineService.getVmsAndVmStatusesFromAzureWithoutRetry(ac, instances)
+                    .getVirtualMachines();
+            List<CloudVmInstanceProviderHealth> result = instances.stream()
+                    .filter(vm -> virtualMachines.containsKey(vm.getInstanceId()))
+                    .map(vm -> toProviderHealth(vm, virtualMachines.get(vm.getInstanceId())))
+                    .toList();
+            LOGGER.info("Provider health of the instances on Azure: {}", result);
+            return result;
+        } catch (RuntimeException e) {
+            LOGGER.warn("Failed to query the VM agent status of the instances on Azure", e);
+            return List.of();
+        }
+    }
+
+    private CloudVmInstanceProviderHealth toProviderHealth(CloudInstance cloudInstance, VirtualMachine virtualMachine) {
+        VirtualMachineInstanceView instanceView = virtualMachine.instanceView();
+        VirtualMachineAgentInstanceView vmAgent = instanceView == null ? null : instanceView.vmAgent();
+        List<InstanceViewStatus> statuses = vmAgent == null || vmAgent.statuses() == null ? List.of() : vmAgent.statuses();
+        InstanceViewStatus ready = statuses.stream().filter(s -> VM_AGENT_READY.equalsIgnoreCase(s.displayStatus())).findFirst().orElse(null);
+        InstanceViewStatus notReady = statuses.stream().filter(s -> VM_AGENT_NOT_READY.equalsIgnoreCase(s.displayStatus())).findFirst().orElse(null);
+        if (ready != null) {
+            return new CloudVmInstanceProviderHealth(cloudInstance, ProviderHealthStatus.OK, details(ready, vmAgent));
+        }
+        if (notReady != null) {
+            // The VM agent runs inside the guest, an overloaded VM reports Not Ready as well, so it does not prove a provider side problem
+            return new CloudVmInstanceProviderHealth(cloudInstance, ProviderHealthStatus.UNKNOWN, details(notReady, vmAgent));
+        }
+        InstanceViewStatus first = statuses.stream().findFirst().orElse(null);
+        String details = first == null ? "Azure VM agent status: unknown" : details(first, vmAgent);
+        return new CloudVmInstanceProviderHealth(cloudInstance, ProviderHealthStatus.UNKNOWN, details);
+    }
+
+    private String details(InstanceViewStatus status, VirtualMachineAgentInstanceView vmAgent) {
+        StringBuilder details = new StringBuilder("Azure VM agent status: ").append(status.displayStatus());
+        if (status.message() != null && !status.message().isBlank()) {
+            details.append(" (").append(status.message()).append(')');
+        }
+        if (vmAgent.vmAgentVersion() != null && !vmAgent.vmAgentVersion().isBlank()) {
+            details.append(", agent version ").append(vmAgent.vmAgentVersion());
+        }
+        return details.toString();
     }
 }

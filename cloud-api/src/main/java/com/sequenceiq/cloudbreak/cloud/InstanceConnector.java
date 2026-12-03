@@ -5,6 +5,7 @@ import java.util.List;
 import com.sequenceiq.cloudbreak.cloud.context.AuthenticatedContext;
 import com.sequenceiq.cloudbreak.cloud.model.CloudInstance;
 import com.sequenceiq.cloudbreak.cloud.model.CloudResource;
+import com.sequenceiq.cloudbreak.cloud.model.CloudVmInstanceProviderHealth;
 import com.sequenceiq.cloudbreak.cloud.model.CloudVmInstanceStatus;
 import com.sequenceiq.cloudbreak.cloud.model.InstanceStatus;
 
@@ -118,6 +119,18 @@ public interface InstanceConnector {
      */
     default List<CloudVmInstanceStatus> checkWithoutRetry(AuthenticatedContext authenticatedContext, List<CloudInstance> vms) {
         return check(authenticatedContext, vms);
+    }
+
+    /**
+     * Best effort query of the provider reported health of running instances beyond the power state (e.g. AWS EC2 status checks).
+     * Returns an empty list if the provider has no such check or it could not be queried. Implementations must not throw.
+     *
+     * @param authenticatedContext the authenticated context which holds the client object
+     * @param vms                  the VM instances for which the provider health needs to be queried
+     * @return provider health of the instances, empty if unknown
+     */
+    default List<CloudVmInstanceProviderHealth> checkProviderHealth(AuthenticatedContext authenticatedContext, List<CloudInstance> vms) {
+        return List.of();
     }
 
     /**

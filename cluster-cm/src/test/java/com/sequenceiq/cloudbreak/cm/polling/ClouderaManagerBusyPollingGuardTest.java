@@ -22,6 +22,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import com.cloudera.api.swagger.client.ApiException;
 import com.sequenceiq.cloudbreak.cluster.service.ClusterManagerHostCommandExecutor;
+import com.sequenceiq.cloudbreak.cluster.status.ClusterManagerServerProcessState;
 import com.sequenceiq.cloudbreak.domain.stack.Stack;
 
 @ExtendWith(MockitoExtension.class)
@@ -65,9 +66,9 @@ class ClouderaManagerBusyPollingGuardTest {
         when(clusterManagerHostCommandExecutor.runOnClusterManagerHost(stack, CM_SERVER_STATE_COMMAND))
                 .thenReturn(Optional.of(output));
 
-        Optional<ClouderaManagerServerProcessState> result = underTest.probe(stack);
+        Optional<ClusterManagerServerProcessState> result = underTest.probe(stack);
 
-        assertThat(result).contains(new ClouderaManagerServerProcessState(expectedActiveState, expectedMainPid));
+        assertThat(result).contains(new ClusterManagerServerProcessState(expectedActiveState, expectedMainPid));
         verify(clusterManagerHostCommandExecutor).runOnClusterManagerHost(stack, CM_SERVER_STATE_COMMAND);
     }
 
@@ -77,9 +78,9 @@ class ClouderaManagerBusyPollingGuardTest {
         when(clusterManagerHostCommandExecutor.runOnClusterManagerHost(stack, CM_SERVER_STATE_COMMAND))
                 .thenReturn(Optional.of("ActiveState=active"));
 
-        Optional<ClouderaManagerServerProcessState> result = underTest.probe(stack);
+        Optional<ClusterManagerServerProcessState> result = underTest.probe(stack);
 
-        assertThat(result).contains(new ClouderaManagerServerProcessState("active", null));
+        assertThat(result).contains(new ClusterManagerServerProcessState("active", null));
         assertThat(result.get().isRunning()).isFalse();
     }
 
@@ -89,9 +90,9 @@ class ClouderaManagerBusyPollingGuardTest {
         when(clusterManagerHostCommandExecutor.runOnClusterManagerHost(stack, CM_SERVER_STATE_COMMAND))
                 .thenReturn(Optional.of("ActiveState=active\nMainPID="));
 
-        Optional<ClouderaManagerServerProcessState> result = underTest.probe(stack);
+        Optional<ClusterManagerServerProcessState> result = underTest.probe(stack);
 
-        assertThat(result).contains(new ClouderaManagerServerProcessState("active", ""));
+        assertThat(result).contains(new ClusterManagerServerProcessState("active", ""));
         assertThat(result.get().isRunning()).isFalse();
     }
 

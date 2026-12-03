@@ -8,6 +8,8 @@ import java.util.Set;
 import com.sequenceiq.cloudbreak.cloud.model.HostName;
 import com.sequenceiq.cloudbreak.cluster.model.ClusterManagerCommand;
 import com.sequenceiq.cloudbreak.cluster.service.ClusterClientInitException;
+import com.sequenceiq.cloudbreak.cluster.status.ClusterManagerQuickCheckResult;
+import com.sequenceiq.cloudbreak.cluster.status.ClusterManagerServerProcessState;
 import com.sequenceiq.cloudbreak.cluster.status.ClusterStatusResult;
 import com.sequenceiq.cloudbreak.cluster.status.ExtendedHostStatuses;
 import com.sequenceiq.cloudbreak.domain.stack.Stack;
@@ -37,6 +39,19 @@ public interface ClusterStatusService {
     boolean isClusterManagerRunningOrBusy();
 
     boolean isClusterManagerRunningQuickCheck();
+
+    /**
+     * Same quick check as {@link #isClusterManagerRunningQuickCheck()}, but also returns the HTTP status code of the failure.
+     */
+    ClusterManagerQuickCheckResult clusterManagerQuickCheck();
+
+    /**
+     * Checks the cluster manager server process on its host (not through the cluster manager API), for example to tell a busy cluster manager
+     * from a stopped one.
+     *
+     * @return empty if the host could not be reached or the state could not be determined, never throws
+     */
+    Optional<ClusterManagerServerProcessState> getClusterManagerServerProcessState();
 
     boolean isServiceRunningByType(String clusterName, String serviceType);
 

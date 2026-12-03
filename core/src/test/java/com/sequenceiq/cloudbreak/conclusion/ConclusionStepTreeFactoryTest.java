@@ -6,12 +6,14 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 import org.junit.jupiter.api.Test;
 
+import com.sequenceiq.cloudbreak.conclusion.step.CmResponsivenessConclusionStep;
 import com.sequenceiq.cloudbreak.conclusion.step.CmRoleFailureConclusionStep;
 import com.sequenceiq.cloudbreak.conclusion.step.CmStatusCheckerConclusionStep;
 import com.sequenceiq.cloudbreak.conclusion.step.InfoCollectorConclusionStep;
 import com.sequenceiq.cloudbreak.conclusion.step.NetworkCheckerConclusionStep;
 import com.sequenceiq.cloudbreak.conclusion.step.NodeServicesCheckerConclusionStep;
 import com.sequenceiq.cloudbreak.conclusion.step.SaltCheckerConclusionStep;
+import com.sequenceiq.cloudbreak.conclusion.step.UnresponsiveGatewayConclusionStep;
 import com.sequenceiq.cloudbreak.conclusion.step.VmStatusCheckerConclusionStep;
 
 class ConclusionStepTreeFactoryTest {
@@ -34,17 +36,33 @@ class ConclusionStepTreeFactoryTest {
         assertNotNull(vmStatusCheckerStepNode);
         assertEquals(VmStatusCheckerConclusionStep.class, vmStatusCheckerStepNode.getStepClass());
         assertNull(vmStatusCheckerStepNode.getFailureNode());
-        assertNull(vmStatusCheckerStepNode.getSuccessNode());
+        ConclusionStepNode unresponsiveGatewayStepNode = vmStatusCheckerStepNode.getSuccessNode();
+        assertNotNull(unresponsiveGatewayStepNode);
+        assertEquals(UnresponsiveGatewayConclusionStep.class, unresponsiveGatewayStepNode.getStepClass());
+        assertNull(unresponsiveGatewayStepNode.getSuccessNode());
+        assertNull(unresponsiveGatewayStepNode.getFailureNode());
         ConclusionStepNode networkCheckerStepNode1 = cmStatusCheckerStepNode.getSuccessNode();
         assertNotNull(networkCheckerStepNode1);
         assertEquals(NetworkCheckerConclusionStep.class, networkCheckerStepNode1.getStepClass());
         assertNull(networkCheckerStepNode1.getFailureNode());
         assertNull(networkCheckerStepNode1.getSuccessNode());
 
-        ConclusionStepNode nodeServicesCheckerStepNode = saltCheckerStepNode.getSuccessNode();
+        ConclusionStepNode cmResponsivenessStepNode = saltCheckerStepNode.getSuccessNode();
+        assertNotNull(cmResponsivenessStepNode);
+        assertEquals(CmResponsivenessConclusionStep.class, cmResponsivenessStepNode.getStepClass());
+        ConclusionStepNode nodeServicesCheckerStepNode = cmResponsivenessStepNode.getSuccessNode();
         assertNotNull(nodeServicesCheckerStepNode);
         assertEquals(NodeServicesCheckerConclusionStep.class, nodeServicesCheckerStepNode.getStepClass());
         assertNull(nodeServicesCheckerStepNode.getFailureNode());
+        ConclusionStepNode nodeServicesAfterUnresponsiveCmStepNode = cmResponsivenessStepNode.getFailureNode();
+        assertNotNull(nodeServicesAfterUnresponsiveCmStepNode);
+        assertEquals(NodeServicesCheckerConclusionStep.class, nodeServicesAfterUnresponsiveCmStepNode.getStepClass());
+        assertNull(nodeServicesAfterUnresponsiveCmStepNode.getFailureNode());
+        ConclusionStepNode networkAfterUnresponsiveCmStepNode = nodeServicesAfterUnresponsiveCmStepNode.getSuccessNode();
+        assertNotNull(networkAfterUnresponsiveCmStepNode);
+        assertEquals(NetworkCheckerConclusionStep.class, networkAfterUnresponsiveCmStepNode.getStepClass());
+        assertNull(networkAfterUnresponsiveCmStepNode.getSuccessNode());
+        assertNull(networkAfterUnresponsiveCmStepNode.getFailureNode());
         ConclusionStepNode cmRoleFailureStepNode = nodeServicesCheckerStepNode.getSuccessNode();
         assertNotNull(cmRoleFailureStepNode);
         assertEquals(CmRoleFailureConclusionStep.class, cmRoleFailureStepNode.getStepClass());
@@ -78,17 +96,33 @@ class ConclusionStepTreeFactoryTest {
         assertNotNull(vmStatusCheckerStepNode);
         assertEquals(VmStatusCheckerConclusionStep.class, vmStatusCheckerStepNode.getStepClass());
         assertNull(vmStatusCheckerStepNode.getFailureNode());
-        assertNull(vmStatusCheckerStepNode.getSuccessNode());
+        ConclusionStepNode unresponsiveGatewayStepNode = vmStatusCheckerStepNode.getSuccessNode();
+        assertNotNull(unresponsiveGatewayStepNode);
+        assertEquals(UnresponsiveGatewayConclusionStep.class, unresponsiveGatewayStepNode.getStepClass());
+        assertNull(unresponsiveGatewayStepNode.getSuccessNode());
+        assertNull(unresponsiveGatewayStepNode.getFailureNode());
         ConclusionStepNode networkCheckerStepNode1 = cmStatusCheckerStepNode.getSuccessNode();
         assertNotNull(networkCheckerStepNode1);
         assertEquals(NetworkCheckerConclusionStep.class, networkCheckerStepNode1.getStepClass());
         assertNull(networkCheckerStepNode1.getFailureNode());
         assertNull(networkCheckerStepNode1.getSuccessNode());
 
-        ConclusionStepNode nodeServicesCheckerStepNode = saltCheckerStepNode.getSuccessNode();
+        ConclusionStepNode cmResponsivenessStepNode = saltCheckerStepNode.getSuccessNode();
+        assertNotNull(cmResponsivenessStepNode);
+        assertEquals(CmResponsivenessConclusionStep.class, cmResponsivenessStepNode.getStepClass());
+        ConclusionStepNode nodeServicesCheckerStepNode = cmResponsivenessStepNode.getSuccessNode();
         assertNotNull(nodeServicesCheckerStepNode);
         assertEquals(NodeServicesCheckerConclusionStep.class, nodeServicesCheckerStepNode.getStepClass());
         assertNull(nodeServicesCheckerStepNode.getFailureNode());
+        ConclusionStepNode nodeServicesAfterUnresponsiveCmStepNode = cmResponsivenessStepNode.getFailureNode();
+        assertNotNull(nodeServicesAfterUnresponsiveCmStepNode);
+        assertEquals(NodeServicesCheckerConclusionStep.class, nodeServicesAfterUnresponsiveCmStepNode.getStepClass());
+        assertNull(nodeServicesAfterUnresponsiveCmStepNode.getFailureNode());
+        ConclusionStepNode networkAfterUnresponsiveCmStepNode = nodeServicesAfterUnresponsiveCmStepNode.getSuccessNode();
+        assertNotNull(networkAfterUnresponsiveCmStepNode);
+        assertEquals(NetworkCheckerConclusionStep.class, networkAfterUnresponsiveCmStepNode.getStepClass());
+        assertNull(networkAfterUnresponsiveCmStepNode.getSuccessNode());
+        assertNull(networkAfterUnresponsiveCmStepNode.getFailureNode());
         // The failed-role step is intentionally absent for stop flows, so NodeServicesChecker goes straight to the network checker.
         ConclusionStepNode networkCheckerStepNode2 = nodeServicesCheckerStepNode.getSuccessNode();
         assertNotNull(networkCheckerStepNode2);

@@ -20,11 +20,11 @@ import org.springframework.http.HttpStatus;
 import com.cloudera.api.swagger.client.ApiException;
 import com.sequenceiq.cloudbreak.cluster.service.ClusterBasedStatusCheckerTask;
 import com.sequenceiq.cloudbreak.cluster.service.ClusterEventService;
+import com.sequenceiq.cloudbreak.cluster.status.ClusterManagerServerProcessState;
 import com.sequenceiq.cloudbreak.cm.client.ClouderaManagerApiPojoFactory;
 import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerOperationFailedException;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerBusyPollingGuard;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerPollerObject;
-import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerServerProcessState;
 import com.sequenceiq.cloudbreak.dto.StackDtoDelegate;
 import com.sequenceiq.cloudbreak.event.ResourceEvent;
 
@@ -53,9 +53,9 @@ public abstract class AbstractClouderaManagerApiCheckerTask<T extends ClouderaMa
 
     private Instant busyClusterManagerSince;
 
-    private ClouderaManagerServerProcessState busyClusterManagerProcessState;
+    private ClusterManagerServerProcessState busyClusterManagerProcessState;
 
-    private ClouderaManagerServerProcessState lastClusterManagerProcessState;
+    private ClusterManagerServerProcessState lastClusterManagerProcessState;
 
     private boolean clusterManagerProcessProbeUnavailable = false;
     //CHECKSTYLE:ON
@@ -98,7 +98,7 @@ public abstract class AbstractClouderaManagerApiCheckerTask<T extends ClouderaMa
     }
 
     private boolean handleGatewayTimeout(T pollerObject, ApiException e) {
-        Optional<ClouderaManagerServerProcessState> processState = probeClouderaManagerServerProcess(pollerObject);
+        Optional<ClusterManagerServerProcessState> processState = probeClouderaManagerServerProcess(pollerObject);
         if (processState.isEmpty()) {
             throw gatewayTimeoutFailure(e, "The state of the Cloudera Manager server process could not be checked on its host either, "
                     + "the host might be unresponsive or overloaded.");
@@ -107,7 +107,7 @@ public abstract class AbstractClouderaManagerApiCheckerTask<T extends ClouderaMa
         }
     }
 
-    private boolean handleGatewayTimeoutWithProcessState(T pollerObject, ApiException e, ClouderaManagerServerProcessState processState) {
+    private boolean handleGatewayTimeoutWithProcessState(T pollerObject, ApiException e, ClusterManagerServerProcessState processState) {
         Optional<String> reasonToFail = getReasonToFailOnGatewayTimeout(processState);
         if (reasonToFail.isPresent()) {
             throw gatewayTimeoutFailure(e, reasonToFail.get());
@@ -142,19 +142,19 @@ public abstract class AbstractClouderaManagerApiCheckerTask<T extends ClouderaMa
     /**
      * An unreachable host is not probed again until Cloudera Manager responds, so the polling fails about as fast as without the probe.
      */
-    private Optional<ClouderaManagerServerProcessState> probeClouderaManagerServerProcess(T pollerObject) {
+    private Optional<ClusterManagerServerProcessState> probeClouderaManagerServerProcess(T pollerObject) {
         if (clusterManagerProcessProbeUnavailable) {
             LOGGER.debug("The Cloudera Manager server process could not be checked previously, skipping the check.");
             return Optional.empty();
         } else {
-            Optional<ClouderaManagerServerProcessState> processState = clouderaManagerBusyPollingGuard.probe(pollerObject.getStack());
+            Optional<ClusterManagerServerProcessState> processState = clouderaManagerBusyPollingGuard.probe(pollerObject.getStack());
             clusterManagerProcessProbeUnavailable = processState.isEmpty();
             lastClusterManagerProcessState = processState.orElse(null);
             return processState;
         }
     }
 
-    private Optional<String> getReasonToFailOnGatewayTimeout(ClouderaManagerServerProcessState processState) {
+    private Optional<String> getReasonToFailOnGatewayTimeout(ClusterManagerServerProcessState processState) {
         if (!processState.isRunning()) {
             return Optional.of(String.format("The Cloudera Manager server process is not running on its host (state: %s, PID: %s).",
                     processState.activeState(), processState.mainPid()));

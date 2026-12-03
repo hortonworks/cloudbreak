@@ -1,6 +1,7 @@
 package com.sequenceiq.cloudbreak.service.stack;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -21,6 +22,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import com.sequenceiq.cloudbreak.TestUtil;
 import com.sequenceiq.cloudbreak.cloud.handler.InstanceStateQuery;
 import com.sequenceiq.cloudbreak.cloud.model.CloudInstance;
+import com.sequenceiq.cloudbreak.cloud.model.CloudVmInstanceProviderHealth;
+import com.sequenceiq.cloudbreak.cloud.model.CloudVmInstanceProviderHealth.ProviderHealthStatus;
 import com.sequenceiq.cloudbreak.cloud.model.CloudVmInstanceStatus;
 import com.sequenceiq.cloudbreak.cloud.model.InstanceStatus;
 import com.sequenceiq.cloudbreak.converter.spi.CredentialToCloudCredentialConverter;
@@ -104,6 +107,43 @@ class StackInstanceStatusCheckerTest {
         Assertions.assertThat(cloudVmInstanceStatuses)
                 .allMatch(cloudVmInstanceStatus -> cloudVmInstanceStatus.getStatus().equals(InstanceStatus.UNKNOWN));
         verify(instanceStateQuery, never()).getCloudVmInstanceStatuses(any(), any(), any());
+    }
+
+    @Test
+    void shouldNotQueryProviderHealthWithEmptyInstances() {
+        Assertions.assertThat(underTest.queryInstanceProviderHealth(stack, instanceMetaData)).isEmpty();
+
+        verify(instanceStateQuery, never()).getCloudVmInstanceProviderHealth(any(), any(), any());
+    }
+
+    @Test
+    void shouldDelegateProviderHealthQuery() {
+        setUpCredentials();
+        CloudInstance cloudInstance = mock(CloudInstance.class);
+        instanceMetaData.add(cloudInstance);
+        CloudVmInstanceProviderHealth health = new CloudVmInstanceProviderHealth(cloudInstance, ProviderHealthStatus.IMPAIRED, "impaired");
+        when(instanceStateQuery.getCloudVmInstanceProviderHealth(any(), any(), eq(instanceMetaData))).thenReturn(List.of(health));
+
+        Assertions.assertThat(underTest.queryInstanceProviderHealth(stack, instanceMetaData)).containsExactly(health);
+    }
+
+    @Test
+    void shouldReturnEmptyProviderHealthWhenQueryFails() {
+        setUpCredentials();
+        instanceMetaData.add(mock(CloudInstance.class));
+        when(instanceStateQuery.getCloudVmInstanceProviderHealth(any(), any(), any())).thenThrow(new RuntimeException("error"));
+
+        Assertions.assertThat(underTest.queryInstanceProviderHealth(stack, instanceMetaData)).isEmpty();
+    }
+
+    @Test
+    void shouldReturnEmptyProviderHealthWhenCredentialFetchFails() {
+        when(environmentInternalCrnClient.withInternalCrn()).thenThrow(new RuntimeException("error"));
+        instanceMetaData.add(mock(CloudInstance.class));
+
+        Assertions.assertThat(underTest.queryInstanceProviderHealth(stack, instanceMetaData)).isEmpty();
+
+        verify(instanceStateQuery, never()).getCloudVmInstanceProviderHealth(any(), any(), any());
     }
 
 }

@@ -35,6 +35,7 @@ import com.cloudera.api.swagger.client.ApiClient;
 import com.cloudera.api.swagger.client.ApiException;
 import com.cloudera.api.swagger.model.ApiCommand;
 import com.sequenceiq.cloudbreak.cluster.service.ClusterEventService;
+import com.sequenceiq.cloudbreak.cluster.status.ClusterManagerServerProcessState;
 import com.sequenceiq.cloudbreak.cm.client.ClouderaManagerApiPojoFactory;
 import com.sequenceiq.cloudbreak.cm.error.mapper.ClouderaManagerErrorMapperService;
 import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerOperationFailedException;
@@ -42,7 +43,6 @@ import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerRoleLogFetcher;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerBusyPollingGuard;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerCommandListPollerObject;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerCommandPollerObject;
-import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerServerProcessState;
 import com.sequenceiq.cloudbreak.domain.stack.Stack;
 import com.sequenceiq.cloudbreak.event.ResourceEvent;
 
@@ -59,9 +59,9 @@ class AbstractClouderaManagerApiCheckerTaskGatewayTimeoutTest {
 
     private static final Duration MAX_BUSY_DURATION = Duration.ofMinutes(60);
 
-    private static final ClouderaManagerServerProcessState RUNNING_PID_1 = new ClouderaManagerServerProcessState("active", "1");
+    private static final ClusterManagerServerProcessState RUNNING_PID_1 = new ClusterManagerServerProcessState("active", "1");
 
-    private static final ClouderaManagerServerProcessState RUNNING_PID_2 = new ClouderaManagerServerProcessState("active", "2");
+    private static final ClusterManagerServerProcessState RUNNING_PID_2 = new ClusterManagerServerProcessState("active", "2");
 
     @Mock
     private ClouderaManagerApiPojoFactory clouderaManagerApiPojoFactory;
@@ -131,7 +131,7 @@ class AbstractClouderaManagerApiCheckerTaskGatewayTimeoutTest {
     @CsvSource({"failed, 0", "inactive, 0", "activating, 0", "deactivating, 1234", "active, 0"})
     void testGatewayTimeoutWithNotRunningClouderaManagerFailsTheOperation(String activeState, String mainPid) throws ApiException {
         when(commandsResourceApi.readCommand(COMMAND_ID)).thenThrow(gatewayTimeout());
-        when(clouderaManagerBusyPollingGuard.probe(stack)).thenReturn(Optional.of(new ClouderaManagerServerProcessState(activeState, mainPid)));
+        when(clouderaManagerBusyPollingGuard.probe(stack)).thenReturn(Optional.of(new ClusterManagerServerProcessState(activeState, mainPid)));
 
         ClouderaManagerOperationFailedException exception = assertThrows(ClouderaManagerOperationFailedException.class,
                 () -> underTest.checkStatus(pollerObject));
@@ -162,7 +162,7 @@ class AbstractClouderaManagerApiCheckerTaskGatewayTimeoutTest {
     void testGatewayTimeoutAfterTheClouderaManagerProcessStoppedFailsTheOperation() throws ApiException {
         when(commandsResourceApi.readCommand(COMMAND_ID)).thenThrow(gatewayTimeout());
         when(clouderaManagerBusyPollingGuard.probe(stack))
-                .thenReturn(Optional.of(RUNNING_PID_1), Optional.of(new ClouderaManagerServerProcessState("failed", "0")));
+                .thenReturn(Optional.of(RUNNING_PID_1), Optional.of(new ClusterManagerServerProcessState("failed", "0")));
 
         assertFalse(underTest.checkStatus(pollerObject));
         assertThatThrownBy(() -> underTest.checkStatus(pollerObject))
@@ -362,7 +362,7 @@ class AbstractClouderaManagerApiCheckerTaskGatewayTimeoutTest {
     void testHandleTimeoutAfterTheClouderaManagerProcessStoppedDoesNotMentionThatClouderaManagerDidNotRespond() throws ApiException {
         when(commandsResourceApi.readCommand(COMMAND_ID)).thenThrow(gatewayTimeout());
         when(clouderaManagerBusyPollingGuard.probe(stack))
-                .thenReturn(Optional.of(RUNNING_PID_1), Optional.of(new ClouderaManagerServerProcessState("failed", "0")));
+                .thenReturn(Optional.of(RUNNING_PID_1), Optional.of(new ClusterManagerServerProcessState("failed", "0")));
         assertFalse(underTest.checkStatus(pollerObject));
         assertThrows(ClouderaManagerOperationFailedException.class, () -> underTest.checkStatus(pollerObject));
 
@@ -543,7 +543,7 @@ class AbstractClouderaManagerApiCheckerTaskGatewayTimeoutTest {
     @Test
     void testGatewayTimeoutWithNullMessageFallsBackToGatewayTimeoutReason() throws ApiException {
         when(commandsResourceApi.readCommand(COMMAND_ID)).thenThrow(new ApiException(HttpStatus.GATEWAY_TIMEOUT.value(), (String) null));
-        when(clouderaManagerBusyPollingGuard.probe(stack)).thenReturn(Optional.of(new ClouderaManagerServerProcessState("inactive", "0")));
+        when(clouderaManagerBusyPollingGuard.probe(stack)).thenReturn(Optional.of(new ClusterManagerServerProcessState("inactive", "0")));
 
         ClouderaManagerOperationFailedException exception = assertThrows(ClouderaManagerOperationFailedException.class,
                 () -> underTest.checkStatus(pollerObject));

@@ -19,6 +19,7 @@ import com.sequenceiq.cloudbreak.cloud.context.CloudContext;
 import com.sequenceiq.cloudbreak.cloud.handler.InstanceStateQuery;
 import com.sequenceiq.cloudbreak.cloud.model.CloudCredential;
 import com.sequenceiq.cloudbreak.cloud.model.CloudInstance;
+import com.sequenceiq.cloudbreak.cloud.model.CloudVmInstanceProviderHealth;
 import com.sequenceiq.cloudbreak.cloud.model.CloudVmInstanceStatus;
 import com.sequenceiq.cloudbreak.cloud.model.InstanceStatus;
 import com.sequenceiq.cloudbreak.cloud.model.Location;
@@ -47,24 +48,47 @@ public class StackInstanceStatusChecker {
     public List<CloudVmInstanceStatus> queryInstanceStatuses(StackDtoDelegate stack, List<CloudInstance> cloudInstances) {
         List<CloudVmInstanceStatus> result = Collections.emptyList();
         if (!cloudInstances.isEmpty()) {
-            cloudInstances.forEach(instance -> stack.getParameters().forEach(instance::putParameter));
-            Location location = location(region(stack.getRegion()), availabilityZone(stack.getAvailabilityZone()));
-            CloudContext cloudContext = CloudContext.Builder.builder()
-                    .withId(stack.getId())
-                    .withName(stack.getName())
-                    .withOriginalName(stack.getOriginalName())
-                    .withCrn(stack.getResourceCrn())
-                    .withPlatform(stack.getCloudPlatform())
-                    .withVariant(stack.getPlatformVariant())
-                    .withLocation(location)
-                    .withWorkspaceId(stack.getWorkspaceId())
-                    .withAccountId(Crn.safeFromString(stack.getResourceCrn()).getAccountId())
-                    .withTenantId(stack.getTenant().getId())
-                    .build();
+            CloudContext cloudContext = prepareCloudContext(stack);
+            addStackParameters(stack, cloudInstances);
             CloudCredential cloudCredential = getCloudCredential(stack.getEnvironmentCrn());
             result = getCloudVmInstanceStatuses(cloudInstances, cloudContext, cloudCredential);
         }
         return result;
+    }
+
+    public List<CloudVmInstanceProviderHealth> queryInstanceProviderHealth(StackDtoDelegate stack, List<CloudInstance> cloudInstances) {
+        if (cloudInstances.isEmpty()) {
+            return Collections.emptyList();
+        }
+        try {
+            CloudContext cloudContext = prepareCloudContext(stack);
+            addStackParameters(stack, cloudInstances);
+            CloudCredential cloudCredential = getCloudCredential(stack.getEnvironmentCrn());
+            return instanceStateQuery.getCloudVmInstanceProviderHealth(cloudCredential, cloudContext, cloudInstances);
+        } catch (RuntimeException e) {
+            LOGGER.warn("Failed to get cloud vm instance provider health", e);
+            return Collections.emptyList();
+        }
+    }
+
+    private void addStackParameters(StackDtoDelegate stack, List<CloudInstance> cloudInstances) {
+        cloudInstances.forEach(instance -> stack.getParameters().forEach(instance::putParameter));
+    }
+
+    private CloudContext prepareCloudContext(StackDtoDelegate stack) {
+        Location location = location(region(stack.getRegion()), availabilityZone(stack.getAvailabilityZone()));
+        return CloudContext.Builder.builder()
+                .withId(stack.getId())
+                .withName(stack.getName())
+                .withOriginalName(stack.getOriginalName())
+                .withCrn(stack.getResourceCrn())
+                .withPlatform(stack.getCloudPlatform())
+                .withVariant(stack.getPlatformVariant())
+                .withLocation(location)
+                .withWorkspaceId(stack.getWorkspaceId())
+                .withAccountId(Crn.safeFromString(stack.getResourceCrn()).getAccountId())
+                .withTenantId(stack.getTenant().getId())
+                .build();
     }
 
     private List<CloudVmInstanceStatus> getCloudVmInstanceStatuses(List<CloudInstance> cloudInstances,

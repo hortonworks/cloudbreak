@@ -26,12 +26,12 @@ import com.cloudera.api.swagger.client.ApiException;
 import com.cloudera.api.swagger.model.ApiService;
 import com.cloudera.api.swagger.model.ApiServiceList;
 import com.sequenceiq.cloudbreak.cluster.service.ClusterEventService;
+import com.sequenceiq.cloudbreak.cluster.status.ClusterManagerServerProcessState;
 import com.sequenceiq.cloudbreak.cm.DataView;
 import com.sequenceiq.cloudbreak.cm.client.ClouderaManagerApiPojoFactory;
 import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerOperationFailedException;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerBusyPollingGuard;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerPollerObject;
-import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerServerProcessState;
 import com.sequenceiq.cloudbreak.domain.stack.Stack;
 import com.sequenceiq.cloudbreak.event.ResourceEvent;
 
@@ -42,7 +42,7 @@ class ClouderaManagerServiceDeletionListenerTaskTest {
 
     private static final String SERVICE_TYPE = "SPARK_ON_YARN";
 
-    private static final ClouderaManagerServerProcessState RUNNING = new ClouderaManagerServerProcessState("active", "1234");
+    private static final ClusterManagerServerProcessState RUNNING = new ClusterManagerServerProcessState("active", "1234");
 
     @Mock
     private ClouderaManagerApiPojoFactory clouderaManagerApiPojoFactory;
@@ -109,7 +109,7 @@ class ClouderaManagerServiceDeletionListenerTaskTest {
     void testGatewayTimeoutFailsTheOperationWhenTheProcessIsNotRunning() throws ApiException {
         when(servicesResourceApi.readServices(CLUSTER_NAME, DataView.SUMMARY.name()))
                 .thenThrow(new ApiException(HttpStatus.GATEWAY_TIMEOUT.value(), "Gateway Timeout"));
-        when(clouderaManagerBusyPollingGuard.probe(stack)).thenReturn(Optional.of(new ClouderaManagerServerProcessState("failed", "0")));
+        when(clouderaManagerBusyPollingGuard.probe(stack)).thenReturn(Optional.of(new ClusterManagerServerProcessState("failed", "0")));
 
         ClouderaManagerOperationFailedException exception = assertThrows(ClouderaManagerOperationFailedException.class,
                 () -> underTest.checkStatus(pollerObject));

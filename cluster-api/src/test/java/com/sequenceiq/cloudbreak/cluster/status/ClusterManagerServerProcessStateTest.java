@@ -1,4 +1,4 @@
-package com.sequenceiq.cloudbreak.cm.polling;
+package com.sequenceiq.cloudbreak.cluster.status;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -10,7 +10,7 @@ import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-class ClouderaManagerServerProcessStateTest {
+class ClusterManagerServerProcessStateTest {
 
     @ParameterizedTest(name = "activeState={0}, mainPid={1}, running={2}")
     @CsvSource({
@@ -24,32 +24,32 @@ class ClouderaManagerServerProcessStateTest {
             "Active, 1234, false"
     })
     void testIsRunning(String activeState, String mainPid, boolean expected) {
-        assertEquals(expected, new ClouderaManagerServerProcessState(activeState, mainPid).isRunning());
+        assertEquals(expected, new ClusterManagerServerProcessState(activeState, mainPid).isRunning());
     }
 
     @ParameterizedTest
     @NullAndEmptySource
     @ValueSource(strings = {" ", "abc", "-1", "0", "12ab", "1.5"})
     void testIsRunningWithMissingOrInvalidMainPid(String mainPid) {
-        assertFalse(new ClouderaManagerServerProcessState("active", mainPid).isRunning());
+        assertFalse(new ClusterManagerServerProcessState("active", mainPid).isRunning());
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"1", "1234", "9999999999"})
     void testIsRunningWithValidMainPid(String mainPid) {
-        assertTrue(new ClouderaManagerServerProcessState("active", mainPid).isRunning());
+        assertTrue(new ClusterManagerServerProcessState("active", mainPid).isRunning());
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"", "abc", "-1", "0", "1234"})
     void testIsNotRunningWhenInactiveRegardlessOfMainPid(String mainPid) {
-        assertFalse(new ClouderaManagerServerProcessState("inactive", mainPid).isRunning());
+        assertFalse(new ClusterManagerServerProcessState("inactive", mainPid).isRunning());
     }
 
     @ParameterizedTest
     @NullSource
     @ValueSource(strings = {"", "unknown"})
     void testIsRunningWithUnknownActiveState(String activeState) {
-        assertFalse(new ClouderaManagerServerProcessState(activeState, "1234").isRunning());
+        assertFalse(new ClusterManagerServerProcessState(activeState, "1234").isRunning());
     }
 }
