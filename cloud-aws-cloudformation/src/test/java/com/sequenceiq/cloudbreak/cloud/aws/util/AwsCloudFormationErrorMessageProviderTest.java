@@ -1,5 +1,6 @@
 package com.sequenceiq.cloudbreak.cloud.aws.util;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -8,26 +9,35 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.stream.Collectors;
+
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.LoggerFactory;
 
 import com.sequenceiq.cloudbreak.cloud.aws.AwsCloudFormationClient;
 import com.sequenceiq.cloudbreak.cloud.aws.client.AmazonCloudFormationClient;
 import com.sequenceiq.cloudbreak.cloud.aws.common.util.AwsEncodedAuthorizationFailureMessageDecoder;
 import com.sequenceiq.cloudbreak.cloud.aws.common.view.AwsCredentialView;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import software.amazon.awssdk.services.cloudformation.model.DescribeStackEventsRequest;
 import software.amazon.awssdk.services.cloudformation.model.DescribeStackEventsResponse;
 import software.amazon.awssdk.services.cloudformation.model.DescribeStackResourcesResponse;
 import software.amazon.awssdk.services.cloudformation.model.DescribeStacksResponse;
+import software.amazon.awssdk.services.cloudformation.model.Parameter;
 import software.amazon.awssdk.services.cloudformation.model.ResourceStatus;
 import software.amazon.awssdk.services.cloudformation.model.Stack;
 import software.amazon.awssdk.services.cloudformation.model.StackEvent;
 import software.amazon.awssdk.services.cloudformation.model.StackResource;
+import software.amazon.awssdk.services.cloudformation.model.StackStatus;
 
 @ExtendWith(MockitoExtension.class)
 class AwsCloudFormationErrorMessageProviderTest {
@@ -35,6 +45,12 @@ class AwsCloudFormationErrorMessageProviderTest {
     private static final String REGION = "us-west-1";
 
     private static final String STACK_NAME = "cf-stack";
+
+    private static final String SENSITIVE_PARAMETER = "export SALT_BOOT_PASSWORD=must-not-appear-in-logs";
+
+    private static final String SENSITIVE_RESOURCE_PROPERTIES = "{\"UserData\":\"base64-encoded-user-data\"}";
+
+    private final ListAppender<ILoggingEvent> logAppender = new ListAppender<>();
 
     @Mock
     private AwsCloudFormationClient awsClient;
@@ -56,6 +72,14 @@ class AwsCloudFormationErrorMessageProviderTest {
         when(awsClient.createCloudFormationClient(credentialView, REGION)).thenReturn(cfRetryClient);
         lenient().when(awsEncodedAuthorizationFailureMessageDecoder.decodeAuthorizationFailureMessageIfNeeded(any(), eq(REGION), anyString()))
                 .thenAnswer(invocation -> invocation.getArgument(2));
+        logAppender.start();
+        ((Logger) LoggerFactory.getLogger(AwsCloudFormationErrorMessageProvider.class)).addAppender(logAppender);
+    }
+
+    @AfterEach
+    void tearDown() {
+        ((Logger) LoggerFactory.getLogger(AwsCloudFormationErrorMessageProvider.class)).detachAppender(logAppender);
+        logAppender.list.clear();
     }
 
     @Test
@@ -134,6 +158,40 @@ class AwsCloudFormationErrorMessageProviderTest {
         String actual = underTest.getErrorReason(credentialView, REGION, STACK_NAME, ResourceStatus.CREATE_FAILED);
 
         assertEquals(actual, stack.stackStatusReason() + " " + event.resourceStatusReason());
+    }
+
+    @Test
+    void logsDoNotContainStackParametersOrEventResourceProperties() {
+        StackEvent event = StackEvent.builder()
+                .logicalResourceId("ClusterManagerNodeLaunchTemplatemaster")
+                .resourceStatus(ResourceStatus.DELETE_FAILED)
+                .resourceStatusReason("delete failed")
+                .resourceProperties(SENSITIVE_RESOURCE_PROPERTIES)
+                .build();
+        Stack stack = Stack.builder()
+                .stackStatus(StackStatus.DELETE_FAILED)
+                .stackStatusReason("The following resource(s) failed to delete: [ClusterManagerNodeLaunchTemplatemaster].")
+                .parameters(Parameter.builder().parameterKey("CBUserData").parameterValue(SENSITIVE_PARAMETER).build())
+                .build();
+        when(cfRetryClient.describeStacks(any())).thenReturn(DescribeStacksResponse.builder().stacks(stack).build());
+        when(cfRetryClient.describeStackResources(any())).thenReturn(DescribeStackResourcesResponse.builder().build());
+        when(cfRetryClient.describeStackEvents(any(DescribeStackEventsRequest.class)))
+                .thenReturn(DescribeStackEventsResponse.builder().stackEvents(event).build());
+
+        underTest.getErrorReason(credentialView, REGION, STACK_NAME, ResourceStatus.DELETE_FAILED);
+
+        String allLogMessages = logAppender.list.stream()
+                .map(ILoggingEvent::getFormattedMessage)
+                .collect(Collectors.joining("\n"));
+        assertThat(allLogMessages)
+                .contains("logicalResourceId=ClusterManagerNodeLaunchTemplatemaster")
+                .contains("stackStatus=" + StackStatus.DELETE_FAILED)
+                .doesNotContain("ResourceProperties")
+                .doesNotContain("CBUserData")
+                .doesNotContain(SENSITIVE_PARAMETER)
+                .doesNotContain(SENSITIVE_RESOURCE_PROPERTIES)
+                .doesNotContain("DescribeStacksResponse")
+                .doesNotContain("StackEvent(");
     }
 
 }

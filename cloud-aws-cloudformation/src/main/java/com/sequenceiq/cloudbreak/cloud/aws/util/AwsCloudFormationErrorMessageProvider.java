@@ -28,6 +28,7 @@ import software.amazon.awssdk.services.cloudformation.model.DescribeStackResourc
 import software.amazon.awssdk.services.cloudformation.model.DescribeStacksRequest;
 import software.amazon.awssdk.services.cloudformation.model.DescribeStacksResponse;
 import software.amazon.awssdk.services.cloudformation.model.ResourceStatus;
+import software.amazon.awssdk.services.cloudformation.model.Stack;
 import software.amazon.awssdk.services.cloudformation.model.StackEvent;
 import software.amazon.awssdk.services.cloudformation.model.StackResource;
 
@@ -60,15 +61,24 @@ public class AwsCloudFormationErrorMessageProvider {
 
         String stackResourceStatusReasons = getStackResourceStatusReasons(credentialView, region, stackName, resourceErrorStatusesSet, cfClient);
 
-        String cfEventsInString = cfEvents.stream().map(StackEvent::toString).collect(Collectors.joining("; "));
+        String eventsForLog = cfEvents.stream()
+                .filter(event -> resourceErrorStatusesSet.contains(event.resourceStatus()))
+                .map(this::formatEventForLog)
+                .collect(Collectors.joining("; "));
 
         if (!StringUtils.hasText(stackResourceStatusReasons)) {
             stackResourceStatusReasons = getStackEventResourceStatus(cfEvents, resourceErrorStatusesSet);
         }
 
         String errorReason = Stream.of(stackStatusReason, stackResourceStatusReasons).filter(Objects::nonNull).collect(Collectors.joining(" "));
-        LOGGER.warn("Cloudformation stack {} has the following error reason: {}. Events: {}", stackName, errorReason, cfEventsInString);
+        LOGGER.warn("Cloudformation stack {} has the following error reason: {}. Events: {}", stackName, errorReason, eventsForLog);
         return errorReason;
+    }
+
+    private String formatEventForLog(StackEvent event) {
+        return "logicalResourceId=" + event.logicalResourceId()
+                + ", resourceStatus=" + event.resourceStatus()
+                + ", resourceStatusReason=" + event.resourceStatusReason();
     }
 
     private List<StackEvent> getCfEvents(String stackName, AmazonCloudFormationClient cfClient) {
@@ -98,12 +108,15 @@ public class AwsCloudFormationErrorMessageProvider {
     private String getStackStatusReason(String stackName, AmazonCloudFormationClient cfClient) {
         DescribeStacksRequest describeStacksRequest = DescribeStacksRequest.builder().stackName(stackName).build();
         DescribeStacksResponse describeStacksResponse = cfClient.describeStacks(describeStacksRequest);
-        LOGGER.debug("Cloudformation stack {} describe result: {}", stackName, describeStacksResponse);
         String stackStatusReason = null;
         if (!CollectionUtils.isEmpty(describeStacksResponse.stacks())) {
-            stackStatusReason = describeStacksResponse.stacks().get(0).stackStatusReason();
+            Stack stack = describeStacksResponse.stacks().get(0);
+            stackStatusReason = stack.stackStatusReason();
+            LOGGER.warn("Cloudformation stack {} has the error status reason: stackStatus={}, reason={}",
+                    stackName, stack.stackStatus(), stackStatusReason);
+        } else {
+            LOGGER.debug("Cloudformation stack {} describe returned empty", stackName);
         }
-        LOGGER.warn("Cloudformation stack {} has the error status reason: {}", stackName, stackStatusReason);
         return stackStatusReason;
     }
 
