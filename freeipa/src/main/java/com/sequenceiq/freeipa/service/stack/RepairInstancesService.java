@@ -133,16 +133,32 @@ public class RepairInstancesService {
     private Map<String, InstanceMetaData> getInstancesToRepair(Map<String, InstanceStatus> healthMap, Map<String, InstanceMetaData> allInstances,
             List<String> instanceIds, boolean force, boolean reboot) {
         Collection<String> validInstanceIds = getValidInstanceIds(allInstances.keySet(), instanceIds);
+        if (!force && CollectionUtils.isNotEmpty(instanceIds)) {
+            validateRequestedInstancesAreUnhealthy(healthMap, validInstanceIds, reboot);
+        }
 
         Map<String, InstanceMetaData> instancesToRepair = validInstanceIds.stream()
                 .filter(instanceId -> force || healthMap.get(instanceId) != null && !healthMap.get(instanceId).isAvailable())
                 .collect(Collectors.toMap(Function.identity(), allInstances::get));
         if (instancesToRepair.size() != validInstanceIds.size()) {
-            LOGGER.info("Not {} instances {} because force was not selected.", reboot ? "repairing" : "rebooting", validInstanceIds.stream()
+            LOGGER.info("Not {} instances {} because force was not selected.", reboot ? "rebooting" : "repairing", validInstanceIds.stream()
                     .filter(instance -> !instancesToRepair.containsKey(instance)).collect(Collectors.joining(",")));
         }
 
         return instancesToRepair;
+    }
+
+    private void validateRequestedInstancesAreUnhealthy(Map<String, InstanceStatus> healthMap, Collection<String> requestedInstanceIds, boolean reboot) {
+        String notUnhealthyInstances = requestedInstanceIds.stream()
+                .filter(instanceId -> healthMap.get(instanceId) == null || healthMap.get(instanceId).isAvailable())
+                .sorted()
+                .map(instanceId -> instanceId + " (" + (healthMap.get(instanceId) == null ? "UNKNOWN" : healthMap.get(instanceId).name()) + ")")
+                .collect(Collectors.joining(", "));
+        if (!notUnhealthyInstances.isEmpty()) {
+            throwBadRequest(String.format("Requested instance(s) %s are not reported unhealthy and would not be %s. " +
+                    "Use the force option to %s them, or remove them from the request.", notUnhealthyInstances, reboot ? "rebooted" : "repaired",
+                    reboot ? "reboot" : "repair"));
+        }
     }
 
     private Map<String, InstanceMetaData> getAllInstancesFromStack(Stack stack) {
@@ -162,7 +178,8 @@ public class RepairInstancesService {
 
     /**
      * If no instance passed in request, repair all bad instances (at least 1 instance must be good)
-     * If instances passed in request, repair all valid passed bad instances (at least 1 instance must remain)
+     * If instances passed in request (without force), all of them must be reported unhealthy, otherwise the request is rejected with 400
+     * and nothing is repaired; the valid passed bad instances are repaired (at least 1 instance must remain)
      * If force and instances passed in request, repair all valid passed instances (at least 1 instance must remain)
      * If force and no instances passed in request then report an error
      *
@@ -249,7 +266,8 @@ public class RepairInstancesService {
 
     /**
      * If no instance passed in request, reboot all bad instances
-     * If instances passed in request, reboot all valid passed bad instances
+     * If instances passed in request (without force), all of them must be reported unhealthy, otherwise the request is rejected with 400
+     * and nothing is rebooted; the passed bad instances are rebooted
      * If force and instances passed in request, reboot all valid passed instances
      * If force and no instances passed in request, reboot all instances
      *

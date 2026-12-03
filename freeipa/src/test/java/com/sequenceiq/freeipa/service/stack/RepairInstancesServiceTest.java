@@ -15,6 +15,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
@@ -33,7 +34,6 @@ import com.google.common.collect.Sets;
 import com.sequenceiq.cloudbreak.auth.altus.EntitlementService;
 import com.sequenceiq.cloudbreak.common.event.Acceptable;
 import com.sequenceiq.cloudbreak.common.exception.BadRequestException;
-import com.sequenceiq.cloudbreak.common.exception.NotFoundException;
 import com.sequenceiq.freeipa.api.v1.freeipa.stack.model.common.Status;
 import com.sequenceiq.freeipa.api.v1.freeipa.stack.model.common.instance.InstanceGroupType;
 import com.sequenceiq.freeipa.api.v1.freeipa.stack.model.common.instance.InstanceStatus;
@@ -203,7 +203,7 @@ class RepairInstancesServiceTest {
         request.setForceRepair(false);
         request.setInstanceIds(instanceIds);
         request.setEnvironmentCrn(ENVIRONMENT_ID1);
-        assertThrows(NotFoundException.class, () -> underTest.repairInstances(ACCOUNT_ID, request));
+        assertThrows(BadRequestException.class, () -> underTest.repairInstances(ACCOUNT_ID, request));
     }
 
     @Test
@@ -422,11 +422,11 @@ class RepairInstancesServiceTest {
         RebootInstancesRequest rebootInstancesRequest = new RebootInstancesRequest();
         rebootInstancesRequest.setEnvironmentCrn(ENVIRONMENT_ID2);
         rebootInstancesRequest.setInstanceIds(Arrays.asList("instance_1"));
-        Exception expected = assertThrows(NotFoundException.class, () -> {
+        Exception expected = assertThrows(BadRequestException.class, () -> {
             underTest.rebootInstances(ACCOUNT_ID, rebootInstancesRequest);
         });
-        assertTrue(expected.getLocalizedMessage().equals("No unhealthy instances to reboot. You can try to use the force option to enforce " +
-                "the repair process."));
+        assertEquals("Requested instance(s) instance_1 (CREATED) are not reported unhealthy and would not be rebooted. " +
+                "Use the force option to reboot them, or remove them from the request.", expected.getLocalizedMessage());
         ArgumentCaptor<InstanceEvent> terminationEventArgumentCaptor = ArgumentCaptor.forClass(InstanceEvent.class);
         verify(flowManager, times(0)).notify(eq(REBOOT_EVENT.event()), terminationEventArgumentCaptor.capture());
     }
@@ -588,6 +588,211 @@ class RepairInstancesServiceTest {
         rebuildRequest.setSourceCrn(FREEIPA_CRN);
 
         assertThrows(BadRequestException.class, () -> underTest.rebuild(ACCOUNT_ID, rebuildRequest));
+    }
+
+    @Test
+    void testRepairExplicitInstancesWithHealthyOneRejected() {
+        Stack stack = createStack(Status.UNHEALTHY, List.of(InstanceStatus.UNREACHABLE, InstanceStatus.CREATED, InstanceStatus.CREATED));
+        when(stackService.getByEnvironmentCrnAndAccountIdWithListsAndMdcContext(ENVIRONMENT_ID1, ACCOUNT_ID)).thenReturn(stack);
+        when(healthDetailsService.getHealthDetails(ENVIRONMENT_ID1, ACCOUNT_ID))
+                .thenReturn(createHealthDetails(InstanceStatus.UNREACHABLE, InstanceStatus.CREATED, InstanceStatus.CREATED));
+
+        BadRequestException exception = assertThrows(BadRequestException.class,
+                () -> underTest.repairInstances(ACCOUNT_ID, createRepairRequest(false, List.of("i-1", "i-2"))));
+
+        assertEquals("Requested instance(s) i-2 (CREATED) are not reported unhealthy and would not be repaired. " +
+                "Use the force option to repair them, or remove them from the request.", exception.getMessage());
+        verifyNoOperationStarted();
+    }
+
+    @Test
+    void testRepairExplicitInstancesAllHealthyRejected() {
+        Stack stack = createStack(Status.AVAILABLE, List.of(InstanceStatus.CREATED, InstanceStatus.CREATED));
+        when(stackService.getByEnvironmentCrnAndAccountIdWithListsAndMdcContext(ENVIRONMENT_ID1, ACCOUNT_ID)).thenReturn(stack);
+        when(healthDetailsService.getHealthDetails(ENVIRONMENT_ID1, ACCOUNT_ID))
+                .thenReturn(createHealthDetails(InstanceStatus.CREATED, InstanceStatus.CREATED));
+
+        BadRequestException exception = assertThrows(BadRequestException.class,
+                () -> underTest.repairInstances(ACCOUNT_ID, createRepairRequest(false, List.of("i-2", "i-1"))));
+
+        assertEquals("Requested instance(s) i-1 (CREATED), i-2 (CREATED) are not reported unhealthy and would not be repaired. " +
+                "Use the force option to repair them, or remove them from the request.", exception.getMessage());
+        verifyNoOperationStarted();
+    }
+
+    @Test
+    void testRepairExplicitInstanceMissingFromHealthMapRejected() {
+        Stack stack = createStack(Status.AVAILABLE, List.of(InstanceStatus.CREATED, InstanceStatus.CREATED));
+        when(stackService.getByEnvironmentCrnAndAccountIdWithListsAndMdcContext(ENVIRONMENT_ID1, ACCOUNT_ID)).thenReturn(stack);
+        when(healthDetailsService.getHealthDetails(ENVIRONMENT_ID1, ACCOUNT_ID))
+                .thenReturn(createHealthDetails(InstanceStatus.CREATED));
+
+        BadRequestException exception = assertThrows(BadRequestException.class,
+                () -> underTest.repairInstances(ACCOUNT_ID, createRepairRequest(false, List.of("i-1", "i-2"))));
+
+        assertEquals("Requested instance(s) i-1 (CREATED), i-2 (UNKNOWN) are not reported unhealthy and would not be repaired. " +
+                "Use the force option to repair them, or remove them from the request.", exception.getMessage());
+        verifyNoOperationStarted();
+    }
+
+    @Test
+    void testRepairExplicitInstancesAllUnhealthyProceeds() {
+        Stack stack = createStack(Status.UNHEALTHY, List.of(InstanceStatus.UNREACHABLE, InstanceStatus.UNREACHABLE, InstanceStatus.CREATED));
+        OperationStatus operationStatus = new OperationStatus();
+        when(stackService.getByEnvironmentCrnAndAccountIdWithListsAndMdcContext(ENVIRONMENT_ID1, ACCOUNT_ID)).thenReturn(stack);
+        when(healthDetailsService.getHealthDetails(ENVIRONMENT_ID1, ACCOUNT_ID))
+                .thenReturn(createHealthDetails(InstanceStatus.UNREACHABLE, InstanceStatus.UNREACHABLE, InstanceStatus.CREATED));
+        when(operationService.startOperation(any(), any(), any(), any())).thenReturn(createOperation());
+        when(operationToOperationStatusConverter.convert(any())).thenReturn(operationStatus);
+
+        assertEquals(operationStatus, underTest.repairInstances(ACCOUNT_ID, createRepairRequest(false, List.of("i-1", "i-2"))));
+
+        ArgumentCaptor<Acceptable> captor = ArgumentCaptor.forClass(Acceptable.class);
+        verify(flowManager).notify(eq(REPAIR_TRIGGER_EVENT), captor.capture());
+        assertEquals(Set.of("i-1", "i-2"), new HashSet<>(((RepairEvent) captor.getValue()).getRepairInstanceIds()));
+    }
+
+    @Test
+    void testRepairForceWithHealthyInstancesProceedsWithoutHealthCheck() {
+        Stack stack = createStack(Status.AVAILABLE, List.of(InstanceStatus.CREATED, InstanceStatus.CREATED, InstanceStatus.CREATED));
+        OperationStatus operationStatus = new OperationStatus();
+        when(stackService.getByEnvironmentCrnAndAccountIdWithListsAndMdcContext(ENVIRONMENT_ID1, ACCOUNT_ID)).thenReturn(stack);
+        when(operationService.startOperation(any(), any(), any(), any())).thenReturn(createOperation());
+        when(operationToOperationStatusConverter.convert(any())).thenReturn(operationStatus);
+
+        assertEquals(operationStatus, underTest.repairInstances(ACCOUNT_ID, createRepairRequest(true, List.of("i-1", "i-2"))));
+
+        verify(healthDetailsService, never()).getHealthDetails(any(), any());
+        ArgumentCaptor<Acceptable> captor = ArgumentCaptor.forClass(Acceptable.class);
+        verify(flowManager).notify(eq(REPAIR_TRIGGER_EVENT), captor.capture());
+        assertEquals(Set.of("i-1", "i-2"), new HashSet<>(((RepairEvent) captor.getValue()).getRepairInstanceIds()));
+    }
+
+    @Test
+    void testRepairInvalidInstanceIdsWinOverHealthyInstances() {
+        Stack stack = createStack(Status.AVAILABLE, List.of(InstanceStatus.CREATED, InstanceStatus.CREATED));
+        when(stackService.getByEnvironmentCrnAndAccountIdWithListsAndMdcContext(ENVIRONMENT_ID1, ACCOUNT_ID)).thenReturn(stack);
+        when(healthDetailsService.getHealthDetails(ENVIRONMENT_ID1, ACCOUNT_ID))
+                .thenReturn(createHealthDetails(InstanceStatus.CREATED, InstanceStatus.CREATED));
+
+        BadRequestException exception = assertThrows(BadRequestException.class,
+                () -> underTest.repairInstances(ACCOUNT_ID, createRepairRequest(false, List.of("i-bad", "i-2"))));
+
+        assertEquals("Invalid instanceIds in request i-bad.", exception.getMessage());
+        verifyNoOperationStarted();
+    }
+
+    @Test
+    void testRebootExplicitInstancesWithHealthyOneRejected() {
+        when(stackService.getByEnvironmentCrnAndAccountIdWithListsAndMdcContext(anyString(), anyString())).thenReturn(stack2);
+        when(healthDetailsService.getHealthDetails(any(), any())).thenReturn(getMockDetails2());
+
+        BadRequestException exception = assertThrows(BadRequestException.class,
+                () -> underTest.rebootInstances(ACCOUNT_ID, createRebootRequest(false, List.of("instance_1", "instance_2"))));
+
+        assertEquals("Requested instance(s) instance_1 (CREATED) are not reported unhealthy and would not be rebooted. " +
+                "Use the force option to reboot them, or remove them from the request.", exception.getMessage());
+        verifyNoOperationStarted();
+    }
+
+    @Test
+    void testRebootExplicitInstancesAllHealthyRejected() {
+        when(stackService.getByEnvironmentCrnAndAccountIdWithListsAndMdcContext(anyString(), anyString())).thenReturn(stack2);
+        when(healthDetailsService.getHealthDetails(any(), any())).thenReturn(getMockDetails2());
+
+        BadRequestException exception = assertThrows(BadRequestException.class,
+                () -> underTest.rebootInstances(ACCOUNT_ID, createRebootRequest(false, List.of("instance_1"))));
+
+        assertEquals("Requested instance(s) instance_1 (CREATED) are not reported unhealthy and would not be rebooted. " +
+                "Use the force option to reboot them, or remove them from the request.", exception.getMessage());
+        verifyNoOperationStarted();
+    }
+
+    @Test
+    void testRebootExplicitInstanceMissingFromHealthMapRejected() {
+        when(stackService.getByEnvironmentCrnAndAccountIdWithListsAndMdcContext(anyString(), anyString())).thenReturn(stack2);
+        when(healthDetailsService.getHealthDetails(any(), any())).thenReturn(getMockDetails1());
+
+        BadRequestException exception = assertThrows(BadRequestException.class,
+                () -> underTest.rebootInstances(ACCOUNT_ID, createRebootRequest(false, List.of("instance_2"))));
+
+        assertEquals("Requested instance(s) instance_2 (UNKNOWN) are not reported unhealthy and would not be rebooted. " +
+                "Use the force option to reboot them, or remove them from the request.", exception.getMessage());
+        verifyNoOperationStarted();
+    }
+
+    @Test
+    void testRebootExplicitInstancesAllUnhealthyProceeds() {
+        OperationStatus operationStatus = new OperationStatus();
+        when(stackService.getByEnvironmentCrnAndAccountIdWithListsAndMdcContext(anyString(), anyString())).thenReturn(stack2);
+        when(healthDetailsService.getHealthDetails(any(), any())).thenReturn(getMockDetails2());
+        when(operationService.startOperation(any(), any(), any(), any())).thenReturn(createOperation());
+        when(operationToOperationStatusConverter.convert(any())).thenReturn(operationStatus);
+
+        assertEquals(operationStatus, underTest.rebootInstances(ACCOUNT_ID, createRebootRequest(false, List.of("instance_2"))));
+
+        verify(flowManager, times(1)).notify(eq(REBOOT_EVENT.event()), any(InstanceEvent.class));
+    }
+
+    @Test
+    void testRebootForceWithHealthyInstancesProceedsWithoutHealthCheck() {
+        OperationStatus operationStatus = new OperationStatus();
+        when(stackService.getByEnvironmentCrnAndAccountIdWithListsAndMdcContext(anyString(), anyString())).thenReturn(stack2);
+        when(operationService.startOperation(any(), any(), any(), any())).thenReturn(createOperation());
+        when(operationToOperationStatusConverter.convert(any())).thenReturn(operationStatus);
+
+        assertEquals(operationStatus, underTest.rebootInstances(ACCOUNT_ID, createRebootRequest(true, List.of("instance_1", "instance_2"))));
+
+        verify(healthDetailsService, never()).getHealthDetails(any(), any());
+        ArgumentCaptor<InstanceEvent> captor = ArgumentCaptor.forClass(InstanceEvent.class);
+        verify(flowManager, times(1)).notify(eq(REBOOT_EVENT.event()), captor.capture());
+        assertEquals(Set.of("instance_1", "instance_2"), new HashSet<>(captor.getValue().getInstanceIds()));
+    }
+
+    @Test
+    void testRebootInvalidInstanceIdsWinOverHealthyInstances() {
+        when(stackService.getByEnvironmentCrnAndAccountIdWithListsAndMdcContext(anyString(), anyString())).thenReturn(stack2);
+        when(healthDetailsService.getHealthDetails(any(), any())).thenReturn(getMockDetails2());
+
+        BadRequestException exception = assertThrows(BadRequestException.class,
+                () -> underTest.rebootInstances(ACCOUNT_ID, createRebootRequest(false, List.of("bad_instance", "instance_1"))));
+
+        assertEquals("Invalid instanceIds in request bad_instance.", exception.getMessage());
+        verifyNoOperationStarted();
+    }
+
+    private RepairInstancesRequest createRepairRequest(boolean force, List<String> instanceIds) {
+        RepairInstancesRequest request = new RepairInstancesRequest();
+        request.setForceRepair(force);
+        request.setInstanceIds(instanceIds);
+        request.setEnvironmentCrn(ENVIRONMENT_ID1);
+        return request;
+    }
+
+    private RebootInstancesRequest createRebootRequest(boolean force, List<String> instanceIds) {
+        RebootInstancesRequest request = new RebootInstancesRequest();
+        request.setForceReboot(force);
+        request.setInstanceIds(instanceIds);
+        request.setEnvironmentCrn(ENVIRONMENT_ID2);
+        return request;
+    }
+
+    private void verifyNoOperationStarted() {
+        verify(operationService, never()).startOperation(any(), any(), any(), any());
+        verify(flowManager, never()).notify(anyString(), any(Acceptable.class));
+    }
+
+    private HealthDetailsFreeIpaResponse createHealthDetails(InstanceStatus... statuses) {
+        HealthDetailsFreeIpaResponse response = new HealthDetailsFreeIpaResponse();
+        List<NodeHealthDetails> details = new ArrayList<>();
+        for (int i = 0; i < statuses.length; i++) {
+            NodeHealthDetails nodeHealthDetails = new NodeHealthDetails();
+            nodeHealthDetails.setInstanceId("i-" + (i + 1));
+            nodeHealthDetails.setStatus(statuses[i]);
+            details.add(nodeHealthDetails);
+        }
+        response.setNodeHealthDetails(details);
+        return response;
     }
 
     private HealthDetailsFreeIpaResponse getMockDetails1() {
