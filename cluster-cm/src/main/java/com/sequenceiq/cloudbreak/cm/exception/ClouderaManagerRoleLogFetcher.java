@@ -30,6 +30,7 @@ import org.springframework.stereotype.Component;
 
 import com.cloudera.api.swagger.RolesResourceApi;
 import com.cloudera.api.swagger.client.ApiClient;
+import com.sequenceiq.cloudbreak.cluster.util.RoleStderrSuffix;
 import com.sequenceiq.cloudbreak.cm.client.retry.ClouderaManagerApiFactory;
 import com.sequenceiq.cloudbreak.cm.exception.ClouderaManagerRoleLogSanitizer.SanitizedRoleLog;
 import com.sequenceiq.cloudbreak.cm.exception.CommandDetails.CommandStatus;
@@ -320,7 +321,7 @@ public class ClouderaManagerRoleLogFetcher {
         if (extracts == null || extracts.isEmpty()) {
             return "";
         }
-        StringBuilder suffix = new StringBuilder("\n\nRole stderr:");
+        StringBuilder suffix = new StringBuilder(RoleStderrSuffix.HEADER);
         for (Map.Entry<RoleLogTarget, String> entry : extracts.entrySet()) {
             RoleLogTarget target = entry.getKey();
             suffix.append('\n').append(target.serviceName()).append('/').append(target.roleName()).append(':')

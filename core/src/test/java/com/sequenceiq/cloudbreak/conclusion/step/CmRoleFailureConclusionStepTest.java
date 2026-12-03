@@ -73,6 +73,7 @@ class CmRoleFailureConclusionStepTest {
     @BeforeEach
     void setUp() {
         ReflectionTestUtils.setField(underTest, "stderrFetchEnabled", true);
+        ReflectionTestUtils.setField(underTest, "stderrUiEnabled", true);
         ReflectionTestUtils.setField(underTest, "maxListedRoles", 3);
         lenient().when(stackService.getById(anyLong())).thenReturn(stack);
         lenient().when(clusterApiConnectors.getConnector(any(Stack.class))).thenReturn(connector);
@@ -156,6 +157,22 @@ class CmRoleFailureConclusionStepTest {
                 .contains("yarn/yarn-RESOURCEMANAGER-1 on host2: RM_HEALTH stderr: rm boom")
                 .doesNotContain("and ");
         assertThat(conclusion.getDetails()).contains("hdfs/hdfs-NAMENODE-1").contains("yarn/yarn-RESOURCEMANAGER-1");
+    }
+
+    @Test
+    void checkShouldSucceedButStillFetchStderrWhenUiIsDisabled() {
+        ReflectionTestUtils.setField(underTest, "stderrUiEnabled", false);
+        when(clusterHealthService.getFailedRoles()).thenReturn(List.of(
+                new FailedClusterRole("hdfs", "hdfs-NAMENODE-1", "host1", "NAME_NODE_HA_HEALTH")));
+        when(stack.getStatusReason()).thenReturn("Cluster start failed.");
+        when(clusterHealthService.getRoleStderrExtracts(any())).thenReturn(Map.of("hdfs/hdfs-NAMENODE-1", "nn boom"));
+
+        Conclusion conclusion = underTest.check(STACK_ID);
+
+        assertThat(conclusion.isFailureFound()).isFalse();
+        assertThat(conclusion.getConclusion()).isNull();
+        assertThat(conclusion.getConclusionStepClass()).isEqualTo(CmRoleFailureConclusionStep.class);
+        verify(clusterHealthService).getRoleStderrExtracts(any());
     }
 
     @Test

@@ -776,6 +776,9 @@ cb:
     role:
       # Best-effort fetch of a failed role's stderr to enrich CM failure messages (CB-35612).
       stderr.fetch.enabled: true
+      # Show the fetched stderr to the user: in the event history and as the failed-role conclusion (CB-35612). While off,
+      # it is kept on the status reason (and so in EDH) and in the Cloudbreak log only.
+      stderr.ui.enabled: false
       stderr.fetch.max.roles: 3
       stderr.fetch.timeout.seconds: 10
       stderr.fetch.pool.size: 4

@@ -24,6 +24,7 @@ import org.springframework.stereotype.Component;
 import com.sequenceiq.cloudbreak.cluster.api.ClusterApi;
 import com.sequenceiq.cloudbreak.cluster.api.ClusterHealthService;
 import com.sequenceiq.cloudbreak.cluster.model.FailedClusterRole;
+import com.sequenceiq.cloudbreak.cluster.util.RoleStderrSuffix;
 import com.sequenceiq.cloudbreak.domain.stack.Stack;
 import com.sequenceiq.cloudbreak.message.CloudbreakMessagesService;
 import com.sequenceiq.cloudbreak.service.cluster.ClusterApiConnectors;
@@ -40,6 +41,10 @@ import com.sequenceiq.cloudbreak.service.stack.StackService;
  * any failure is
  * logged and reported as success so the tree continues to the network checker rather than producing a misleading
  * conclusion.
+ * <p>
+ * The user-facing conclusion is gated by {@code cb.cm.role.stderr.ui.enabled} (off by default): while it is off the
+ * failed roles and their stderr are logged only and the step reports success, so the user sees the same conclusions as
+ * without this step.
  */
 @Component
 public class CmRoleFailureConclusionStep extends ConclusionStep {
@@ -47,10 +52,6 @@ public class CmRoleFailureConclusionStep extends ConclusionStep {
     private static final Logger LOGGER = LoggerFactory.getLogger(CmRoleFailureConclusionStep.class);
 
     private static final int MAX_CONCLUSION_LENGTH = 2000;
-
-    // Matches both the current ("\n\nRole stderr:\n[svc/role: ...]") and the legacy (" Role stderr: [svc/role: ...]")
-    // suffix formats already persisted on status reasons; the service/role check below is applied to the text after it.
-    private static final String STDERR_SUFFIX_MARKER = "Role stderr:";
 
     private static final String ROLE_SEPARATOR = "; ";
 
@@ -65,6 +66,9 @@ public class CmRoleFailureConclusionStep extends ConclusionStep {
 
     @Value("${cb.cm.role.stderr.fetch.enabled:true}")
     private boolean stderrFetchEnabled;
+
+    @Value("${cb.cm.role.stderr.ui.enabled:false}")
+    private boolean stderrUiEnabled;
 
     // Upper bound on how many failed roles are named in the (persisted) conclusion before collapsing to "and N more".
     @Value("${cb.cm.role.stderr.fetch.max.roles:3}")
@@ -116,6 +120,11 @@ public class CmRoleFailureConclusionStep extends ConclusionStep {
                 MAX_CONCLUSION_LENGTH);
         String details = cloudbreakMessagesService.getMessageWithArgs(CM_FAILED_ROLES_FOUND_DETAILS, formatAllRoles(failedRoles));
         LOGGER.warn(details);
+        if (!stderrUiEnabled) {
+            LOGGER.info("Cloudera Manager failed-role conclusion is not shown to the user (cb.cm.role.stderr.ui.enabled=false), "
+                    + "continuing with the next conclusion step. Conclusion: {}", conclusion);
+            return succeeded();
+        }
         return failed(conclusion, details);
     }
 
@@ -139,7 +148,9 @@ public class CmRoleFailureConclusionStep extends ConclusionStep {
     }
 
     private boolean statusReasonAlreadyContainsRole(String statusReason, FailedClusterRole role) {
-        int markerIndex = statusReason.indexOf(STDERR_SUFFIX_MARKER);
+        // RoleStderrSuffix.MARKER matches both the current and the legacy suffix formats already persisted on status
+        // reasons; the service/role check below is applied to the text after it.
+        int markerIndex = statusReason.indexOf(RoleStderrSuffix.MARKER);
         if (markerIndex < 0) {
             return false;
         }

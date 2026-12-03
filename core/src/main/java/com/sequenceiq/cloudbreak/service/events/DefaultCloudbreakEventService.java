@@ -12,6 +12,7 @@ import jakarta.inject.Inject;
 import org.apache.commons.collections4.CollectionUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -19,6 +20,7 @@ import org.springframework.stereotype.Service;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.base.StackResponseEntries;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.response.StackV4Response;
 import com.sequenceiq.cloudbreak.cluster.service.ClusterEventService;
+import com.sequenceiq.cloudbreak.cluster.util.RoleStderrSuffix;
 import com.sequenceiq.cloudbreak.converter.v4.stacks.StackToStackV4ResponseConverter;
 import com.sequenceiq.cloudbreak.dto.StackDto;
 import com.sequenceiq.cloudbreak.dto.StackDtoDelegate;
@@ -85,6 +87,10 @@ public class DefaultCloudbreakEventService implements CloudbreakEventService, Cl
     @Inject
     private CmCommandLinkProvider cmCommandLinkProvider;
 
+    // CB-35612: the CM role stderr suffix stays on the status reason, but is kept out of the event history unless enabled.
+    @Value("${cb.cm.role.stderr.ui.enabled:false}")
+    private boolean roleStderrUiEnabled;
+
     @PostConstruct
     public void setup() {
         reactor.on(CLOUDBREAK_EVENT, cloudbreakEventHandler);
@@ -96,14 +102,16 @@ public class DefaultCloudbreakEventService implements CloudbreakEventService, Cl
     }
 
     @Override
-    public void fireCloudbreakEvent(Long stackId, String eventType, ResourceEvent resourceEvent, Collection<String> eventMessageArgs) {
+    public void fireCloudbreakEvent(Long stackId, String eventType, ResourceEvent resourceEvent, Collection<String> messageArgs) {
+        Collection<String> eventMessageArgs = withoutRoleStderr(messageArgs);
         String eventMessage = getMessage(resourceEvent, eventMessageArgs);
         LOGGER.debug("Firing Cloudbreak event: stackId: {}, type: {}, message: {}", stackId, eventType, eventMessage);
         fireEventWithPayload(stackId, eventType, resourceEvent, eventMessageArgs, eventMessage, null);
     }
 
     @Override
-    public void fireCloudbreakEvent(StackDtoDelegate stack, ResourceEvent resourceEvent, Collection<String> eventMessageArgs) {
+    public void fireCloudbreakEvent(StackDtoDelegate stack, ResourceEvent resourceEvent, Collection<String> messageArgs) {
+        Collection<String> eventMessageArgs = withoutRoleStderr(messageArgs);
         String eventMessage = getMessage(resourceEvent, eventMessageArgs);
         LOGGER.debug("Firing Cloudbreak event: stackId: {}, type: {}, message: {}", stack.getId(), stack.getStatus().name(), eventMessage);
         fireEventWithPayload(stack, stack.getStatus().name(), resourceEvent, eventMessageArgs, eventMessage, null);
@@ -111,7 +119,8 @@ public class DefaultCloudbreakEventService implements CloudbreakEventService, Cl
 
     @Override
     public void fireCloudbreakInstanceGroupEvent(Long stackId, String eventType, String instanceGroupName, ResourceEvent resourceEvent,
-            Collection<String> eventMessageArgs) {
+            Collection<String> messageArgs) {
+        Collection<String> eventMessageArgs = withoutRoleStderr(messageArgs);
         String eventMessage = getMessage(resourceEvent, eventMessageArgs);
         LOGGER.debug("Firing Cloudbreak event: stackId: {}, type: {}, message: {}, instancegroup: {}", stackId, eventType, eventMessage, instanceGroupName);
         fireEventWithPayload(stackId, eventType, resourceEvent, eventMessageArgs, eventMessage, instanceGroupName);
@@ -152,6 +161,17 @@ public class DefaultCloudbreakEventService implements CloudbreakEventService, Cl
         return Optional.ofNullable(stackId)
                 .map(id -> legacyStructuredEventService.getLastEventsWithTypeAndResourceId(StructuredNotificationEvent.class, stackType, id, size))
                 .orElse(new ArrayList<>());
+    }
+
+    // The failure message arguments may carry the CM role stderr suffix (see RoleStderrSuffix). It is cut off here, before
+    // the event is persisted or notified, so the event history keeps its original text while the flag is off.
+    private Collection<String> withoutRoleStderr(Collection<String> eventMessageArgs) {
+        if (roleStderrUiEnabled || CollectionUtils.isEmpty(eventMessageArgs)) {
+            return eventMessageArgs;
+        }
+        return eventMessageArgs.stream()
+                .map(RoleStderrSuffix::strip)
+                .toList();
     }
 
     private String getMessage(ResourceEvent resourceEvent, Collection<String> eventMessageArgs) {
