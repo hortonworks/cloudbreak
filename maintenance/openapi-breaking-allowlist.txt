@@ -1,1 +1,34 @@
 # Deliberate, reviewed breaking changes for the maintenance API — one full oasdiff message per line.
+
+# swagger-core 2.2.56 now emits minLength for request parameters from the @NotEmpty/@NotBlank
+# annotations already enforced at runtime. No behaviour change (CB-35265). Added pre-emptively:
+# the gate currently skips maintenance because no 2.117.0 spec is published, but it is in
+# service-registry.sh, so a later 2.117.0 publish would otherwise turn master red for every PR.
+in API DELETE /internal/maintenance-tasks/{taskId} for the 'query' request parameter 'accountId', the minLength was increased from '0' to '1'
+in API GET /internal/maintenance-schedules/scope/{scopeType}/scopeId/{scopeId} for the 'query' request parameter 'accountId', the minLength was increased from '0' to '1'
+in API GET /internal/maintenance-tasks for the 'query' request parameter 'accountId', the minLength was increased from '0' to '1'
+in API GET /internal/maintenance-tasks/{taskId} for the 'query' request parameter 'accountId', the minLength was increased from '0' to '1'
+in API GET /v1/maintenance/schedules/effective for the 'query' request parameter 'resourceCrn', the minLength was increased from '0' to '1'
+in API PATCH /internal/maintenance-tasks/{taskId} for the 'query' request parameter 'accountId', the minLength was increased from '0' to '1'
+in API PATCH /internal/maintenance-tasks/{taskId}/runs/{runId} for the 'query' request parameter 'accountId', the minLength was increased from '0' to '1'
+in API POST /internal/maintenance-tasks for the 'query' request parameter 'accountId', the minLength was increased from '0' to '1'
+in API PUT /internal/maintenance-schedules/scope/{scopeType}/scopeId/{scopeId}/restore for the 'query' request parameter 'accountId', the minLength was increased from '0' to '1'
+
+# Same cause: minLength now emitted for request properties (CB-35265).
+in API PATCH /internal/maintenance-tasks/{taskId} the 'dependsOn/resourceCrn' request property's minLength was increased from '0' to '1'
+in API PATCH /internal/maintenance-tasks/{taskId} the 'dependsOn/taskType' request property's minLength was increased from '0' to '1'
+in API PATCH /internal/maintenance-tasks/{taskId} the 'dependsOn/workItemId' request property's minLength was increased from '0' to '1'
+in API PATCH /internal/maintenance-tasks/{taskId}/runs/{runId} the 'status' request property's minLength was increased from '0' to '1'
+in API POST /internal/maintenance-tasks the 'dependsOn/resourceCrn' request property's minLength was increased from '0' to '1'
+in API POST /internal/maintenance-tasks the 'dependsOn/taskType' request property's minLength was increased from '0' to '1'
+in API POST /internal/maintenance-tasks the 'dependsOn/workItemId' request property's minLength was increased from '0' to '1'
+in API POST /internal/maintenance-tasks the 'environmentCrn' request property's minLength was increased from '0' to '1'
+in API POST /internal/maintenance-tasks the 'resourceCrn' request property's minLength was increased from '0' to '1'
+in API POST /internal/maintenance-tasks the 'submitterService' request property's minLength was increased from '0' to '1'
+in API POST /internal/maintenance-tasks the 'taskKind' request property's minLength was increased from '0' to '1'
+in API POST /internal/maintenance-tasks the 'taskType' request property's minLength was increased from '0' to '1'
+in API POST /internal/maintenance-tasks the 'workItemId' request property's minLength was increased from '0' to '1'
+in API POST /v1/maintenance/schedules the 'scopeId' request property's minLength was increased from '0' to '1'
+in API POST /v1/maintenance/schedules the 'scopeType' request property's minLength was increased from '0' to '1'
+in API PUT /internal/maintenance-schedules/scope/{scopeType}/scopeId/{scopeId}/restore the 'scopeId' request property's minLength was increased from '0' to '1'
+in API PUT /internal/maintenance-schedules/scope/{scopeType}/scopeId/{scopeId}/restore the 'scopeType' request property's minLength was increased from '0' to '1'

@@ -1,1 +1,4 @@
 # Deliberate, reviewed breaking changes for the autoscale API — one full oasdiff message per line.
+
+# Same cause: minLength now emitted for request properties (CB-35265).
+in API PUT /v1/distrox/updateServerCertificate the 'crn' request property's minLength was increased from '0' to '1'

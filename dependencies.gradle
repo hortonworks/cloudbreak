@@ -26,7 +26,7 @@ ext {
   jakartaServletApiVersion = '6.1.0'
   jakartaValidationVersion = '3.1.1'
   jerseyCoreVersion = '4.0.3'
-  swaggerCoreVersion = '2.2.20'
+  swaggerCoreVersion = '2.2.56'
 
   // Network
   dnsjavaVersion = '3.6.5'

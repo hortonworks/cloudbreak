@@ -1,1 +1,25 @@
 # Deliberate, reviewed breaking changes for the externalizedcompute API — one full oasdiff message per line.
+
+# swagger-core 2.2.56 now emits minLength for request parameters from the @NotEmpty/@Size
+# annotations that were already enforced at runtime. No behaviour change (CB-35265).
+in API DELETE /externalized_compute_cluster/{environmentCrn}/{name} for the 'path' request parameter 'name', the minLength was increased from '0' to '1'
+in API DELETE /internal/externalized_compute_cluster/{environmentCrn}/{name} for the 'path' request parameter 'name', the minLength was increased from '0' to '1'
+in API DELETE /internal/externalized_compute_cluster/{environmentCrn}/{name} for the 'query' request parameter 'initiatorUserCrn', the minLength was increased from '0' to '1'
+in API GET /externalized_compute_cluster/{environmentCrn}/{name} for the 'path' request parameter 'name', the minLength was increased from '0' to '1'
+in API GET /internal/externalized_compute_cluster/validate_credential/{credentialName} for the 'path' request parameter 'credentialName', the minLength was increased from '0' to '1'
+in API GET /internal/externalized_compute_cluster/validate_credential/{credentialName} for the 'query' request parameter 'initiatorUserCrn', the minLength was increased from '0' to '1'
+in API GET /internal/externalized_compute_cluster/validate_credential/{credentialName} for the 'query' request parameter 'region', the minLength was increased from '0' to '1'
+in API GET /internal/externalized_compute_cluster/{environmentCrn}/validate_credential/{credentialName} for the 'path' request parameter 'credentialName', the minLength was increased from '0' to '1'
+in API GET /internal/externalized_compute_cluster/{environmentCrn}/validate_credential/{credentialName} for the 'query' request parameter 'initiatorUserCrn', the minLength was increased from '0' to '1'
+in API GET /internal/externalized_compute_cluster/{environmentCrn}/validate_credential/{credentialName} for the 'query' request parameter 'region', the minLength was increased from '0' to '1'
+in API GET /internal/externalized_compute_cluster/{environmentCrn}/{name} for the 'path' request parameter 'name', the minLength was increased from '0' to '1'
+in API POST /internal/externalized_compute_cluster for the 'query' request parameter 'initiatorUserCrn', the minLength was increased from '0' to '1'
+in API POST /internal/externalized_compute_cluster/reinitialize for the 'query' request parameter 'initiatorUserCrn', the minLength was increased from '0' to '1'
+
+# Same cause: minLength now emitted for request properties (CB-35265).
+in API POST /externalized_compute_cluster the 'environmentCrn' request property's minLength was increased from '0' to '1'
+in API POST /externalized_compute_cluster the 'name' request property's minLength was increased from '0' to '1'
+in API POST /internal/externalized_compute_cluster the 'environmentCrn' request property's minLength was increased from '0' to '1'
+in API POST /internal/externalized_compute_cluster the 'name' request property's minLength was increased from '0' to '1'
+in API POST /internal/externalized_compute_cluster/reinitialize the 'environmentCrn' request property's minLength was increased from '0' to '1'
+in API POST /internal/externalized_compute_cluster/reinitialize the 'name' request property's minLength was increased from '0' to '1'
