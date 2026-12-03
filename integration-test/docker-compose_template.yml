@@ -18,7 +18,8 @@ services:
       - ./:/it
       - ./dumps:/it/dumps
       - ./testuser_home:/home/jboss
-    command: java -XX:OnOutOfMemoryError="kill -9 %p" -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/it/dumps -jar /it/build/libs/cloudbreak-integration-test.jar com.sequenceiq.it.IntegrationTestApp --integrationtest.command=suiteurls --integrationtest.suiteFiles=${INTEGRATIONTEST_SUITEFILES} | tee cbtest.log
+    # Without MaxRAMPercentage the JVM takes 25% of the 5120M limit below as heap, which runs out at the end of the mock suite (CB-36002).
+    command: java -XX:MaxRAMPercentage=50 -XX:OnOutOfMemoryError="kill -9 %p" -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/it/dumps -jar /it/build/libs/cloudbreak-integration-test.jar com.sequenceiq.it.IntegrationTestApp --integrationtest.command=suiteurls --integrationtest.suiteFiles=${INTEGRATIONTEST_SUITEFILES} | tee cbtest.log
     environment:
       # Keeps $HOME identical to the UBI8 image, which set /home/jboss; this base sets
       # /home/java. Shell tools only — the JVM takes user.home from passwd, not $HOME.

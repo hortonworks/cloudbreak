@@ -39,7 +39,8 @@ runs:
       env:
         GITHUB_TOKEN: ${{ env.GITHUB_TOKEN}}
       with:
-        fail_if_empty: false
+        # The test JVM writes testng-results.xml only when it exits normally, so a missing report means a crashed run, not a green one.
+        fail_if_empty: true
         commit: ${{ github.event.pull_request.head.sha }}
         show_skipped: true
         check_name: 'Integration Test Report'
@@ -92,3 +93,13 @@ runs:
         # Already gzipped by compress-results.
         path: |
           integration-test/test-console-output.tar.gz
+    - name: integration_test_collect_heap_dump_artifacts
+      uses: cloudbreak/cloudbreak-github-actions/actions/upload-artifact@master
+      if: ${{ failure() && hashFiles('integration-test/heap-dumps.tar.gz') != '' }}
+      with:
+        name: integration-test-heap-dump-artifact
+        # A heap dump is several GB before compression, keep it only as long as it takes to analyse the failure.
+        retention-days: 2
+        # Already gzipped by compress-results.
+        path: |
+          integration-test/heap-dumps.tar.gz

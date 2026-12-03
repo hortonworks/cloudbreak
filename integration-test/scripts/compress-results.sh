@@ -75,5 +75,13 @@ compress_files_if_exist gateway-logs.tar.gz \
 # Raw test console output
 compress_files_if_exist test-console-output.tar.gz test.out
 
+# Heap dumps of the test JVM, written by root in the test container with owner-only permissions
+if sudo find dumps -name "*.hprof" 2> /dev/null | grep -q .; then
+  sudo chmod -R a+rX dumps
+  compress_dir_if_exists dumps heap-dumps.tar.gz
+else
+  echo "No heap dump found in 'dumps', skipping compress"
+fi
+
 end=`date +%s`
 echo -e "\n\033[0;92m+++ INTEGRATION TEST RESULTS COMPRESSED SUCCESSFULLY AND TOOK $((end-start)) SECONDS+++\n";
