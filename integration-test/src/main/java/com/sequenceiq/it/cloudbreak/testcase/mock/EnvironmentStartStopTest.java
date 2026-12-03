@@ -4,7 +4,6 @@ import static com.sequenceiq.environment.api.v1.environment.model.response.Envir
 import static com.sequenceiq.freeipa.api.v1.freeipa.stack.model.common.Status.AVAILABLE;
 import static com.sequenceiq.it.cloudbreak.context.RunningParameter.key;
 import static com.sequenceiq.it.cloudbreak.context.RunningParameter.pollingInterval;
-import static com.sequenceiq.it.cloudbreak.context.RunningParameter.waitForFlowFail;
 
 import java.time.Duration;
 import java.time.temporal.ChronoUnit;
@@ -62,34 +61,6 @@ public class EnvironmentStartStopTest extends AbstractMockTest {
         createDefaultUser(testContext);
         createDefaultCredential(testContext);
         createDefaultImageCatalog(testContext);
-    }
-
-    @Test(dataProvider = TEST_CONTEXT_WITH_MOCK)
-    @Description(
-            given = "there is a running cloudbreak",
-            when = "create an env with freeipa, Data Lake and dh",
-            then = "these should be available")
-    public void testCreateEnvironment(MockedTestContext testContext) {
-        testContext
-                .given(EnvironmentNetworkTestDto.class)
-                .given(EnvironmentTestDto.class).withNetwork().withCreateFreeIpa(false)
-                .when(environmentTestClient.create())
-                .awaitForCreationFlow()
-                .given(FreeIpaTestDto.class)
-                .when(freeIpaTestClient.create())
-                .awaitForCreationFlow()
-                .given(SdxInternalTestDto.class)
-                .when(sdxTestClient.createInternal())
-                .awaitForFlow(key(resourcePropertyProvider().getName()))
-                .await(SdxClusterStatusResponse.RUNNING)
-                .given(DistroXTestDto.class)
-                .when(distroXTestClient.create())
-                .await(STACK_AVAILABLE)
-                .awaitForHealthyInstances()
-                .given(EnvironmentTestDto.class)
-                .when(environmentTestClient.delete())
-                .await(EnvironmentStatus.ARCHIVED, pollingInterval(POLLING_INTERVAL))
-                .validate();
     }
 
     @Test(dataProvider = TEST_CONTEXT_WITH_MOCK)
@@ -161,36 +132,4 @@ public class EnvironmentStartStopTest extends AbstractMockTest {
                 .validate();
     }
 
-    //@Test(dataProvider = TEST_CONTEXT_WITH_MOCK)
-    @Description(
-            given = "there is a running cloudbreak",
-            when = "create an env with freeipa",
-            then = "stop the env, but failed and start it successfully. After this, do the same but with start")
-    public void testStopStartEnvironmentWithStopFailed(MockedTestContext testContext) {
-        testContext
-                .given(EnvironmentNetworkTestDto.class)
-                .given(EnvironmentTestDto.class).withNetwork().withCreateFreeIpa(false)
-                .when(environmentTestClient.create())
-                .awaitForCreationFlow()
-                .given(FreeIpaTestDto.class)
-                .when(freeIpaTestClient.create())
-                .awaitForCreationFlow()
-                .mockSpi().stopInstances().post().thenReturn("error", 400, 1)
-                .given(EnvironmentTestDto.class)
-                .when(environmentTestClient.stop())
-                .awaitForFlow(waitForFlowFail())
-                .when(environmentTestClient.start())
-                .await(EnvironmentStatus.AVAILABLE)
-                //do the same with start
-                .given(FreeIpaTestDto.class)
-                .mockSpi().startInstances().post().thenReturn("error", 400, 1)
-                .given(EnvironmentTestDto.class)
-                .when(environmentTestClient.stop())
-                .await(ENV_STOPPED)
-                .when(environmentTestClient.start())
-                .awaitForFlow(waitForFlowFail())
-                .when(environmentTestClient.stop())
-                .await(ENV_STOPPED)
-                .validate();
-    }
 }

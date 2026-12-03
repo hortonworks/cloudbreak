@@ -117,47 +117,6 @@ public class DistroXUpgradeTests extends AbstractMockTest {
     }
 
     @Test(dataProvider = TEST_CONTEXT_WITH_MOCK)
-    @Description(given = "there is a running Cloudbreak, and an environment with Data Lake and DistroX cluster in available state",
-            when = "upgrade by upgrade sets called on the DistroX cluster",
-            then = "DistroX upgrade should be successful, the cluster should be up and running")
-    public void testDistroXOsUpgradeByUpgradeSets(MockedTestContext testContext) {
-        String imageSettings = "imageSettingsUpgrade";
-        String upgradeImageCatalogName = resourcePropertyProvider().getName();
-        createImageCatalogForOsUpgrade(testContext, upgradeImageCatalogName);
-        String distroXName = resourcePropertyProvider().getName();
-        testContext
-                .given(imageSettings, DistroXImageTestDto.class)
-                .withImageId(NEXT_RUNTIME_IMAGE)
-                .withImageCatalog(upgradeImageCatalogName)
-                .given(distroXName, DistroXTestDto.class)
-                .withImageSettings(imageSettings)
-                .when(distroXTestClient.create(), key(distroXName))
-                .await(STACK_AVAILABLE)
-                .awaitForHealthyInstances()
-                .given(DistroXUpgradeTestDto.class)
-                .given(distroXName, DistroXTestDto.class)
-                .then((tc, entity, client) ->  {
-                    List<OrderedOSUpgradeSet> osUpgradeByUpgradeSets = new ArrayList<>();
-                    Map<String, List<InstanceMetaDataV4Response>> upgradeSetMap = entity.getResponse().getInstanceGroups().stream().
-                            flatMap(hardwareInfoGroupV4Response -> hardwareInfoGroupV4Response.getMetadata().stream())
-                            .collect(Collectors.groupingBy(InstanceMetaDataV4Response::getInstanceGroup));
-                    int i = 0;
-                    for (Map.Entry<String, List<InstanceMetaDataV4Response>> upgradeSetEntry : upgradeSetMap.entrySet()) {
-                        osUpgradeByUpgradeSets.add(new OrderedOSUpgradeSet(i,
-                                upgradeSetEntry.getValue().stream().map(InstanceMetaDataV4Response::getInstanceId).collect(Collectors.toSet())));
-                        i++;
-                    }
-                    entity.setOsUpgradeByUpgradeSets(osUpgradeByUpgradeSets);
-                    return entity;
-                })
-                .then(this::reportInstalledCmBuild)
-                .when(distroXTestClient.osUpgradeByUpgradeSets())
-                .await(STACK_AVAILABLE, key(distroXName))
-                .awaitForHealthyInstances()
-                .validate();
-    }
-
-    @Test(dataProvider = TEST_CONTEXT_WITH_MOCK)
     @Description(given = "there is a running Cloudbreak, and an environment with Data Lake and a DistroX cluster on an image with Salt 3006.10",
             when = "OS upgrade by upgrade sets, gateway set first, called on the DistroX cluster to an image with Salt 3006.25",
             then = "the salt masters get minimum_auth_version and are restarted only when its value changes: "

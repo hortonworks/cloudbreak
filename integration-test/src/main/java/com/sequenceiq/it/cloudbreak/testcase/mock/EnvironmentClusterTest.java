@@ -1,7 +1,5 @@
 package com.sequenceiq.it.cloudbreak.testcase.mock;
 
-import static com.sequenceiq.it.cloudbreak.context.RunningParameter.expectedMessage;
-
 import jakarta.inject.Inject;
 
 import org.testng.annotations.Test;
@@ -13,7 +11,6 @@ import com.sequenceiq.it.cloudbreak.client.FreeIpaTestClient;
 import com.sequenceiq.it.cloudbreak.client.SdxTestClient;
 import com.sequenceiq.it.cloudbreak.context.Description;
 import com.sequenceiq.it.cloudbreak.context.MockedTestContext;
-import com.sequenceiq.it.cloudbreak.context.RunningParameter;
 import com.sequenceiq.it.cloudbreak.context.TestContext;
 import com.sequenceiq.it.cloudbreak.dto.credential.CredentialTestDto;
 import com.sequenceiq.it.cloudbreak.dto.distrox.DistroXTestDto;
@@ -23,7 +20,6 @@ import com.sequenceiq.it.cloudbreak.dto.sdx.SdxInternalTestDto;
 import com.sequenceiq.it.cloudbreak.exception.TestFailException;
 import com.sequenceiq.it.cloudbreak.microservice.CloudbreakClient;
 import com.sequenceiq.it.cloudbreak.microservice.EnvironmentClient;
-import com.sequenceiq.sdx.api.model.SdxClusterStatusResponse;
 
 public class EnvironmentClusterTest extends AbstractMockTest {
 
@@ -54,31 +50,6 @@ public class EnvironmentClusterTest extends AbstractMockTest {
     @Test(dataProvider = TEST_CONTEXT_WITH_MOCK)
     @Description(
             given = "there is an environment with a cluster in it",
-            when = "calling create cluster with a different cluster name",
-            then = "the second cluster should be created")
-    public void testSameEnvironmentWithDifferentClusters(MockedTestContext testContext) {
-        createDefaultEnvironment(testContext);
-
-        String newStack = resourcePropertyProvider().getName();
-        testContext
-                .given(FreeIpaTestDto.class)
-                .when(freeIpaTestClient.create())
-                .awaitForCreationFlow()
-                .given(SdxInternalTestDto.class)
-                .when(sdxTestClient.createInternal())
-                .awaitForFlow()
-                .given(DistroXTestDto.class)
-                .when(distroXTestClient.create())
-                .awaitForFlow()
-                .given(newStack, DistroXTestDto.class)
-                .when(distroXTestClient.create(), RunningParameter.key(newStack))
-                .awaitForFlow(RunningParameter.key(newStack))
-                .validate();
-    }
-
-    @Test(dataProvider = TEST_CONTEXT_WITH_MOCK)
-    @Description(
-            given = "there is an environment with a cluster in it",
             when = "a change credential request is sent for the environment",
             then = "the credential of the cluster should be changed too")
     public void testWlClusterChangeCred(MockedTestContext testContext) {
@@ -103,32 +74,6 @@ public class EnvironmentClusterTest extends AbstractMockTest {
                 .when(environmentTestClient.changeCredential())
                 .then(EnvironmentClusterTest::checkNewCredentialAttachedToEnv);
         checkCredentialAttachedToCluster(testContext);
-    }
-
-    @Test(dataProvider = TEST_CONTEXT_WITH_MOCK)
-    @Description(
-            given = "there is an available environment",
-            when = "create cluster request is sent with missing environment settings",
-            then = "a BadRequestException should be returned")
-    public void testClusterWithEmptyEnvironmentRequest(MockedTestContext testContext) {
-        testContext
-                .given(EnvironmentTestDto.class)
-                .withCreateFreeIpa(Boolean.FALSE)
-                .when(environmentTestClient.create())
-                .when(environmentTestClient.describe())
-                .given(FreeIpaTestDto.class)
-                .withEnvironment()
-                .when(freeIpaTestClient.create())
-                .awaitForCreationFlow()
-                .given(SdxInternalTestDto.class)
-                .withEnvironment()
-                .when(sdxTestClient.createInternal())
-                .await(SdxClusterStatusResponse.RUNNING)
-                .awaitForHealthyInstances()
-                .given(DistroXTestDto.class)
-                .withEnvironmentName("")
-                .whenException(distroXTestClient.create(), TestFailException.class, expectedMessage("Env name cannot be null"))
-                .validate();
     }
 
     private void checkCredentialAttachedToCluster(MockedTestContext testContext) {

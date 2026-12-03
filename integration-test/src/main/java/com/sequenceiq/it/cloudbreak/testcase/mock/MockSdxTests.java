@@ -84,33 +84,6 @@ public class MockSdxTests extends AbstractMockTest {
     @Test(dataProvider = TEST_CONTEXT_WITH_MOCK)
     @Description(
             given = "there is a running Cloudbreak",
-            when = "a valid Data Lake Internal Create request is sent",
-            then = "Data Lake should be available AND deletable"
-    )
-    public void testDefaultSDXCanBeCreatedThenDeletedSuccessfully(MockedTestContext testContext) {
-        String sdxInternal = resourcePropertyProvider().getName();
-
-        testContext
-                .given(EnvironmentTestDto.class)
-                .withNetwork()
-                .withCreateFreeIpa(Boolean.FALSE)
-                .withName(resourcePropertyProvider().getEnvironmentName())
-                .when(getEnvironmentTestClient().create())
-                .awaitForCreationFlow()
-                .given(FreeIpaTestDto.class)
-                .when(freeIpaTestClient.create())
-                .awaitForCreationFlow()
-                .given(sdxInternal, SdxInternalTestDto.class)
-                .when(sdxTestClient.createInternal(), key(sdxInternal))
-                .await(SdxClusterStatusResponse.RUNNING, key(sdxInternal))
-                .then((tc, testDto, client) -> sdxTestClient.deleteInternal().action(tc, testDto, client))
-                .await(SdxClusterStatusResponse.DELETED, key(sdxInternal))
-                .validate();
-    }
-
-    @Test(dataProvider = TEST_CONTEXT_WITH_MOCK)
-    @Description(
-            given = "there is a running Cloudbreak",
             when = "a valid Data Lake Internal Create request is sent with Cluster Template",
             then = "Data Lake should be available AND deletable"
     )

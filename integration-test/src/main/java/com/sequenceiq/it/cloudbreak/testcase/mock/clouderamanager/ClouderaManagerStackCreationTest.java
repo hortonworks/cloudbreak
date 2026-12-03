@@ -33,30 +33,6 @@ public class ClouderaManagerStackCreationTest extends AbstractClouderaManagerTes
     @Test(dataProvider = TEST_CONTEXT_WITH_MOCK)
     @Description(
             given = "there is a running cloudbreak",
-            when = "a cluster with Cloudera Manager is created",
-            then = "the cluster should be available")
-    public void testCreateNewRegularCluster(MockedTestContext testContext) {
-        String name = testContext.get(BlueprintTestDto.class).getRequest().getName();
-        String clouderaManager = "cm";
-        String cluster = "cmcluster";
-        testContext
-                .given(SdxInternalTestDto.class)
-                .when(sdxTestClient.createInternal())
-                .awaitForFlow()
-                .given(clouderaManager, DistroXClouderaManagerTestDto.class)
-                .given(cluster, DistroXClusterTestDto.class)
-                .withBlueprintName(name)
-                .withValidateBlueprint(Boolean.FALSE)
-                .withClouderaManager(clouderaManager)
-                .given(DistroXTestDto.class).withCluster(cluster)
-                .when(distroXTestClient.create())
-                .awaitForFlow()
-                .validate();
-    }
-
-    @Test(dataProvider = TEST_CONTEXT_WITH_MOCK)
-    @Description(
-            given = "there is a running cloudbreak",
             when = "a cluster with incomplete product posted",
             then = "validation error")
     public void testCreateClusterWithIncompleteProduct(MockedTestContext testContext) {

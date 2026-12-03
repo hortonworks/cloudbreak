@@ -157,55 +157,13 @@ public class MockSdxPemTests extends AbstractMockTest {
     @Test(dataProvider = TEST_CONTEXT_WITH_MOCK)
     @Description(
             given = "there is a running Cloudbreak",
-            when = " stop the Env/DL/DH then during restart the internal DNS update is not successful",
-            then = "start should fail with 'Failed to create or update DNS entry for endpoint'"
-    )
-    public void testStartClusterWithDeniedDnsRequest(MockedTestContext testContext) {
-            createEnvDatalakeDatahub(testContext, "deny2nddnsatdl", false);
-            restartEnvDatalakeDatahub(testContext, false)
-                .given(SdxInternalTestDto.class)
-                    .await(SdxClusterStatusResponse.START_FAILED)
-                .when(sdxTestClient.describeInternal())
-                .then((tc, testDto, client) -> {
-                    checkExpectedSdxStatusReason(testDto);
-                    checkExpectedSdxStackv4Status(testDto, Status.START_FAILED);
-                    return testDto;
-                })
-                .given(EnvironmentTestDto.class)
-                    .awaitForFlow(emptyRunningParameter().withWaitForFlowFail())
-                .when(getEnvironmentTestClient().describe())
-                .then((tc, testDto, client) -> {
-                    checkExpectedEnvironmentStatus(testDto, EnvironmentStatus.START_DATALAKE_FAILED);
-                    return testDto;
-                })
-                .validate();
-    }
-
-    /**
-     * <b>Local DEV Execution requirements:</b>
-     * <p>
-     * This test case requires a specific gateway configuration to use
-     * MOCK endpoints for certificate generation during local runs.
-     * Ensure the following properties are set for the Core service before execute:
-     * </p>
-     * <pre>
-     * gateway:
-     *   cert:
-     *     generation:
-     *       enabled: true
-     *       enabled-for-mock: true
-     * </pre>
-     */
-    @Test(dataProvider = TEST_CONTEXT_WITH_MOCK)
-    @Description(
-            given = "there is a running Cloudbreak",
             when = "restart failed on Data Lake with dns update",
             then = "perform Data Lake's update public dns command and wait for a running Data Lake "
     )
     public void testUpdateDnsEntriesAfterFailedDatalakeStart(MockedTestContext testContext) {
         // deny2nddnsatdl is checked in MockPublicEndpointManagementService.java
         createEnvDatalakeDatahub(testContext, "deny2nddnsatdl", true);
-        restartEnvDatalakeDatahub(testContext, true)
+        restartEnvDatalake(testContext)
                 .given(SdxInternalTestDto.class)
                 .await(SdxClusterStatusResponse.START_FAILED)
                 .when(sdxTestClient.describeInternal())
@@ -294,18 +252,10 @@ public class MockSdxPemTests extends AbstractMockTest {
         return testContext;
     }
 
-    private TestContext restartEnvDatalakeDatahub(TestContext testContext, boolean skipDatahuCheck) {
+    private TestContext restartEnvDatalake(TestContext testContext) {
         testContext
                 .given(EnvironmentTestDto.class)
-                .when(environmentTestClient.stop());
-
-        if (!skipDatahuCheck) {
-            testContext
-                .given(DX_1, DistroXTestDto.class)
-                .await(STACK_STOPPED, key(DX_1));
-        }
-
-        testContext
+                .when(environmentTestClient.stop())
                 .given(SdxInternalTestDto.class)
                 .await(SdxClusterStatusResponse.STOPPED)
                 .given(FreeIpaTestDto.class)

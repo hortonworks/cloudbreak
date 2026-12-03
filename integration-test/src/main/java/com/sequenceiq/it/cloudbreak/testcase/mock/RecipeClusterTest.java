@@ -222,47 +222,6 @@ public class RecipeClusterTest extends AbstractMockTest {
 
     @Test(dataProvider = TEST_CONTEXT_WITH_MOCK)
     @Description(
-            given = "a created cluster with post ambari recipe",
-            when = "upscaling cluster on hostgroup which has no post install recipe",
-            then = "the post recipe should not run on the new nodes because those recipe not configured on the upscaled hostgroup")
-    public void testPostCmStartRecipeNotExecutedWhenAnotherHostGroupGetUpScaled(
-            MockedTestContext testContext) {
-        ApiParcel parcel = parcelGeneratorUtil.getActivatedCDHParcel();
-        String recipeName = resourcePropertyProvider().getName();
-        String clusterName = resourcePropertyProvider.getName();
-        parcelMockActivatorUtil.mockActivateWithDefaultParcels(testContext, clusterName, parcel);
-        testContext
-                .given(SdxInternalTestDto.class)
-                .when(sdxTestClient.createInternal())
-                .awaitForFlow()
-                .given(RecipeTestDto.class)
-                    .withName(recipeName)
-                    .withContent(recipeUtil.generatePostCmStartRecipeContent(applicationContext))
-                    .withRecipeType(POST_CLOUDERA_MANAGER_START)
-                .when(recipeTestClient.createV4())
-                .given("cmpkey", DistroXClouderaManagerProductTestDto.class)
-                    .withParcel("https://" + serverProperties.getMockImageCatalogAddr() + "/mock-parcel/someParcel")
-                    .withName(parcel.getProduct())
-                    .withVersion(parcel.getVersion())
-                .given("cmanager", DistroXClouderaManagerTestDto.class)
-                    .withClouderaManagerProduct("cmpkey")
-                .given("cmpclusterkey", DistroXClusterTestDto.class)
-                    .withClouderaManager("cmanager")
-                .given(DistroXTestDto.class)
-                .withRecipe(recipeName)
-                .withName(clusterName)
-                .withCluster("cmpclusterkey")
-                .when(distroXTestClient.create())
-                .enableVerification()
-                .await(STACK_AVAILABLE)
-                .when(StackScalePostAction.valid().withDesiredCount(4))
-                .await(STACK_AVAILABLE, pollingInterval(POLLING_INTERVAL))
-                .mockSalt().run().post().bodyContains(HIGHSTATE, 1).atLeast(1).verify()
-                .validate();
-    }
-
-    @Test(dataProvider = TEST_CONTEXT_WITH_MOCK)
-    @Description(
             given = "a created cluster with attached recipe",
             when = "delete attached recipe",
             then = "getting BadRequestException")

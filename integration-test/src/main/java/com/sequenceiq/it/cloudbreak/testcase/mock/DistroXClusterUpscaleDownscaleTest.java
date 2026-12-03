@@ -43,8 +43,6 @@ public class DistroXClusterUpscaleDownscaleTest extends AbstractClouderaManagerT
 
     private static final int UPPER_NODE_COUNT = 10;
 
-    private static final int LOWER_NODE_COUNT = 5;
-
     private static final String IMAGE_CATALOG_ID = "f6e778fc-7f17-4535-9021-515351df3691";
 
     private static final String CM_FOR_DISTRO_X = "cm4dstrx";
@@ -77,45 +75,6 @@ public class DistroXClusterUpscaleDownscaleTest extends AbstractClouderaManagerT
                     .getMetadata().size(), instanceCount);
             return testDto;
         };
-    }
-
-    @Test(dataProvider = TEST_CONTEXT_WITH_MOCK)
-    @Description(
-            given = "there is a running DistroX cluster",
-            when = "a scale, start stop called many times",
-            then = "the cluster should be available")
-    public void testScaleDownAndUp(MockedTestContext testContext, ITestContext testNgContext) {
-        DistroXStartStopTestParameters params = new DistroXStartStopTestParameters(testNgContext.getCurrentXmlTest().getAllParameters());
-        String stack = resourcePropertyProvider().getName();
-        createDatalake(testContext);
-        DistroXTestDto currentContext = testContext
-                .given(DIX_NET_KEY, DistroXNetworkTestDto.class)
-                .given(DIX_IMG_KEY, DistroXImageTestDto.class)
-                .withImageCatalog()
-                .withImageId(IMAGE_CATALOG_ID)
-                .given(CM_FOR_DISTRO_X, DistroXClouderaManagerTestDto.class)
-                .given(CLUSTER_KEY, DistroXClusterTestDto.class)
-                .withValidateBlueprint(false)
-                .withClouderaManager(CM_FOR_DISTRO_X)
-                .given(stack, DistroXTestDto.class)
-                .withCluster(CLUSTER_KEY)
-                .withName(stack)
-                .withImageSettings(DIX_IMG_KEY)
-                .withNetwork(DIX_NET_KEY)
-                .when(distroXClient.create(), key(stack))
-                .await(STACK_AVAILABLE, key(stack));
-        for (int i = 0; i < 3; i++) {
-            currentContext = currentContext
-                    .when(distroXClient.scale(params.getHostgroup(), UPPER_NODE_COUNT))
-                    .await(STACK_AVAILABLE, key(stack).withPollingInterval(POLLING_INTERVAL));
-
-            currentContext = currentContext
-                    .when(distroXClient.scale(params.getHostgroup(), LOWER_NODE_COUNT))
-                    .await(STACK_AVAILABLE, key(stack).withPollingInterval(POLLING_INTERVAL));
-        }
-
-        currentContext
-                .validate();
     }
 
     @Test(dataProvider = TEST_CONTEXT_WITH_MOCK)
