@@ -23,6 +23,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import com.sequenceiq.cloudbreak.auth.ThreadBasedUserCrnProvider;
 import com.sequenceiq.cloudbreak.auth.altus.EntitlementService;
 import com.sequenceiq.cloudbreak.cloud.model.catalog.Image;
+import com.sequenceiq.cloudbreak.common.exception.CloudbreakServiceException;
 import com.sequenceiq.cloudbreak.service.image.CurrentImageUsageCondition;
 import com.sequenceiq.cloudbreak.service.upgrade.image.ClusterUpgradeOsVersionFilterCondition;
 import com.sequenceiq.cloudbreak.service.upgrade.image.ImageFilterParams;
@@ -63,6 +64,31 @@ class OsVersionBasedUpgradeImageFilterTest {
     }
 
     @Test
+    public void testFilterShouldReturnReasonWhenAllImagesFilteredOutWithTargetImage() {
+        List<Image> images = List.of(createImage("image1", OsType.RHEL9));
+        when(clusterUpgradeOsVersionFilterCondition.isImageAllowed(any(), anyString(), any(), anyBoolean(), anySet(), anyMap())).thenReturn(false);
+
+        ImageFilterParams params = new ImageFilterParams("target-image-id", createCurrentImage(OsType.RHEL8), null, false, false,
+                Collections.emptyMap(), null, null, STACK_ID, null, null, null, null, false);
+        ImageFilterResult actual = ThreadBasedUserCrnProvider.doAs(USER_CRN, () -> underTest.filter(createImageFilterResult(images), params));
+
+        assertTrue(actual.getImages().isEmpty());
+        assertTrue(actual.getReason().contains("required packages are not available for the cluster's current OS (redhat8)"));
+        assertTrue(actual.getReason().contains("target-image-id"));
+    }
+
+    @Test
+    public void testFilterShouldReturnNoTargetReasonWhenAllImagesFilteredOutWithoutTargetImage() {
+        List<Image> images = List.of(createImage("image1", OsType.RHEL9));
+        when(clusterUpgradeOsVersionFilterCondition.isImageAllowed(any(), anyString(), any(), anyBoolean(), anySet(), anyMap())).thenReturn(false);
+
+        ImageFilterResult actual = testFilterImages(createImageFilterParams(), images);
+
+        assertTrue(actual.getImages().isEmpty());
+        assertEquals("There are no eligible images to upgrade with the same OS version.", actual.getReason());
+    }
+
+    @Test
     public void testRHelToRhel8AndRhel9UpgradeIsAllowed() {
         when(entitlementService.isEntitledToUseOS(any(), eq(OsType.RHEL9))).thenReturn(true);
         Set<OsType> usedOsTypes = Set.of(OsType.RHEL8);
@@ -84,6 +110,35 @@ class OsVersionBasedUpgradeImageFilterTest {
 
         assertEquals(List.of(image2, image3), actual.getImages());
         assertTrue(actual.getReason().isEmpty());
+    }
+
+    @Test
+    public void testFilterShouldReturnRetryableMessageWhenTransientErrorOccursWithTargetImage() {
+        List<Image> images = List.of(createImage("image1", OsType.RHEL9));
+        when(clusterUpgradeOsVersionFilterCondition.isImageAllowed(any(), anyString(), any(), anyBoolean(), anySet(), anyMap()))
+                .thenThrow(new CloudbreakServiceException("Could not verify repository availability for image target-uuid. Please retry the upgrade."));
+
+        ImageFilterParams params = new ImageFilterParams("target-image-id", createCurrentImage(OsType.RHEL8), null, false, false,
+                Collections.emptyMap(), null, null, STACK_ID, null, null, null, null, false);
+        ImageFilterResult actual = ThreadBasedUserCrnProvider.doAs(USER_CRN, () -> underTest.filter(createImageFilterResult(images), params));
+
+        assertTrue(actual.getImages().isEmpty());
+        assertTrue(actual.getReason().contains("Could not verify repository availability"));
+        assertTrue(actual.getReason().contains("Please retry the upgrade"));
+        assertTrue(actual.getReason().contains("target-image-id"));
+    }
+
+    @Test
+    public void testFilterShouldReturnRetryableMessageWhenTransientErrorOccursWithoutTargetImage() {
+        List<Image> images = List.of(createImage("image1", OsType.RHEL9));
+        when(clusterUpgradeOsVersionFilterCondition.isImageAllowed(any(), anyString(), any(), anyBoolean(), anySet(), anyMap()))
+                .thenThrow(new CloudbreakServiceException("Could not verify repository availability. Please retry the upgrade."));
+
+        ImageFilterResult actual = testFilterImages(createImageFilterParams(), images);
+
+        assertTrue(actual.getImages().isEmpty());
+        assertTrue(actual.getReason().contains("Could not verify repository availability"));
+        assertTrue(actual.getReason().contains("Please retry the upgrade"));
     }
 
     private ImageFilterParams createImageFilterParams() {

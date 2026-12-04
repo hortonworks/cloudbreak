@@ -1,6 +1,9 @@
 package com.sequenceiq.cloudbreak.service.upgrade.image;
 
+import java.net.ConnectException;
+import java.net.SocketTimeoutException;
 import java.net.URI;
+import java.net.UnknownHostException;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Map;
@@ -8,6 +11,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import jakarta.inject.Inject;
+import jakarta.ws.rs.ProcessingException;
 
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -18,6 +22,7 @@ import com.sequenceiq.cloudbreak.cloud.model.ClouderaManagerProduct;
 import com.sequenceiq.cloudbreak.cloud.model.ClouderaManagerRepo;
 import com.sequenceiq.cloudbreak.cloud.model.catalog.Image;
 import com.sequenceiq.cloudbreak.common.exception.BadRequestException;
+import com.sequenceiq.cloudbreak.common.exception.CloudbreakServiceException;
 import com.sequenceiq.cloudbreak.service.CloudbreakRuntimeException;
 import com.sequenceiq.cloudbreak.service.parcel.ClouderaManagerProductTransformer;
 import com.sequenceiq.cloudbreak.service.parcel.ParcelAvailabilityRetrievalService;
@@ -86,6 +91,11 @@ public class OsChangeService {
             }
             return repoUrlsReachable;
         } catch (Exception e) {
+            if (isTransientNetworkError(e)) {
+                throw new CloudbreakServiceException(
+                        String.format("Could not verify repository availability for image %s because a repository hostname could not be resolved."
+                                + " Please retry the upgrade.", targetImage.getUuid()), e);
+            }
             LOGGER.warn("Failed to determine the possibility of the OS change for image: {}. Current OS: {}", targetImage, currentOsType, e);
             return false;
         }
@@ -161,6 +171,13 @@ public class OsChangeService {
                     String.format("Failed to update target repo URL because the %s part not found in the target repo URL %s", targetImageRepoPart,
                             targetUrl));
         }
+    }
+
+    private boolean isTransientNetworkError(Exception e) {
+        Throwable cause = e instanceof ProcessingException ? e.getCause() : e;
+        return cause instanceof UnknownHostException
+                || cause instanceof ConnectException
+                || cause instanceof SocketTimeoutException;
     }
 
     private boolean allInstanceUseSameOs(OsType currentOsType, Set<OsType> usedOperatingSystems) {

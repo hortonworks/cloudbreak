@@ -15,10 +15,14 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.net.ConnectException;
+import java.net.SocketTimeoutException;
+import java.net.UnknownHostException;
 import java.util.Collections;
 import java.util.Map;
 import java.util.Set;
 
+import jakarta.ws.rs.ProcessingException;
 import jakarta.ws.rs.core.Response;
 
 import org.junit.jupiter.api.Test;
@@ -35,6 +39,7 @@ import com.sequenceiq.cloudbreak.cloud.model.ClouderaManagerProduct;
 import com.sequenceiq.cloudbreak.cloud.model.ClouderaManagerRepo;
 import com.sequenceiq.cloudbreak.cloud.model.catalog.Image;
 import com.sequenceiq.cloudbreak.common.exception.BadRequestException;
+import com.sequenceiq.cloudbreak.common.exception.CloudbreakServiceException;
 import com.sequenceiq.cloudbreak.service.CloudbreakRuntimeException;
 import com.sequenceiq.cloudbreak.service.parcel.ClouderaManagerProductTransformer;
 import com.sequenceiq.cloudbreak.service.parcel.ParcelAvailabilityRetrievalService;
@@ -326,6 +331,51 @@ class OsChangeServiceTest {
                         Architecture.X86_64.getName())).getMessage();
 
         assertEquals("Failed to update the pre-warm parcel URL with the current OS", errorMessage);
+    }
+
+    @Test
+    void testIsOsChangePermittedShouldThrowWhenDnsResolutionFails() {
+        Image targetImage = createTargetImage(RHEL9);
+        when(parcelAvailabilityRetrievalService.getHeadResponseForParcel(anyString()))
+                .thenThrow(new ProcessingException(new UnknownHostException("cloudera-build-3.gce.cloudera.com")));
+
+        assertThatThrownBy(() -> underTest.isOsChangePermitted(targetImage, RHEL8, Set.of(RHEL8), Architecture.X86_64.getName(), Collections.emptyMap()))
+                .isInstanceOf(CloudbreakServiceException.class)
+                .hasMessageContaining("Could not verify repository availability")
+                .hasMessageContaining("Please retry the upgrade");
+    }
+
+    @Test
+    void testIsOsChangePermittedShouldThrowWhenConnectionRefused() {
+        Image targetImage = createTargetImage(RHEL9);
+        when(parcelAvailabilityRetrievalService.getHeadResponseForParcel(anyString()))
+                .thenThrow(new ProcessingException(new ConnectException("Connection refused")));
+
+        assertThatThrownBy(() -> underTest.isOsChangePermitted(targetImage, RHEL8, Set.of(RHEL8), Architecture.X86_64.getName(), Collections.emptyMap()))
+                .isInstanceOf(CloudbreakServiceException.class)
+                .hasMessageContaining("Could not verify repository availability");
+    }
+
+    @Test
+    void testIsOsChangePermittedShouldThrowWhenSocketTimesOut() {
+        Image targetImage = createTargetImage(RHEL9);
+        when(parcelAvailabilityRetrievalService.getHeadResponseForParcel(anyString()))
+                .thenThrow(new ProcessingException(new SocketTimeoutException("Read timed out")));
+
+        assertThatThrownBy(() -> underTest.isOsChangePermitted(targetImage, RHEL8, Set.of(RHEL8), Architecture.X86_64.getName(), Collections.emptyMap()))
+                .isInstanceOf(CloudbreakServiceException.class)
+                .hasMessageContaining("Could not verify repository availability");
+    }
+
+    @Test
+    void testIsOsChangePermittedShouldReturnFalseWhenNonNetworkExceptionOccurs() {
+        Image targetImage = createTargetImage(RHEL9);
+        when(parcelAvailabilityRetrievalService.getHeadResponseForParcel(anyString()))
+                .thenThrow(new ProcessingException("Non-network error", new IllegalStateException("unexpected")));
+
+        boolean actual = underTest.isOsChangePermitted(targetImage, RHEL8, Set.of(RHEL8), Architecture.X86_64.getName(), Collections.emptyMap());
+
+        assertFalse(actual);
     }
 
     private Image createTargetImage(OsType os) {
