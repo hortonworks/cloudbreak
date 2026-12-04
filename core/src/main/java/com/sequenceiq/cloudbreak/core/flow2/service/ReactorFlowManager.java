@@ -326,10 +326,11 @@ public class ReactorFlowManager {
         return reactorNotifier.notify(stackId, selector, new UpgradePreparationChainTriggerEvent(selector, stackId, imageChangeDto, runtimeVersion));
     }
 
-    public FlowIdentifier triggerRdsUpgrade(Long stackId, TargetMajorVersion targetVersion, String backupLocation, String backupInstanceProfile) {
+    public FlowIdentifier triggerRdsUpgrade(Long stackId, TargetMajorVersion targetVersion, String backupLocation, String backupInstanceProfile,
+            boolean forced) {
         String selector = FlowChainTriggers.UPGRADE_RDS_CHAIN_TRIGGER_EVENT;
         return reactorNotifier.notify(stackId, selector,
-                new RdsUpgradeChainTriggerEvent(selector, stackId, targetVersion, backupLocation, backupInstanceProfile));
+                new RdsUpgradeChainTriggerEvent(selector, stackId, targetVersion, backupLocation, backupInstanceProfile, forced));
     }
 
     public FlowIdentifier triggerDatalakeClusterRecovery(Long stackId) {

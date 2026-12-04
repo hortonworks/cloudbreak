@@ -2,7 +2,9 @@ package com.sequenceiq.cloudbreak.core.flow2.cluster.rds.upgrade;
 
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
@@ -93,7 +95,7 @@ class UpgradeRdsActionsTest {
         AbstractAction action = (AbstractAction) upgradeRdsActions.stopServicesAndCm();
         UpgradeRdsTriggerRequest triggerEvent =
                 new UpgradeRdsTriggerRequest(UpgradeRdsEvent.UPGRADE_RDS_EVENT.event(), STACK_ID, TargetMajorVersion.VERSION_11, "aLocation",
-                        "anInstanceProfile");
+                        "anInstanceProfile", false);
         Map<Object, Object> variables = mockAndTriggerRdsUpgradeAction(action, triggerEvent, true, true, true);
 
         verify(upgradeRdsService).stopServicesState(STACK_ID);
@@ -105,12 +107,23 @@ class UpgradeRdsActionsTest {
     public void testShouldNotAddBackupLocationIfItIsNull() throws Exception {
         AbstractAction action = (AbstractAction) upgradeRdsActions.stopServicesAndCm();
         UpgradeRdsTriggerRequest triggerEvent =
-                new UpgradeRdsTriggerRequest(UpgradeRdsEvent.UPGRADE_RDS_EVENT.event(), STACK_ID, TargetMajorVersion.VERSION_11, null, null);
+                new UpgradeRdsTriggerRequest(UpgradeRdsEvent.UPGRADE_RDS_EVENT.event(), STACK_ID, TargetMajorVersion.VERSION_11, null, null, false);
         Map<Object, Object> variables = mockAndTriggerRdsUpgradeAction(action, triggerEvent, true, true, true);
 
         verify(upgradeRdsService).stopServicesState(STACK_ID);
         assertNull(variables.get("cloud_storage_backup_location"));
+        assertEquals(false, variables.get("forced"));
         verifyBackupRestoreAction(UpgradeRdsStopServicesRequest.class);
+    }
+
+    @Test
+    public void testShouldStoreForcedFlag() throws Exception {
+        AbstractAction action = (AbstractAction) upgradeRdsActions.stopServicesAndCm();
+        UpgradeRdsTriggerRequest triggerEvent =
+                new UpgradeRdsTriggerRequest(UpgradeRdsEvent.UPGRADE_RDS_EVENT.event(), STACK_ID, TargetMajorVersion.VERSION_11, null, null, true);
+        Map<Object, Object> variables = mockAndTriggerRdsUpgradeAction(action, triggerEvent, true, true, true);
+
+        assertEquals(true, variables.get("forced"));
     }
 
     @Test
@@ -137,7 +150,7 @@ class UpgradeRdsActionsTest {
     public void testShouldStopServicesAlways() throws Exception {
         AbstractAction action = (AbstractAction) upgradeRdsActions.stopServicesAndCm();
         UpgradeRdsTriggerRequest triggerEvent = new UpgradeRdsTriggerRequest(UpgradeRdsEvent.UPGRADE_RDS_EVENT.event(), STACK_ID,
-                TargetMajorVersion.VERSION_11, "aLocation", "anInstanceProfile");
+                TargetMajorVersion.VERSION_11, "aLocation", "anInstanceProfile", false);
         mockAndTriggerRdsUpgradeAction(action, triggerEvent, true, true, true);
 
         verify(upgradeRdsService, times(1)).stopServicesState(STACK_ID);
@@ -150,7 +163,22 @@ class UpgradeRdsActionsTest {
         mockAndTriggerRdsUpgradeAction(action, triggerEvent, true, true, true);
 
         verify(upgradeRdsService, times(1)).upgradeRdsState(STACK_ID);
-        verifyBackupRestoreAction(UpgradeRdsUpgradeDatabaseServerRequest.class);
+        UpgradeRdsUpgradeDatabaseServerRequest actualEvent =
+                (UpgradeRdsUpgradeDatabaseServerRequest) verifyBackupRestoreAction(UpgradeRdsUpgradeDatabaseServerRequest.class);
+        assertFalse(actualEvent.isForced());
+    }
+
+    @Test
+    public void testShouldUpgradeDatabaseServerWithForcedFlagFromVariables() throws Exception {
+        AbstractAction action = (AbstractAction) upgradeRdsActions.upgradeDatabaseServer();
+        UpgradeRdsDataBackupResult triggerEvent = new UpgradeRdsDataBackupResult(STACK_ID, TargetMajorVersion.VERSION_11);
+        Map<Object, Object> variables = new HashMap<>();
+        variables.put("forced", true);
+        mockAndTriggerRdsUpgradeAction(action, triggerEvent, true, true, true, false, variables);
+
+        UpgradeRdsUpgradeDatabaseServerRequest actualEvent =
+                (UpgradeRdsUpgradeDatabaseServerRequest) verifyBackupRestoreAction(UpgradeRdsUpgradeDatabaseServerRequest.class);
+        assertTrue(actualEvent.isForced());
     }
 
     @Test
@@ -324,6 +352,13 @@ class UpgradeRdsActionsTest {
 
     private Map<Object, Object> mockAndTriggerRdsUpgradeAction(AbstractAction action, AbstractUpgradeRdsEvent triggerEvent,
             boolean shouldRunDataBackupRestore, boolean shouldStopServices, boolean shouldMigrateDBSettings, boolean sslEnabled) throws Exception {
+        return mockAndTriggerRdsUpgradeAction(action, triggerEvent, shouldRunDataBackupRestore, shouldStopServices, shouldMigrateDBSettings, sslEnabled,
+                new HashMap<>());
+    }
+
+    private Map<Object, Object> mockAndTriggerRdsUpgradeAction(AbstractAction action, AbstractUpgradeRdsEvent triggerEvent,
+            boolean shouldRunDataBackupRestore, boolean shouldStopServices, boolean shouldMigrateDBSettings, boolean sslEnabled,
+            Map<Object, Object> variables) throws Exception {
         ReflectionTestUtils.setField(action, null, runningFlows, FlowRegister.class);
         ReflectionTestUtils.setField(action, null, eventBus, EventBus.class);
         ReflectionTestUtils.setField(action, null, reactorEventFactory, ErrorHandlerAwareReactorEventFactory.class);
@@ -340,7 +375,6 @@ class UpgradeRdsActionsTest {
         lenient().when(externalDatabaseService.isMigrationNeededDuringUpgrade(context)).thenReturn(shouldMigrateDBSettings);
 
         AbstractActionTestSupport testSupport = new AbstractActionTestSupport(action);
-        Map<Object, Object> variables = new HashMap<>();
         testSupport.doExecute(context, triggerEvent, variables);
         return variables;
     }

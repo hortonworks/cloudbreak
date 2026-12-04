@@ -1,8 +1,10 @@
 package com.sequenceiq.redbeams.converter.upgrade;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.when;
 
@@ -62,5 +64,17 @@ public class UpgradeDatabaseServerV4RequestToUpgradeDatabaseServerRequestConvert
         assertNotNull(result);
         assertEquals(TargetMajorVersion.VERSION_11, result.getTargetMajorVersion());
         assertNull(result.getMigratedDatabaseServer());
+        assertFalse(result.isForced());
+    }
+
+    @Test
+    void testConvertForcedThenForcedIsKept() {
+        UpgradeDatabaseServerV4Request request = new UpgradeDatabaseServerV4Request();
+        request.setUpgradeTargetMajorVersion(UpgradeTargetMajorVersion.VERSION_17);
+        request.setForced(true);
+
+        UpgradeDatabaseRequest result = underTest.convert(request);
+
+        assertTrue(result.isForced());
     }
 }

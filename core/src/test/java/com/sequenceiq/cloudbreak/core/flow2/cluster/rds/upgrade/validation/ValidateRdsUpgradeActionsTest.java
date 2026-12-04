@@ -3,6 +3,8 @@ package com.sequenceiq.cloudbreak.core.flow2.cluster.rds.upgrade.validation;
 import static com.sequenceiq.cloudbreak.common.database.TargetMajorVersion.VERSION_11;
 import static com.sequenceiq.cloudbreak.core.flow2.cluster.rds.upgrade.validation.ValidateRdsUpgradeEvent.VALIDATE_RDS_UPGRADE_EVENT;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
@@ -83,7 +85,7 @@ class ValidateRdsUpgradeActionsTest {
     public void testShouldPushSaltStatesNoOperation() throws Exception {
         AbstractAction action = (AbstractAction) underTest.pushSaltStates();
         ValidateRdsUpgradeTriggerRequest triggerEvent =
-                new ValidateRdsUpgradeTriggerRequest(VALIDATE_RDS_UPGRADE_EVENT.event(), STACK_ID, TARGET_MAJOR_VERSION, new Promise<>());
+                new ValidateRdsUpgradeTriggerRequest(VALIDATE_RDS_UPGRADE_EVENT.event(), STACK_ID, TARGET_MAJOR_VERSION, false, new Promise<>());
         mockAndTriggerRdsUpgradeAction(action, triggerEvent, false);
 
         verify(validateRdsUpgradeService).rdsUpgradeStarted(STACK_ID, TARGET_MAJOR_VERSION);
@@ -118,7 +120,21 @@ class ValidateRdsUpgradeActionsTest {
         mockAndTriggerRdsUpgradeAction(action, triggerEvent, true);
 
         verify(validateRdsUpgradeService).validateOnCloudProvider(STACK_ID);
-        verifyBackupRestoreAction(ValidateRdsUpgradeOnCloudProviderRequest.class);
+        ValidateRdsUpgradeOnCloudProviderRequest actualEvent =
+                (ValidateRdsUpgradeOnCloudProviderRequest) verifyBackupRestoreAction(ValidateRdsUpgradeOnCloudProviderRequest.class);
+        assertFalse(actualEvent.isForced());
+    }
+
+    @Test
+    public void testShouldValidateOnCloudProviderWithForcedFlagFromVariables() throws Exception {
+        AbstractAction action = (AbstractAction) underTest.validateUpgradeOnCloudProvider();
+        ValidateRdsUpgradeBackupValidationResult triggerEvent = new ValidateRdsUpgradeBackupValidationResult(STACK_ID);
+        mockAndTriggerRdsUpgradeAction(action, triggerEvent, true, Map.of("FORCED", true));
+
+        ValidateRdsUpgradeOnCloudProviderRequest actualEvent =
+                (ValidateRdsUpgradeOnCloudProviderRequest) verifyBackupRestoreAction(ValidateRdsUpgradeOnCloudProviderRequest.class);
+        assertTrue(actualEvent.isForced());
+        assertEquals(TARGET_MAJOR_VERSION, actualEvent.getVersion());
     }
 
     @Test
@@ -185,6 +201,11 @@ class ValidateRdsUpgradeActionsTest {
 
     private void mockAndTriggerRdsUpgradeAction(AbstractAction action, AbstractValidateRdsUpgradeEvent triggerEvent,
             boolean shouldRunDataBackupRestore) throws Exception {
+        mockAndTriggerRdsUpgradeAction(action, triggerEvent, shouldRunDataBackupRestore, Map.of());
+    }
+
+    private void mockAndTriggerRdsUpgradeAction(AbstractAction action, AbstractValidateRdsUpgradeEvent triggerEvent,
+            boolean shouldRunDataBackupRestore, Map<Object, Object> additionalVariables) throws Exception {
         ReflectionTestUtils.setField(action, null, runningFlows, FlowRegister.class);
         ReflectionTestUtils.setField(action, null, eventBus, EventBus.class);
         ReflectionTestUtils.setField(action, null, reactorEventFactory, ErrorHandlerAwareReactorEventFactory.class);
@@ -202,14 +223,16 @@ class ValidateRdsUpgradeActionsTest {
         AbstractActionTestSupport testSupport = new AbstractActionTestSupport(action);
         Map<Object, Object> variables = new HashMap<>();
         variables.put("TARGET_MAJOR_VERSION", TARGET_MAJOR_VERSION);
+        variables.putAll(additionalVariables);
         testSupport.doExecute(context, triggerEvent, variables);
     }
 
-    private void verifyBackupRestoreAction(Object expectedEvent) {
+    private AbstractValidateRdsUpgradeEvent verifyBackupRestoreAction(Object expectedEvent) {
         ArgumentCaptor<AbstractValidateRdsUpgradeEvent> captor = ArgumentCaptor.forClass(AbstractValidateRdsUpgradeEvent.class);
         verify(reactorEventFactory, times(1)).createEvent(any(), captor.capture());
         AbstractValidateRdsUpgradeEvent captorValue = captor.getValue();
         assertEquals(expectedEvent, captorValue.getClass());
         assertEquals(STACK_ID, captorValue.getResourceId());
+        return captorValue;
     }
 }

@@ -117,7 +117,7 @@ public class RdsUpgradeService {
             DetailedEnvironmentResponse environment = environmentService.getByCrn(stackView.getEnvironmentCrn());
             String backupLocation = getBackupLocation(environment);
             String backupInstanceProfile = getBackupInstanceProfile(environment);
-            return triggerRdsUpgradeFlow(stackView, calculatedVersion, backupLocation, backupInstanceProfile);
+            return triggerRdsUpgradeFlow(stackView, calculatedVersion, backupLocation, backupInstanceProfile, forced);
         }
     }
 
@@ -125,7 +125,12 @@ public class RdsUpgradeService {
         StackDatabaseServerResponse databaseServer = databaseService.getDatabaseServer(nameOrCrn, accountId);
         validateRdsIsNotUpgraded(databaseServer, targetMajorVersion, forced);
         validateRuntimeEligibleForUpgrade(stack, targetMajorVersion.getMajorVersion(), accountId);
-        validateEngineVersionEligibleForUpgrade(stack, databaseServer, targetMajorVersion.getMajorVersion());
+        if (forced && isRdsOnTargetVersion(databaseServer, targetMajorVersion)) {
+            LOGGER.info("Forced upgrade with the stored database version already on target version {}, skipping the target version availability "
+                    + "validation, the cloud provider's actual version decides whether the database server is upgraded", targetMajorVersion.getMajorVersion());
+        } else {
+            validateEngineVersionEligibleForUpgrade(stack, databaseServer, targetMajorVersion.getMajorVersion());
+        }
         validateStackStatus(stack);
         validateAttachedDatahubsAreNotRunning(stack, accountId);
         validateRdsIsAvailableForUpgrade(databaseServer);
@@ -151,11 +156,15 @@ public class RdsUpgradeService {
     }
 
     private void validateRdsIsNotUpgraded(StackDatabaseServerResponse databaseServer, TargetMajorVersion targetMajorVersion, boolean forced) {
-        String currentRdsVersion = getCurrentRdsVersion(databaseServer);
-        LOGGER.debug("Current version: [{}] Target version: [{}] Forced: [{}]", currentRdsVersion, targetMajorVersion.getMajorVersion(), forced);
-        if (currentRdsVersion.equals(targetMajorVersion.getMajorVersion()) && !forced) {
+        LOGGER.debug("Current version: [{}] Target version: [{}] Forced: [{}]", getCurrentRdsVersion(databaseServer), targetMajorVersion.getMajorVersion(),
+                forced);
+        if (isRdsOnTargetVersion(databaseServer, targetMajorVersion) && !forced) {
             alreadyOnLatestAnswer(targetMajorVersion);
         }
+    }
+
+    private boolean isRdsOnTargetVersion(StackDatabaseServerResponse databaseServer, TargetMajorVersion targetMajorVersion) {
+        return getCurrentRdsVersion(databaseServer).equals(targetMajorVersion.getMajorVersion());
     }
 
     private String getCurrentRdsVersion(StackDatabaseServerResponse databaseServer) {
@@ -248,8 +257,9 @@ public class RdsUpgradeService {
     }
 
     private RdsUpgradeV4Response triggerRdsUpgradeFlow(StackView stack, TargetMajorVersion targetMajorVersion, String backupLocation,
-            String backupInstanceProfile) {
-        FlowIdentifier triggeredFlowId = reactorFlowManager.triggerRdsUpgrade(stack.getId(), targetMajorVersion, backupLocation, backupInstanceProfile);
+            String backupInstanceProfile, boolean forced) {
+        FlowIdentifier triggeredFlowId = reactorFlowManager.triggerRdsUpgrade(stack.getId(), targetMajorVersion, backupLocation, backupInstanceProfile,
+                forced);
         return new RdsUpgradeV4Response(triggeredFlowId, targetMajorVersion);
     }
 

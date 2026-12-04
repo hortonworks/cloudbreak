@@ -11,17 +11,25 @@ public class ValidateRdsUpgradeTriggerRequest extends AbstractValidateRdsUpgrade
 
     private final TargetMajorVersion version;
 
+    private final boolean forced;
+
     @JsonCreator
     public ValidateRdsUpgradeTriggerRequest(
             @JsonProperty("selector") String selector,
             @JsonProperty("resourceId") Long stackId,
             @JsonProperty("version") TargetMajorVersion version,
+            @JsonProperty("forced") boolean forced,
             @JsonIgnoreDeserialization @JsonProperty("accepted") Promise<AcceptResult> accepted) {
         super(selector, stackId, accepted);
         this.version = version;
+        this.forced = forced;
     }
 
     public TargetMajorVersion getVersion() {
         return version;
+    }
+
+    public boolean isForced() {
+        return forced;
     }
 }

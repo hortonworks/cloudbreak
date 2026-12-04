@@ -19,6 +19,9 @@ public class UpgradeDatabaseServerV4Request {
     @Schema(description = ModelDescriptions.UpgradeModelDescriptions.UPGRADED_DATABASE_SETTINGS)
     private DatabaseServerV4StackRequest upgradedDatabaseSettings;
 
+    @Schema(description = ModelDescriptions.UpgradeModelDescriptions.FORCED)
+    private boolean forced;
+
     public UpgradeTargetMajorVersion getUpgradeTargetMajorVersion() {
         return upgradeTargetMajorVersion;
     }
@@ -35,11 +38,20 @@ public class UpgradeDatabaseServerV4Request {
         this.upgradedDatabaseSettings = upgradedDatabaseSettings;
     }
 
+    public boolean isForced() {
+        return forced;
+    }
+
+    public void setForced(boolean forced) {
+        this.forced = forced;
+    }
+
     @Override
     public String toString() {
         return "UpgradeDatabaseServerV4Request{" +
                 "upgradeTargetMajorVersion=" + upgradeTargetMajorVersion +
                 ", upgradedDatabaseSettings=" + upgradedDatabaseSettings +
+                ", forced=" + forced +
                 '}';
     }
 }

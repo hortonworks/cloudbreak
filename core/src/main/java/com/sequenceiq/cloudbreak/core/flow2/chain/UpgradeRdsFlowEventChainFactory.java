@@ -43,9 +43,9 @@ public class UpgradeRdsFlowEventChainFactory implements FlowEventChainFactory<Rd
         Queue<Selectable> flowEventChain = new ConcurrentLinkedQueue<>();
         flowEventChain.add(new StackEvent(SaltUpdateEvent.SALT_UPDATE_EVENT.event(), event.getResourceId(), event.accepted()));
         flowEventChain.add(new ValidateRdsUpgradeTriggerRequest(ValidateRdsUpgradeEvent.VALIDATE_RDS_UPGRADE_EVENT.event(),
-                event.getResourceId(), event.getVersion(), event.accepted()));
+                event.getResourceId(), event.getVersion(), event.isForced(), event.accepted()));
         flowEventChain.add(new UpgradeRdsTriggerRequest(UpgradeRdsEvent.UPGRADE_RDS_EVENT.event(),
-                event.getResourceId(), event.getVersion(), event.getBackupLocation(), event.getBackupInstanceProfile()));
+                event.getResourceId(), event.getVersion(), event.getBackupLocation(), event.getBackupInstanceProfile(), event.isForced()));
         return new FlowTriggerEventQueue(getName(), event, flowEventChain);
     }
 

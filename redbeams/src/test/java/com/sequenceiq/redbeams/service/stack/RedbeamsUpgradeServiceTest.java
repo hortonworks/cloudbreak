@@ -170,6 +170,103 @@ public class RedbeamsUpgradeServiceTest {
     }
 
     @Test
+    void testUpgradeDatabaseServerWhenAlreadyOnUpgradedVersionAndForcedThenTriggerFlowChain() {
+        DBStack dbStack = getDbStack(Status.UPGRADE_FAILED);
+        dbStack.setMajorVersion(MajorVersion.VERSION_11);
+        when(dbStackService.getByCrn(SERVER_CRN_STRING)).thenReturn(dbStack);
+        UpgradeDatabaseRequest upgradeDatabaseRequest = getUpgradeDatabaseRequest();
+        upgradeDatabaseRequest.setForced(true);
+        String chainSelector = EventSelectorUtil.selector(RedbeamsUpgradeFlowChainTriggerEvent.class);
+        when(flowManager.notify(eq(chainSelector), any(RedbeamsUpgradeFlowChainTriggerEvent.class))).
+                thenReturn(new FlowIdentifier(FlowType.FLOW_CHAIN, "1"));
+
+        UpgradeDatabaseResponse response = underTest.upgradeDatabaseServer(SERVER_CRN_STRING, upgradeDatabaseRequest);
+
+        assertEquals("1", response.getFlowIdentifier().getPollableId());
+        assertEquals(MajorVersion.VERSION_11, response.getCurrentVersion());
+        assertNull(response.getReason());
+        verify(networkBuilderService).updateNetworkSubnets(dbStack);
+    }
+
+    @Test
+    void testUpgradeDatabaseServerWhenAboveTargetVersionAndForcedThenNoFlow() {
+        DBStack dbStack = getDbStack(Status.AVAILABLE);
+        dbStack.setMajorVersion(MajorVersion.VERSION_14);
+        when(dbStackService.getByCrn(SERVER_CRN_STRING)).thenReturn(dbStack);
+        UpgradeDatabaseRequest upgradeDatabaseRequest = getUpgradeDatabaseRequest();
+        upgradeDatabaseRequest.setForced(true);
+
+        UpgradeDatabaseResponse response = underTest.upgradeDatabaseServer(SERVER_CRN_STRING, upgradeDatabaseRequest);
+
+        assertNull(response.getFlowIdentifier());
+        assertEquals("DatabaseServer with crn ServerCrn is already on version 14, upgrade is not necessary.", response.getReason());
+        verify(flowManager, never()).notify(any(), any());
+    }
+
+    @Test
+    void testUpgradeDatabaseServerWhenUpgradeAlreadyRunningAndForcedThenReturnRunningFlow() {
+        DBStack dbStack = getDbStack(Status.UPGRADE_IN_PROGRESS);
+        dbStack.setMajorVersion(MajorVersion.VERSION_11);
+        when(dbStackService.getByCrn(SERVER_CRN_STRING)).thenReturn(dbStack);
+        when(operationService.getOperationProgressByResourceCrn(SERVER_CRN_STRING, false)).
+                thenReturn(getOperationViewWithStatus(OperationProgressStatus.RUNNING));
+        UpgradeDatabaseRequest upgradeDatabaseRequest = getUpgradeDatabaseRequest();
+        upgradeDatabaseRequest.setForced(true);
+
+        UpgradeDatabaseResponse response = underTest.upgradeDatabaseServer(SERVER_CRN_STRING, upgradeDatabaseRequest);
+
+        assertEquals("123", response.getFlowIdentifier().getPollableId());
+        assertEquals("DatabaseServer with crn ServerCrn is already being upgraded.", response.getReason());
+        verify(flowManager, never()).notify(any(), any());
+    }
+
+    @Test
+    void testUpgradeDatabaseServerWhenUpgradeInProgressStatusWithNoRunningFlowAndAlreadyOnTargetVersionThenReTriggerFlow() {
+        DBStack dbStack = getDbStack(Status.UPGRADE_IN_PROGRESS);
+        dbStack.setMajorVersion(MajorVersion.VERSION_11);
+        when(dbStackService.getByCrn(SERVER_CRN_STRING)).thenReturn(dbStack);
+        when(operationService.getOperationProgressByResourceCrn(SERVER_CRN_STRING, false)).
+                thenReturn(getOperationViewWithStatus(OperationProgressStatus.FAILED));
+        String chainSelector = EventSelectorUtil.selector(RedbeamsUpgradeFlowChainTriggerEvent.class);
+        when(flowManager.notify(eq(chainSelector), any(RedbeamsUpgradeFlowChainTriggerEvent.class))).
+                thenReturn(new FlowIdentifier(FlowType.FLOW_CHAIN, "1"));
+
+        UpgradeDatabaseResponse response = underTest.upgradeDatabaseServer(SERVER_CRN_STRING, getUpgradeDatabaseRequest());
+
+        assertEquals("1", response.getFlowIdentifier().getPollableId());
+        assertNull(response.getReason());
+    }
+
+    @Test
+    void testValidateUpgradeDatabaseServerWhenAlreadyOnUpgradedVersionAndForcedThenTriggerFlow() {
+        DBStack dbStack = getDbStack(Status.AVAILABLE);
+        dbStack.setMajorVersion(MajorVersion.VERSION_11);
+        when(dbStackService.getByCrn(SERVER_CRN_STRING)).thenReturn(dbStack);
+        UpgradeDatabaseRequest upgradeDatabaseRequest = getUpgradeDatabaseRequest();
+        upgradeDatabaseRequest.setForced(true);
+        when(flowManager.notify(eq(RedbeamsValidateUpgradeEvent.REDBEAMS_START_VALIDATE_UPGRADE_EVENT.selector()),
+                any(RedbeamsStartValidateUpgradeRequest.class))).thenReturn(new FlowIdentifier(FlowType.FLOW, "1"));
+
+        UpgradeDatabaseResponse response = underTest.validateUpgradeDatabaseServer(SERVER_CRN_STRING, upgradeDatabaseRequest);
+
+        assertEquals("1", response.getFlowIdentifier().getPollableId());
+        assertNull(response.getReason());
+    }
+
+    @Test
+    void testValidateUpgradeDatabaseServerWhenAlreadyOnUpgradedVersionThenNoFlow() {
+        DBStack dbStack = getDbStack(Status.AVAILABLE);
+        dbStack.setMajorVersion(MajorVersion.VERSION_11);
+        when(dbStackService.getByCrn(SERVER_CRN_STRING)).thenReturn(dbStack);
+
+        UpgradeDatabaseResponse response = underTest.validateUpgradeDatabaseServer(SERVER_CRN_STRING, getUpgradeDatabaseRequest());
+
+        assertNull(response.getFlowIdentifier());
+        assertEquals("DatabaseServer with crn ServerCrn is already on version 11, upgrade is not necessary.", response.getReason());
+        verify(flowManager, never()).notify(any(), any());
+    }
+
+    @Test
     void testUpgradeDatabaseServerWhenAvailableAndUpdateSubnetsEnabled() {
         DBStack dbStack = getDbStack(Status.AVAILABLE);
         when(dbStackService.getByCrn(SERVER_CRN_STRING)).thenReturn(dbStack);

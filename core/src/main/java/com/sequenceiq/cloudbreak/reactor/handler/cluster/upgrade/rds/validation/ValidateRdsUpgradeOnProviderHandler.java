@@ -83,7 +83,7 @@ public class ValidateRdsUpgradeOnProviderHandler extends ExceptionCatcherEventHa
         try {
             LOGGER.info("Validating RDS upgrade on cloud provider side");
             ClusterView cluster = stack.getCluster();
-            UpgradeDatabaseServerV4Request upgradeRequest = getUpgradeDatabaseServerV4Request(request.getVersion(), stack, cluster);
+            UpgradeDatabaseServerV4Request upgradeRequest = getUpgradeDatabaseServerV4Request(request.getVersion(), request.isForced(), stack, cluster);
             UpgradeDatabaseServerV4Response response = redbeamsClientService.validateUpgrade(cluster.getDatabaseServerCrn(), upgradeRequest);
             return new ValidateRdsUpgradeOnCloudProviderResult(stackId, request.getVersion(), response.getReason(), response.getFlowIdentifier(),
                     getDatabaseConnectionProperties(upgradeRequest));
@@ -103,10 +103,11 @@ public class ValidateRdsUpgradeOnProviderHandler extends ExceptionCatcherEventHa
         return databaseConnectionProperties;
     }
 
-    private UpgradeDatabaseServerV4Request getUpgradeDatabaseServerV4Request(TargetMajorVersion targetMajorVersion, StackDto stack,
+    private UpgradeDatabaseServerV4Request getUpgradeDatabaseServerV4Request(TargetMajorVersion targetMajorVersion, boolean forced, StackDto stack,
             ClusterView cluster) {
         UpgradeDatabaseServerV4Request upgradeRequest = new UpgradeDatabaseServerV4Request();
         upgradeRequest.setUpgradeTargetMajorVersion(targetMajorVersionToUpgradeTargetVersionConverter.convert(targetMajorVersion));
+        upgradeRequest.setForced(forced);
         DatabaseServerV4StackRequest migratedRequest = externalDatabaseService.migrateDatabaseSettingsIfNeeded(stack, targetMajorVersion);
         if (Objects.nonNull(migratedRequest)) {
             DatabaseServerV4Response existingDbResponse = ThreadBasedUserCrnProvider.doAsInternalActor(

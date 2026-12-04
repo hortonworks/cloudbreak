@@ -225,7 +225,7 @@ class UpgradeRdsFlowIntegrationTest extends AbstractFlowIntegrationTest {
         return ThreadBasedUserCrnProvider.doAs(
                 USER_CRN,
                 () -> reactorNotifier.notify(STACK_ID, selector,
-                        new UpgradeRdsTriggerRequest(selector, STACK_ID, TARGET_MAJOR_VERSION, null, null)));
+                        new UpgradeRdsTriggerRequest(selector, STACK_ID, TARGET_MAJOR_VERSION, null, null, false)));
     }
 
     @Profile("integration-test")

@@ -52,7 +52,7 @@ public class EmbeddedDbUpgradeFlowTriggersFactory {
             ArrayList<Selectable> flowTriggers = new ArrayList<>(2);
             flowTriggers.add(new UpgradeEmbeddedDBPreparationTriggerRequest(UpgradeEmbeddedDBPreparationEvent.UPGRADE_EMBEDDEDDB_PREPARATION_EVENT.event(),
                     stackDto.getId(), targetMajorVersion));
-            flowTriggers.add(new UpgradeRdsTriggerRequest(UpgradeRdsEvent.UPGRADE_RDS_EVENT.event(), stackDto.getId(), targetMajorVersion, null, null));
+            flowTriggers.add(new UpgradeRdsTriggerRequest(UpgradeRdsEvent.UPGRADE_RDS_EVENT.event(), stackDto.getId(), targetMajorVersion, null, null, false));
             return flowTriggers;
         } else {
             LOGGER.debug("Cluster flowchain is not extended with upgrade embedded db upgrade flows");

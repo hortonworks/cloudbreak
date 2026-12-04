@@ -73,6 +73,7 @@ public class ValidateRdsUpgradeActions {
             protected void prepareExecution(ValidateRdsUpgradeTriggerRequest payload, Map<Object, Object> variables) {
                 super.prepareExecution(payload, variables);
                 variables.put(TARGET_MAJOR_VERSION_KEY, payload.getVersion());
+                variables.put(FORCED_KEY, payload.isForced());
             }
 
             @Override
@@ -143,7 +144,7 @@ public class ValidateRdsUpgradeActions {
             protected void doExecute(ValidateRdsUpgradeContext context, ValidateRdsUpgradeBackupValidationResult payload, Map<Object, Object> variables) {
                 validateRdsUpgradeService.validateOnCloudProvider(payload.getResourceId());
                 ValidateRdsUpgradeOnCloudProviderRequest validateRequest = new ValidateRdsUpgradeOnCloudProviderRequest(context.getStackId(),
-                        (TargetMajorVersion) variables.get(TARGET_MAJOR_VERSION_KEY));
+                        (TargetMajorVersion) variables.get(TARGET_MAJOR_VERSION_KEY), Boolean.TRUE.equals(variables.get(FORCED_KEY)));
                 sendEvent(context, validateRequest.selector(), validateRequest);
             }
         };

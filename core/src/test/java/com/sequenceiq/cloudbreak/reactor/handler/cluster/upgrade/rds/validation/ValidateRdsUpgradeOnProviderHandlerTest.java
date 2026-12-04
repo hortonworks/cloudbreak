@@ -5,10 +5,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -68,7 +70,7 @@ class ValidateRdsUpgradeOnProviderHandlerTest {
 
     @Test
     void testDoAccept() {
-        ValidateRdsUpgradeOnCloudProviderRequest request = new ValidateRdsUpgradeOnCloudProviderRequest(STACK_ID, TargetMajorVersion.VERSION_11);
+        ValidateRdsUpgradeOnCloudProviderRequest request = new ValidateRdsUpgradeOnCloudProviderRequest(STACK_ID, TargetMajorVersion.VERSION_11, false);
         when(event.getData()).thenReturn(request);
 
         ClusterView clusterView = mock(ClusterView.class);
@@ -84,6 +86,27 @@ class ValidateRdsUpgradeOnProviderHandlerTest {
         assertThat(result.selector()).isEqualTo("VALIDATERDSUPGRADEONCLOUDPROVIDERRESULT");
         assertThat(result).isInstanceOf(ValidateRdsUpgradeOnCloudProviderResult.class);
         assertThat(((ValidateRdsUpgradeOnCloudProviderResult) result).getReason()).isNullOrEmpty();
+        ArgumentCaptor<UpgradeDatabaseServerV4Request> requestCaptor = ArgumentCaptor.forClass(UpgradeDatabaseServerV4Request.class);
+        verify(redbeamsClientService).validateUpgrade(eq("dbcrn"), requestCaptor.capture());
+        assertThat(requestCaptor.getValue().isForced()).isFalse();
+    }
+
+    @Test
+    void testDoAcceptWhenForcedThenForcedIsSentToRedbeams() {
+        ValidateRdsUpgradeOnCloudProviderRequest request = new ValidateRdsUpgradeOnCloudProviderRequest(STACK_ID, TargetMajorVersion.VERSION_11, true);
+        when(event.getData()).thenReturn(request);
+        ClusterView clusterView = mock(ClusterView.class);
+        when(clusterView.getDatabaseServerCrn()).thenReturn("dbcrn");
+        initStackDto(clusterView);
+        when(targetMajorVersionToUpgradeTargetVersionConverter.convert(TargetMajorVersion.VERSION_11)).thenReturn(UpgradeTargetMajorVersion.VERSION_11);
+        when(redbeamsClientService.validateUpgrade(eq("dbcrn"), any(UpgradeDatabaseServerV4Request.class)))
+                .thenReturn(new UpgradeDatabaseServerV4Response());
+
+        underTest.doAccept(event);
+
+        ArgumentCaptor<UpgradeDatabaseServerV4Request> requestCaptor = ArgumentCaptor.forClass(UpgradeDatabaseServerV4Request.class);
+        verify(redbeamsClientService).validateUpgrade(eq("dbcrn"), requestCaptor.capture());
+        assertThat(requestCaptor.getValue().isForced()).isTrue();
     }
 
     private void initStackDto(ClusterView clusterView) {
@@ -94,7 +117,7 @@ class ValidateRdsUpgradeOnProviderHandlerTest {
 
     @Test
     void testDoAcceptWhenValidationFailed() {
-        ValidateRdsUpgradeOnCloudProviderRequest request = new ValidateRdsUpgradeOnCloudProviderRequest(STACK_ID, TargetMajorVersion.VERSION_11);
+        ValidateRdsUpgradeOnCloudProviderRequest request = new ValidateRdsUpgradeOnCloudProviderRequest(STACK_ID, TargetMajorVersion.VERSION_11, false);
         when(event.getData()).thenReturn(request);
 
         ClusterView clusterView = mock(ClusterView.class);
@@ -115,7 +138,7 @@ class ValidateRdsUpgradeOnProviderHandlerTest {
 
     @Test
     void testDoAcceptWhenException() {
-        ValidateRdsUpgradeOnCloudProviderRequest request = new ValidateRdsUpgradeOnCloudProviderRequest(STACK_ID, TargetMajorVersion.VERSION_11);
+        ValidateRdsUpgradeOnCloudProviderRequest request = new ValidateRdsUpgradeOnCloudProviderRequest(STACK_ID, TargetMajorVersion.VERSION_11, false);
         when(event.getData()).thenReturn(request);
         ClusterView clusterView = mock(ClusterView.class);
         when(clusterView.getDatabaseServerCrn()).thenReturn("dbcrn");

@@ -76,6 +76,7 @@ import com.sequenceiq.cloudbreak.cloud.task.ResourcesStatePollerResult;
 import com.sequenceiq.cloudbreak.common.database.TargetMajorVersion;
 import com.sequenceiq.cloudbreak.common.json.Json;
 import com.sequenceiq.cloudbreak.service.retry.Retry;
+import com.sequenceiq.cloudbreak.util.MajorVersionComparator;
 import com.sequenceiq.common.api.type.CommonStatus;
 import com.sequenceiq.common.api.type.ResourceType;
 import com.sequenceiq.common.model.AzureDatabaseType;
@@ -712,6 +713,7 @@ public class AzureDatabaseResourceService {
         if (getAzureDatabaseType(originalStack) == AzureDatabaseType.FLEXIBLE_SERVER) {
             upgradeFlexibleServer(authenticatedContext, targetMajorVersion, resources, resourceGroupName);
         } else {
+            validateSingleServerIsBelowTargetVersion(originalStack, targetMajorVersion);
             upgradeSingleServer(authenticatedContext, stack, persistenceNotifier, targetMajorVersion, resources, cloudContext,
                     resourceGroupName);
         }
@@ -756,13 +758,8 @@ public class AzureDatabaseResourceService {
             AzureClient client = authenticatedContext.getParameter(AzureClient.class);
             Optional<CloudResource> databaseServer = getResources(resources, AZURE_DATABASE).stream().findFirst();
             databaseServer.ifPresentOrElse(
-                    databaseServerResource -> {
-                        client.getFlexibleServerClient().upgrade(
-                                resourceGroupName,
-                                databaseServerResource.getName(),
-                                targetMajorVersion.getMajorVersion());
-                        verifyFlexibleServerVersion(client, resourceGroupName, databaseServerResource.getName(), targetMajorVersion);
-                    },
+                    databaseServerResource -> upgradeFlexibleServerIfBelowTargetVersion(client, resourceGroupName, databaseServerResource.getName(),
+                            targetMajorVersion),
                     () -> {
                         String message = "Azure database server cloud resource does not exist for stack, this should not happen. " +
                                 "Please contact Cloudera support to get this resolved.";
@@ -776,6 +773,40 @@ public class AzureDatabaseResourceService {
         } catch (Exception e) {
             throw new CloudConnectorException(String.format("Error occurred in upgrading database stack: %s", e.getMessage()), e);
         }
+    }
+
+    private void upgradeFlexibleServerIfBelowTargetVersion(AzureClient client, String resourceGroupName, String serverName,
+            TargetMajorVersion targetMajorVersion) {
+        AzureFlexibleServerClient flexibleServerClient = client.getFlexibleServerClient();
+        Optional<String> actualVersion = flexibleServerClient.getFlexibleServer(resourceGroupName, serverName).map(this::getFlexibleServerVersion);
+        int comparedToTarget = actualVersion.map(version -> compareToTargetVersion(version, targetMajorVersion)).orElse(-1);
+        if (comparedToTarget > 0) {
+            String message = String.format("Azure PostgreSQL Flexible Server '%s' reports version %s, which is above the target version %s. "
+                    + "Downgrading the database server is not possible.", serverName, actualVersion.get(), targetMajorVersion.getMajorVersion());
+            LOGGER.warn(message);
+            throw new CloudConnectorException(message);
+        } else if (comparedToTarget == 0) {
+            LOGGER.info("Flexible Server '{}' already reports the target version {}, skipping the upgrade request.", serverName,
+                    targetMajorVersion.getMajorVersion());
+        } else {
+            flexibleServerClient.upgrade(resourceGroupName, serverName, targetMajorVersion.getMajorVersion());
+            verifyFlexibleServerVersion(client, resourceGroupName, serverName, targetMajorVersion);
+        }
+    }
+
+    private void validateSingleServerIsBelowTargetVersion(DatabaseStack originalStack, TargetMajorVersion targetMajorVersion) {
+        String storedVersion = new AzureDatabaseServerView(originalStack.getDatabaseServer()).getDbVersion();
+        if (StringUtils.hasText(storedVersion) && compareToTargetVersion(storedVersion, targetMajorVersion) >= 0) {
+            String message = String.format("Azure PostgreSQL Single Server is already on version %s, which is not below the target version %s. "
+                    + "Upgrading it would delete and recreate the database server, so the upgrade is refused.", storedVersion,
+                    targetMajorVersion.getMajorVersion());
+            LOGGER.warn(message);
+            throw new CloudConnectorException(message);
+        }
+    }
+
+    private int compareToTargetVersion(String version, TargetMajorVersion targetMajorVersion) {
+        return new MajorVersionComparator().compare(() -> version, targetMajorVersion::getMajorVersion);
     }
 
     private void verifyFlexibleServerVersion(AzureClient client, String resourceGroupName, String serverName, TargetMajorVersion targetMajorVersion) {

@@ -92,7 +92,7 @@ public class UpgradeRdsHandler extends ExceptionCatcherEventHandler<UpgradeRdsUp
         TargetMajorVersion targetMajorVersion = request.getVersion();
         UpgradeTargetMajorVersion upgradeTargetMajorVersion = targetMajorVersionToUpgradeTargetVersionConverter.convert(targetMajorVersion);
         DatabaseServerV4StackRequest migratedRequest = databaseService.migrateDatabaseSettingsIfNeeded(stackDto, targetMajorVersion);
-        FlowIdentifier flowIdentifier = databaseService.upgradeDatabase(stackDto.getCluster(), upgradeTargetMajorVersion, migratedRequest);
+        FlowIdentifier flowIdentifier = databaseService.upgradeDatabase(stackDto.getCluster(), upgradeTargetMajorVersion, migratedRequest, request.isForced());
         return new UpgradeRdsUpgradeDatabaseServerResult(stackId, request.getVersion(), flowIdentifier);
     }
 

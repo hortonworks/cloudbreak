@@ -852,8 +852,9 @@ class ExternalDatabaseServiceTest {
         verify(redbeamsClient, never()).stopByCrn(anyString());
     }
 
-    @Test
-    void upgradeDatabase() {
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void upgradeDatabase(boolean forced) {
         Cluster cluster = spy(new Cluster());
         cluster.setDatabaseServerCrn(RDBMS_CRN);
 
@@ -864,11 +865,12 @@ class ExternalDatabaseServiceTest {
         response.setFlowIdentifier(new FlowIdentifier(FlowType.FLOW, RDBMS_FLOW_ID));
         when(redbeamsClient.upgradeByCrn(eq(RDBMS_CRN), any())).thenReturn(response);
 
-        FlowIdentifier actualResult = underTest.upgradeDatabase(cluster, targetMajorVersion, databaseServerV4StackRequest);
+        FlowIdentifier actualResult = underTest.upgradeDatabase(cluster, targetMajorVersion, databaseServerV4StackRequest, forced);
 
         ArgumentCaptor<UpgradeDatabaseServerV4Request> argumentCaptor = ArgumentCaptor.forClass(UpgradeDatabaseServerV4Request.class);
         verify(redbeamsClient).upgradeByCrn(eq(RDBMS_CRN), argumentCaptor.capture());
         assertEquals(targetMajorVersion, argumentCaptor.getValue().getUpgradeTargetMajorVersion());
+        assertEquals(forced, argumentCaptor.getValue().isForced());
         assertEquals(flowIdentifier, actualResult);
     }
 
@@ -881,7 +883,7 @@ class ExternalDatabaseServiceTest {
 
         when(redbeamsClient.upgradeByCrn(eq(RDBMS_CRN), any())).thenThrow(new NotFoundException("Not found"));
 
-        underTest.upgradeDatabase(cluster, targetMajorVersion, databaseServerV4StackRequest);
+        underTest.upgradeDatabase(cluster, targetMajorVersion, databaseServerV4StackRequest, false);
 
         ArgumentCaptor<UpgradeDatabaseServerV4Request> argumentCaptor = ArgumentCaptor.forClass(UpgradeDatabaseServerV4Request.class);
         verify(redbeamsClient).upgradeByCrn(eq(RDBMS_CRN), argumentCaptor.capture());
@@ -899,7 +901,7 @@ class ExternalDatabaseServiceTest {
         response.setFlowIdentifier(null);
         when(redbeamsClient.upgradeByCrn(eq(RDBMS_CRN), any())).thenReturn(response);
 
-        FlowIdentifier flowIdentifier = underTest.upgradeDatabase(cluster, targetMajorVersion, databaseServerV4StackRequest);
+        FlowIdentifier flowIdentifier = underTest.upgradeDatabase(cluster, targetMajorVersion, databaseServerV4StackRequest, false);
 
         ArgumentCaptor<UpgradeDatabaseServerV4Request> argumentCaptor = ArgumentCaptor.forClass(UpgradeDatabaseServerV4Request.class);
         verify(redbeamsClient).upgradeByCrn(eq(RDBMS_CRN), argumentCaptor.capture());
@@ -1140,7 +1142,7 @@ class ExternalDatabaseServiceTest {
         cluster.setDatabaseServerCrn(null);
         UpgradeTargetMajorVersion targetMajorVersion = UpgradeTargetMajorVersion.VERSION_11;
 
-        underTest.upgradeDatabase(cluster, targetMajorVersion, databaseServerV4StackRequest);
+        underTest.upgradeDatabase(cluster, targetMajorVersion, databaseServerV4StackRequest, false);
 
         verify(redbeamsClient, never()).upgradeByCrn(anyString(), any());
     }

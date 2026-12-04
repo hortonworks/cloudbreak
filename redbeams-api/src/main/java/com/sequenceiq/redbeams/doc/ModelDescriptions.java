@@ -229,6 +229,8 @@ public final class ModelDescriptions {
         public static final String UPGRADE_REASON_WARNING =
                 "The status reason indicates a warning instead of an error. In case of a warning the upgrade flow could be started";
         public static final String UPGRADED_DATABASE_SETTINGS = "The relevant settings for the upgraded database, present in case migration is required";
+        public static final String FORCED = "Start the upgrade even if the stored version of the database server already matches the target version. "
+                + "The cloud provider's actual version decides whether the server is upgraded";
     }
 
     public static class ChangeInstanceTypeModelDescriptions {

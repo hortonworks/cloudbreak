@@ -54,12 +54,14 @@ public class RedbeamsUpgradeService {
         MDCBuilder.buildMdcContext(dbStack);
         MajorVersion currentVersion = dbStack.getMajorVersion();
         TargetMajorVersion targetVersion = upgradeDatabaseRequest.getTargetMajorVersion();
+        boolean forced = upgradeDatabaseRequest.isForced();
 
-        LOGGER.debug("Validate upgrade called for: {}, with target version: {}, current version is: {}", dbStack, targetVersion, currentVersion);
+        LOGGER.debug("Validate upgrade called for: {}, with target version: {}, current version is: {}, forced: {}", dbStack, targetVersion,
+                currentVersion, forced);
 
-        UpgradeDatabaseResponse runningFlowResponse = validateRunningFlow(crn, dbStack, currentVersion, Optional.of(targetVersion));
-        if (runningFlowResponse != null) {
-            return runningFlowResponse;
+        Optional<UpgradeDatabaseResponse> responseWithoutNewFlow = getResponseWithoutNewUpgradeFlow(crn, dbStack, currentVersion, targetVersion, forced);
+        if (responseWithoutNewFlow.isPresent()) {
+            return responseWithoutNewFlow.get();
         } else {
             networkBuilderService.updateNetworkSubnets(dbStack);
             UpgradeDatabaseMigrationParams migrationParams =
@@ -78,9 +80,9 @@ public class RedbeamsUpgradeService {
 
         LOGGER.debug("Validate upgrade cleanup called for: {}, current version is: {}", dbStack, currentVersion);
 
-        UpgradeDatabaseResponse runningFlowResponse = validateRunningFlow(crn, dbStack, currentVersion, Optional.empty());
-        if (runningFlowResponse != null) {
-            return runningFlowResponse;
+        Optional<UpgradeDatabaseResponse> runningFlowResponse = findRunningUpgradeFlow(crn, dbStack, currentVersion);
+        if (runningFlowResponse.isPresent()) {
+            return runningFlowResponse.get();
         } else {
             RedbeamsStartValidateUpgradeCleanupRequest startRequest = new RedbeamsStartValidateUpgradeCleanupRequest(dbStack.getId());
             FlowIdentifier flowId = flowManager.notify(RedbeamsValidateUpgradeCleanupEvent.REDBEAMS_START_VALIDATE_UPGRADE_CLEANUP_EVENT.selector(),
@@ -95,12 +97,13 @@ public class RedbeamsUpgradeService {
 
         MajorVersion currentVersion = dbStack.getMajorVersion();
         TargetMajorVersion targetVersion = upgradeDatabaseRequest.getTargetMajorVersion();
+        boolean forced = upgradeDatabaseRequest.isForced();
 
-        LOGGER.debug("Upgrade called for: {}, with target version: {}, current version is: {}", dbStack, targetVersion, currentVersion);
+        LOGGER.debug("Upgrade called for: {}, with target version: {}, current version is: {}, forced: {}", dbStack, targetVersion, currentVersion, forced);
 
-        UpgradeDatabaseResponse runningFlowResponse = validateRunningFlow(crn, dbStack, currentVersion, Optional.of(targetVersion));
-        if (runningFlowResponse != null) {
-            return runningFlowResponse;
+        Optional<UpgradeDatabaseResponse> responseWithoutNewFlow = getResponseWithoutNewUpgradeFlow(crn, dbStack, currentVersion, targetVersion, forced);
+        if (responseWithoutNewFlow.isPresent()) {
+            return responseWithoutNewFlow.get();
         } else {
             networkBuilderService.updateNetworkSubnets(dbStack);
             String selector = EventSelectorUtil.selector(RedbeamsUpgradeFlowChainTriggerEvent.class);
@@ -111,21 +114,28 @@ public class RedbeamsUpgradeService {
         }
     }
 
-    private UpgradeDatabaseResponse validateRunningFlow(String crn, DBStack dbStack, MajorVersion currentVersion, Optional<TargetMajorVersion> targetVersion) {
+    private Optional<UpgradeDatabaseResponse> getResponseWithoutNewUpgradeFlow(String crn, DBStack dbStack, MajorVersion currentVersion,
+            TargetMajorVersion targetVersion, boolean forced) {
+        if (dbStack.getStatus().isUpgradeInProgress()) {
+            return findRunningUpgradeFlow(crn, dbStack, currentVersion);
+        } else if (isUpgradeNeeded(currentVersion, targetVersion, forced)) {
+            return Optional.empty();
+        } else {
+            return Optional.of(handleAlreadyUpgraded(crn, currentVersion));
+        }
+    }
+
+    private Optional<UpgradeDatabaseResponse> findRunningUpgradeFlow(String crn, DBStack dbStack, MajorVersion currentVersion) {
         if (dbStack.getStatus().isUpgradeInProgress()) {
             OperationView operationView = operationService.getOperationProgressByResourceCrn(crn, false);
             if (operationView.getProgressStatus().isRunning()) {
-                return handleRunningFlow(crn, currentVersion, operationView);
+                return Optional.of(handleRunningFlow(crn, currentVersion, operationView));
             } else {
                 LOGGER.warn("[INVESTIGATE] DatabaseServer with crn {} has {} status but no running flows so re-triggering the upgrade flow now", crn,
                         dbStack.getStatus());
-                return null;
             }
-        } else if (targetVersion.isPresent() && !isUpgradeNeeded(currentVersion, targetVersion.get())) {
-            return handleAlreadyUpgraded(crn, currentVersion);
-        } else {
-            return null;
         }
+        return Optional.empty();
     }
 
     private UpgradeDatabaseResponse handleAlreadyUpgraded(String crn, MajorVersion currentVersion) {
@@ -147,11 +157,12 @@ public class RedbeamsUpgradeService {
         return new UpgradeDatabaseResponse(message, identifier, currentVersion);
     }
 
-    private boolean isUpgradeNeeded(MajorVersion currentVersion, TargetMajorVersion targetMajorVersion) {
+    private boolean isUpgradeNeeded(MajorVersion currentVersion, TargetMajorVersion targetMajorVersion, boolean forced) {
         MajorVersionComparator majorVersionComparator = new MajorVersionComparator();
-        boolean upgradeNeeded = majorVersionComparator.compare(currentVersion, targetMajorVersion.convertToMajorVersion()) < 0;
-        LOGGER.debug("Comparing current and target versions. Current version is {}, and target version is {}, isUpgradeNeeded: {}", currentVersion,
-                targetMajorVersion, upgradeNeeded);
+        int compareResult = majorVersionComparator.compare(currentVersion, targetMajorVersion.convertToMajorVersion());
+        boolean upgradeNeeded = compareResult < 0 || (forced && compareResult == 0);
+        LOGGER.debug("Comparing current and target versions. Current version is {}, and target version is {}, forced is {}, isUpgradeNeeded: {}",
+                currentVersion, targetMajorVersion, forced, upgradeNeeded);
         return upgradeNeeded;
     }
 }

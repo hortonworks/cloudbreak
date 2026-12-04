@@ -253,9 +253,10 @@ public class ExternalDatabaseService {
         }
     }
 
-    public FlowIdentifier upgradeDatabase(ClusterView cluster, UpgradeTargetMajorVersion targetMajorVersion, DatabaseServerV4StackRequest newSettings) {
-        LOGGER.info("Upgrading external database server to version {} for DataHub {}",
-                targetMajorVersion.name(), cluster.getName());
+    public FlowIdentifier upgradeDatabase(ClusterView cluster, UpgradeTargetMajorVersion targetMajorVersion, DatabaseServerV4StackRequest newSettings,
+            boolean forced) {
+        LOGGER.info("Upgrading external database server to version {} for cluster {}, forced: {}",
+                targetMajorVersion.name(), cluster.getName(), forced);
         String databaseCrn = cluster.getDatabaseServerCrn();
 
         if (externalDatabaseReferenceExist(databaseCrn)) {
@@ -263,6 +264,7 @@ public class ExternalDatabaseService {
                 UpgradeDatabaseServerV4Request request = new UpgradeDatabaseServerV4Request();
                 request.setUpgradedDatabaseSettings(newSettings);
                 request.setUpgradeTargetMajorVersion(targetMajorVersion);
+                request.setForced(forced);
                 UpgradeDatabaseServerV4Response response = redbeamsClient.upgradeByCrn(databaseCrn, request);
                 if (response.getFlowIdentifier() == null) {
                     LOGGER.info(response.getReason());

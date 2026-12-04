@@ -10,16 +10,20 @@ public class UpgradeRdsTriggerRequest extends AbstractUpgradeRdsEvent {
 
     private final String backupInstanceProfile;
 
+    private final boolean forced;
+
     @JsonCreator
     public UpgradeRdsTriggerRequest(
             @JsonProperty("selector") String selector,
             @JsonProperty("resourceId") Long stackId,
             @JsonProperty("version") TargetMajorVersion version,
             @JsonProperty("backupLocation") String backupLocation,
-            @JsonProperty("backupInstanceProfile") String backupInstanceProfile) {
+            @JsonProperty("backupInstanceProfile") String backupInstanceProfile,
+            @JsonProperty("forced") boolean forced) {
         super(selector, stackId, version);
         this.backupLocation = backupLocation;
         this.backupInstanceProfile = backupInstanceProfile;
+        this.forced = forced;
     }
 
     public String getBackupLocation() {
@@ -30,11 +34,16 @@ public class UpgradeRdsTriggerRequest extends AbstractUpgradeRdsEvent {
         return backupInstanceProfile;
     }
 
+    public boolean isForced() {
+        return forced;
+    }
+
     @Override
     public String toString() {
         return "UpgradeRdsTriggerRequest{" +
                 "backupLocation='" + backupLocation + '\'' +
                 ", backupInstanceProfile='" + backupInstanceProfile + '\'' +
+                ", forced=" + forced +
                 "} " + super.toString();
     }
 }

@@ -28,6 +28,8 @@ public abstract class AbstractValidateRdsUpgradeAction<P extends AbstractValidat
 
     public static final String TARGET_MAJOR_VERSION_KEY = "TARGET_MAJOR_VERSION";
 
+    public static final String FORCED_KEY = "FORCED";
+
     public static final String CANARY_RDS_PROPERTIES_KEY = "CANARY_RDS_PROPERTIES";
 
     @Inject

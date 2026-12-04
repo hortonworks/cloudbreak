@@ -3,6 +3,7 @@ package com.sequenceiq.cloudbreak.reactor.handler.cluster.upgrade.rds;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -12,6 +13,8 @@ import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -89,16 +92,17 @@ class UpgradeRdsHandlerTest {
 
     @Test
     void testDefaultFailureEvent() {
-        UpgradeRdsUpgradeDatabaseServerRequest request = new UpgradeRdsUpgradeDatabaseServerRequest(STACK_ID, TARGET_MAJOR_VERSION);
+        UpgradeRdsUpgradeDatabaseServerRequest request = new UpgradeRdsUpgradeDatabaseServerRequest(STACK_ID, TARGET_MAJOR_VERSION, false);
 
         Selectable defaultFailureEvent = underTest.defaultFailureEvent(1L, new RuntimeException(), Event.wrap(request));
 
         assertEquals("UPGRADERDSFAILEDEVENT", defaultFailureEvent.selector());
     }
 
-    @Test
-    void doAcceptForExternal() throws CloudbreakOrchestratorException {
-        UpgradeRdsUpgradeDatabaseServerRequest request = new UpgradeRdsUpgradeDatabaseServerRequest(STACK_ID, TARGET_MAJOR_VERSION);
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void doAcceptForExternal(boolean forced) throws CloudbreakOrchestratorException {
+        UpgradeRdsUpgradeDatabaseServerRequest request = new UpgradeRdsUpgradeDatabaseServerRequest(STACK_ID, TARGET_MAJOR_VERSION, forced);
         StackDto stackDto = spy(StackDto.class);
         ClusterView cluster = mock(ClusterView.class);
         when(stackDto.getCluster()).thenReturn(cluster);
@@ -111,11 +115,11 @@ class UpgradeRdsHandlerTest {
         DatabaseServerV4StackRequest newSettings = new DatabaseServerV4StackRequest();
         when(databaseService.migrateDatabaseSettingsIfNeeded(stackDto, TARGET_MAJOR_VERSION)).thenReturn(newSettings);
         FlowIdentifier flowIdentifier = new FlowIdentifier(FlowType.FLOW, "flowid");
-        when(databaseService.upgradeDatabase(cluster, UpgradeTargetMajorVersion.VERSION_11, newSettings)).thenReturn(flowIdentifier);
+        when(databaseService.upgradeDatabase(cluster, UpgradeTargetMajorVersion.VERSION_11, newSettings, forced)).thenReturn(flowIdentifier);
         Selectable result = underTest.doAccept(event);
 
         verify(targetMajorVersionToUpgradeTargetVersionConverter).convert(TARGET_MAJOR_VERSION);
-        verify(databaseService).upgradeDatabase(cluster, UpgradeTargetMajorVersion.VERSION_11, newSettings);
+        verify(databaseService).upgradeDatabase(cluster, UpgradeTargetMajorVersion.VERSION_11, newSettings, forced);
         verify(rdsUpgradeOrchestratorService, never()).upgradeEmbeddedDatabase(stackDto, TARGET_MAJOR_VERSION.getMajorVersion());
         verify(embeddedDatabaseService, never()).isAttachedDiskForEmbeddedDatabaseCreated(stackDto);
         assertThat(result.selector()).isEqualTo("UPGRADERDSUPGRADEDATABASESERVERRESULT");
@@ -124,7 +128,7 @@ class UpgradeRdsHandlerTest {
 
     @Test
     void doAcceptForEmbedded() throws CloudbreakOrchestratorException {
-        UpgradeRdsUpgradeDatabaseServerRequest request = new UpgradeRdsUpgradeDatabaseServerRequest(STACK_ID, TARGET_MAJOR_VERSION);
+        UpgradeRdsUpgradeDatabaseServerRequest request = new UpgradeRdsUpgradeDatabaseServerRequest(STACK_ID, TARGET_MAJOR_VERSION, false);
         StackDto stackDto = spy(StackDto.class);
         ClusterView cluster = mock(ClusterView.class);
         Database database = new Database();
@@ -139,7 +143,8 @@ class UpgradeRdsHandlerTest {
         Selectable result = underTest.doAccept(event);
 
         verify(targetMajorVersionToUpgradeTargetVersionConverter, never()).convert(TARGET_MAJOR_VERSION);
-        verify(databaseService, never()).upgradeDatabase(any(ClusterView.class), any(UpgradeTargetMajorVersion.class), any(DatabaseServerV4StackRequest.class));
+        verify(databaseService, never()).upgradeDatabase(any(ClusterView.class), any(UpgradeTargetMajorVersion.class), any(DatabaseServerV4StackRequest.class),
+                anyBoolean());
         verify(databaseService, never()).migrateDatabaseSettingsIfNeeded(any(StackDto.class), any(TargetMajorVersion.class));
         verify(environmentClientService, never()).getByCrn(any());
         verify(rdsUpgradeOrchestratorService).upgradeEmbeddedDatabase(stackDto, TARGET_MAJOR_VERSION.getMajorVersion());
@@ -150,7 +155,7 @@ class UpgradeRdsHandlerTest {
 
     @Test
     void doAcceptForEmbeddedOnRootShouldThrowException() throws CloudbreakOrchestratorException {
-        UpgradeRdsUpgradeDatabaseServerRequest request = new UpgradeRdsUpgradeDatabaseServerRequest(STACK_ID, TARGET_MAJOR_VERSION);
+        UpgradeRdsUpgradeDatabaseServerRequest request = new UpgradeRdsUpgradeDatabaseServerRequest(STACK_ID, TARGET_MAJOR_VERSION, false);
         StackDto stackDto = spy(StackDto.class);
         ClusterView cluster = mock(ClusterView.class);
 
@@ -163,7 +168,8 @@ class UpgradeRdsHandlerTest {
         Selectable result = underTest.doAccept(event);
 
         verify(targetMajorVersionToUpgradeTargetVersionConverter, never()).convert(TARGET_MAJOR_VERSION);
-        verify(databaseService, never()).upgradeDatabase(any(ClusterView.class), any(UpgradeTargetMajorVersion.class), any(DatabaseServerV4StackRequest.class));
+        verify(databaseService, never()).upgradeDatabase(any(ClusterView.class), any(UpgradeTargetMajorVersion.class), any(DatabaseServerV4StackRequest.class),
+                anyBoolean());
         verify(databaseService, never()).migrateDatabaseSettingsIfNeeded(any(StackDto.class), any(TargetMajorVersion.class));
         verify(environmentClientService, never()).getByCrn(any());
         verify(rdsUpgradeOrchestratorService, never()).upgradeEmbeddedDatabase(stackDto, TARGET_MAJOR_VERSION.getMajorVersion());
@@ -175,7 +181,7 @@ class UpgradeRdsHandlerTest {
 
     @Test
     void doAcceptWhenOrchestrationException() throws CloudbreakOrchestratorException {
-        UpgradeRdsUpgradeDatabaseServerRequest request = new UpgradeRdsUpgradeDatabaseServerRequest(STACK_ID, TARGET_MAJOR_VERSION);
+        UpgradeRdsUpgradeDatabaseServerRequest request = new UpgradeRdsUpgradeDatabaseServerRequest(STACK_ID, TARGET_MAJOR_VERSION, false);
         StackDto stackDto = spy(StackDto.class);
         ClusterView cluster = mock(ClusterView.class);
 

@@ -24,6 +24,7 @@ public class UpgradeDatabaseServerV4RequestToUpgradeDatabaseServerRequestConvert
         UpgradeDatabaseRequest upgradeDatabaseRequest = new UpgradeDatabaseRequest();
         upgradeDatabaseRequest.setTargetMajorVersion(convert(upgradeDatabaseServerV4Request.getUpgradeTargetMajorVersion()));
         upgradeDatabaseRequest.setMigratedDatabaseServer(migratedDatabaseServer);
+        upgradeDatabaseRequest.setForced(upgradeDatabaseServerV4Request.isForced());
         return upgradeDatabaseRequest;
     }
 

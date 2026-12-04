@@ -784,15 +784,83 @@ class AzureDatabaseResourceServiceTest {
         TargetMajorVersion targetMajorVersion = TargetMajorVersion.VERSION14;
         AzureFlexibleServerClient flexibleServerClientMock = mock(AzureFlexibleServerClient.class);
         when(client.getFlexibleServerClient()).thenReturn(flexibleServerClientMock);
-        Server serverMock = mock(Server.class);
-        when(serverMock.version()).thenReturn(PostgresMajorVersion.fromString("14"));
-        when(flexibleServerClientMock.getFlexibleServer(RESOURCE_GROUP_NAME, "name")).thenReturn(Optional.of(serverMock));
+        Server serverBeforeUpgrade = mock(Server.class);
+        when(serverBeforeUpgrade.version()).thenReturn(PostgresMajorVersion.fromString("13"));
+        Server serverAfterUpgrade = mock(Server.class);
+        when(serverAfterUpgrade.version()).thenReturn(PostgresMajorVersion.fromString("14"));
+        when(flexibleServerClientMock.getFlexibleServer(RESOURCE_GROUP_NAME, "name"))
+                .thenReturn(Optional.of(serverBeforeUpgrade))
+                .thenReturn(Optional.of(serverAfterUpgrade));
         when(retryService.testWith1SecDelayMax5Times(any(Supplier.class))).thenAnswer(inv -> inv.getArgument(0, Supplier.class).get());
 
         underTest.upgradeDatabaseServer(ac, originalDatabaseStack, databaseStack, persistenceNotifier, targetMajorVersion, cloudResourceList);
 
         verify(flexibleServerClientMock).upgrade(RESOURCE_GROUP_NAME, "name", "14");
-        verify(flexibleServerClientMock).getFlexibleServer(RESOURCE_GROUP_NAME, "name");
+        verify(flexibleServerClientMock, times(2)).getFlexibleServer(RESOURCE_GROUP_NAME, "name");
+    }
+
+    @Test
+    void testUpgradeFlexibleServerSkippedWhenServerIsAlreadyOnTargetVersion() {
+        CloudResource dbResource = buildResource(AZURE_DATABASE);
+        List<CloudResource> cloudResourceList = List.of(dbResource);
+        DatabaseServer originalDatabaseServer = buildDatabaseServer(FLEXIBLE_SERVER);
+        DatabaseStack originalDatabaseStack = mock(DatabaseStack.class);
+        when(originalDatabaseStack.getDatabaseServer()).thenReturn(originalDatabaseServer);
+        when(azureResourceGroupMetadataProvider.getResourceGroupName(cloudContext, databaseStack)).thenReturn(RESOURCE_GROUP_NAME);
+        when(ac.getCloudContext()).thenReturn(cloudContext);
+        AzureFlexibleServerClient flexibleServerClientMock = mock(AzureFlexibleServerClient.class);
+        when(client.getFlexibleServerClient()).thenReturn(flexibleServerClientMock);
+        Server serverMock = mock(Server.class);
+        when(serverMock.version()).thenReturn(PostgresMajorVersion.fromString("14"));
+        when(flexibleServerClientMock.getFlexibleServer(RESOURCE_GROUP_NAME, "name")).thenReturn(Optional.of(serverMock));
+
+        underTest.upgradeDatabaseServer(ac, originalDatabaseStack, databaseStack, persistenceNotifier, TargetMajorVersion.VERSION14, cloudResourceList);
+
+        verify(flexibleServerClientMock, never()).upgrade(any(), any(), any());
+        verify(retryService, never()).testWith1SecDelayMax5Times(any(Supplier.class));
+    }
+
+    @Test
+    void testUpgradeFlexibleServerFailsWhenServerIsAboveTargetVersion() {
+        CloudResource dbResource = buildResource(AZURE_DATABASE);
+        List<CloudResource> cloudResourceList = List.of(dbResource);
+        DatabaseServer originalDatabaseServer = buildDatabaseServer(FLEXIBLE_SERVER);
+        DatabaseStack originalDatabaseStack = mock(DatabaseStack.class);
+        when(originalDatabaseStack.getDatabaseServer()).thenReturn(originalDatabaseServer);
+        when(azureResourceGroupMetadataProvider.getResourceGroupName(cloudContext, databaseStack)).thenReturn(RESOURCE_GROUP_NAME);
+        when(ac.getCloudContext()).thenReturn(cloudContext);
+        AzureFlexibleServerClient flexibleServerClientMock = mock(AzureFlexibleServerClient.class);
+        when(client.getFlexibleServerClient()).thenReturn(flexibleServerClientMock);
+        Server serverMock = mock(Server.class);
+        when(serverMock.version()).thenReturn(PostgresMajorVersion.fromString("16"));
+        when(flexibleServerClientMock.getFlexibleServer(RESOURCE_GROUP_NAME, "name")).thenReturn(Optional.of(serverMock));
+
+        CloudConnectorException exception = assertThrows(CloudConnectorException.class, () -> underTest.upgradeDatabaseServer(ac,
+                originalDatabaseStack, databaseStack, persistenceNotifier, TargetMajorVersion.VERSION14, cloudResourceList));
+
+        assertEquals("Azure PostgreSQL Flexible Server 'name' reports version 16, which is above the target version 14. "
+                + "Downgrading the database server is not possible.", exception.getMessage());
+        verify(flexibleServerClientMock, never()).upgrade(any(), any(), any());
+    }
+
+    @Test
+    void testUpgradeSingleServerRefusedWhenStoredVersionIsAlreadyOnTargetVersion() {
+        CloudResource dbResource = buildResource(AZURE_DATABASE);
+        List<CloudResource> cloudResourceList = List.of(dbResource);
+        DatabaseServer originalDatabaseServer = buildDatabaseServer(SINGLE_SERVER);
+        originalDatabaseServer.putParameter(DB_VERSION, "14");
+        DatabaseStack originalDatabaseStack = mock(DatabaseStack.class);
+        when(originalDatabaseStack.getDatabaseServer()).thenReturn(originalDatabaseServer);
+        when(azureResourceGroupMetadataProvider.getResourceGroupName(cloudContext, databaseStack)).thenReturn(RESOURCE_GROUP_NAME);
+        when(ac.getCloudContext()).thenReturn(cloudContext);
+
+        CloudConnectorException exception = assertThrows(CloudConnectorException.class,
+                () -> underTest.upgradeDatabaseServer(ac, originalDatabaseStack, databaseStack, persistenceNotifier, VERSION14, cloudResourceList));
+
+        assertEquals("Azure PostgreSQL Single Server is already on version 14, which is not below the target version 14. "
+                + "Upgrading it would delete and recreate the database server, so the upgrade is refused.", exception.getMessage());
+        verify(azureUtils, never()).deleteDatabaseServer(any(), any(), anyBoolean());
+        verify(client, never()).createTemplateDeployment(any(), any(), any(), any());
     }
 
     @Test
@@ -860,6 +928,7 @@ class AzureDatabaseResourceServiceTest {
         when(serverWithNewVersion.version()).thenReturn(PostgresMajorVersion.fromString("14"));
         when(flexibleServerClientMock.getFlexibleServer(RESOURCE_GROUP_NAME, "name"))
                 .thenReturn(Optional.of(serverWithOldVersion))
+                .thenReturn(Optional.of(serverWithOldVersion))
                 .thenReturn(Optional.of(serverWithNewVersion));
         when(retryService.testWith1SecDelayMax5Times(any(Supplier.class))).thenAnswer(inv -> {
             Supplier<?> supplier = inv.getArgument(0, Supplier.class);
@@ -876,7 +945,8 @@ class AzureDatabaseResourceServiceTest {
 
         underTest.upgradeDatabaseServer(ac, originalDatabaseStack, databaseStack, persistenceNotifier, targetMajorVersion, cloudResourceList);
 
-        verify(flexibleServerClientMock, times(2)).getFlexibleServer(RESOURCE_GROUP_NAME, "name");
+        verify(flexibleServerClientMock).upgrade(RESOURCE_GROUP_NAME, "name", "14");
+        verify(flexibleServerClientMock, times(3)).getFlexibleServer(RESOURCE_GROUP_NAME, "name");
     }
 
     @Test
@@ -892,13 +962,18 @@ class AzureDatabaseResourceServiceTest {
         AzureFlexibleServerClient flexibleServerClientMock = mock(AzureFlexibleServerClient.class);
         when(client.getFlexibleServerClient()).thenReturn(flexibleServerClientMock);
         ManagementException managementException = new ManagementException("sdkError", mock(HttpResponse.class), new ManagementError("someCode", "sdkError"));
-        when(flexibleServerClientMock.getFlexibleServer(RESOURCE_GROUP_NAME, "name")).thenThrow(managementException);
+        Server serverBeforeUpgrade = mock(Server.class);
+        when(serverBeforeUpgrade.version()).thenReturn(PostgresMajorVersion.fromString("13"));
+        when(flexibleServerClientMock.getFlexibleServer(RESOURCE_GROUP_NAME, "name"))
+                .thenReturn(Optional.of(serverBeforeUpgrade))
+                .thenThrow(managementException);
         when(retryService.testWith1SecDelayMax5Times(any(Supplier.class))).thenAnswer(inv -> inv.getArgument(0, Supplier.class).get());
         when(azureUtils.convertToCloudConnectorException(managementException, "Database stack upgrade")).thenReturn(new CloudConnectorException("sdkError"));
 
         assertThrows(CloudConnectorException.class,
                 () -> underTest.upgradeDatabaseServer(ac, originalDatabaseStack, databaseStack, persistenceNotifier, targetMajorVersion, cloudResourceList));
 
+        verify(flexibleServerClientMock).upgrade(RESOURCE_GROUP_NAME, "name", "14");
         verify(azureUtils).convertToCloudConnectorException(managementException, "Database stack upgrade");
     }
 

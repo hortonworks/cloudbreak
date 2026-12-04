@@ -217,7 +217,7 @@ class ReactorFlowManagerTest {
         underTest.triggerRestartInstances(STACK_ID, instanceIds, false);
         underTest.triggerClusterServicesRestart(STACK_ID, true, false, false);
         underTest.triggerClusterProxyConfigReRegistration(STACK_ID, false, "");
-        underTest.triggerRdsUpgrade(STACK_ID, TargetMajorVersion.VERSION_11, null, null);
+        underTest.triggerRdsUpgrade(STACK_ID, TargetMajorVersion.VERSION_11, null, null, false);
         underTest.triggerModifyProxyConfig(STACK_ID, null);
         underTest.triggerVerticalScale(STACK_ID, new StackVerticalScaleV4Request());
         underTest.triggerOsUpgradeByUpgradeSetsFlow(STACK_ID, "AWS", new ImageChangeDto(STACK_ID, null), List.of());

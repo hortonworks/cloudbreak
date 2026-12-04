@@ -61,6 +61,8 @@ public class UpgradeRdsActions {
 
     private static final Object CLOUD_STORAGE_INSTANCE_PROFILE = "cloud_storage_instance_profile";
 
+    private static final Object FORCED = "forced";
+
     @Inject
     private UpgradeRdsService upgradeRdsService;
 
@@ -74,6 +76,7 @@ public class UpgradeRdsActions {
             protected void doExecute(UpgradeRdsContext context, UpgradeRdsTriggerRequest payload, Map<Object, Object> variables) {
                 putIfPresent(variables, CLOUD_STORAGE_BACKUP_LOCATION, payload.getBackupLocation());
                 putIfPresent(variables, CLOUD_STORAGE_INSTANCE_PROFILE, payload.getBackupInstanceProfile());
+                variables.put(FORCED, payload.isForced());
                 upgradeRdsService.stopServicesState(payload.getResourceId());
                 sendEvent(context, new UpgradeRdsStopServicesRequest(context.getStackId(), context.getVersion()));
             }
@@ -103,12 +106,8 @@ public class UpgradeRdsActions {
             @Override
             protected void doExecute(UpgradeRdsContext context, UpgradeRdsDataBackupResult payload, Map<Object, Object> variables) {
                 upgradeRdsService.upgradeRdsState(payload.getResourceId());
-                sendEvent(context);
-            }
-
-            @Override
-            protected Selectable createRequest(UpgradeRdsContext context) {
-                return new UpgradeRdsUpgradeDatabaseServerRequest(context.getStackId(), context.getVersion());
+                sendEvent(context, new UpgradeRdsUpgradeDatabaseServerRequest(context.getStackId(), context.getVersion(),
+                        Boolean.TRUE.equals(variables.get(FORCED))));
             }
         };
     }
