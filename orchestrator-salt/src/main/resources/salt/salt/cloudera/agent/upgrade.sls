@@ -38,10 +38,22 @@ remove_flood_files:
 # at all so during image creation we replace these files with a 0 byte file.
 # Unfortunately, when the CM server downloads a new parcel it contains the
 # full parcel file, again taking up too much space on the disk.
+# The parcels of the upgrade target were already downloaded by the upgrade
+# preparation and are distributed again after the CM upgrade, with floodix
+# the CM server seeds them from parcel-repo, so these must be kept intact.
+# A parcel file is named <name>-<version>-<distro>.parcel and the distro
+# contains no '-', so the name and version are compared exactly after
+# dropping the distro suffix.
+
+{%- set parcels_to_keep = salt['pillar.get']('cloudera-manager:upgrade:parcels_to_keep', []) %}
 
 empty_the_parcel_files_in_parcel_repo:
   cmd.run:
+{%- if parcels_to_keep %}
+    - name: find /opt/cloudera/parcel-repo -name "*.parcel" | while read file; do parcel="${file##*/}"; parcel="${parcel%.parcel}"; case " {{ parcels_to_keep | join(' ') }} " in *" ${parcel%-*} "*) ;; *) :>$file;; esac; done
+{%- else %}
     - name: find /opt/cloudera/parcel-repo -name "*.parcel" | while read file; do :>$file; done
+{%- endif %}
 
 upgrade-cloudera-agent:
   pkg.latest:

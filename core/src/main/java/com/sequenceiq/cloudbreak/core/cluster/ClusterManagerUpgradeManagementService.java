@@ -63,7 +63,8 @@ public class ClusterManagerUpgradeManagementService {
         stopClusterServicesIfNecessary(request, stackDto);
         if (clusterManagerUpgradeNecessary) {
             clusterUpgradeService.upgradeClusterManager(stackDto.getId());
-            clusterManagerUpgradeService.upgradeClouderaManager(stackDto, clouderaManagerRepo, request.getOriginalOsType());
+            clusterManagerUpgradeService.upgradeClouderaManager(stackDto, clouderaManagerRepo, request.getOriginalOsType(),
+                    request.getUpgradeCandidateProducts());
             validateCmVersionAfterUpgrade(stackDto, clouderaManagerRepo);
             startClusterManagerServices(stackDto);
             reconfigureClusterManager(stackDto);
