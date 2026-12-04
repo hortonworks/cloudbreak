@@ -158,7 +158,7 @@ public class ClusterManagerUpgradeManagementServiceTest {
             verify(clusterApi).startClusterManagerAndAgents();
             verify(cmServerQueryService, times(2)).queryCmVersion(stackDto);
             verify(clusterUpgradeService).upgradeClusterManager(STACK_ID);
-            verify(clusterManagerUpgradeService).upgradeClouderaManager(stackDto, clouderaManagerRepo, OsType.RHEL8);
+            verify(clusterManagerUpgradeService).upgradeClouderaManager(stackDto, clouderaManagerRepo, OsType.RHEL8, UPGRADE_CANDIDATE_PRODUCTS);
         }
         verify(clouderaManagerCsdDownloaderService).downloadCsdFiles(stackDto, cmUpgradeNecessary, UPGRADE_CANDIDATE_PRODUCTS, false);
     }
@@ -180,7 +180,7 @@ public class ClusterManagerUpgradeManagementServiceTest {
         verify(clusterApi).startClusterManagerAndAgents();
         verify(cmServerQueryService, times(2)).queryCmVersion(stackDto);
         verify(clusterUpgradeService).upgradeClusterManager(STACK_ID);
-        verify(clusterManagerUpgradeService).upgradeClouderaManager(stackDto, clouderaManagerRepo, OsType.RHEL8);
+        verify(clusterManagerUpgradeService).upgradeClouderaManager(stackDto, clouderaManagerRepo, OsType.RHEL8, UPGRADE_CANDIDATE_PRODUCTS);
     }
 
     @Test
@@ -196,7 +196,7 @@ public class ClusterManagerUpgradeManagementServiceTest {
 
         verify(cmServerQueryService, times(2)).queryCmVersion(stackDto);
         verify(clusterUpgradeService).upgradeClusterManager(STACK_ID);
-        verify(clusterManagerUpgradeService).upgradeClouderaManager(stackDto, clouderaManagerRepo, OsType.RHEL8);
+        verify(clusterManagerUpgradeService).upgradeClouderaManager(stackDto, clouderaManagerRepo, OsType.RHEL8, UPGRADE_CANDIDATE_PRODUCTS);
         verifyNoInteractions(clusterApiConnectors);
     }
 
