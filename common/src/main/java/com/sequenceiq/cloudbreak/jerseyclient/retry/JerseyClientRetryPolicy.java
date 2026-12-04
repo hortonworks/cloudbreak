@@ -13,7 +13,11 @@ public class JerseyClientRetryPolicy implements RetryPolicy {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(JerseyClientRetryPolicy.class);
 
-    private static final int RETRY_LIMIT = 5;
+    private final int retryLimit;
+
+    public JerseyClientRetryPolicy(int retryLimit) {
+        this.retryLimit = retryLimit;
+    }
 
     @Override
     public boolean canRetry(RetryContext context) {
@@ -31,7 +35,7 @@ public class JerseyClientRetryPolicy implements RetryPolicy {
                 }
             }
         }
-        return context.getRetryCount() <= RETRY_LIMIT;
+        return context.getRetryCount() <= retryLimit;
     }
 
     @Override

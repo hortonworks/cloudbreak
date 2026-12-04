@@ -3,6 +3,7 @@ package com.sequenceiq.cloudbreak.jerseyclient;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -32,6 +33,7 @@ import com.sequenceiq.cloudbreak.common.json.JsonUtil;
 import com.sequenceiq.cloudbreak.common.metrics.MetricService;
 import com.sequenceiq.cloudbreak.common.metrics.type.MetricTag;
 import com.sequenceiq.cloudbreak.common.metrics.type.MetricType;
+import com.sequenceiq.cloudbreak.concurrent.FlowThreadUtil;
 
 @ExtendWith(MockitoExtension.class)
 class RetryAndMetricsJerseyClientAspectTest {
@@ -58,6 +60,7 @@ class RetryAndMetricsJerseyClientAspectTest {
         RetryTemplate noRetry = RetryTemplate.builder().maxAttempts(1).build();
         ReflectionTestUtils.setField(underTest, "jerseyClientRetryTemplate", noRetry);
         ReflectionTestUtils.setField(underTest, "quartzJerseyClientRetryTemplate", noRetry);
+        ReflectionTestUtils.setField(underTest, "flowJerseyClientRetryTemplate", noRetry);
         ReflectionTestUtils.setField(underTest, "metricService", metricService);
         when(proceedingJoinPoint.getSignature()).thenReturn(signature);
         when(signature.getDeclaringType()).thenReturn(RetryAndMetricsJerseyClientAspectTest.class);
@@ -113,6 +116,25 @@ class RetryAndMetricsJerseyClientAspectTest {
         IllegalStateException thrown = assertThrows(IllegalStateException.class, () -> underTest.restApiCallWithRetryAndMetrics(proceedingJoinPoint));
 
         assertSame(original, thrown);
+    }
+
+    @Test
+    // CHECKSTYLE:OFF
+    void testFlowThreadUsesFlowRetryTemplate() throws Throwable {
+    // CHECKSTYLE:ON
+        ReflectionTestUtils.setField(underTest, "flowJerseyClientRetryTemplate", RetryTemplate.builder().maxAttempts(3).noBackoff().build());
+        IllegalStateException original = new IllegalStateException("error");
+        when(proceedingJoinPoint.proceed()).thenThrow(original);
+
+        String originalThreadName = Thread.currentThread().getName();
+        Thread.currentThread().setName(FlowThreadUtil.FLOW_THREAD_NAME_PREFIX + "-0");
+        try {
+            IllegalStateException thrown = assertThrows(IllegalStateException.class, () -> underTest.restApiCallWithRetryAndMetrics(proceedingJoinPoint));
+            assertSame(original, thrown);
+        } finally {
+            Thread.currentThread().setName(originalThreadName);
+        }
+        verify(proceedingJoinPoint, times(3)).proceed();
     }
 
     private <T extends WebApplicationException> T callFailingWith(Response.Status status, Class<T> type) throws Exception {

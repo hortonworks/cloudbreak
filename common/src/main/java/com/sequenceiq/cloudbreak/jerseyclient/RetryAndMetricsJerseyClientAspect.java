@@ -16,6 +16,7 @@ import org.springframework.stereotype.Component;
 import com.sequenceiq.cloudbreak.common.metrics.MetricService;
 import com.sequenceiq.cloudbreak.common.metrics.type.MetricTag;
 import com.sequenceiq.cloudbreak.common.metrics.type.MetricType;
+import com.sequenceiq.cloudbreak.concurrent.FlowThreadUtil;
 import com.sequenceiq.cloudbreak.quartz.configuration.scheduler.QuartzThreadUtil;
 
 @Aspect
@@ -29,6 +30,9 @@ public class RetryAndMetricsJerseyClientAspect {
 
     @Inject
     private RetryTemplate quartzJerseyClientRetryTemplate;
+
+    @Inject
+    private RetryTemplate flowJerseyClientRetryTemplate;
 
     @Qualifier("CommonMetricService")
     @Inject
@@ -56,6 +60,8 @@ public class RetryAndMetricsJerseyClientAspect {
             Object result;
             if (QuartzThreadUtil.isCurrentQuartzThread()) {
                 result = quartzJerseyClientRetryTemplate.execute(context -> proceedingJoinPoint.proceed());
+            } else if (FlowThreadUtil.isCurrentFlowThread()) {
+                result = flowJerseyClientRetryTemplate.execute(context -> proceedingJoinPoint.proceed());
             } else {
                 result = jerseyClientRetryTemplate.execute(context -> proceedingJoinPoint.proceed());
             }

@@ -19,6 +19,10 @@ public class JerseyClientRetryProperties {
 
     private static final Duration QUARTZ_MAX_BACKOFF_DURATION = Duration.ofSeconds(5);
 
+    private static final int DEFAULT_RETRY_LIMIT = 5;
+
+    private static final int FLOW_RETRY_LIMIT = 9;
+
     private Duration defaultInitialBackoffDuration = DEFAULT_INITIAL_BACKOFF_DURATION;
 
     private Duration defaultMaxBackoffDuration = DEFAULT_MAX_BACKOFF_DURATION;
@@ -30,6 +34,12 @@ public class JerseyClientRetryProperties {
     private Duration quartzMaxBackoffDuration = QUARTZ_MAX_BACKOFF_DURATION;
 
     private double quartzMultiplier = DEFAULT_MULTIPLIER;
+
+    private int defaultRetryLimit = DEFAULT_RETRY_LIMIT;
+
+    private int quartzRetryLimit = DEFAULT_RETRY_LIMIT;
+
+    private int flowRetryLimit = FLOW_RETRY_LIMIT;
 
     public Duration getDefaultInitialBackoffDuration() {
         return defaultInitialBackoffDuration;
@@ -77,5 +87,29 @@ public class JerseyClientRetryProperties {
 
     public void setQuartzMultiplier(double quartzMultiplier) {
         this.quartzMultiplier = quartzMultiplier;
+    }
+
+    public int getDefaultRetryLimit() {
+        return defaultRetryLimit;
+    }
+
+    public void setDefaultRetryLimit(int defaultRetryLimit) {
+        this.defaultRetryLimit = defaultRetryLimit;
+    }
+
+    public int getQuartzRetryLimit() {
+        return quartzRetryLimit;
+    }
+
+    public void setQuartzRetryLimit(int quartzRetryLimit) {
+        this.quartzRetryLimit = quartzRetryLimit;
+    }
+
+    public int getFlowRetryLimit() {
+        return flowRetryLimit;
+    }
+
+    public void setFlowRetryLimit(int flowRetryLimit) {
+        this.flowRetryLimit = flowRetryLimit;
     }
 }

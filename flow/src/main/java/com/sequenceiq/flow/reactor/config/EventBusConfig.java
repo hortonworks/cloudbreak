@@ -1,5 +1,7 @@
 package com.sequenceiq.flow.reactor.config;
 
+import static com.sequenceiq.cloudbreak.concurrent.FlowThreadUtil.FLOW_THREAD_NAME_PREFIX;
+
 import java.lang.reflect.Field;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
@@ -112,10 +114,10 @@ public class EventBusConfig {
     @Bean("eventBusThreadPoolExecutor")
     public ExecutorService getPoolExecutor() {
         if (virtualThreadsAvailable) {
-            return commonExecutorServiceFactory.newVirtualThreadExecutorService("reactorDispatcher", "eventBusThreadPoolExecutor",
+            return commonExecutorServiceFactory.newVirtualThreadExecutorService(FLOW_THREAD_NAME_PREFIX, "eventBusThreadPoolExecutor",
                     List.of(new MDCCleanerDecorator(), new ConcurrencyLimitDecorator(eventBusThreadPoolMaxSize)));
         } else {
-            return commonExecutorServiceFactory.newThreadPoolExecutorService("reactorDispatcher", "eventBusThreadPoolExecutor", eventBusThreadPoolCoreSize,
+            return commonExecutorServiceFactory.newThreadPoolExecutorService(FLOW_THREAD_NAME_PREFIX, "eventBusThreadPoolExecutor", eventBusThreadPoolCoreSize,
                     eventBusThreadPoolMaxSize, 0, TimeUnit.MILLISECONDS, new LinkedBlockingQueue<>(eventBusThreadPoolBacklogSize),
                     (runnable, executor) ->
                             LOGGER.error("Task has been rejected from 'reactorDispatcher' threadpool. Executor state: {}, task: {}", executor, runnable),

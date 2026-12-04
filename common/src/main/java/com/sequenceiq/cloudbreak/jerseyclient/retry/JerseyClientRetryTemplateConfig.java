@@ -18,23 +18,29 @@ public class JerseyClientRetryTemplateConfig {
     @Bean
     public RetryTemplate jerseyClientRetryTemplate() {
         return createRetryTemplate(jerseyClientRetryProperties.getDefaultInitialBackoffDuration(), jerseyClientRetryProperties.getDefaultMaxBackoffDuration(),
-                jerseyClientRetryProperties.getDefaultMultiplier());
+                jerseyClientRetryProperties.getDefaultMultiplier(), jerseyClientRetryProperties.getDefaultRetryLimit());
     }
 
     @Bean
     public RetryTemplate quartzJerseyClientRetryTemplate() {
         return createRetryTemplate(jerseyClientRetryProperties.getQuartzInitialBackoffDuration(), jerseyClientRetryProperties.getQuartzMaxBackoffDuration(),
-                jerseyClientRetryProperties.getQuartzMultiplier());
+                jerseyClientRetryProperties.getQuartzMultiplier(), jerseyClientRetryProperties.getQuartzRetryLimit());
     }
 
-    private RetryTemplate createRetryTemplate(Duration initialInterval, Duration maxInterval, double multiplier) {
+    @Bean
+    public RetryTemplate flowJerseyClientRetryTemplate() {
+        return createRetryTemplate(jerseyClientRetryProperties.getDefaultInitialBackoffDuration(), jerseyClientRetryProperties.getDefaultMaxBackoffDuration(),
+                jerseyClientRetryProperties.getDefaultMultiplier(), jerseyClientRetryProperties.getFlowRetryLimit());
+    }
+
+    private RetryTemplate createRetryTemplate(Duration initialInterval, Duration maxInterval, double multiplier, int retryLimit) {
         RetryTemplate retryTemplate = new RetryTemplate();
         ExponentialBackOffPolicy exponentialBackOffPolicy = new ExponentialBackOffPolicy();
         exponentialBackOffPolicy.setInitialInterval(initialInterval.toMillis());
         exponentialBackOffPolicy.setMultiplier(multiplier);
         exponentialBackOffPolicy.setMaxInterval(maxInterval.toMillis());
         retryTemplate.setBackOffPolicy(exponentialBackOffPolicy);
-        retryTemplate.setRetryPolicy(new JerseyClientRetryPolicy());
+        retryTemplate.setRetryPolicy(new JerseyClientRetryPolicy(retryLimit));
         return retryTemplate;
     }
 
