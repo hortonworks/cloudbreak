@@ -121,7 +121,7 @@
           "x86_64": ["db.m5.large", "db.m6i.large", "db.m7i.large"]
         },
         "freeipa": {
-          "x86_64": ["m6i.large"],
+          "x86_64": ["m5.large"],
           "arm64": ["m7g.large"]
         }
       }
