@@ -61,6 +61,7 @@ base:
     - match: grain
     - cloudera-manager.repo
 {{ include_if_exists('cloudera-manager', 'repo-prepare') }}
+{{ include_if_exists('cloudera-manager', 'upgrade') }}
     - cloudera-manager.communication
 
   'roles:manager_server':

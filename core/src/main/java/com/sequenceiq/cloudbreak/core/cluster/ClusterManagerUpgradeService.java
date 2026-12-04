@@ -4,6 +4,7 @@ import static com.sequenceiq.cloudbreak.core.bootstrap.service.ClusterDeletionBa
 
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -15,6 +16,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import com.sequenceiq.cloudbreak.cloud.model.ClouderaManagerProduct;
 import com.sequenceiq.cloudbreak.cloud.model.ClouderaManagerRepo;
 import com.sequenceiq.cloudbreak.cloud.model.Image;
 import com.sequenceiq.cloudbreak.common.orchestration.Node;
@@ -59,7 +61,8 @@ public class ClusterManagerUpgradeService {
     @Inject
     private ClusterUpgradeTargetImageService clusterUpgradeTargetImageService;
 
-    void upgradeClouderaManager(StackDto stackDto, ClouderaManagerRepo clouderaManagerRepo, OsType originalOsTye) throws CloudbreakOrchestratorException {
+    void upgradeClouderaManager(StackDto stackDto, ClouderaManagerRepo clouderaManagerRepo, OsType originalOsTye,
+            Set<ClouderaManagerProduct> upgradeCandidateProducts) throws CloudbreakOrchestratorException {
         StackView stack = stackDto.getStack();
         InstanceMetadataView gatewayInstance = stackDto.getPrimaryGatewayInstance();
         GatewayConfig primaryGatewayConfig = gatewayConfigService.getGatewayConfig(stack, stackDto.getSecurityConfig(), gatewayInstance, stackDto.hasGateway());
@@ -68,7 +71,7 @@ public class ClusterManagerUpgradeService {
 
         clouderaManagerRepo = updateCmRepoInCaseOfOsChange(clouderaManagerRepo, originalOsTye, stack.getId());
 
-        SaltConfig pillar = createSaltConfig(stackDto, primaryGatewayConfig, clouderaManagerRepo);
+        SaltConfig pillar = createSaltConfig(stackDto, primaryGatewayConfig, clouderaManagerRepo, upgradeCandidateProducts);
         Set<String> allNode = stackUtil.collectNodes(stackDto).stream().map(Node::getHostname).collect(Collectors.toSet());
         try {
             Set<Node> reachableNodes = stackUtil.collectReachableAndCheckNecessaryNodes(stackDto, allNode);
@@ -96,11 +99,23 @@ public class ClusterManagerUpgradeService {
                 .orElseThrow(() -> new CloudbreakRuntimeException("Target image not found"));
     }
 
-    private SaltConfig createSaltConfig(StackDto stackDto, GatewayConfig primaryGatewayConfig, ClouderaManagerRepo clouderaManagerRepo) {
+    private SaltConfig createSaltConfig(StackDto stackDto, GatewayConfig primaryGatewayConfig, ClouderaManagerRepo clouderaManagerRepo,
+            Set<ClouderaManagerProduct> upgradeCandidateProducts) {
         Map<String, SaltPillarProperties> servicePillar = new HashMap<>();
         Optional<String> license = clusterHostServiceRunner.decoratePillarWithClouderaManagerLicense(stackDto.getStack(), servicePillar);
         clusterHostServiceRunner.decoratePillarWithClouderaManagerRepo(clouderaManagerRepo, servicePillar, license);
         servicePillar.putAll(clusterHostServiceRunner.createPillarWithClouderaManagerSettings(clouderaManagerRepo, stackDto, primaryGatewayConfig));
+        servicePillar.put("cloudera-manager-upgrade", createUpgradePillar(upgradeCandidateProducts));
         return new SaltConfig(servicePillar);
+    }
+
+    private SaltPillarProperties createUpgradePillar(Set<ClouderaManagerProduct> upgradeCandidateProducts) {
+        List<String> parcelsToKeep = Optional.ofNullable(upgradeCandidateProducts).orElse(Set.of()).stream()
+                .map(product -> product.getName() + "-" + product.getVersion())
+                .sorted()
+                .toList();
+        LOGGER.debug("Parcels to keep in the parcel repository during the Cloudera Manager upgrade: {}", parcelsToKeep);
+        return new SaltPillarProperties("/cloudera-manager/upgrade.sls",
+                Collections.singletonMap("cloudera-manager", Map.of("upgrade", Map.of("parcels_to_keep", parcelsToKeep))));
     }
 }
