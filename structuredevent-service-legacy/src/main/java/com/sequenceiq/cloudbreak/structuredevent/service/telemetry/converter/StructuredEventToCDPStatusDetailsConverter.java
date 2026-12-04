@@ -3,6 +3,7 @@ package com.sequenceiq.cloudbreak.structuredevent.service.telemetry.converter;
 import static org.apache.commons.lang3.StringUtils.defaultIfEmpty;
 
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import com.cloudera.thunderhead.service.common.usage.UsageProto;
@@ -14,7 +15,8 @@ import com.sequenceiq.cloudbreak.structuredevent.event.StructuredSyncEvent;
 @Component
 public class StructuredEventToCDPStatusDetailsConverter {
 
-    private static final int MAX_STRING_LENGTH = 1500;
+    @Value("${cb.structuredevent.rest.reason.max.char:1500}")
+    private int maxStringLength;
 
     public UsageProto.CDPStatusDetails convert(StructuredFlowEvent structuredFlowEvent) {
 
@@ -46,13 +48,13 @@ public class StructuredEventToCDPStatusDetailsConverter {
             cdpStatusDetails.setStackStatus(defaultIfEmpty(stackDetails.getStatus(), ""));
             cdpStatusDetails.setStackDetailedStatus(defaultIfEmpty(stackDetails.getDetailedStatus(), ""));
             cdpStatusDetails.setStackStatusReason(defaultIfEmpty(StringUtils.substring(stackDetails.getStatusReason(),
-                    0, Math.min(StringUtils.length(stackDetails.getStatusReason()), MAX_STRING_LENGTH)), ""));
+                    0, Math.min(StringUtils.length(stackDetails.getStatusReason()), maxStringLength)), ""));
         }
 
         if (clusterDetails != null) {
             cdpStatusDetails.setClusterStatus(defaultIfEmpty(clusterDetails.getStatus(), ""));
             cdpStatusDetails.setClusterStatusReason(defaultIfEmpty(StringUtils.substring(clusterDetails.getStatusReason(),
-                    0, Math.min(StringUtils.length(clusterDetails.getStatusReason()), MAX_STRING_LENGTH)), ""));
+                    0, Math.min(StringUtils.length(clusterDetails.getStatusReason()), maxStringLength)), ""));
         }
 
         return cdpStatusDetails;
