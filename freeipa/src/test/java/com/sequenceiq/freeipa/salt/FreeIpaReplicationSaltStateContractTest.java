@@ -22,7 +22,8 @@ class FreeIpaReplicationSaltStateContractTest {
     @ParameterizedTest
     @CsvSource({
             "verify-replication-cleanup.sls, verify_replication_cleanup, freeipa_check_replication_cleanup.sh",
-            "verify-replication-convergence.sls, verify_replication_convergence, freeipa_verify_replica_health.sh"
+            "verify-replication-convergence.sls, verify_replication_convergence, freeipa_verify_replica_health.sh",
+            "remove-keepalive-entries.sls, remove_keepalive_entries, freeipa_remove_keepalive_entries.sh"
     })
     void testStateRunsScriptWithStderrMergedAndExitCodePreserved(String stateFile, String stateId, String script) throws IOException {
         String command = commandOf(stateFile, stateId);

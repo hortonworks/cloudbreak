@@ -1,3 +1,11 @@
+/opt/salt/scripts/freeipa_replication_lib.sh:
+  file.managed:
+    - makedirs: True
+    - user: root
+    - group: root
+    - mode: 700
+    - source: salt://freeipa/scripts/freeipa_replication_lib.sh
+
 /opt/salt/scripts/freeipa_check_replication_cleanup.sh:
   file.managed:
     - makedirs: True
@@ -18,4 +26,5 @@ verify_replication_cleanup:
         - POLL_INTERVAL_SECONDS: "{{salt['pillar.get']('freeipa:replication_cleanup:interval_sec', 10)}}"
     - failhard: True
     - require:
+        - file: /opt/salt/scripts/freeipa_replication_lib.sh
         - file: /opt/salt/scripts/freeipa_check_replication_cleanup.sh

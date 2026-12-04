@@ -62,6 +62,8 @@ import com.sequenceiq.freeipa.flow.freeipa.downscale.event.collecthostnames.Coll
 import com.sequenceiq.freeipa.flow.freeipa.downscale.event.collecthostnames.CollectAdditionalHostnamesResponse;
 import com.sequenceiq.freeipa.flow.freeipa.downscale.event.dnssoarecords.UpdateDnsSoaRecordsRequest;
 import com.sequenceiq.freeipa.flow.freeipa.downscale.event.dnssoarecords.UpdateDnsSoaRecordsResponse;
+import com.sequenceiq.freeipa.flow.freeipa.downscale.event.keepalive.PlanKeepAliveCleanupResponse;
+import com.sequenceiq.freeipa.flow.freeipa.downscale.event.keepalive.RemoveKeepAliveEntriesRequest;
 import com.sequenceiq.freeipa.flow.freeipa.downscale.event.removehosts.RemoveHostsFromOrchestrationRequest;
 import com.sequenceiq.freeipa.flow.freeipa.downscale.event.removehosts.RemoveHostsFromOrchestrationSuccess;
 import com.sequenceiq.freeipa.flow.freeipa.downscale.event.removereplication.RemoveReplicationAgreementsRequest;
@@ -89,6 +91,8 @@ import com.sequenceiq.freeipa.flow.stack.termination.action.TerminationService;
 import com.sequenceiq.freeipa.service.EnvironmentService;
 import com.sequenceiq.freeipa.service.client.CachedEnvironmentClientService;
 import com.sequenceiq.freeipa.service.config.KerberosConfigUpdateService;
+import com.sequenceiq.freeipa.service.freeipa.cleanup.KeepAliveCleanupPlan;
+import com.sequenceiq.freeipa.service.freeipa.cleanup.KeepAliveEntryCleanupService;
 import com.sequenceiq.freeipa.service.loadbalancer.FreeIpaLoadBalancerService;
 import com.sequenceiq.freeipa.service.operation.OperationService;
 import com.sequenceiq.freeipa.service.stack.StackUpdater;
@@ -244,6 +248,38 @@ public class FreeIpaDownscaleActions {
                     stackUpdater.updateStackStatus(stack, getInProgressStatus(variables), "Stopping FreeIPA replication on departing nodes");
                     StopFreeIpaReplicationRequest request = new StopFreeIpaReplicationRequest(stack.getId(), downscaleInstanceIds);
                     sendEvent(context, request);
+                }
+            }
+        };
+    }
+
+    @Bean(name = "DOWNSCALE_PLAN_KEEPALIVE_CLEANUP_STATE")
+    public Action<?, ?> planKeepAliveCleanupAction() {
+        return new AbstractDownscaleAction<>(StackEvent.class) {
+            @Inject
+            private KeepAliveEntryCleanupService keepAliveEntryCleanupService;
+
+            @Override
+            protected void doExecute(StackContext context, StackEvent payload, Map<Object, Object> variables) {
+                Stack stack = context.getStack();
+                KeepAliveCleanupPlan plan = keepAliveEntryCleanupService.planKeepAliveCleanup(stack, getDownscaleHosts(variables)).orElse(null);
+                sendEvent(context, new PlanKeepAliveCleanupResponse(stack.getId(), plan));
+            }
+        };
+    }
+
+    @Bean(name = "DOWNSCALE_REMOVE_KEEPALIVE_ENTRIES_STATE")
+    public Action<?, ?> removeKeepAliveEntriesAction() {
+        return new AbstractDownscaleAction<>(PlanKeepAliveCleanupResponse.class) {
+            @Override
+            protected void doExecute(StackContext context, PlanKeepAliveCleanupResponse payload, Map<Object, Object> variables) {
+                Stack stack = context.getStack();
+                if (payload.getPlan() == null) {
+                    LOGGER.debug("No keep-alive entry cleanup is planned; skipping the removal step");
+                    sendEvent(context, new StackEvent(DownscaleFlowEvent.REMOVE_KEEPALIVE_ENTRIES_FINISHED_EVENT.event(), stack.getId()));
+                } else {
+                    stackUpdater.updateStackStatus(stack, getInProgressStatus(variables), "Removing replication keep-alive entries");
+                    sendEvent(context, new RemoveKeepAliveEntriesRequest(stack.getId(), payload.getPlan()));
                 }
             }
         };

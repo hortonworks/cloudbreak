@@ -8,6 +8,7 @@ import com.sequenceiq.freeipa.flow.freeipa.cleanup.event.cert.RevokeCertsRespons
 import com.sequenceiq.freeipa.flow.freeipa.cleanup.event.dns.RemoveDnsResponse;
 import com.sequenceiq.freeipa.flow.freeipa.downscale.event.collecthostnames.CollectAdditionalHostnamesResponse;
 import com.sequenceiq.freeipa.flow.freeipa.downscale.event.dnssoarecords.UpdateDnsSoaRecordsResponse;
+import com.sequenceiq.freeipa.flow.freeipa.downscale.event.keepalive.PlanKeepAliveCleanupResponse;
 import com.sequenceiq.freeipa.flow.freeipa.downscale.event.removehosts.RemoveHostsFromOrchestrationSuccess;
 import com.sequenceiq.freeipa.flow.freeipa.downscale.event.removereplication.RemoveReplicationAgreementsResponse;
 import com.sequenceiq.freeipa.flow.freeipa.downscale.event.removeserver.RemoveServersResponse;
@@ -28,6 +29,8 @@ public enum DownscaleFlowEvent implements FlowEvent {
     DOWNSCALE_ADD_ADDITIONAL_HOSTNAMES_FINISHED_EVENT("DOWNSCALE_ADD_ADDITIONAL_HOSTNAMES_FINISHED_EVENT"),
     STOP_HEALTH_AGENT_FINISHED,
     STOP_FREEIPA_REPLICATION_FINISHED,
+    PLAN_KEEPALIVE_CLEANUP_FINISHED_EVENT(EventSelectorUtil.selector(PlanKeepAliveCleanupResponse.class)),
+    REMOVE_KEEPALIVE_ENTRIES_FINISHED_EVENT,
     STOP_TELEMETRY_FINISHED_EVENT(EventSelectorUtil.selector(StopTelemetryResponse.class)),
     DOWNSCALE_REMOVE_USERDATA_SECRETS_FINISHED_EVENT(EventSelectorUtil.selector(RemoveUserdataSecretsSuccess.class)),
     COLLECT_RESOURCES_FINISHED_EVENT(EventSelectorUtil.selector(DownscaleStackCollectResourcesResult.class)),

@@ -83,4 +83,14 @@ class OrchestratorParamsProviderTest {
         assertThat(((StackBasedExitCriteriaModel) params.getExitCriteriaModel()).getStackId().get()).isEqualTo(STACK_ID);
     }
 
+    @Test
+    void createStateParamsForTargets() {
+        OrchestratorStateParams params = underTest.createStateParamsForTargets(stack, Set.of("fqdn1", "fqdn2"), STATE);
+
+        assertThat(params.getState()).isEqualTo(STATE);
+        assertThat(params.getPrimaryGatewayConfig()).isEqualTo(gatewayConfig);
+        assertThat(params.getTargetHostNames()).containsExactlyInAnyOrder("fqdn1", "fqdn2");
+        assertThat(params.getExitCriteriaModel()).isInstanceOf(StackBasedExitCriteriaModel.class);
+        assertThat(((StackBasedExitCriteriaModel) params.getExitCriteriaModel()).getStackId().get()).isEqualTo(STACK_ID);
+    }
 }

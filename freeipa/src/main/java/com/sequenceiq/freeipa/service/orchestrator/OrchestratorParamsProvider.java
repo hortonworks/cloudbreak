@@ -47,8 +47,12 @@ public class OrchestratorParamsProvider {
     }
 
     public OrchestratorStateParams createStateParamsForSingleTarget(Stack stack, String hostName, String saltState) {
+        return createStateParamsForTargets(stack, Set.of(hostName), saltState);
+    }
+
+    public OrchestratorStateParams createStateParamsForTargets(Stack stack, Set<String> hostNames, String saltState) {
         OrchestratorStateParams stateParams = getOrchestratorStateParamsWithoutTarget(stack, saltState);
-        stateParams.setTargetHostNames(Set.of(hostName));
+        stateParams.setTargetHostNames(hostNames);
         return stateParams;
     }
 

@@ -22,12 +22,14 @@ import static com.sequenceiq.freeipa.flow.freeipa.downscale.DownscaleFlowEvent.D
 import static com.sequenceiq.freeipa.flow.freeipa.downscale.DownscaleFlowEvent.DOWNSCALE_UPDATE_KERBEROS_NAMESERVERS_CONFIG_FINISHED_EVENT;
 import static com.sequenceiq.freeipa.flow.freeipa.downscale.DownscaleFlowEvent.FAILURE_EVENT;
 import static com.sequenceiq.freeipa.flow.freeipa.downscale.DownscaleFlowEvent.FAIL_HANDLED_EVENT;
+import static com.sequenceiq.freeipa.flow.freeipa.downscale.DownscaleFlowEvent.PLAN_KEEPALIVE_CLEANUP_FINISHED_EVENT;
 import static com.sequenceiq.freeipa.flow.freeipa.downscale.DownscaleFlowEvent.REMOVE_DNS_ENTRIES_FINISHED_EVENT;
 import static com.sequenceiq.freeipa.flow.freeipa.downscale.DownscaleFlowEvent.REMOVE_DNS_FAILED_EVENT;
 import static com.sequenceiq.freeipa.flow.freeipa.downscale.DownscaleFlowEvent.REMOVE_HOSTS_FROM_ORCHESTRATION_FAILED_EVENT;
 import static com.sequenceiq.freeipa.flow.freeipa.downscale.DownscaleFlowEvent.REMOVE_HOSTS_FROM_ORCHESTRATION_FINISHED_EVENT;
 import static com.sequenceiq.freeipa.flow.freeipa.downscale.DownscaleFlowEvent.REMOVE_INSTANCES_FAILED_EVENT;
 import static com.sequenceiq.freeipa.flow.freeipa.downscale.DownscaleFlowEvent.REMOVE_INSTANCES_FINISHED_EVENT;
+import static com.sequenceiq.freeipa.flow.freeipa.downscale.DownscaleFlowEvent.REMOVE_KEEPALIVE_ENTRIES_FINISHED_EVENT;
 import static com.sequenceiq.freeipa.flow.freeipa.downscale.DownscaleFlowEvent.REMOVE_REPLICATION_AGREEMENTS_FAILED_EVENT;
 import static com.sequenceiq.freeipa.flow.freeipa.downscale.DownscaleFlowEvent.REMOVE_REPLICATION_AGREEMENTS_FINISHED_EVENT;
 import static com.sequenceiq.freeipa.flow.freeipa.downscale.DownscaleFlowEvent.REMOVE_SERVERS_FAILED_EVENT;
@@ -48,9 +50,11 @@ import static com.sequenceiq.freeipa.flow.freeipa.downscale.DownscaleState.DOWNS
 import static com.sequenceiq.freeipa.flow.freeipa.downscale.DownscaleState.DOWNSCALE_COLLECT_RESOURCES_STATE;
 import static com.sequenceiq.freeipa.flow.freeipa.downscale.DownscaleState.DOWNSCALE_FAIL_STATE;
 import static com.sequenceiq.freeipa.flow.freeipa.downscale.DownscaleState.DOWNSCALE_FINISHED_STATE;
+import static com.sequenceiq.freeipa.flow.freeipa.downscale.DownscaleState.DOWNSCALE_PLAN_KEEPALIVE_CLEANUP_STATE;
 import static com.sequenceiq.freeipa.flow.freeipa.downscale.DownscaleState.DOWNSCALE_REMOVE_DNS_ENTRIES_STATE;
 import static com.sequenceiq.freeipa.flow.freeipa.downscale.DownscaleState.DOWNSCALE_REMOVE_HOSTS_FROM_ORCHESTRATION_STATE;
 import static com.sequenceiq.freeipa.flow.freeipa.downscale.DownscaleState.DOWNSCALE_REMOVE_INSTANCES_STATE;
+import static com.sequenceiq.freeipa.flow.freeipa.downscale.DownscaleState.DOWNSCALE_REMOVE_KEEPALIVE_ENTRIES_STATE;
 import static com.sequenceiq.freeipa.flow.freeipa.downscale.DownscaleState.DOWNSCALE_REMOVE_REPLICATION_AGREEMENTS_STATE;
 import static com.sequenceiq.freeipa.flow.freeipa.downscale.DownscaleState.DOWNSCALE_REMOVE_SERVERS_STATE;
 import static com.sequenceiq.freeipa.flow.freeipa.downscale.DownscaleState.DOWNSCALE_REMOVE_USERDATA_SECRETS_STATE;
@@ -113,8 +117,16 @@ public class DownscaleFlowConfig extends StackStatusFinalizerAbstractFlowConfig<
                     .event(STOP_HEALTH_AGENT_FINISHED)
                     .defaultFailureEvent()
 
-                    .from(DOWNSCALE_STOP_FREEIPA_REPLICATION_STATE).to(DOWNSCALE_STOP_TELEMETRY_STATE)
+                    .from(DOWNSCALE_STOP_FREEIPA_REPLICATION_STATE).to(DOWNSCALE_PLAN_KEEPALIVE_CLEANUP_STATE)
                     .event(STOP_FREEIPA_REPLICATION_FINISHED)
+                    .defaultFailureEvent()
+
+                    .from(DOWNSCALE_PLAN_KEEPALIVE_CLEANUP_STATE).to(DOWNSCALE_REMOVE_KEEPALIVE_ENTRIES_STATE)
+                    .event(PLAN_KEEPALIVE_CLEANUP_FINISHED_EVENT)
+                    .defaultFailureEvent()
+
+                    .from(DOWNSCALE_REMOVE_KEEPALIVE_ENTRIES_STATE).to(DOWNSCALE_STOP_TELEMETRY_STATE)
+                    .event(REMOVE_KEEPALIVE_ENTRIES_FINISHED_EVENT)
                     .defaultFailureEvent()
 
                     .from(DOWNSCALE_STOP_TELEMETRY_STATE).to(DOWNSCALE_REMOVE_USERDATA_SECRETS_STATE)

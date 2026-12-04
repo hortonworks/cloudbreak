@@ -199,6 +199,10 @@ freeipa:
     enabled: true
     timeout-sec: 300
     interval-sec: 10
+  replication.keepalive-cleanup:
+    enabled: true
+    timeout-sec: 90
+    interval-sec: 1
   loadbalancer:
     health-check:
       port: 5080

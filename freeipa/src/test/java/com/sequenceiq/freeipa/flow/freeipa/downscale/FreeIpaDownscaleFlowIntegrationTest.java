@@ -1,12 +1,17 @@
 package com.sequenceiq.freeipa.flow.freeipa.downscale;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -15,6 +20,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import jakarta.inject.Inject;
 
@@ -22,6 +28,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Profile;
@@ -48,13 +55,16 @@ import com.sequenceiq.cloudbreak.cloud.scheduler.SyncPollingScheduler;
 import com.sequenceiq.cloudbreak.cloud.task.PollTask;
 import com.sequenceiq.cloudbreak.cloud.task.PollTaskFactory;
 import com.sequenceiq.cloudbreak.cloud.task.ResourcesStatePollerResult;
+import com.sequenceiq.cloudbreak.common.event.Payload;
 import com.sequenceiq.cloudbreak.common.exception.WebApplicationExceptionMessageExtractor;
+import com.sequenceiq.cloudbreak.common.json.JsonUtil;
 import com.sequenceiq.cloudbreak.ha.NodeConfig;
 import com.sequenceiq.cloudbreak.ha.service.NodeValidator;
 import com.sequenceiq.cloudbreak.orchestrator.host.HostOrchestrator;
 import com.sequenceiq.environment.api.v1.environment.endpoint.EnvironmentEndpoint;
 import com.sequenceiq.environment.api.v1.environment.model.response.DetailedEnvironmentResponse;
 import com.sequenceiq.flow.api.model.FlowIdentifier;
+import com.sequenceiq.flow.core.Flow2Handler;
 import com.sequenceiq.flow.core.FlowRegister;
 import com.sequenceiq.flow.core.edh.FlowUsageSender;
 import com.sequenceiq.flow.core.stats.FlowOperationStatisticsPersister;
@@ -72,8 +82,10 @@ import com.sequenceiq.freeipa.entity.FreeIpa;
 import com.sequenceiq.freeipa.entity.InstanceGroup;
 import com.sequenceiq.freeipa.entity.InstanceMetaData;
 import com.sequenceiq.freeipa.entity.Stack;
+import com.sequenceiq.freeipa.entity.StackStatus;
 import com.sequenceiq.freeipa.events.EventSenderService;
 import com.sequenceiq.freeipa.flow.AbstractFreeIpaFlowIntegrationTest;
+import com.sequenceiq.freeipa.flow.FillInMemoryStateStoreRestartAction;
 import com.sequenceiq.freeipa.flow.FlowIntegrationTestConfig;
 import com.sequenceiq.freeipa.flow.StackStatusFinalizer;
 import com.sequenceiq.freeipa.flow.freeipa.cleanup.handler.CertRevokeHandler;
@@ -82,8 +94,10 @@ import com.sequenceiq.freeipa.flow.freeipa.common.FreeIpaFailedFlowAnalyzer;
 import com.sequenceiq.freeipa.flow.freeipa.common.FreeIpaValidationProperties;
 import com.sequenceiq.freeipa.flow.freeipa.downscale.action.FreeIpaDownscaleActions;
 import com.sequenceiq.freeipa.flow.freeipa.downscale.event.DownscaleEvent;
+import com.sequenceiq.freeipa.flow.freeipa.downscale.event.keepalive.PlanKeepAliveCleanupResponse;
 import com.sequenceiq.freeipa.flow.freeipa.downscale.handler.CollectAdditionalHostnamesHandler;
 import com.sequenceiq.freeipa.flow.freeipa.downscale.handler.RemoveHostsHandler;
+import com.sequenceiq.freeipa.flow.freeipa.downscale.handler.RemoveKeepAliveEntriesHandler;
 import com.sequenceiq.freeipa.flow.freeipa.downscale.handler.RemoveReplicationAgreementsHandler;
 import com.sequenceiq.freeipa.flow.freeipa.downscale.handler.ServerRemoveHandler;
 import com.sequenceiq.freeipa.flow.freeipa.downscale.handler.StopFreeIpaReplicationHandler;
@@ -101,6 +115,8 @@ import com.sequenceiq.freeipa.service.config.KerberosConfigUpdateService;
 import com.sequenceiq.freeipa.service.freeipa.FreeIpaClientFactory;
 import com.sequenceiq.freeipa.service.freeipa.FreeIpaService;
 import com.sequenceiq.freeipa.service.freeipa.cleanup.CleanupService;
+import com.sequenceiq.freeipa.service.freeipa.cleanup.KeepAliveCleanupPlan;
+import com.sequenceiq.freeipa.service.freeipa.cleanup.KeepAliveEntryCleanupService;
 import com.sequenceiq.freeipa.service.freeipa.cleanup.VerifyReplicationCleanupService;
 import com.sequenceiq.freeipa.service.freeipa.dns.DnsSoaRecordService;
 import com.sequenceiq.freeipa.service.freeipa.flow.FreeIpaFlowManager;
@@ -133,6 +149,9 @@ class FreeIpaDownscaleFlowIntegrationTest extends AbstractFreeIpaFlowIntegration
     private static final String ACCOUNT_ID = "accountId";
 
     private static final String ENVIRONMENT_CRN = "env-crn";
+
+    private static final KeepAliveCleanupPlan KEEP_ALIVE_CLEANUP_PLAN = new KeepAliveCleanupPlan(Set.of("departing.example.com"),
+            "surviving1.example.com", Set.of("surviving1.example.com", "surviving2.example.com"), 1_700_000_090_000L);
 
     @MockitoBean(reset = MockReset.NONE)
     private StackService stackService;
@@ -213,6 +232,9 @@ class FreeIpaDownscaleFlowIntegrationTest extends AbstractFreeIpaFlowIntegration
     private VerifyReplicationCleanupService verifyReplicationCleanupService;
 
     @MockitoBean
+    private KeepAliveEntryCleanupService keepAliveEntryCleanupService;
+
+    @MockitoBean
     private KerberosConfigUpdateService kerberosConfigUpdateService;
 
     @MockitoBean
@@ -256,6 +278,9 @@ class FreeIpaDownscaleFlowIntegrationTest extends AbstractFreeIpaFlowIntegration
 
     @Inject
     private FlowRegister flowRegister;
+
+    @Inject
+    private Flow2Handler flow2Handler;
 
     @Inject
     private FlowLogRepository flowLogRepository;
@@ -321,6 +346,8 @@ class FreeIpaDownscaleFlowIntegrationTest extends AbstractFreeIpaFlowIntegration
 
     @Test
     public void testDownscaleFlowCompletesWithReplicationCleanupState() throws Exception {
+        when(keepAliveEntryCleanupService.planKeepAliveCleanup(any(Stack.class), any())).thenReturn(Optional.of(KEEP_ALIVE_CLEANUP_PLAN));
+
         FlowIdentifier flowIdentifier = triggerFlow(List.of());
         letItFlow(flowIdentifier);
 
@@ -328,8 +355,72 @@ class FreeIpaDownscaleFlowIntegrationTest extends AbstractFreeIpaFlowIntegration
         ArgumentCaptor<FlowLog> flowLog = ArgumentCaptor.forClass(FlowLog.class);
         verify(flowLogRepository, atLeastOnce()).save(flowLog.capture());
         assertTrue(flowLog.getAllValues().stream().anyMatch(FlowLog::getFinalized), "Flow should be finalized");
+        verify(keepAliveEntryCleanupService).removeKeepAliveEntries(eq(STACK_ID), eq(KEEP_ALIVE_CLEANUP_PLAN));
         verify(verifyReplicationCleanupService).verifyOnSurvivingMasters(eq(STACK_ID), any());
         verify(stackUpdater).updateStackStatus(any(Stack.class), eq(DetailedStackStatus.DOWNSCALE_COMPLETED), eq("Downscale complete"));
+    }
+
+    @Test
+    public void testDownscaleFlowSkipsTheKeepAliveEntryRemovalWhenNothingIsPlanned() throws Exception {
+        when(keepAliveEntryCleanupService.planKeepAliveCleanup(any(Stack.class), any())).thenReturn(Optional.empty());
+
+        FlowIdentifier flowIdentifier = triggerFlow(List.of());
+        letItFlow(flowIdentifier);
+
+        assertTrue(flowRegister.getRunningFlowIds().isEmpty(), "Flow should have finished");
+        verify(keepAliveEntryCleanupService).planKeepAliveCleanup(any(Stack.class), any());
+        verify(keepAliveEntryCleanupService, never()).removeKeepAliveEntries(any(), any());
+        verify(verifyReplicationCleanupService).verifyOnSurvivingMasters(eq(STACK_ID), any());
+        verify(stackUpdater).updateStackStatus(any(Stack.class), eq(DetailedStackStatus.DOWNSCALE_COMPLETED), eq("Downscale complete"));
+    }
+
+    @Test
+    public void testRestartedDownscaleFlowReplaysTheSameKeepAliveCleanupPlan() throws Exception {
+        // the restart action reads the status of the stack
+        stack.setStackStatus(new StackStatus(stack, "Downscaling", DetailedStackStatus.DOWNSCALE_IN_PROGRESS));
+        // the repository is a mock: keep the saved rows so that the engine finds the last row of the flow like it does with the database
+        List<FlowLog> savedFlowLogs = new CopyOnWriteArrayList<>();
+        when(flowLogRepository.save(any(FlowLog.class))).thenAnswer(invocation -> {
+            FlowLog flowLog = invocation.getArgument(0);
+            if (savedFlowLogs.stream().noneMatch(saved -> saved == flowLog)) {
+                savedFlowLogs.add(flowLog);
+            }
+            return flowLog;
+        });
+        when(flowLogRepository.findFirstByFlowIdOrderByCreatedDesc(any())).thenAnswer(invocation -> {
+            String flowId = invocation.getArgument(0);
+            return savedFlowLogs.stream().filter(flowLog -> flowId.equals(flowLog.getFlowId())).reduce((first, second) -> second);
+        });
+        when(keepAliveEntryCleanupService.planKeepAliveCleanup(any(Stack.class), any())).thenReturn(Optional.of(KEEP_ALIVE_CLEANUP_PLAN));
+
+        FlowIdentifier flowIdentifier = triggerFlow(List.of());
+        letItFlow(flowIdentifier);
+        assertTrue(flowRegister.getRunningFlowIds().isEmpty(), "Flow should have finished");
+        verify(keepAliveEntryCleanupService).removeKeepAliveEntries(eq(STACK_ID), eq(KEEP_ALIVE_CLEANUP_PLAN));
+
+        // the row the engine restarts from while the REMOVE step runs: it is saved in the PLAN state with the plan response as payload and
+        // PLAN_KEEPALIVE_CLEANUP_FINISHED as next event, so replaying it fires the PLAN -> REMOVE transition
+        FlowLog planLog = savedFlowLogs.stream()
+                .filter(flowLog -> DownscaleFlowEvent.PLAN_KEEPALIVE_CLEANUP_FINISHED_EVENT.event().equals(flowLog.getNextEvent()))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("No flow log was saved for the plan response, saved rows: " + savedFlowLogs));
+        assertEquals(PlanKeepAliveCleanupResponse.class.getName(), planLog.getPayloadType().getName());
+        assertEquals(DownscaleState.DOWNSCALE_PLAN_KEEPALIVE_CLEANUP_STATE.name(), planLog.getCurrentState());
+        Payload persistedPayload = JsonUtil.readValueUnchecked(planLog.getPayloadJackson(), Payload.class);
+        assertEquals(KEEP_ALIVE_CLEANUP_PLAN, ((PlanKeepAliveCleanupResponse) persistedPayload).getPlan());
+
+        flow2Handler.restartFlow(planLog);
+        letItFlow(flowIdentifier);
+
+        assertTrue(flowRegister.getRunningFlowIds().isEmpty(), "Restarted flow should have finished");
+        // planned once, removed twice with the very same plan: the restart replays the plan from the flow log instead of planning again
+        verify(keepAliveEntryCleanupService, times(1)).planKeepAliveCleanup(any(Stack.class), any());
+        ArgumentCaptor<KeepAliveCleanupPlan> plans = ArgumentCaptor.forClass(KeepAliveCleanupPlan.class);
+        verify(keepAliveEntryCleanupService, times(2)).removeKeepAliveEntries(eq(STACK_ID), plans.capture());
+        assertEquals(KEEP_ALIVE_CLEANUP_PLAN, plans.getAllValues().get(0));
+        assertEquals(plans.getAllValues().get(0), plans.getAllValues().get(1));
+        // the replayed plan was read back from the persisted JSON, it is not the instance the first run got
+        assertNotSame(plans.getAllValues().get(0), plans.getAllValues().get(1));
     }
 
     @Test
@@ -342,12 +433,17 @@ class FreeIpaDownscaleFlowIntegrationTest extends AbstractFreeIpaFlowIntegration
         instanceGroup.setInstanceMetaData(Set.of(instance));
         stack.setInstanceGroups(Set.of(instanceGroup));
         when(instanceMetaDataToCloudInstanceConverter.convert(any())).thenReturn(mock(CloudInstance.class));
+        when(keepAliveEntryCleanupService.planKeepAliveCleanup(any(Stack.class), eq(List.of("departing.example.com"))))
+                .thenReturn(Optional.of(KEEP_ALIVE_CLEANUP_PLAN));
 
         FlowIdentifier flowIdentifier = triggerFlow(List.of("i-departing"));
         letItFlow(flowIdentifier);
 
         assertTrue(flowRegister.getRunningFlowIds().isEmpty(), "Flow should have finished");
-        verify(freeIpaServicesStopService).stopServicesOnInstances(eq(STACK_ID), eq(List.of("i-departing")));
+        InOrder inOrder = inOrder(freeIpaServicesStopService, keepAliveEntryCleanupService);
+        inOrder.verify(freeIpaServicesStopService).stopServicesOnInstances(eq(STACK_ID), eq(List.of("i-departing")));
+        inOrder.verify(keepAliveEntryCleanupService).planKeepAliveCleanup(any(Stack.class), eq(List.of("departing.example.com")));
+        inOrder.verify(keepAliveEntryCleanupService).removeKeepAliveEntries(eq(STACK_ID), eq(KEEP_ALIVE_CLEANUP_PLAN));
         verify(verifyReplicationCleanupService).verifyOnSurvivingMasters(eq(STACK_ID), any());
     }
 
@@ -394,7 +490,9 @@ class FreeIpaDownscaleFlowIntegrationTest extends AbstractFreeIpaFlowIntegration
             DnsRemoveHandler.class,
             UpdateDnsSoaRecordsHandler.class,
             RemoveHostsHandler.class,
-            VerifyReplicationCleanupHandler.class
+            VerifyReplicationCleanupHandler.class,
+            RemoveKeepAliveEntriesHandler.class,
+            FillInMemoryStateStoreRestartAction.class
     })
     static class TestConfig {
 

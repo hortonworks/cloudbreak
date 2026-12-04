@@ -210,5 +210,9 @@
   {
     "path": "/var/log/nifi-minifi-cpp/minifi-app.log",
     "label": "minifi_app"
+  },
+  {
+    "path": "/var/log/freeipa_keepalive_cleanup.log",
+    "label": "freeipa-keepalive-cleanup"
   }
 ]

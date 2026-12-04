@@ -45,6 +45,22 @@ net.ipv6.conf.lo.disable_ipv6:
     - mode: 700
     - source: salt://freeipa/scripts/freeipa_check_replication_cleanup.sh
 
+/opt/salt/scripts/freeipa_replication_lib.sh:
+  file.managed:
+    - makedirs: True
+    - user: root
+    - group: root
+    - mode: 700
+    - source: salt://freeipa/scripts/freeipa_replication_lib.sh
+
+/opt/salt/scripts/freeipa_remove_keepalive_entries.sh:
+  file.managed:
+    - makedirs: True
+    - user: root
+    - group: root
+    - mode: 700
+    - source: salt://freeipa/scripts/freeipa_remove_keepalive_entries.sh
+
 /opt/salt/scripts/freeipa_verify_replica_health.sh:
   file.managed:
     - makedirs: True
