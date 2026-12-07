@@ -28,6 +28,7 @@ import com.sequenceiq.cloudbreak.service.upgrade.image.ClusterUpgradeOsVersionFi
 import com.sequenceiq.cloudbreak.service.upgrade.image.OsChangeService;
 import com.sequenceiq.cloudbreak.service.upgrade.image.OsChangeUpgradeCondition;
 import com.sequenceiq.cloudbreak.service.upgrade.image.locked.LockedComponentChecker;
+import com.sequenceiq.cloudbreak.service.upgrade.validation.EmbeddedDatabaseVersionService;
 import com.sequenceiq.cloudbreak.service.upgrade.validation.PythonVersionBasedRuntimeVersionValidator;
 import com.sequenceiq.cloudbreak.service.validation.SeLinuxValidationService;
 
@@ -80,6 +81,9 @@ class UpgradeImageFilterConfigTest {
 
     @MockitoBean
     private SeLinuxValidationService seLinuxValidationService;
+
+    @MockitoBean
+    private EmbeddedDatabaseVersionService embeddedDatabaseVersionService;
 
     @Test
     void testImageUpgradeFiltersOrder() {

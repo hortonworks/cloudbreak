@@ -30,10 +30,13 @@ public enum ImagePackageVersion {
     PSQL10("psql10", "PostgreSQL 10"),
     PSQL11("psql11", "PostgreSQL 11"),
     PSQL14("psql14", "PostgreSQL 14"),
+    PSQL17("psql17", "PostgreSQL 17"),
     RELEASE_VERSION_TAG("release-version", "Release version tag"),
     AZURE_VM_UTILS(AzureConstants.AZURE_VM_UTILS_PACKAGE);
 
-    public static final Set<ImagePackageVersion> PSQL_VERSIONS = Set.of(PSQL10, PSQL11, PSQL14);
+    public static final Set<ImagePackageVersion> PSQL_VERSIONS = Set.of(PSQL10, PSQL11, PSQL14, PSQL17);
+
+    private static final String PSQL_KEY_PREFIX = "psql";
 
     private final String key;
 
@@ -65,5 +68,11 @@ public enum ImagePackageVersion {
 
     public boolean hasProperDisplayName() {
         return !key.equals(displayName);
+    }
+
+    public static Optional<ImagePackageVersion> psqlForMajorVersion(String majorVersion) {
+        return PSQL_VERSIONS.stream()
+                .filter(psqlVersion -> psqlVersion.getKey().equals(PSQL_KEY_PREFIX + majorVersion))
+                .findFirst();
     }
 }

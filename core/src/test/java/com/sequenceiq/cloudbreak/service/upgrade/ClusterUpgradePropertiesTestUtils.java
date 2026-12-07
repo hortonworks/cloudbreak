@@ -104,6 +104,23 @@ public final class ClusterUpgradePropertiesTestUtils {
         return new ClusterUpgradeProperties(properties.options(), currentImage, targetImage);
     }
 
+    public static ClusterUpgradeProperties withPackageVersions(Map<String, String> currentPackageVersions, Map<String, String> targetPackageVersions,
+            String targetRuntimeVersion) {
+        ClusterUpgradeProperties properties = withRuntimeVersion(targetRuntimeVersion);
+        ClusterUpgradeProperties.CurrentImageUpgradeContext current = properties.currentImage();
+        ClusterUpgradeProperties.CurrentImageUpgradeContext currentImage = new ClusterUpgradeProperties.CurrentImageUpgradeContext(
+                current.imageId(), current.catalogName(), current.catalogUrl(), current.runtimeVersion(), new HashMap<>(currentPackageVersions),
+                current.tags(), current.osType(), current.os(), current.architecture(), current.date(), current.created(), current.imageName(),
+                current.products(), current.clouderaManagerRepo());
+        ClusterUpgradeProperties.TargetImageUpgradeContext target = properties.targetImage();
+        ClusterUpgradeProperties.TargetImageUpgradeContext targetImage = new ClusterUpgradeProperties.TargetImageUpgradeContext(
+                target.imageId(), target.catalogName(), target.catalogUrl(), target.runtimeVersion(), target.imageVersion(), target.cdhBuildNumber(),
+                new HashMap<>(targetPackageVersions), target.tags(), target.osType(), target.os(), target.architecture(), target.date(), target.created(),
+                target.imageName(), target.stackDetails(), target.repo(), target.preWarmParcelEntries(), target.preWarmCsd(), target.cdhParcel(),
+                target.preWarmParcels(), target.clouderaManagerRepo());
+        return new ClusterUpgradeProperties(properties.options(), currentImage, targetImage);
+    }
+
     public static ClusterUpgradeProperties withCurrentProducts(ClusterUpgradeProperties properties, Set<ClouderaManagerProduct> currentProducts,
             ClouderaManagerRepo currentCmRepo) {
         ClusterUpgradeProperties.CurrentImageUpgradeContext current = properties.currentImage();
