@@ -20,10 +20,13 @@ import org.springframework.stereotype.Service;
 import com.google.common.annotations.VisibleForTesting;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.dto.NameOrCrn;
 import com.sequenceiq.cloudbreak.auth.ThreadBasedUserCrnProvider;
+import com.sequenceiq.cloudbreak.auth.crn.Crn;
+import com.sequenceiq.cloudbreak.auth.crn.RegionAwareInternalCrnGeneratorUtil;
 import com.sequenceiq.cloudbreak.cloud.model.encryption.CreatedDiskEncryptionSet;
 import com.sequenceiq.cloudbreak.common.exception.NotFoundException;
 import com.sequenceiq.cloudbreak.common.json.Json;
 import com.sequenceiq.cloudbreak.event.ResourceEvent;
+import com.sequenceiq.cloudbreak.exception.FlowsAlreadyRunningException;
 import com.sequenceiq.cloudbreak.validation.ValidationResult;
 import com.sequenceiq.environment.api.v1.environment.model.base.CloudStorageValidation;
 import com.sequenceiq.environment.api.v1.environment.model.base.IdBrokerMappingSource;
@@ -75,6 +78,9 @@ import com.sequenceiq.environment.proxy.domain.ProxyConfig;
 import com.sequenceiq.environment.proxy.service.ProxyConfigModificationService;
 import com.sequenceiq.environment.proxy.service.ProxyConfigService;
 import com.sequenceiq.flow.api.model.FlowIdentifier;
+import com.sequenceiq.flow.core.FlowLogService;
+import com.sequenceiq.flow.domain.FlowLogIdWithTypeAndTimestamp;
+import com.sequenceiq.flow.service.FlowNameFormatService;
 import com.sequenceiq.freeipa.api.v1.dns.DnsV1Endpoint;
 import com.sequenceiq.freeipa.api.v1.dns.model.AddDnsZoneForSubnetIdsRequest;
 import com.sequenceiq.freeipa.api.v1.dns.model.AddDnsZoneNetwork;
@@ -124,6 +130,10 @@ public class EnvironmentModificationService {
 
     private final EnvironmentTagUpdatePermissionService environmentTagUpdatePermissionService;
 
+    private final FlowLogService flowLogService;
+
+    private final FlowNameFormatService flowNameFormatService;
+
     private final ObjectProvider<EnvironmentMaintenanceWindowScheduleService> maintenanceWindowScheduleService;
 
     public EnvironmentModificationService(
@@ -146,6 +156,8 @@ public class EnvironmentModificationService {
             EventSenderService eventSenderService,
             FreeIpaService freeIpaService,
             EnvironmentTagUpdatePermissionService environmentTagUpdatePermissionService,
+            FlowLogService flowLogService,
+            FlowNameFormatService flowNameFormatService,
             ObjectProvider<EnvironmentMaintenanceWindowScheduleService> maintenanceWindowScheduleService) {
         this.environmentDtoConverter = environmentDtoConverter;
         this.environmentService = environmentService;
@@ -166,10 +178,18 @@ public class EnvironmentModificationService {
         this.environmentValidatorService = environmentValidatorService;
         this.eventSenderService = eventSenderService;
         this.environmentTagUpdatePermissionService = environmentTagUpdatePermissionService;
+        this.flowLogService = flowLogService;
+        this.flowNameFormatService = flowNameFormatService;
         this.maintenanceWindowScheduleService = maintenanceWindowScheduleService;
     }
 
     public EnvironmentDto edit(Environment environment, EnvironmentEditDto editDto) {
+        if (isFreeIpaWriteBackByInternalActor(editDto)) {
+            LOGGER.debug("Skipping the running operation check on environment '{}' as the internal actor is writing FreeIPA properties back",
+                    environment.getName());
+        } else {
+            validateNoFlowRunning(environment);
+        }
         ValidationResult.ValidationResultBuilder validationBuilder = ValidationResult.builder();
         editDescriptionIfChanged(environment, editDto);
         editTelemetryIfChanged(environment, editDto);
@@ -261,12 +281,12 @@ public class EnvironmentModificationService {
     public EnvironmentDto updateAzureResourceEncryptionParametersByEnvironmentName(String accountId, String environmentName,
             UpdateAzureResourceEncryptionDto dto) {
         Environment environment = getEnvironment(accountId, NameOrCrn.ofName(environmentName));
-        return updateAzureResourceEncryptionParameters(accountId, environmentName, dto.getAzureResourceEncryptionParametersDto(), environment);
+        return updateAzureResourceEncryptionParameters(environmentName, dto.getAzureResourceEncryptionParametersDto(), environment);
     }
 
     public EnvironmentDto updateAzureResourceEncryptionParametersByEnvironmentCrn(String accountId, String crn, UpdateAzureResourceEncryptionDto dto) {
         Environment environment = getEnvironment(accountId, NameOrCrn.ofCrn(crn));
-        return updateAzureResourceEncryptionParameters(accountId, crn, dto.getAzureResourceEncryptionParametersDto(), environment);
+        return updateAzureResourceEncryptionParameters(crn, dto.getAzureResourceEncryptionParametersDto(), environment);
     }
 
     public EnvironmentDto changeTelemetryFeaturesByEnvironmentName(String accountId, String environmentName,
@@ -399,7 +419,35 @@ public class EnvironmentModificationService {
         return environmentService.updateTags(environment, tags);
     }
 
+    /**
+     * Flow handlers hold a loaded {@link Environment} across slow cloud calls and save it when they are done, so a write arriving from the API in the
+     * meantime either breaks the flow on the optimistic lock or is silently overwritten by it. Reject the write instead, the same way the flow engine
+     * rejects a second flow.
+     */
+    @VisibleForTesting
+    void validateNoFlowRunning(Environment environment) {
+        Set<FlowLogIdWithTypeAndTimestamp> runningFlows = flowLogService.findAllRunningFlowsByResourceId(environment.getId());
+        if (!runningFlows.isEmpty()) {
+            throw new FlowsAlreadyRunningException(String.format("Request not allowed, environment '%s' already has a running operation. "
+                    + "Running operation(s): [%s]", environment.getName(), flowNameFormatService.formatFlows(runningFlows)));
+        }
+    }
+
+    /**
+     * FreeIPA writes its node count, multi AZ flag and platform variant back through the edit API at the end of its own flows. Those flows belong to the
+     * FreeIPA service, so {@link #validateNoFlowRunning(Environment)} never sees them and would reject the write-back whenever an environment flow happens
+     * to overlap, which fails the FreeIPA flow. Only that write-back is exempt: nothing else edits an environment as the internal actor, and a broader
+     * exemption would quietly reopen the window the check closes.
+     */
+    private boolean isFreeIpaWriteBackByInternalActor(EnvironmentEditDto editDto) {
+        String userCrn = ThreadBasedUserCrnProvider.getUserCrn();
+        return Crn.isCrn(userCrn)
+                && RegionAwareInternalCrnGeneratorUtil.isInternalCrn(userCrn)
+                && (editDto.getFreeipaNodeCount() != null || editDto.getFreeIpaEnableMultiAz() != null || editDto.getFreeIpaPlatformVariant() != null);
+    }
+
     private EnvironmentDto changeCredential(String accountId, String environmentName, EnvironmentChangeCredentialDto dto, Environment environment) {
+        validateNoFlowRunning(environment);
         Credential credential = credentialService.getByNameForAccountId(dto.getCredentialName(), accountId, ENVIRONMENT);
         environment.setCredential(credential);
         LOGGER.debug("About to change credential on environment \"{}\"", environmentName);
@@ -407,8 +455,9 @@ public class EnvironmentModificationService {
         return environmentDtoConverter.environmentToDto(saved);
     }
 
-    private EnvironmentDto updateAzureResourceEncryptionParameters(String accountId, String environmentName, AzureResourceEncryptionParametersDto dto,
+    private EnvironmentDto updateAzureResourceEncryptionParameters(String environmentName, AzureResourceEncryptionParametersDto dto,
             Environment environment) {
+        validateNoFlowRunning(environment);
         AzureParameters azureParameters = (AzureParameters) environment.getParameters();
         if (dto.getEncryptionKeyUrl() != null) {
             if (azureParameters.getEncryptionKeyUrl() == null ||
@@ -447,6 +496,7 @@ public class EnvironmentModificationService {
     }
 
     private EnvironmentDto changeTelemetryFeatures(EnvironmentFeatures features, Environment environment) {
+        validateNoFlowRunning(environment);
         EnvironmentTelemetry telemetry = environment.getTelemetry();
         if (telemetry != null) {
             EnvironmentFeatures actualFeatures = telemetry.getFeatures();

@@ -54,6 +54,7 @@ import com.sequenceiq.cloudbreak.cloud.model.CloudSubnet;
 import com.sequenceiq.cloudbreak.cloud.model.encryption.CreatedDiskEncryptionSet;
 import com.sequenceiq.cloudbreak.common.json.Json;
 import com.sequenceiq.cloudbreak.event.ResourceEvent;
+import com.sequenceiq.cloudbreak.exception.FlowsAlreadyRunningException;
 import com.sequenceiq.cloudbreak.validation.ValidationResult;
 import com.sequenceiq.environment.api.v1.environment.model.request.EnvironmentMaintenanceWindowScheduleEditRequest;
 import com.sequenceiq.environment.credential.domain.Credential;
@@ -104,6 +105,9 @@ import com.sequenceiq.environment.proxy.service.ProxyConfigModificationService;
 import com.sequenceiq.environment.proxy.service.ProxyConfigService;
 import com.sequenceiq.flow.api.model.FlowIdentifier;
 import com.sequenceiq.flow.api.model.FlowType;
+import com.sequenceiq.flow.core.FlowLogService;
+import com.sequenceiq.flow.domain.FlowLogIdWithTypeAndTimestamp;
+import com.sequenceiq.flow.service.FlowNameFormatService;
 import com.sequenceiq.freeipa.api.v1.dns.DnsV1Endpoint;
 import com.sequenceiq.freeipa.api.v1.dns.model.AddDnsZoneForSubnetsResponse;
 import com.sequenceiq.freeipa.api.v1.freeipa.stack.model.describe.DescribeFreeIpaResponse;
@@ -121,6 +125,10 @@ class EnvironmentModificationServiceTest {
     private static final String USER = UUID.randomUUID().toString();
 
     private static final String CRN = "crn:altus:iam:us-west-1:" + ACCOUNT_ID + ":user:" + USER;
+
+    private static final String INTERNAL_ACTOR_CRN = "crn:altus:iam:us-west-1:altus:user:__internal__actor__";
+
+    private static final Long ENVIRONMENT_ID = 1L;
 
     @Inject
     private EnvironmentModificationService environmentModificationServiceUnderTest;
@@ -187,6 +195,12 @@ class EnvironmentModificationServiceTest {
 
     @MockitoBean
     private EnvironmentTagUpdatePermissionService environmentTagUpdatePermissionService;
+
+    @MockitoBean
+    private FlowLogService flowLogService;
+
+    @MockitoBean
+    private FlowNameFormatService flowNameFormatService;
 
     @MockitoBean
     private ObjectProvider<EnvironmentMaintenanceWindowScheduleService> maintenanceWindowScheduleService;
@@ -1613,6 +1627,137 @@ class EnvironmentModificationServiceTest {
         verify(environmentMaintenanceWindowScheduleService, never()).restoreEnvironmentSchedule(anyString(), any());
         verify(environmentMaintenanceWindowScheduleService, never()).applyEnvironmentScheduleOnEdit(anyString(), any());
         verify(environmentMaintenanceWindowScheduleService, never()).clearEnvironmentScheduleIfPresent(anyString());
+    }
+
+    @Test
+    void editRejectedWhenEnvironmentHasRunningOperation() {
+        Environment environment = environmentWithRunningFlow();
+        EnvironmentEditDto editDto = EnvironmentEditDto.builder()
+                .withAccountId(ACCOUNT_ID)
+                .build();
+
+        FlowsAlreadyRunningException exception = assertThrows(FlowsAlreadyRunningException.class,
+                () -> environmentModificationServiceUnderTest.edit(environment, editDto));
+
+        assertEquals("Request not allowed, environment 'envname' already has a running operation. Running operation(s): [environment creation]",
+                exception.getMessage());
+        verify(environmentService, never()).save(any());
+    }
+
+    @Test
+    void editAllowedForInternalActorFreeIpaWriteBackWhenEnvironmentHasRunningOperation() {
+        Environment environment = environmentWithRunningFlow();
+        EnvironmentEditDto editDto = EnvironmentEditDto.builder()
+                .withAccountId(ACCOUNT_ID)
+                .withFreeIpaPlatformVariant("AWS_NATIVE")
+                .build();
+
+        ThreadBasedUserCrnProvider.doAs(INTERNAL_ACTOR_CRN, () -> environmentModificationServiceUnderTest.edit(environment, editDto));
+
+        verify(environmentService).save(environment);
+        assertEquals("AWS_NATIVE", environment.getFreeIpaPlatformVariant());
+    }
+
+    @Test
+    void editRejectedForInternalActorWithoutFreeIpaChangeWhenEnvironmentHasRunningOperation() {
+        Environment environment = environmentWithRunningFlow();
+        EnvironmentEditDto editDto = EnvironmentEditDto.builder()
+                .withAccountId(ACCOUNT_ID)
+                .withDescription("new description")
+                .build();
+
+        assertThrows(FlowsAlreadyRunningException.class,
+                () -> ThreadBasedUserCrnProvider.doAs(INTERNAL_ACTOR_CRN, () -> environmentModificationServiceUnderTest.edit(environment, editDto)));
+
+        verify(environmentService, never()).save(any());
+    }
+
+    @Test
+    void changeCredentialByEnvironmentNameRejectedWhenEnvironmentHasRunningOperation() {
+        Environment environment = environmentWithRunningFlow();
+        EnvironmentChangeCredentialDto environmentChangeDto = EnvironmentChangeCredentialDto.builder()
+                .withCredentialName("credentialName")
+                .build();
+        when(environmentService.findByNameAndAccountIdAndArchivedIsFalse(ENVIRONMENT_NAME, ACCOUNT_ID)).thenReturn(Optional.of(environment));
+
+        assertThrows(FlowsAlreadyRunningException.class,
+                () -> environmentModificationServiceUnderTest.changeCredentialByEnvironmentName(ACCOUNT_ID, ENVIRONMENT_NAME, environmentChangeDto));
+
+        verify(environmentService, never()).save(any());
+    }
+
+    @Test
+    void changeCredentialByEnvironmentNameRejectedForInternalActorWhenEnvironmentHasRunningOperation() {
+        Environment environment = environmentWithRunningFlow();
+        EnvironmentChangeCredentialDto environmentChangeDto = EnvironmentChangeCredentialDto.builder()
+                .withCredentialName("credentialName")
+                .build();
+        when(environmentService.findByNameAndAccountIdAndArchivedIsFalse(ENVIRONMENT_NAME, ACCOUNT_ID)).thenReturn(Optional.of(environment));
+
+        assertThrows(FlowsAlreadyRunningException.class, () -> ThreadBasedUserCrnProvider.doAs(INTERNAL_ACTOR_CRN,
+                () -> environmentModificationServiceUnderTest.changeCredentialByEnvironmentName(ACCOUNT_ID, ENVIRONMENT_NAME, environmentChangeDto)));
+
+        verify(environmentService, never()).save(any());
+    }
+
+    @Test
+    void changeTelemetryFeaturesByEnvironmentCrnRejectedWhenEnvironmentHasRunningOperation() {
+        Environment environment = environmentWithRunningFlow();
+        environment.setTelemetry(new EnvironmentTelemetry());
+        when(environmentService.findByResourceCrnAndAccountIdAndArchivedIsFalse(CRN, ACCOUNT_ID)).thenReturn(Optional.of(environment));
+
+        assertThrows(FlowsAlreadyRunningException.class,
+                () -> environmentModificationServiceUnderTest.changeTelemetryFeaturesByEnvironmentCrn(ACCOUNT_ID, CRN, new EnvironmentFeatures()));
+
+        verify(environmentService, never()).save(any());
+    }
+
+    @Test
+    void updateAzureResourceEncryptionParametersByEnvironmentCrnRejectedWhenEnvironmentHasRunningOperation() {
+        Environment environment = environmentWithRunningFlow();
+        environment.setParameters(new AzureParameters());
+        UpdateAzureResourceEncryptionDto updateAzureResourceEncryptionDto = UpdateAzureResourceEncryptionDto.builder()
+                .withAzureResourceEncryptionParametersDto(AzureResourceEncryptionParametersDto.builder()
+                        .withEncryptionKeyUrl("dummyKeyUrl")
+                        .build())
+                .build();
+        when(environmentService.findByResourceCrnAndAccountIdAndArchivedIsFalse(CRN, ACCOUNT_ID)).thenReturn(Optional.of(environment));
+
+        assertThrows(FlowsAlreadyRunningException.class, () -> environmentModificationServiceUnderTest
+                .updateAzureResourceEncryptionParametersByEnvironmentCrn(ACCOUNT_ID, CRN, updateAzureResourceEncryptionDto));
+
+        verify(environmentEncryptionService, never()).createEncryptionResources(any());
+        verify(azureParametersRepository, never()).save(any());
+    }
+
+    @Test
+    void updateAzureResourceEncryptionParametersByEnvironmentCrnRejectedForInternalActorWhenEnvironmentHasRunningOperation() {
+        Environment environment = environmentWithRunningFlow();
+        environment.setParameters(new AzureParameters());
+        UpdateAzureResourceEncryptionDto updateAzureResourceEncryptionDto = UpdateAzureResourceEncryptionDto.builder()
+                .withAzureResourceEncryptionParametersDto(AzureResourceEncryptionParametersDto.builder()
+                        .withEncryptionKeyUrl("dummyKeyUrl")
+                        .build())
+                .build();
+        when(environmentService.findByResourceCrnAndAccountIdAndArchivedIsFalse(CRN, ACCOUNT_ID)).thenReturn(Optional.of(environment));
+
+        assertThrows(FlowsAlreadyRunningException.class, () -> ThreadBasedUserCrnProvider.doAs(INTERNAL_ACTOR_CRN,
+                () -> environmentModificationServiceUnderTest.updateAzureResourceEncryptionParametersByEnvironmentCrn(ACCOUNT_ID, CRN,
+                        updateAzureResourceEncryptionDto)));
+
+        verify(environmentEncryptionService, never()).createEncryptionResources(any());
+        verify(azureParametersRepository, never()).save(any());
+    }
+
+    private Environment environmentWithRunningFlow() {
+        Environment environment = new Environment();
+        environment.setId(ENVIRONMENT_ID);
+        environment.setName(ENVIRONMENT_NAME);
+        environment.setAccountId(ACCOUNT_ID);
+        Set<FlowLogIdWithTypeAndTimestamp> runningFlows = Set.of(mock(FlowLogIdWithTypeAndTimestamp.class));
+        when(flowLogService.findAllRunningFlowsByResourceId(ENVIRONMENT_ID)).thenReturn(runningFlows);
+        when(flowNameFormatService.formatFlows(runningFlows)).thenReturn("environment creation");
+        return environment;
     }
 
     private void stubMaintenanceScheduleEditValidation(EnvironmentEditDto editDto) {
