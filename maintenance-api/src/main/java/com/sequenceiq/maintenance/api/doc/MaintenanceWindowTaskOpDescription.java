@@ -35,7 +35,11 @@ public final class MaintenanceWindowTaskOpDescription {
 
     public static final String REPORT_RUN_OUTCOME_NOTES = NOTES
             + " Called by submitter services after HTTP 202 dispatch when long-running work finishes."
-            + " Only RUNNING runs accept COMPLETED or FAILED; FAILED requires errorDetail.";
+            + " Only RUNNING runs accept COMPLETED or FAILED; FAILED requires errorDetail."
+            + " Re-reporting the outcome the run already has is a no-op."
+            + " Send attempt from the dispatch request: a report for an attempt that is no longer current returns 409 Conflict."
+            + " A run whose outcome is not reported within the reconciler timeout is failed by the maintenance service and may"
+            + " be dispatched again as a new attempt; without attempt, a late report is applied to whatever attempt is current.";
 
     public static final String RUN_ID = "Maintenance window run id returned by the dispatch response";
 

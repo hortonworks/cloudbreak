@@ -101,7 +101,7 @@ public interface MaintenanceWindowTaskEndpoint {
             @ApiResponse(responseCode = "200", description = "Run outcome recorded", useReturnTypeSchema = true),
             @ApiResponse(responseCode = "400", description = "Invalid request"),
             @ApiResponse(responseCode = "404", description = "Task or run not found"),
-            @ApiResponse(responseCode = "409", description = "Conflicting terminal outcome or concurrent modification")
+            @ApiResponse(responseCode = "409", description = "Conflicting terminal outcome, attempt no longer current, or concurrent modification")
     })
     MaintenanceWindowRunResponse reportRunOutcome(
             @QueryParam("accountId") @NotEmpty String accountId,
