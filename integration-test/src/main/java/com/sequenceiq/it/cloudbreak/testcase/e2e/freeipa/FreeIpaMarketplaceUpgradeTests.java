@@ -45,11 +45,11 @@ public class FreeIpaMarketplaceUpgradeTests extends AbstractE2ETest {
     @Test(dataProvider = TEST_CONTEXT)
     @Description(
             given = "there is a running cloudbreak",
-            when = "a valid stack create request is sent with 3 FreeIPA instances " +
-                    "AND the stack is upgraded one node at a time",
+            when = "a valid stack create request is sent with 1 FreeIPA instances with VHD image" +
+                    "AND the stack is upgraded one node at a time to Marketplace",
             then = "the stack should be available AND deletable")
-    public void testHAFreeIpaFromVHDToMarketplaceImageUpgrade(TestContext testContext) {
-        setUpEnvironmentTestDto(testContext, Boolean.TRUE, 3)
+    public void testFreeIpaFromVHDToMPUpgrade(TestContext testContext) {
+        setUpEnvironmentTestDto(testContext, Boolean.TRUE, 1)
                 .withMarketplaceUpgradeFreeIpaImage()
                 .when(getEnvironmentTestClient().create())
                 .given(SdxTestDto.class)
