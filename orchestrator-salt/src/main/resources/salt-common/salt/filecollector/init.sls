@@ -57,7 +57,7 @@ include:
     - failhard: True
 {% endif %}
 
-{% if not filecollector.skipValidation and filecollector.destination == "CLOUD_STORAGE" %}
+{% if filecollector.validateCloudStorage %}
 create_test_cloud_storage_file:
   cmd.run:
     - name: echo testcloudstorage > /tmp/.test_cloud_storage_upload.txt
@@ -70,6 +70,11 @@ test_s3_put:
     - failhard: True
 {% elif "abfs" in filecollector.cloudStorageUploadParams %}
 test_abfs_put:
+  cmd.run:
+    - name: "cdp-telemetry storage {{ filecollector.testCloudStorageUploadParams }}"
+    - failhard: True
+{% elif "gcs" in filecollector.cloudStorageUploadParams %}
+test_gcs_put:
   cmd.run:
     - name: "cdp-telemetry storage {{ filecollector.testCloudStorageUploadParams }}"
     - failhard: True

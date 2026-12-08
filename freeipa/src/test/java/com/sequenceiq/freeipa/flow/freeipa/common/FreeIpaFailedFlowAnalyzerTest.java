@@ -37,8 +37,7 @@ class FreeIpaFailedFlowAnalyzerTest {
         lenient().when(validationProperties.getFailedMessages()).thenReturn(Set.of(
                 "Validation failed",
                 "Modify its 'disableApiTermination' instance attribute and try again",
-                "Testing s3 put",
-                "Testing abfs write failed",
+                "logs location failed. The identity of this host needs write access",
                 "Please check you connection against",
                 "Cloudera DataBus API network connectivity check failed",
                 "Failed to upload freeipa backup to object storage",

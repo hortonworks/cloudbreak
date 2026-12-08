@@ -75,6 +75,13 @@
     {% set skip_validation = True %}
 {% endif %}
 
+{% set cloud_storage_validation_hosts = salt['pillar.get']('filecollector:cloudStorageValidationHosts', []) %}
+{% if destination == "CLOUD_STORAGE" and (not skip_validation or salt['grains.get']('id') in cloud_storage_validation_hosts) %}
+    {% set validate_cloud_storage = True %}
+{% else %}
+    {% set validate_cloud_storage = False %}
+{% endif %}
+
 {% set skip_workspace_cleanup_on_startup = False %}
 {% if salt['pillar.get']('filecollector:skipWorkspaceCleanupOnStartup') %}
     {% set skip_workspace_cleanup_on_startup = True %}
@@ -147,6 +154,7 @@
     "includeSeLinuxReport": include_selinux_report,
     "updatePackage": update_package,
     "skipValidation": skip_validation,
+    "validateCloudStorage": validate_cloud_storage,
     "skipWorkspaceCleanupOnStartup": skip_workspace_cleanup_on_startup,
     "proxyUrl": proxy_full_url,
     "proxyProtocol": proxy_protocol,

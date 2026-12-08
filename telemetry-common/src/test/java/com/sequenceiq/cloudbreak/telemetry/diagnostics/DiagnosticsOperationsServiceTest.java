@@ -1,5 +1,6 @@
 package com.sequenceiq.cloudbreak.telemetry.diagnostics;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -12,11 +13,13 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
@@ -87,6 +90,57 @@ public class DiagnosticsOperationsServiceTest {
         given(metadata.getNodes()).willReturn(new HashSet<>());
         // WHEN
         underTest.init(STACK_ID, diagnosticParameters(DiagnosticsDestination.SUPPORT));
+        // THEN
+        verify(telemetryOrchestrator, times(0)).initDiagnosticCollection(anyList(), anySet(), anyMap(), any());
+    }
+
+    @Test
+    public void testInitOnCloudStorageWhenValidationIsSkipped() throws Exception {
+        // GIVEN
+        given(orchestratorMetadataProvider.getOrchestratorMetadata(STACK_ID)).willReturn(metadata);
+        given(metadata.getNodes()).willReturn(nodesInHostGroups());
+        DiagnosticParameters parameters = cloudStorageDiagnosticParameters(true);
+        // WHEN
+        underTest.init(STACK_ID, parameters);
+        // THEN
+        assertEquals(Set.of("core0", "idbroker0", "master0"), parameters.getCloudStorageValidationHosts());
+        assertEquals(Set.of("core0", "idbroker0", "master0"), getCloudStorageValidationHostsFromInitProperties());
+    }
+
+    @Test
+    public void testInitOnCloudStorageWhenValidationIsNotSkipped() throws Exception {
+        // GIVEN
+        given(orchestratorMetadataProvider.getOrchestratorMetadata(STACK_ID)).willReturn(metadata);
+        given(metadata.getNodes()).willReturn(nodesInHostGroups());
+        DiagnosticParameters parameters = cloudStorageDiagnosticParameters(false);
+        // WHEN
+        underTest.init(STACK_ID, parameters);
+        // THEN
+        assertTrue(parameters.getCloudStorageValidationHosts().isEmpty());
+        assertTrue(getCloudStorageValidationHostsFromInitProperties().isEmpty());
+    }
+
+    @Test
+    public void testInitWhenValidationIsSkippedAndDestinationIsNotCloudStorage() throws Exception {
+        // GIVEN
+        given(orchestratorMetadataProvider.getOrchestratorMetadata(STACK_ID)).willReturn(metadata);
+        given(metadata.getNodes()).willReturn(nodesInHostGroups());
+        DiagnosticParameters parameters = cloudStorageDiagnosticParameters(true);
+        parameters.setDestination(DiagnosticsDestination.SUPPORT);
+        // WHEN
+        underTest.init(STACK_ID, parameters);
+        // THEN
+        assertTrue(parameters.getCloudStorageValidationHosts().isEmpty());
+        assertTrue(getCloudStorageValidationHostsFromInitProperties().isEmpty());
+    }
+
+    @Test
+    public void testInitOnCloudStorageWithoutNodes() throws Exception {
+        // GIVEN
+        given(orchestratorMetadataProvider.getOrchestratorMetadata(STACK_ID)).willReturn(metadata);
+        given(metadata.getNodes()).willReturn(new HashSet<>());
+        // WHEN
+        underTest.init(STACK_ID, cloudStorageDiagnosticParameters(true));
         // THEN
         verify(telemetryOrchestrator, times(0)).initDiagnosticCollection(anyList(), anySet(), anyMap(), any());
     }
@@ -243,5 +297,28 @@ public class DiagnosticsOperationsServiceTest {
         Set<Node> nodes = new HashSet<>();
         nodes.add(new Node("host1", null, null, null, "host1", null, null));
         return nodes;
+    }
+
+    private DiagnosticParameters cloudStorageDiagnosticParameters(boolean skipValidation) {
+        DiagnosticParameters result = new DiagnosticParameters();
+        result.setDestination(DiagnosticsDestination.CLOUD_STORAGE);
+        result.setSkipValidation(skipValidation);
+        return result;
+    }
+
+    private Set<Node> nodesInHostGroups() {
+        return Set.of(
+                new Node("10.0.0.1", null, null, null, "idbroker1", "idbroker"),
+                new Node("10.0.0.2", null, null, null, "idbroker0", "idbroker"),
+                new Node("10.0.0.3", null, null, null, "master0", "master"),
+                new Node("10.0.0.4", null, null, null, "core1", "core"),
+                new Node("10.0.0.5", null, null, null, "core0", "core"));
+    }
+
+    private Set<String> getCloudStorageValidationHostsFromInitProperties() throws Exception {
+        ArgumentCaptor<Map<String, Object>> propertiesCaptor = ArgumentCaptor.forClass(Map.class);
+        verify(telemetryOrchestrator).initDiagnosticCollection(anyList(), anySet(), propertiesCaptor.capture(), any());
+        Map<String, Object> fileCollectorProperties = (Map<String, Object>) propertiesCaptor.getValue().get(DiagnosticParameters.DEFAULT_ROOT);
+        return (Set<String>) fileCollectorProperties.get("cloudStorageValidationHosts");
     }
 }

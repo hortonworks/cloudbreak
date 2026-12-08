@@ -2,8 +2,11 @@ package com.sequenceiq.cloudbreak.telemetry.diagnostics;
 
 import static com.sequenceiq.cloudbreak.telemetry.common.TelemetryCommonConfigView.DESIRED_CDP_TELEMETRY_VERSION;
 
+import java.util.Comparator;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
+import java.util.function.BinaryOperator;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
@@ -49,8 +52,13 @@ public class DiagnosticsOperationsService {
     private TelemetryUpgradeConfiguration telemetryUpgradeConfiguration;
 
     public void init(Long stackId, DiagnosticParameters parameters) throws CloudbreakOrchestratorFailedException {
-        executeDiagnosticsOperation(stackId, parameters, "init", (m, p) -> telemetryOrchestrator.initDiagnosticCollection(
-                m.getGatewayConfigs(), m.getNodes(), getPropertiesForUpgrade(p), m.getExitCriteriaModel()));
+        executeDiagnosticsOperation(stackId, parameters, "init", (m, p) -> {
+            if (DiagnosticsDestination.CLOUD_STORAGE.equals(p.getDestination()) && Boolean.TRUE.equals(p.getSkipValidation())) {
+                p.setCloudStorageValidationHosts(getOneHostnamePerHostGroup(m.getNodes()));
+                LOGGER.info("Cloud storage validation runs on one host per host group: {}", p.getCloudStorageValidationHosts());
+            }
+            telemetryOrchestrator.initDiagnosticCollection(m.getGatewayConfigs(), m.getNodes(), getPropertiesForUpgrade(p), m.getExitCriteriaModel());
+        });
     }
 
     public void collect(Long stackId, DiagnosticParameters parameters) throws CloudbreakOrchestratorFailedException {
@@ -171,6 +179,12 @@ public class DiagnosticsOperationsService {
         OrchestratorMetadata orchestratorMetadata = orchestratorMetadataProvider.getOrchestratorMetadata(stackId);
         return telemetryOrchestrator.collectUnresponsiveNodes(
                 orchestratorMetadata.getGatewayConfigs(), orchestratorMetadata.getNodes(), orchestratorMetadata.getExitCriteriaModel());
+    }
+
+    private Set<String> getOneHostnamePerHostGroup(Set<Node> nodes) {
+        Map<String, String> hostnameByHostGroup = nodes.stream()
+                .collect(Collectors.toMap(Node::getHostGroup, Node::getHostname, BinaryOperator.minBy(Comparator.naturalOrder())));
+        return new TreeSet<>(hostnameByHostGroup.values());
     }
 
     private OrchestratorMetadataFilter createMetadataFilter(DiagnosticParameters parameters) {

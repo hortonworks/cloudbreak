@@ -59,6 +59,8 @@ public class DiagnosticParameters {
 
     private Boolean skipValidation = Boolean.FALSE;
 
+    private Set<String> cloudStorageValidationHosts = new HashSet<>();
+
     private Boolean skipUnresponsiveHosts = Boolean.FALSE;
 
     private Boolean skipWorkspaceCleanupOnStartup = Boolean.FALSE;
@@ -113,6 +115,7 @@ public class DiagnosticParameters {
         parameters.put("includeSeLinuxReport", Optional.ofNullable(includeSeLinuxReport).orElse(false));
         parameters.put("updatePackage", Optional.ofNullable(updatePackage).orElse(false));
         parameters.put("skipValidation", Optional.ofNullable(skipValidation).orElse(false));
+        parameters.put("cloudStorageValidationHosts", cloudStorageValidationHosts);
         parameters.put("skipUnresponsiveHosts", Optional.ofNullable(skipUnresponsiveHosts).orElse(false));
         parameters.put("skipWorkspaceCleanupOnStartup", Optional.ofNullable(skipWorkspaceCleanupOnStartup).orElse(false));
         parameters.put("additionalLogs", additionalLogs);
@@ -205,6 +208,10 @@ public class DiagnosticParameters {
 
     public void setSkipValidation(Boolean skipValidation) {
         this.skipValidation = skipValidation;
+    }
+
+    public void setCloudStorageValidationHosts(Set<String> cloudStorageValidationHosts) {
+        this.cloudStorageValidationHosts = cloudStorageValidationHosts;
     }
 
     public void setSkipUnresponsiveHosts(Boolean skipUnresponsiveHosts) {
@@ -333,6 +340,10 @@ public class DiagnosticParameters {
 
     public Boolean getSkipValidation() {
         return skipValidation;
+    }
+
+    public Set<String> getCloudStorageValidationHosts() {
+        return cloudStorageValidationHosts;
     }
 
     public Boolean getSkipUnresponsiveHosts() {

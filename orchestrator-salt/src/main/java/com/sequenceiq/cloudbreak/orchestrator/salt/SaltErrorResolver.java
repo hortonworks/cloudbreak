@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 import jakarta.annotation.PostConstruct;
 
@@ -21,6 +22,10 @@ public class SaltErrorResolver {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(SaltErrorResolver.class);
 
+    private static final String STDERR_CAUSE_PLACEHOLDER = "{stderrCause}";
+
+    private static final Pattern STDERR_ERROR_LINE_PATTERN = Pattern.compile("^(?:(?:\\w+\\.)+\\w+|\\w*(?:Error|Exception)): (.+)$", Pattern.MULTILINE);
+
     private Map<String, String> errorMessages;
 
     private List<String> commandsWithStderrFailures;
@@ -29,7 +34,7 @@ public class SaltErrorResolver {
         String name = errors.get("Name");
         Optional<String> found = errorMessages.keySet().stream().filter(name::contains).findFirst();
         if (found.isPresent()) {
-            return errorMessages.get(found.get());
+            return replaceStderrCause(errorMessages.get(found.get()), errors.get("Stderr"));
         } else {
             found = commandsWithStderrFailures.stream().filter(name::contains).findFirst();
             if (found.isPresent() && errors.containsKey("Stderr")) {
@@ -37,6 +42,36 @@ public class SaltErrorResolver {
             }
         }
         return "Failed to execute: " + errors;
+    }
+
+    private String replaceStderrCause(String errorMessage, String stderr) {
+        if (!errorMessage.contains(STDERR_CAUSE_PLACEHOLDER)) {
+            return errorMessage;
+        }
+        String cause = getCauseErrorLine(stderr)
+                .map(errorLine -> "Cause: " + errorLine)
+                .orElse("");
+        return errorMessage.replace(STDERR_CAUSE_PLACEHOLDER, cause).strip();
+    }
+
+    private Optional<String> getCauseErrorLine(String stderr) {
+        if (stderr == null) {
+            return Optional.empty();
+        }
+        List<String> errorLines = STDERR_ERROR_LINE_PATTERN.matcher(stderr).results()
+                .map(errorLineMatch -> errorLineMatch.group(1).strip())
+                .toList();
+        if (errorLines.isEmpty()) {
+            return Optional.empty();
+        }
+        String lastErrorLine = errorLines.getLast();
+        if (errorLines.size() > 1) {
+            String previousErrorLine = errorLines.get(errorLines.size() - 2);
+            if (lastErrorLine.endsWith(previousErrorLine)) {
+                return Optional.of(previousErrorLine);
+            }
+        }
+        return Optional.of(lastErrorLine);
     }
 
     private String resolveMessageIfAvailable(Map<String, String> value) {
