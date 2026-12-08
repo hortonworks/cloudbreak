@@ -31,7 +31,7 @@ compatible() {
   local previous_build=$2
   local compat_results
   local compat_exit_code
-  local baseline_url="https://${service}-swagger.s3.${SERVICE_ZONE[$service]}.amazonaws.com/openapi-${previous_build}.json"
+  local baseline_url="https://${service}-swagger.s3.${SERVICE_ZONE[$service]}.amazonaws.com/${SERVICE_FOLDER[$service]}/openapi-${previous_build}.json"
   local baseline_file="./apidefinitions/${service}-openapi-${previous_build}.json"
   echo "Downloading ${service} ${previous_build} OpenAPI definition, if possible: ${baseline_url}"
   STATUSCODE=$(curl -kSs --write-out "%{http_code}" "${baseline_url}" -o "${baseline_file}")

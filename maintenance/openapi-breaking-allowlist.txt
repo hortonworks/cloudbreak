@@ -32,3 +32,15 @@ in API POST /v1/maintenance/schedules the 'scopeId' request property's minLength
 in API POST /v1/maintenance/schedules the 'scopeType' request property's minLength was increased from '0' to '1'
 in API PUT /internal/maintenance-schedules/scope/{scopeType}/scopeId/{scopeId}/restore the 'scopeId' request property's minLength was increased from '0' to '1'
 in API PUT /internal/maintenance-schedules/scope/{scopeType}/scopeId/{scopeId}/restore the 'scopeType' request property's minLength was increased from '0' to '1'
+
+# Same cause (CB-35265): minLength now emitted from the existing @NotEmpty annotations on the
+# internal schedule endpoints. Surfaced once the gate compared against the 2.118.0 baseline (CB-36113).
+in API DELETE /internal/maintenance-schedules/scope/{scopeType}/scopeId/{scopeId} for the 'query' request parameter 'accountId', the minLength was increased from '0' to '1'
+in API DELETE /internal/maintenance-schedules/scope/{scopeType}/scopeId/{scopeId} for the 'query' request parameter 'initiatorUserCrn', the minLength was increased from '0' to '1'
+in API GET /internal/maintenance-schedules/effective/exists for the 'query' request parameter 'accountId', the minLength was increased from '0' to '1'
+in API GET /internal/maintenance-schedules/effective/exists for the 'query' request parameter 'resourceCrn', the minLength was increased from '0' to '1'
+in API POST /internal/maintenance-schedules for the 'query' request parameter 'accountId', the minLength was increased from '0' to '1'
+in API POST /internal/maintenance-schedules for the 'query' request parameter 'initiatorUserCrn', the minLength was increased from '0' to '1'
+in API POST /internal/maintenance-schedules the 'scopeId' request property's minLength was increased from '0' to '1'
+in API POST /internal/maintenance-schedules the 'scopeType' request property's minLength was increased from '0' to '1'
+in API PUT /internal/maintenance-schedules/scope/{scopeType}/scopeId/{scopeId}/restore for the 'query' request parameter 'initiatorUserCrn', the minLength was increased from '0' to '1'
