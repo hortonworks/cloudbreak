@@ -127,7 +127,7 @@ public class MaintenanceWindowDispatchTickService {
                 task, schedule, occurrence, policyRevision, evaluation.priorRun());
         MaintenanceTaskSubmitterDispatchResult executeResult = submitterClient.invokeExecuteCallback(
                 task, run, schedule, occurrence, policyRevision);
-        runService.applySubmitterOutcome(task, run, executeResult);
+        runService.applySubmitterOutcome(task.getAccountId(), task.getId(), run.getId(), executeResult);
         LOGGER.info("Dispatched maintenance task id={} runId={} windowStart={} outcome={}",
                 task.getId(), run.getId(), occurrence.windowStart(), executeResult.outcome());
     }

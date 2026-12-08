@@ -125,6 +125,17 @@ class MaintenanceWindowScheduleValidatorTest {
         validator.validatePreview(draft, true);
     }
 
+    @Test
+    void validateRejectsScheduleWhoseWindowOverlapsItsNextOccurrence() {
+        MaintenanceWindowSchedule schedule = weeklySchedule("default");
+        // A weekly window longer than the 7-day period makes consecutive occurrences overlap. There is no max-duration
+        // rule (only a 60-minute minimum), so this overlap check is the sole guard against a duration that exceeds the
+        // recurrence period (e.g. a weekly schedule with a multi-day window, or a daily cron with a >24h window).
+        schedule.setDurationMinutes(7 * 24 * 60 + 1);
+        BadRequestException exception = assertThrows(BadRequestException.class, () -> validator.validate(schedule));
+        assertThat(exception.getMessage()).contains("overlaps");
+    }
+
     private MaintenanceWindowSchedule weeklySchedule(String name) {
         MaintenanceWindowSchedule schedule = new MaintenanceWindowSchedule();
         schedule.setAccountId(ACCOUNT_ID);

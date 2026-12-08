@@ -158,6 +158,9 @@ class MaintenanceOccurrenceCalculatorTest {
 
     @Test
     void expandWeeklyOccurrencesAcrossDstSpringForward() {
+        // 2025-03-09 is the US spring-forward day: 02:00-02:59 does not exist (clocks jump 02:00 EST -> 03:00 EDT). A
+        // 02:30 local start falls in the gap, so atZone shifts it forward an hour to 03:30 EDT (07:30Z) rather than
+        // inventing a non-existent instant. The following week (2025-03-16) is normal EDT, so 02:30 = 06:30Z.
         MaintenanceWindowSchedule schedule = new MaintenanceWindowSchedule();
         schedule.setRecurrenceKind(MaintenanceRecurrenceKind.WEEKLY);
         schedule.setTimezone("America/New_York");
@@ -170,8 +173,96 @@ class MaintenanceOccurrenceCalculatorTest {
         List<WindowOccurrence> occurrences = calculator.expandOccurrences(schedule, rangeStart, rangeEnd);
 
         assertThat(occurrences).hasSize(5);
+        // Gap day: 02:30 shifted to 03:30 EDT.
         assertThat(occurrences.get(1).windowStart()).isEqualTo(Instant.parse("2025-03-09T07:30:00Z").toEpochMilli());
+        // Normal week: 02:30 EDT.
         assertThat(occurrences.get(2).windowStart()).isEqualTo(Instant.parse("2025-03-16T06:30:00Z").toEpochMilli());
+    }
+
+    @Test
+    void expandWeeklyResolvesSingleCanonicalStartAcrossDstFallBack() {
+        // 2025-11-02 is the US fall-back day: 01:00-01:59 occurs twice (EDT -04:00, then EST -05:00). A 01:30 window
+        // must resolve to ONE canonical instant (the earlier EDT offset, 05:30Z), not two.
+        MaintenanceWindowSchedule schedule = new MaintenanceWindowSchedule();
+        schedule.setRecurrenceKind(MaintenanceRecurrenceKind.WEEKLY);
+        schedule.setTimezone("America/New_York");
+        schedule.setDurationMinutes(120);
+        schedule.setStartLocalTime("01:30");
+        schedule.setDayOfWeek(DayOfWeek.SUNDAY);
+
+        List<WindowOccurrence> weekend = calculator.expandOccurrences(
+                schedule, Instant.parse("2025-11-01T00:00:00Z").toEpochMilli(), Instant.parse("2025-11-03T00:00:00Z").toEpochMilli());
+        assertThat(weekend).hasSize(1);
+        assertThat(weekend.get(0).windowStart()).isEqualTo(Instant.parse("2025-11-02T05:30:00Z").toEpochMilli());
+
+        // A range beginning after the canonical start must NOT resurrect the window at the post-transition offset
+        // (01:30 EST = 06:30Z). Before the fix the first occurrence carried the range-start offset and produced 06:30Z.
+        List<WindowOccurrence> afterCanonicalStart = calculator.expandOccurrences(
+                schedule, Instant.parse("2025-11-02T06:00:00Z").toEpochMilli(), Instant.parse("2025-11-03T00:00:00Z").toEpochMilli());
+        assertThat(afterCanonicalStart).isEmpty();
+    }
+
+    @Test
+    void findOccurrenceContainingIsStableAcrossDstFallBack() {
+        MaintenanceWindowSchedule schedule = new MaintenanceWindowSchedule();
+        schedule.setRecurrenceKind(MaintenanceRecurrenceKind.WEEKLY);
+        schedule.setTimezone("America/New_York");
+        schedule.setDurationMinutes(120);
+        schedule.setStartLocalTime("01:30");
+        schedule.setDayOfWeek(DayOfWeek.SUNDAY);
+
+        long canonicalStart = Instant.parse("2025-11-02T05:30:00Z").toEpochMilli();
+        for (String now : List.of("2025-11-02T05:30:00Z", "2025-11-02T06:30:00Z", "2025-11-02T07:29:00Z")) {
+            long nowMs = Instant.parse(now).toEpochMilli();
+            assertThat(calculator.findOccurrenceContaining(schedule, nowMs).orElseThrow().windowStart())
+                    .as("now=%s", now)
+                    .isEqualTo(canonicalStart);
+        }
+        // windowEnd (07:30Z) is exclusive.
+        assertThat(calculator.findOccurrenceContaining(schedule, Instant.parse("2025-11-02T07:30:00Z").toEpochMilli())).isEmpty();
+    }
+
+    @Test
+    void expandMonthlyNthWeekdayResolvesSingleCanonicalStartAcrossDstFallBack() {
+        // 2026-11-01 is both the US fall-back day and the 1st Sunday of November, and the fall-back is on the 1st of the
+        // month - the case the monthly code can get wrong. A 01:30 window must resolve to the earlier (EDT) offset
+        // 05:30Z regardless of where the range starts; before the fix a range starting after the transition gave 06:30Z.
+        MaintenanceWindowSchedule schedule = new MaintenanceWindowSchedule();
+        schedule.setRecurrenceKind(MaintenanceRecurrenceKind.MONTHLY_NTH_WEEKDAY);
+        schedule.setTimezone("America/New_York");
+        schedule.setDurationMinutes(120);
+        schedule.setStartLocalTime("01:30");
+        schedule.setDayOfWeek(DayOfWeek.SUNDAY);
+        schedule.setWeekOrdinal(1);
+
+        List<WindowOccurrence> occurrences = calculator.expandOccurrences(
+                schedule, Instant.parse("2026-11-01T04:00:00Z").toEpochMilli(), Instant.parse("2026-11-02T00:00:00Z").toEpochMilli());
+        assertThat(occurrences).hasSize(1);
+        assertThat(occurrences.get(0).windowStart()).isEqualTo(Instant.parse("2026-11-01T05:30:00Z").toEpochMilli());
+
+        // A range beginning after the canonical start must not resurrect the window at the post-transition offset.
+        assertThat(calculator.expandOccurrences(
+                schedule, Instant.parse("2026-11-01T06:00:00Z").toEpochMilli(), Instant.parse("2026-11-02T00:00:00Z").toEpochMilli()))
+                .isEmpty();
+    }
+
+    @Test
+    void expandMonthlyDayOfMonthResolvesSingleCanonicalStartAcrossDstFallBack() {
+        MaintenanceWindowSchedule schedule = new MaintenanceWindowSchedule();
+        schedule.setRecurrenceKind(MaintenanceRecurrenceKind.MONTHLY_DAY_OF_MONTH);
+        schedule.setTimezone("America/New_York");
+        schedule.setDurationMinutes(120);
+        schedule.setStartLocalTime("01:30");
+        schedule.setDayOfMonth(1);
+
+        List<WindowOccurrence> occurrences = calculator.expandOccurrences(
+                schedule, Instant.parse("2026-11-01T04:00:00Z").toEpochMilli(), Instant.parse("2026-11-02T00:00:00Z").toEpochMilli());
+        assertThat(occurrences).hasSize(1);
+        assertThat(occurrences.get(0).windowStart()).isEqualTo(Instant.parse("2026-11-01T05:30:00Z").toEpochMilli());
+
+        assertThat(calculator.expandOccurrences(
+                schedule, Instant.parse("2026-11-01T06:00:00Z").toEpochMilli(), Instant.parse("2026-11-02T00:00:00Z").toEpochMilli()))
+                .isEmpty();
     }
 
     @Test

@@ -11,7 +11,6 @@ import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
-import org.springframework.test.context.jdbc.Sql;
 
 import com.sequenceiq.cloudbreak.common.json.Json;
 import com.sequenceiq.maintenance.MaintenanceJpaTest;
@@ -26,7 +25,6 @@ import com.sequenceiq.maintenance.domain.MaintenanceWindowTask;
  * deterministic when {@code createdAt} ties.
  */
 @MaintenanceJpaTest
-@Sql(scripts = "/sql/maintenance_window_version_defaults.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
 class MaintenanceWindowTaskRepositoryTest {
 
     private static final String ACCOUNT_ID = "acc-1";
@@ -120,6 +118,44 @@ class MaintenanceWindowTaskRepositoryTest {
 
         assertThat(underTest.findDistinctResourceCrnsByAccountId(ACCOUNT_ID))
                 .containsExactlyInAnyOrder(DATAHUB_CRN, OTHER_DATAHUB_CRN);
+    }
+
+    @Test
+    void completeIfActiveCompletesActiveTaskBumpsVersionAndReturnsOne() {
+        MaintenanceWindowTask task = persistTask(DATAHUB_CRN, "OS_UPGRADE", "wi-1", 300L);
+        Integer versionBefore = task.getVersion();
+        em.clear();
+
+        int updated = underTest.completeIfActive(
+                task.getId(), 5_000L, MaintenanceTaskStatus.ACTIVE, MaintenanceTaskStatus.COMPLETED);
+        em.clear();
+
+        assertThat(updated).isEqualTo(1);
+        MaintenanceWindowTask reloaded = underTest.findById(task.getId()).orElseThrow();
+        assertThat(reloaded.getStatus()).isEqualTo(MaintenanceTaskStatus.COMPLETED);
+        assertThat(reloaded.getCompletedAt()).isEqualTo(5_000L);
+        assertThat(reloaded.getUpdatedAt()).isEqualTo(5_000L);
+        // The bulk update bypasses the persistence context, so it must bump @Version itself or optimistic locking breaks.
+        assertThat(reloaded.getVersion()).isEqualTo(versionBefore + 1);
+    }
+
+    @Test
+    void completeIfActiveLeavesNonActiveTaskUnchanged() {
+        MaintenanceWindowTask task = persistTask(DATAHUB_CRN, "OS_UPGRADE", "wi-1", 300L);
+        task.setStatus(MaintenanceTaskStatus.DISABLED);
+        em.flush();
+        Integer versionAfterDisable = task.getVersion();
+        em.clear();
+
+        int updated = underTest.completeIfActive(
+                task.getId(), 5_000L, MaintenanceTaskStatus.ACTIVE, MaintenanceTaskStatus.COMPLETED);
+        em.clear();
+
+        // A task the user deleted/disabled while its run was in flight must keep that status, not be overwritten.
+        assertThat(updated).isZero();
+        MaintenanceWindowTask reloaded = underTest.findById(task.getId()).orElseThrow();
+        assertThat(reloaded.getStatus()).isEqualTo(MaintenanceTaskStatus.DISABLED);
+        assertThat(reloaded.getVersion()).isEqualTo(versionAfterDisable);
     }
 
     private MaintenanceWindowTask persistTask(String resourceCrn, String taskType, String workItemId, long createdAt) {

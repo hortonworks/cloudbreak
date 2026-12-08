@@ -211,7 +211,7 @@ class MaintenanceWindowDispatchTickServiceTest {
 
         verify(runService).markRunning(task, schedule, occurrence, POLICY_REVISION, null);
         verify(submitterClient).invokeExecuteCallback(task, run, schedule, occurrence, POLICY_REVISION);
-        verify(runService).applySubmitterOutcome(task, run, result);
+        verify(runService).applySubmitterOutcome(task.getAccountId(), task.getId(), run.getId(), result);
     }
 
     @Test

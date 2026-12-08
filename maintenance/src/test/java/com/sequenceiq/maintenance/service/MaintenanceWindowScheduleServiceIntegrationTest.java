@@ -10,7 +10,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.context.jdbc.Sql;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,7 +33,6 @@ import com.sequenceiq.maintenance.repository.MaintenanceWindowScheduleRepository
         MaintenanceWindowScheduleEligibilityService.class,
         MaintenanceOccurrenceCalculator.class
 })
-@Sql(scripts = "/sql/maintenance_window_schedule_version_default.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class MaintenanceWindowScheduleServiceIntegrationTest {
 

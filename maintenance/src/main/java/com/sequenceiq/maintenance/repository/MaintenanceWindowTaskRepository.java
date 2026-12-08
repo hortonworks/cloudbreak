@@ -10,6 +10,7 @@ import jakarta.transaction.Transactional.TxType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -21,6 +22,23 @@ import com.sequenceiq.maintenance.domain.MaintenanceWindowTask;
 public interface MaintenanceWindowTaskRepository extends JpaRepository<MaintenanceWindowTask, Long> {
 
     Optional<MaintenanceWindowTask> findByIdAndAccountId(Long id, String accountId);
+
+    /**
+     * Completes a ONE_SHOT task only if it is still ACTIVE, in a single conditional UPDATE. Bumps {@code version}
+     * explicitly because a bulk update bypasses the persistence context's optimistic-lock increment. Returns the number
+     * of rows updated: 0 means the task was deleted/disabled (or already completed) and its status must stand.
+     * {@code clearAutomatically} evicts any managed copy of this task so a later read in the same transaction does not
+     * return the pre-completion state this bulk update bypassed; {@code flushAutomatically} first flushes pending changes
+     * so the clear (which drops the whole persistence context, not just this task) cannot discard an earlier unflushed
+     * change made in the caller's transaction.
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            UPDATE MaintenanceWindowTask t
+            SET t.status = :completed, t.completedAt = :now, t.updatedAt = :now, t.version = t.version + 1
+            WHERE t.id = :id AND t.status = :active""")
+    int completeIfActive(@Param("id") Long id, @Param("now") long now,
+            @Param("active") MaintenanceTaskStatus active, @Param("completed") MaintenanceTaskStatus completed);
 
     Optional<MaintenanceWindowTask> findByIdAndStatusIn(Long id, Collection<MaintenanceTaskStatus> statuses);
 

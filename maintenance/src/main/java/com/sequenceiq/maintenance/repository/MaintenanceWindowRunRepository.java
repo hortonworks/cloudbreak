@@ -10,6 +10,7 @@ import jakarta.transaction.Transactional.TxType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -118,4 +119,30 @@ public interface MaintenanceWindowRunRepository extends JpaRepository<Maintenanc
 
     @Query("SELECT DISTINCT r.resourceCrn FROM MaintenanceWindowRun r WHERE r.accountId = :accountId")
     List<String> findDistinctResourceCrnsByAccountId(@Param("accountId") String accountId);
+
+    /**
+     * Records the {@code ASYNC_ACCEPTED} dispatch ack on a still-RUNNING run: sets {@code dispatch_accepted_at} and
+     * {@code updated_at} and bumps the optimistic-lock version. A single conditional statement, so a completion callback
+     * that already terminalized the run simply updates 0 rows.
+     * <p>
+     * {@code dispatch_accepted_at} must be set here: the reconciler cancels RUNNING runs whose {@code dispatch_accepted_at}
+     * is still null, so without it every accepted run would be cancelled. The explicit {@code version} bump replaces the
+     * one {@code saveAndFlush} used to do before this became a bulk update: a reconciler that loaded the run before this
+     * ack would otherwise be able to save CANCELLED afterwards and write {@code dispatch_accepted_at} back to null; with
+     * the bump its stale copy fails the optimistic-lock check instead.
+     * <p>
+     * {@code clearAutomatically} evicts any managed copy so a later read in the same transaction does not return the
+     * pre-ack state this bulk update bypassed; {@code flushAutomatically} first flushes pending changes so the clear
+     * (which drops the whole persistence context, not just this run) cannot discard an earlier unflushed change made in
+     * the caller's transaction.
+     * <p>
+     * Scoped by task and account (not just run id) so it never touches a run belonging to another task or tenant: a
+     * mismatched (account, task, run) triple matches 0 rows and the caller falls through to the ownership-checking
+     * lookup, which raises the same NotFoundException the other outcomes do.
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE MaintenanceWindowRun r SET r.updatedAt = :now, r.dispatchAcceptedAt = :now, r.version = r.version + 1 "
+            + "WHERE r.id = :id AND r.maintenanceWindowTask.id = :taskId AND r.accountId = :accountId AND r.status = :running")
+    int touchUpdatedAtIfRunning(@Param("id") Long id, @Param("taskId") Long taskId, @Param("accountId") String accountId,
+            @Param("running") MaintenanceRunStatus running, @Param("now") long now);
 }

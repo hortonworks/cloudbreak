@@ -2,6 +2,7 @@ package com.sequenceiq.maintenance.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.DayOfWeek;
 import java.util.List;
 import java.util.Map;
 
@@ -11,14 +12,16 @@ import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
-import org.springframework.test.context.jdbc.Sql;
 
 import com.sequenceiq.cloudbreak.common.json.Json;
 import com.sequenceiq.maintenance.MaintenanceJpaTest;
+import com.sequenceiq.maintenance.api.model.MaintenanceRecurrenceKind;
+import com.sequenceiq.maintenance.api.model.MaintenanceScopeType;
 import com.sequenceiq.maintenance.domain.MaintenanceRunStatus;
 import com.sequenceiq.maintenance.domain.MaintenanceTaskKind;
 import com.sequenceiq.maintenance.domain.MaintenanceTaskStatus;
 import com.sequenceiq.maintenance.domain.MaintenanceWindowRun;
+import com.sequenceiq.maintenance.domain.MaintenanceWindowSchedule;
 import com.sequenceiq.maintenance.domain.MaintenanceWindowTask;
 
 /**
@@ -28,7 +31,6 @@ import com.sequenceiq.maintenance.domain.MaintenanceWindowTask;
  * that the filters, {@code totalElements} and the deterministic order across a page boundary actually hold.
  */
 @MaintenanceJpaTest
-@Sql(scripts = "/sql/maintenance_window_version_defaults.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
 class MaintenanceWindowRunRepositoryTest {
 
     private static final String ACCOUNT_ID = "acc-1";
@@ -163,6 +165,119 @@ class MaintenanceWindowRunRepositoryTest {
                 .containsExactly(acceptedLongAgo.getId());
     }
 
+    @Test
+    void findByAccountIdAndFiltersByTaskIdReturnsOnlyThatTasksRuns() {
+        MaintenanceWindowTask taskA = persistTask("wi-1");
+        MaintenanceWindowTask taskB = persistTask("wi-2");
+        persistRun(taskA, DATAHUB_CRN, 300L, MaintenanceRunStatus.COMPLETED);
+        persistRun(taskA, DATAHUB_CRN, 200L, MaintenanceRunStatus.COMPLETED);
+        persistRun(taskB, OTHER_DATAHUB_CRN, 100L, MaintenanceRunStatus.COMPLETED);
+        em.flush();
+        em.clear();
+
+        Page<MaintenanceWindowRun> page = underTest.findByAccountIdAndFilters(
+                ACCOUNT_ID, taskA.getId(), null, null, null, null, null, PageRequest.of(0, 10, NEWEST_FIRST));
+
+        // Filtering by taskId must not leak another task's runs (cross-resource disclosure guard).
+        assertThat(page.getTotalElements()).isEqualTo(2);
+        assertThat(page.getContent()).allMatch(run -> taskA.getId().equals(run.getMaintenanceWindowTask().getId()));
+    }
+
+    @Test
+    void findByAccountIdAndFiltersByWindowStartRangeIsInclusiveOnBothBounds() {
+        MaintenanceWindowTask taskA = persistTask("wi-1");
+        persistRun(taskA, DATAHUB_CRN, 100L, MaintenanceRunStatus.COMPLETED);
+        persistRun(taskA, DATAHUB_CRN, 200L, MaintenanceRunStatus.COMPLETED);
+        persistRun(taskA, DATAHUB_CRN, 300L, MaintenanceRunStatus.COMPLETED);
+        persistRun(taskA, DATAHUB_CRN, 400L, MaintenanceRunStatus.COMPLETED);
+        em.flush();
+        em.clear();
+
+        Page<MaintenanceWindowRun> page = underTest.findByAccountIdAndFilters(
+                ACCOUNT_ID, null, null, null, null, 200L, 300L, PageRequest.of(0, 10, NEWEST_FIRST));
+
+        assertThat(page.getContent()).extracting(MaintenanceWindowRun::getWindowStart)
+                .containsExactly(300L, 200L);
+    }
+
+    @Test
+    void findByAccountIdAndFiltersByScheduleIdReturnsOnlyThatSchedulesRuns() {
+        MaintenanceWindowTask taskA = persistTask("wi-1");
+        MaintenanceWindowSchedule scheduleA = persistSchedule("sched-a");
+        MaintenanceWindowSchedule scheduleB = persistSchedule("sched-b");
+        persistRun(taskA, DATAHUB_CRN, 300L, MaintenanceRunStatus.COMPLETED, scheduleA);
+        persistRun(taskA, DATAHUB_CRN, 200L, MaintenanceRunStatus.COMPLETED, scheduleB);
+        em.flush();
+        em.clear();
+
+        Page<MaintenanceWindowRun> page = underTest.findByAccountIdAndFilters(
+                ACCOUNT_ID, null, scheduleA.getId(), null, null, null, null, PageRequest.of(0, 10, NEWEST_FIRST));
+
+        assertThat(page.getTotalElements()).isEqualTo(1);
+        assertThat(page.getContent().get(0).getMaintenanceWindowSchedule().getId()).isEqualTo(scheduleA.getId());
+    }
+
+    @Test
+    void touchUpdatedAtIfRunningUpdatesOnlyRunningRows() {
+        MaintenanceWindowTask task = persistTask("wi-1");
+        MaintenanceWindowRun running = persistRun(task, DATAHUB_CRN, 300L, MaintenanceRunStatus.RUNNING);
+        MaintenanceWindowRun completed = persistRun(task, OTHER_DATAHUB_CRN, 200L, MaintenanceRunStatus.COMPLETED);
+        em.flush();
+        em.clear();
+        int runningVersionBefore = underTest.findById(running.getId()).orElseThrow().getVersion();
+        em.clear();
+
+        // The ASYNC ack touch is a no-op once a completion callback has already terminalized the run.
+        assertThat(underTest.touchUpdatedAtIfRunning(running.getId(), task.getId(), ACCOUNT_ID, MaintenanceRunStatus.RUNNING, 999_000L))
+                .isEqualTo(1);
+        assertThat(underTest.touchUpdatedAtIfRunning(completed.getId(), task.getId(), ACCOUNT_ID, MaintenanceRunStatus.RUNNING, 999_000L))
+                .isEqualTo(0);
+        em.clear();
+
+        MaintenanceWindowRun touched = underTest.findById(running.getId()).orElseThrow();
+        assertThat(touched.getUpdatedAt()).isEqualTo(999_000L);
+        // dispatch_accepted_at is set so the reconciler does not cancel this accepted run, and the version is bumped so a
+        // reconciler holding the pre-ack copy cannot overwrite it.
+        assertThat(touched.getDispatchAcceptedAt()).isEqualTo(999_000L);
+        assertThat(touched.getVersion()).isEqualTo(runningVersionBefore + 1);
+        assertThat(underTest.findById(completed.getId()).orElseThrow().getUpdatedAt()).isEqualTo(200L);
+    }
+
+    @Test
+    void touchUpdatedAtIfRunningDoesNotTouchARunningRunOfAnotherTaskOrAccount() {
+        MaintenanceWindowTask task = persistTask("wi-1");
+        MaintenanceWindowRun running = persistRun(task, DATAHUB_CRN, 300L, MaintenanceRunStatus.RUNNING);
+        em.flush();
+        em.clear();
+
+        // Right run id but wrong task / wrong account: must match 0 rows and leave updated_at untouched.
+        assertThat(underTest.touchUpdatedAtIfRunning(running.getId(), task.getId() + 1, ACCOUNT_ID, MaintenanceRunStatus.RUNNING, 999_000L))
+                .isEqualTo(0);
+        assertThat(underTest.touchUpdatedAtIfRunning(running.getId(), task.getId(), "other-account", MaintenanceRunStatus.RUNNING, 999_000L))
+                .isEqualTo(0);
+        em.clear();
+
+        assertThat(underTest.findById(running.getId()).orElseThrow().getUpdatedAt()).isNotEqualTo(999_000L);
+    }
+
+    private MaintenanceWindowSchedule persistSchedule(String name) {
+        MaintenanceWindowSchedule schedule = new MaintenanceWindowSchedule();
+        schedule.setAccountId(ACCOUNT_ID);
+        schedule.setName(name);
+        schedule.setScopeType(MaintenanceScopeType.TENANT);
+        schedule.setScopeId(ACCOUNT_ID);
+        schedule.setRecurrenceKind(MaintenanceRecurrenceKind.WEEKLY);
+        schedule.setTimezone("UTC");
+        schedule.setDurationMinutes(120);
+        schedule.setStartLocalTime("02:00");
+        schedule.setDayOfWeek(DayOfWeek.SUNDAY);
+        schedule.setArchived(false);
+        schedule.setCreatedAt(1_000L);
+        schedule.setUpdatedAt(1_000L);
+        schedule.setCreatedBy("crn:cdp:iam:us-west-1:acc-1:user:1");
+        return em.persistAndFlush(schedule);
+    }
+
     private MaintenanceWindowTask persistTask(String workItemId) {
         MaintenanceWindowTask task = new MaintenanceWindowTask();
         task.setAccountId(ACCOUNT_ID);
@@ -182,18 +297,29 @@ class MaintenanceWindowRunRepositoryTest {
     }
 
     private MaintenanceWindowRun persistRun(MaintenanceWindowTask task, String resourceCrn, long windowStart, MaintenanceRunStatus status) {
-        return persistRun(task, resourceCrn, windowStart, status, null);
+        return persistRun(task, resourceCrn, windowStart, status, null, null);
+    }
+
+    private MaintenanceWindowRun persistRun(MaintenanceWindowTask task, String resourceCrn, long windowStart, MaintenanceRunStatus status,
+            Long dispatchAcceptedAt) {
+        return persistRun(task, resourceCrn, windowStart, status, dispatchAcceptedAt, null);
+    }
+
+    private MaintenanceWindowRun persistRun(MaintenanceWindowTask task, String resourceCrn, long windowStart, MaintenanceRunStatus status,
+            MaintenanceWindowSchedule schedule) {
+        return persistRun(task, resourceCrn, windowStart, status, null, schedule);
     }
 
     /**
-     * The {@code @Version} column is DB-defaulted ({@code insertable = false}), so a seeded row cannot be saved a second time here:
-     * {@code dispatchAcceptedAt} is set before the single insert.
+     * Canonical builder; {@code dispatchAcceptedAt} and {@code schedule} are optional. The {@code @Version} column is
+     * DB-defaulted ({@code insertable = false}), so these values are set on the single insert.
      */
     private MaintenanceWindowRun persistRun(MaintenanceWindowTask task, String resourceCrn, long windowStart, MaintenanceRunStatus status,
-            Long dispatchAcceptedAt) {
+            Long dispatchAcceptedAt, MaintenanceWindowSchedule schedule) {
         MaintenanceWindowRun run = new MaintenanceWindowRun();
         run.setAccountId(ACCOUNT_ID);
         run.setMaintenanceWindowTask(task);
+        run.setMaintenanceWindowSchedule(schedule);
         run.setResourceCrn(resourceCrn);
         run.setWindowStart(windowStart);
         run.setWindowEnd(windowStart + 50L);

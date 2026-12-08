@@ -96,7 +96,7 @@ public class MaintenanceWindowTask implements Serializable {
     private Long completedAt;
 
     @Version
-    @Column(nullable = false, insertable = false)
+    @Column(nullable = false)
     private Integer version;
 
     public String getAccountId() {

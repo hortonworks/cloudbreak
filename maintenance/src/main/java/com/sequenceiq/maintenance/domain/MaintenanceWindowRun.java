@@ -93,7 +93,7 @@ public class MaintenanceWindowRun implements Serializable {
     private int attemptCount = 1;
 
     @Version
-    @Column(nullable = false, insertable = false)
+    @Column(nullable = false)
     private Integer version;
 
     public Long getId() {

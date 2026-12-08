@@ -112,46 +112,46 @@ public class MaintenanceWindowRunService {
     }
 
     /**
-     * Applies a submitter dispatch result to the run and, when appropriate, to the owning task.
-     * <p>
-     * The caller must invoke {@link #markRunning} beforehand so {@code run} is a managed entity in status
-     * {@link MaintenanceRunStatus#RUNNING}; this method verifies both that {@code run} belongs to {@code task}
-     * and that its status is still {@code RUNNING} before applying a terminal transition (non-RUNNING runs are
-     * rejected with {@link ConflictException} except for idempotent callback retries on {@link #completeRun} /
-     * {@link #failRun}).
-     * <p>
-     * Effects by {@link MaintenanceTaskSubmitterDispatchResult#outcome()}:
+     * Applies a submitter dispatch result to the run (and, for terminal outcomes, the owning task) by id, so no entity
+     * from {@link #markRunning} crosses the transaction boundary into this one.
      * <ul>
-     *   <li>{@code SYNC_COMPLETED} — run → {@link MaintenanceRunStatus#COMPLETED}; if the task is
-     *       {@link MaintenanceTaskKind#ONE_SHOT}, task → {@link MaintenanceTaskStatus#COMPLETED}.</li>
-     *   <li>{@code ASYNC_ACCEPTED} — run stays {@link MaintenanceRunStatus#RUNNING} awaiting the submitter's
-     *       completion callback ({@link #completeRun}); {@code updated_at} and {@code dispatch_accepted_at} are set.</li>
-     *   <li>{@code FAILED} — run → {@link MaintenanceRunStatus#FAILED} with {@code error_detail} persisted; for
-     *       {@link MaintenanceTaskKind#ONE_SHOT}, the task is completed unless {@code retry_within_occurrence}
-     *       is set and {@code attempt_count < max_attempts_per_occurrence}.</li>
+     *   <li>{@code SYNC_COMPLETED} / {@code FAILED} — delegate to {@link #applyCallbackOutcome} (the same terminal path
+     *       as the {@link #completeRun} / {@link #failRun} callbacks), which loads the run and task by id inside this
+     *       transaction. A report matching the status already recorded is an idempotent no-op; a conflicting status
+     *       throws {@link ConflictException}. For {@link MaintenanceTaskKind#ONE_SHOT} tasks the task is completed on
+     *       COMPLETED, and on FAILED unless {@code retry_within_occurrence} with attempts remaining. The in-tick path
+     *       has no submitter attempt number, so it passes {@code null} (applies to the current attempt).</li>
+     *   <li>{@code ASYNC_ACCEPTED} — the run stays {@link MaintenanceRunStatus#RUNNING} awaiting the completion
+     *       callback; {@link #touchIfRunning} sets {@code dispatch_accepted_at}/{@code updated_at} and bumps the version
+     *       only while still RUNNING, so if a callback already won the race it updates nothing. Matching no row is only
+     *       benign when the run exists but has already left RUNNING; an unknown or foreign run still throws
+     *       {@code NotFoundException}, matching the other outcomes.</li>
      * </ul>
-     * Throws {@link IllegalStateException} if a future {@link MaintenanceTaskSubmitterOutcome} value is
-     * unhandled here — added to prevent silent no-ops when the enum is extended.
+     * Throws {@link IllegalStateException} if a future {@link MaintenanceTaskSubmitterOutcome} value is unhandled here.
      */
     @Transactional(TxType.REQUIRED)
     public void applySubmitterOutcome(
-            MaintenanceWindowTask task,
-            MaintenanceWindowRun run,
-            MaintenanceTaskSubmitterDispatchResult result) {
-        validateRunBelongsToTask(run, task);
+            String accountId, Long taskId, Long runId, MaintenanceTaskSubmitterDispatchResult result) {
         switch (result.outcome()) {
-            case SYNC_COMPLETED -> applyTerminalOutcome(run, task, MaintenanceRunStatus.COMPLETED, null);
-            case ASYNC_ACCEPTED -> {
-                requireRunning(run);
-                long now = clock.getCurrentTimeMillis();
-                run.setUpdatedAt(now);
-                run.setDispatchAcceptedAt(now);
-                runRepository.saveAndFlush(run);
-            }
-            case FAILED -> applyTerminalOutcome(run, task, MaintenanceRunStatus.FAILED, result.errorDetail());
+            case SYNC_COMPLETED -> applyCallbackOutcome(accountId, runId, taskId, null, MaintenanceRunStatus.COMPLETED, null);
+            case ASYNC_ACCEPTED -> touchIfRunning(accountId, taskId, runId);
+            case FAILED -> applyCallbackOutcome(accountId, runId, taskId, null, MaintenanceRunStatus.FAILED, result.errorDetail());
             default -> throw new IllegalStateException("Unhandled submitter outcome: " + result.outcome());
         }
-        LOGGER.debug("Applied submitter outcome {} to taskId={} runId={}", result.outcome(), task.getId(), run.getId());
+        LOGGER.debug("Applied submitter outcome {} to taskId={} runId={}", result.outcome(), taskId, runId);
+    }
+
+    private void touchIfRunning(String accountId, Long taskId, Long runId) {
+        if (runRepository.touchUpdatedAtIfRunning(runId, taskId, accountId, MaintenanceRunStatus.RUNNING, clock.getCurrentTimeMillis()) > 0) {
+            return;
+        }
+        // No owned RUNNING row matched: benign only when a completion callback already terminalized this run. An unknown
+        // or foreign run matches 0 rows above too, so confirm ownership here and raise the same NotFoundException the
+        // SYNC/FAILED paths raise.
+        runRepository.findByIdAndMaintenanceWindowTaskIdAndAccountId(runId, taskId, accountId)
+                .orElseThrow(notFound(String.format(
+                        "Maintenance run not found for accountId=%s taskId=%s runId=%s", accountId, taskId, runId)));
+        LOGGER.debug("ASYNC ack touch matched no RUNNING row for runId={}: run already terminal", runId);
     }
 
     /**
@@ -204,7 +204,7 @@ public class MaintenanceWindowRunService {
         MaintenanceWindowTask task = run.getMaintenanceWindowTask();
         LOGGER.info("Cancelling stale RUNNING maintenance run: runId={} taskId={} attemptCount={} reason={}",
                 runId, task.getId(), run.getAttemptCount(), reason);
-        applyTerminalOutcome(run, task, MaintenanceRunStatus.CANCELLED, reason);
+        applyTerminalOutcome(run.getAccountId(), task.getId(), run, MaintenanceRunStatus.CANCELLED, reason);
         return true;
     }
 
@@ -224,17 +224,15 @@ public class MaintenanceWindowRunService {
                     "Outcome %s reported for attempt %d of run %s, but the run is on attempt %d",
                     terminalStatus, attempt, runId, run.getAttemptCount()));
         }
-        MaintenanceWindowTask task = taskRepository.findByIdAndAccountId(taskId, accountId)
-                .orElseThrow(notFound(String.format(
-                        "Maintenance task not found for accountId=%s taskId=%s", accountId, taskId)));
-        MaintenanceWindowRun saved = applyTerminalOutcome(run, task, terminalStatus, errorDetail);
+        MaintenanceWindowRun saved = applyTerminalOutcome(accountId, taskId, run, terminalStatus, errorDetail);
         LOGGER.debug("Applied {} to maintenance run: taskId={} runId={}", terminalStatus, taskId, runId);
         return saved;
     }
 
     private MaintenanceWindowRun applyTerminalOutcome(
+            String accountId,
+            Long taskId,
             MaintenanceWindowRun run,
-            MaintenanceWindowTask task,
             MaintenanceRunStatus terminalStatus,
             String errorDetail) {
         if (run.getStatus() == terminalStatus) {
@@ -256,19 +254,17 @@ public class MaintenanceWindowRunService {
         } catch (OptimisticLockException | ObjectOptimisticLockingFailureException e) {
             throw new ConflictException("Run was modified concurrently.", e);
         }
+        // Load the owning task only now that a real transition happened: idempotent re-reports and conflicting
+        // transitions return/throw above without paying for the lookup.
+        MaintenanceWindowTask task = taskRepository.findByIdAndAccountId(taskId, accountId)
+                .orElseThrow(notFound(String.format(
+                        "Maintenance task not found for accountId=%s taskId=%s", accountId, taskId)));
         if (terminalStatus == MaintenanceRunStatus.COMPLETED) {
             completeTaskIfOneShot(task, now);
         } else {
             completeOneShotIfTerminalFailure(task, run, now);
         }
         return saved;
-    }
-
-    private static void requireRunning(MaintenanceWindowRun run) {
-        if (run.getStatus() != MaintenanceRunStatus.RUNNING) {
-            throw new ConflictException(
-                    "Run " + run.getId() + " is not RUNNING (status=" + run.getStatus() + ")");
-        }
     }
 
     public static String policyRevision(MaintenanceWindowSchedule schedule) {
@@ -449,10 +445,14 @@ public class MaintenanceWindowRunService {
         if (task.getTaskKind() != MaintenanceTaskKind.ONE_SHOT) {
             return;
         }
-        task.setStatus(MaintenanceTaskStatus.COMPLETED);
-        task.setCompletedAt(now);
-        task.setUpdatedAt(now);
-        taskRepository.saveAndFlush(task);
+        // Complete the task only while it is still ACTIVE, in one conditional UPDATE. If the user deleted or disabled it
+        // while its run was in flight, that user-set status must stand rather than being overwritten with COMPLETED;
+        // doing the check and the write in a single statement also closes the read-then-write race on the task row.
+        int completed = taskRepository.completeIfActive(
+                task.getId(), now, MaintenanceTaskStatus.ACTIVE, MaintenanceTaskStatus.COMPLETED);
+        if (completed == 0) {
+            LOGGER.info("Not completing maintenance task id={}: no longer ACTIVE", task.getId());
+        }
     }
 
     private void completeOneShotIfTerminalFailure(MaintenanceWindowTask task, MaintenanceWindowRun run, long now) {

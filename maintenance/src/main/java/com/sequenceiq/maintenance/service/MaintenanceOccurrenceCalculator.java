@@ -95,17 +95,18 @@ public class MaintenanceOccurrenceCalculator {
         List<WindowOccurrence> occurrences = new ArrayList<>();
         LocalTime startTime = LocalTime.parse(schedule.getStartLocalTime());
         DayOfWeek targetDay = DayOfWeek.valueOf(schedule.getDayOfWeek().name());
-        ZonedDateTime cursor = Instant.ofEpochMilli(rangeStartInclusiveMs).atZone(zone);
-        ZonedDateTime next = cursor.with(TemporalAdjusters.nextOrSame(targetDay)).with(startTime);
+        LocalDate firstOccurrenceDate = Instant.ofEpochMilli(rangeStartInclusiveMs).atZone(zone).toLocalDate()
+                .with(TemporalAdjusters.nextOrSame(targetDay));
+        ZonedDateTime next = occurrenceStart(firstOccurrenceDate, startTime, zone);
         if (next.toInstant().toEpochMilli() < rangeStartInclusiveMs) {
-            next = weeklyOccurrenceStart(next.toLocalDate().plusWeeks(1), startTime, zone);
+            next = occurrenceStart(firstOccurrenceDate.plusWeeks(1), startTime, zone);
         }
         while (next.toInstant().toEpochMilli() < rangeEndExclusiveMs) {
             addOccurrence(occurrences, next, durationMs);
             if (reachedOccurrenceLimit(occurrences, maxOccurrences)) {
                 break;
             }
-            next = weeklyOccurrenceStart(next.toLocalDate().plusWeeks(1), startTime, zone);
+            next = occurrenceStart(next.toLocalDate().plusWeeks(1), startTime, zone);
         }
         return occurrences;
     }
@@ -120,12 +121,14 @@ public class MaintenanceOccurrenceCalculator {
         List<WindowOccurrence> occurrences = new ArrayList<>();
         LocalTime startTime = LocalTime.parse(schedule.getStartLocalTime());
         DayOfWeek targetDay = DayOfWeek.valueOf(schedule.getDayOfWeek().name());
-        ZonedDateTime monthCursor = Instant.ofEpochMilli(rangeStartInclusiveMs).atZone(zone).withDayOfMonth(1).with(startTime);
+        ZonedDateTime monthCursor = Instant.ofEpochMilli(rangeStartInclusiveMs).atZone(zone).toLocalDate()
+                .withDayOfMonth(1).atStartOfDay(zone);
         ZonedDateTime rangeEnd = Instant.ofEpochMilli(rangeEndExclusiveMs).atZone(zone);
         while (!monthCursor.isAfter(rangeEnd)) {
-            ZonedDateTime candidate = monthCursor.with(TemporalAdjusters.dayOfWeekInMonth(schedule.getWeekOrdinal(), targetDay))
-                    .with(startTime);
-            if (candidate.getMonth() == monthCursor.getMonth()) {
+            LocalDate candidateDate = monthCursor.toLocalDate()
+                    .with(TemporalAdjusters.dayOfWeekInMonth(schedule.getWeekOrdinal(), targetDay));
+            ZonedDateTime candidate = occurrenceStart(candidateDate, startTime, zone);
+            if (candidateDate.getMonth() == monthCursor.getMonth()) {
                 long startMs = candidate.toInstant().toEpochMilli();
                 if (startMs >= rangeStartInclusiveMs && startMs < rangeEndExclusiveMs) {
                     addOccurrence(occurrences, candidate, durationMs);
@@ -148,12 +151,13 @@ public class MaintenanceOccurrenceCalculator {
             int maxOccurrences) {
         List<WindowOccurrence> occurrences = new ArrayList<>();
         LocalTime startTime = LocalTime.parse(schedule.getStartLocalTime());
-        ZonedDateTime monthCursor = Instant.ofEpochMilli(rangeStartInclusiveMs).atZone(zone).withDayOfMonth(1).with(startTime);
+        ZonedDateTime monthCursor = Instant.ofEpochMilli(rangeStartInclusiveMs).atZone(zone).toLocalDate()
+                .withDayOfMonth(1).atStartOfDay(zone);
         ZonedDateTime rangeEnd = Instant.ofEpochMilli(rangeEndExclusiveMs).atZone(zone);
         while (!monthCursor.isAfter(rangeEnd)) {
             int lengthOfMonth = monthCursor.toLocalDate().lengthOfMonth();
             int dayOfMonth = Math.min(schedule.getDayOfMonth(), lengthOfMonth);
-            ZonedDateTime candidate = monthCursor.withDayOfMonth(dayOfMonth).with(startTime);
+            ZonedDateTime candidate = occurrenceStart(monthCursor.toLocalDate().withDayOfMonth(dayOfMonth), startTime, zone);
             long startMs = candidate.toInstant().toEpochMilli();
             if (startMs >= rangeStartInclusiveMs && startMs < rangeEndExclusiveMs) {
                 addOccurrence(occurrences, candidate, durationMs);
@@ -197,8 +201,13 @@ public class MaintenanceOccurrenceCalculator {
         return occurrences;
     }
 
-    private static ZonedDateTime weeklyOccurrenceStart(LocalDate weekLocalDate, LocalTime startTime, ZoneId zone) {
-        return weekLocalDate.atTime(startTime).atZone(zone);
+    /**
+     * Resolves a window start from its local date in the schedule's zone, never carrying a prior offset. This keeps a
+     * DST fall-back day resolving to one stable instant (the earlier offset) rather than flipping between the pre- and
+     * post-transition offsets depending on where the expansion range happens to start.
+     */
+    private static ZonedDateTime occurrenceStart(LocalDate localDate, LocalTime startTime, ZoneId zone) {
+        return localDate.atTime(startTime).atZone(zone);
     }
 
     private static boolean reachedOccurrenceLimit(List<WindowOccurrence> occurrences, int maxOccurrences) {

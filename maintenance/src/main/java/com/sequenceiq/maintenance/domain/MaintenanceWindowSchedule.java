@@ -89,7 +89,7 @@ public class MaintenanceWindowSchedule implements Serializable {
     private boolean archived;
 
     @Version
-    @Column(nullable = false, insertable = false)
+    @Column(nullable = false)
     private Integer version;
 
     public Long getId() {
