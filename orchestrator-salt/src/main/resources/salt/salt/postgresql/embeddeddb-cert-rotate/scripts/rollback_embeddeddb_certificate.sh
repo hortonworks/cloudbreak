@@ -13,14 +13,15 @@ trap cleanup EXIT
 CM_KEYTAB_FILE={{ cm_keytab.path }}
 CM_PRINCIPAL={{ cm_keytab.principal }}
 CERTS_DIR={{ postgres_directory }}/certs
+PGSQL_PRINCIPAL=postgres/{{ postgres_fqdn }}
+
+source /opt/salt/scripts/embeddeddb_cert_utils.sh
 
 kinit -kt ${CM_KEYTAB_FILE} ${CM_PRINCIPAL}
 
 if [ -e ${CERTS_DIR}/new_cert_sn ]
 then
-  echo "$(date '+%d/%m/%Y %H:%M:%S') - Revoke newly generated certificate with serial number:"
-  cat ${CERTS_DIR}/new_cert_sn
-  cat ${CERTS_DIR}/new_cert_sn | xargs ipa cert-revoke
+  revoke_postgres_owned_certs "${CERTS_DIR}/new_cert_sn"
 fi
 
 if [ -e ${CERTS_DIR}/old_cert_sn ]
