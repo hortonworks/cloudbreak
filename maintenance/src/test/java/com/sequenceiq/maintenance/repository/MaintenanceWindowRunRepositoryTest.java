@@ -57,9 +57,11 @@ class MaintenanceWindowRunRepositoryTest {
         em.flush();
         em.clear();
 
+        // Page size 1 keeps the first page full, so the total comes from the derived count query (what this PR relies
+        // on) rather than from Spring Data's content-size shortcut when the page is shorter than requested.
         Page<MaintenanceWindowRun> page = underTest.findByAccountIdAndFilters(
                 ACCOUNT_ID, null, null, null, MaintenanceRunStatus.COMPLETED, null, null,
-                PageRequest.of(0, 10, NEWEST_FIRST));
+                PageRequest.of(0, 1, NEWEST_FIRST));
 
         assertThat(page.getTotalElements()).isEqualTo(3);
         assertThat(page.getContent()).allMatch(run -> run.getStatus() == MaintenanceRunStatus.COMPLETED);
@@ -108,9 +110,11 @@ class MaintenanceWindowRunRepositoryTest {
         em.flush();
         em.clear();
 
+        // Page size 1 keeps the first page full, so the total comes from the derived count query rather than from
+        // Spring Data's content-size shortcut; this is what covers the IN :resourceCrns count.
         Page<MaintenanceWindowRun> page = underTest.findByAccountIdAndResourceCrnInAndFilters(
                 ACCOUNT_ID, List.of(DATAHUB_CRN), null, null, null, null, null,
-                PageRequest.of(0, 10, NEWEST_FIRST));
+                PageRequest.of(0, 1, NEWEST_FIRST));
 
         // The unreadable resource's run is excluded from both the page and the count, so paging stays exact.
         assertThat(page.getTotalElements()).isEqualTo(2);

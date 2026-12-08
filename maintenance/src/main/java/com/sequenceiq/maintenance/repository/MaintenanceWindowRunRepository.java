@@ -45,18 +45,8 @@ public interface MaintenanceWindowRunRepository extends JpaRepository<Maintenanc
 
     List<MaintenanceWindowRun> findByStatus(MaintenanceRunStatus status);
 
-    @Query(value = """
+    @Query("""
             SELECT r FROM MaintenanceWindowRun r
-            WHERE r.accountId = :accountId
-                AND (:taskId IS NULL OR r.maintenanceWindowTask.id = :taskId)
-                AND (:scheduleId IS NULL OR r.maintenanceWindowSchedule.id = :scheduleId)
-                AND (:resourceCrn IS NULL OR r.resourceCrn = :resourceCrn)
-                AND (:status IS NULL OR r.status = :status)
-                AND (:windowStartFrom IS NULL OR r.windowStart >= :windowStartFrom)
-                AND (:windowStartTo IS NULL OR r.windowStart <= :windowStartTo)
-            """,
-            countQuery = """
-            SELECT COUNT(r) FROM MaintenanceWindowRun r
             WHERE r.accountId = :accountId
                 AND (:taskId IS NULL OR r.maintenanceWindowTask.id = :taskId)
                 AND (:scheduleId IS NULL OR r.maintenanceWindowSchedule.id = :scheduleId)
@@ -75,18 +65,8 @@ public interface MaintenanceWindowRunRepository extends JpaRepository<Maintenanc
             @Param("windowStartTo") Long windowStartTo,
             Pageable pageable);
 
-    @Query(value = """
+    @Query("""
             SELECT r FROM MaintenanceWindowRun r
-            WHERE r.accountId = :accountId
-                AND r.resourceCrn IN :resourceCrns
-                AND (:taskId IS NULL OR r.maintenanceWindowTask.id = :taskId)
-                AND (:scheduleId IS NULL OR r.maintenanceWindowSchedule.id = :scheduleId)
-                AND (:status IS NULL OR r.status = :status)
-                AND (:windowStartFrom IS NULL OR r.windowStart >= :windowStartFrom)
-                AND (:windowStartTo IS NULL OR r.windowStart <= :windowStartTo)
-            """,
-            countQuery = """
-            SELECT COUNT(r) FROM MaintenanceWindowRun r
             WHERE r.accountId = :accountId
                 AND r.resourceCrn IN :resourceCrns
                 AND (:taskId IS NULL OR r.maintenanceWindowTask.id = :taskId)
