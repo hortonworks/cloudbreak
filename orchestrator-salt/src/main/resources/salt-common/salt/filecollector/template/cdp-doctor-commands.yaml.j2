@@ -40,11 +40,18 @@ commands:
 {%- if filecollector.clusterType == "FREEIPA" %}
     - command: /usr/local/bin/freeipa_backup -pl
       output: /tmp/doctor_backup_permissions_check.txt
-  {%- if salt['file.file_exists']('/usr/local/bin/cipa') %}
+  {#- current images install cipa into a virtualenv, older ones into /usr/local/bin #}
+  {%- set cipa_bin = '' %}
+  {%- if salt['file.file_exists']('/opt/cipa_venv/bin/cipa') %}
+    {%- set cipa_bin = '/opt/cipa_venv/bin/cipa' %}
+  {%- elif salt['file.file_exists']('/usr/local/bin/cipa') %}
+    {%- set cipa_bin = '/usr/local/bin/cipa' %}
+  {%- endif %}
+  {%- if cipa_bin %}
     {%- if salt['file.file_exists']('/root/.config/checkipaconsistency') and not salt['file.contains']('/root/.config/checkipaconsistency', 'ipa.example.com') %}
-    - command: /usr/local/bin/cipa
+    - command: {{ cipa_bin }}
     {%- else %}
-    - command: /usr/local/bin/cipa -d $(hostname -d) -W $(tail -n +2 /srv/pillar/freeipa/init.sls | jq -r '.freeipa.password')
+    - command: {{ cipa_bin }} -d $(hostname -d) -W $(tail -n +2 /srv/pillar/freeipa/init.sls | jq -r '.freeipa.password')
     {%-endif %}
       output: /tmp/doctor_freeipa_consistency_check.txt
   {%- endif %}
