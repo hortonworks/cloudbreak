@@ -173,7 +173,6 @@ public class DistroXMultiAzUpgradeTests extends AbstractE2EWithReusableResources
                 .withEnableMultiAz(true)
                 .withInstanceGroupsEntity(new DistroXInstanceGroupsBuilder(testContext)
                         .defaultHostGroup()
-                        .withStorageOptimizedInstancetype()
                         .build())
                 .when(distroXTestClient.create(), key(datahubKey))
                 .await(STACK_AVAILABLE, key(datahubKey))
