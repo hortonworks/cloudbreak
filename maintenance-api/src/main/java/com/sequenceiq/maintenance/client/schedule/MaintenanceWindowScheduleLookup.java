@@ -7,7 +7,6 @@ import com.sequenceiq.cloudbreak.auth.ThreadBasedUserCrnProvider;
 import com.sequenceiq.maintenance.api.internal.schedule.endpoint.MaintenanceWindowScheduleInternalEndpoint;
 import com.sequenceiq.maintenance.api.model.MaintenanceScopeTypes;
 import com.sequenceiq.maintenance.api.model.MaintenanceSubmitterService;
-import com.sequenceiq.maintenance.api.util.MaintenanceNotFoundExceptions;
 import com.sequenceiq.maintenance.api.v1.schedule.model.request.MaintenanceWindowEffectiveScheduleParams;
 
 /**
@@ -50,12 +49,6 @@ public class MaintenanceWindowScheduleLookup {
         try {
             return scheduleInternalEndpoint.hasEffectiveSchedule(tenantAccountId, params).isConfigured();
         } catch (RuntimeException e) {
-            if (MaintenanceNotFoundExceptions.isNotFound(e)) {
-                // TODO CB-36049 remove once maintenance exposes /effective/exists everywhere
-                LOGGER.warn("Effective maintenance schedule endpoint returned not-found for accountId={} resourceCrn={}; "
-                        + "treating as no schedule and skipping registration this tick", tenantAccountId, resourceCrn);
-                return false;
-            }
             LOGGER.warn("Failed to resolve effective maintenance schedule for accountId={} resourceCrn={}",
                     tenantAccountId, resourceCrn, e);
             throw e;

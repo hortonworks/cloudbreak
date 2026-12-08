@@ -184,11 +184,13 @@ class MaintenanceWindowScheduleLookupTest {
         }
 
         @Test
-        void returnsFalseWhenEffectiveEndpointNotAvailable() {
+        void propagatesNotFoundInsteadOfTreatingItAsNoSchedule() {
+            // A 404 now fails loudly rather than being swallowed as "no schedule" (deploy-skew fallback removed).
             when(scheduleInternalEndpoint.hasEffectiveSchedule(eq(ACCOUNT_ID), paramsFor(DATAHUB_CRN, ENV_CRN)))
                     .thenThrow(notFound());
 
-            assertThat(underTest.hasConfiguredSchedule(ACCOUNT_ID, DATAHUB_CRN, ENV_CRN)).isFalse();
+            assertThatThrownBy(() -> underTest.hasConfiguredSchedule(ACCOUNT_ID, DATAHUB_CRN, ENV_CRN))
+                    .isInstanceOf(WebApplicationException.class);
         }
 
         @Test
