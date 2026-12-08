@@ -8,7 +8,6 @@ import java.time.DayOfWeek;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.jdbc.Sql;
@@ -18,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.sequenceiq.cloudbreak.common.exception.BadRequestException;
 import com.sequenceiq.cloudbreak.common.exception.NotFoundException;
 import com.sequenceiq.cloudbreak.common.service.Clock;
+import com.sequenceiq.maintenance.MaintenanceJpaTest;
 import com.sequenceiq.maintenance.api.model.MaintenanceRecurrenceKind;
 import com.sequenceiq.maintenance.api.model.MaintenanceScopeType;
 import com.sequenceiq.maintenance.api.v1.schedule.model.request.MaintenanceWindowScheduleRequest;
@@ -25,7 +25,7 @@ import com.sequenceiq.maintenance.api.v1.schedule.model.response.MaintenanceWind
 import com.sequenceiq.maintenance.domain.MaintenanceWindowSchedule;
 import com.sequenceiq.maintenance.repository.MaintenanceWindowScheduleRepository;
 
-@DataJpaTest
+@MaintenanceJpaTest
 @Import({
         MaintenanceWindowScheduleService.class,
         MaintenanceWindowScheduleValidator.class,

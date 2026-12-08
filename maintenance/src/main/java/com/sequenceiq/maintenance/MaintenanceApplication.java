@@ -11,7 +11,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 import com.sequenceiq.cloudbreak.util.BouncyCastleFipsProviderLoader;
 
 @EnableScheduling
-@EnableJpaRepositories(basePackages = "com.sequenceiq.maintenance")
+@EnableJpaRepositories(basePackages = "com.sequenceiq")
 @SpringBootApplication(scanBasePackages = "com.sequenceiq", exclude = { ErrorMvcAutoConfiguration.class, WebMvcObservationAutoConfiguration.class })
 @EnableAspectJAutoProxy(proxyTargetClass = true)
 public class MaintenanceApplication {

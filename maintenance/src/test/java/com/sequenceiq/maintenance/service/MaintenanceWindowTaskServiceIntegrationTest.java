@@ -15,7 +15,6 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -28,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.sequenceiq.cloudbreak.common.exception.BadRequestException;
 import com.sequenceiq.cloudbreak.common.service.Clock;
+import com.sequenceiq.maintenance.MaintenanceJpaTest;
 import com.sequenceiq.maintenance.api.v1.task.model.request.MaintenanceWindowTaskDependencyRequest;
 import com.sequenceiq.maintenance.api.v1.task.model.request.MaintenanceWindowTaskListParams;
 import com.sequenceiq.maintenance.api.v1.task.model.request.MaintenanceWindowTaskRequest;
@@ -38,7 +38,7 @@ import com.sequenceiq.maintenance.repository.MaintenanceWindowTaskRepository;
 import com.sequenceiq.maintenance.service.MaintenanceWindowTaskService.TaskRegistrationResult;
 import com.sequenceiq.maintenance.util.MaintenanceTaskResourceScope;
 
-@DataJpaTest
+@MaintenanceJpaTest
 @Import({
         MaintenanceWindowTaskService.class,
         MaintenanceWindowTaskRegistrationTxService.class,

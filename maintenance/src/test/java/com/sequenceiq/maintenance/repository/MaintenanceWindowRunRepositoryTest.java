@@ -7,7 +7,6 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -15,6 +14,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.test.context.jdbc.Sql;
 
 import com.sequenceiq.cloudbreak.common.json.Json;
+import com.sequenceiq.maintenance.MaintenanceJpaTest;
 import com.sequenceiq.maintenance.domain.MaintenanceRunStatus;
 import com.sequenceiq.maintenance.domain.MaintenanceTaskKind;
 import com.sequenceiq.maintenance.domain.MaintenanceTaskStatus;
@@ -27,7 +27,7 @@ import com.sequenceiq.maintenance.domain.MaintenanceWindowTask;
  * {@code MaintenanceWindowRunController}) against the real schema with seeded rows — not just that the JPQL parses, but
  * that the filters, {@code totalElements} and the deterministic order across a page boundary actually hold.
  */
-@DataJpaTest
+@MaintenanceJpaTest
 @Sql(scripts = "/sql/maintenance_window_version_defaults.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
 class MaintenanceWindowRunRepositoryTest {
 

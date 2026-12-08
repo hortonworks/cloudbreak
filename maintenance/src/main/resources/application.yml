@@ -119,6 +119,9 @@ vault:
       login.role: "cloudbreak.default"
 
 altus:
+  audit:
+    enabled: false
+    endpoint: localhost:8982
   ums:
     host: localhost
     caller: maintenance
