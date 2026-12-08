@@ -69,7 +69,7 @@ class MaintenanceWindowScheduleInternalControllerTest {
         MaintenanceWindowEffectiveScheduleParams params = new MaintenanceWindowEffectiveScheduleParams();
         params.setResourceCrn(SCOPE_ID);
         params.setEnvironmentCrn(environmentCrn);
-        when(scheduleService.hasEffectiveSchedule(ACCOUNT_ID, SCOPE_ID, environmentCrn))
+        when(scheduleService.hasEffectiveSchedule(ACCOUNT_ID, params))
                 .thenReturn(response);
 
         MaintenanceWindowScheduleExistenceResponse result =

@@ -293,7 +293,7 @@ class MaintenanceWindowScheduleServiceTest {
         when(scheduleEligibilityService.resolveEffectiveSchedule(any())).thenReturn(Optional.of(schedule));
 
         MaintenanceWindowScheduleExistenceResponse response =
-                scheduleService.hasEffectiveSchedule(ACCOUNT_ID, resourceCrn, environmentCrn);
+                scheduleService.hasEffectiveSchedule(ACCOUNT_ID, effectiveParams(resourceCrn, environmentCrn));
 
         assertThat(response.isConfigured()).isTrue();
         verify(scheduleEligibilityService).resolveEffectiveSchedule(
@@ -306,7 +306,7 @@ class MaintenanceWindowScheduleServiceTest {
         when(scheduleEligibilityService.resolveEffectiveSchedule(any())).thenReturn(Optional.empty());
 
         MaintenanceWindowScheduleExistenceResponse response =
-                scheduleService.hasEffectiveSchedule(ACCOUNT_ID, resourceCrn, null);
+                scheduleService.hasEffectiveSchedule(ACCOUNT_ID, effectiveParams(resourceCrn, null));
 
         assertThat(response.isConfigured()).isFalse();
     }
@@ -528,6 +528,13 @@ class MaintenanceWindowScheduleServiceTest {
         request.setStartLocalTime("09:00");
         request.setDayOfWeek(DayOfWeek.MONDAY.name());
         return request;
+    }
+
+    private MaintenanceWindowEffectiveScheduleParams effectiveParams(String resourceCrn, String environmentCrn) {
+        MaintenanceWindowEffectiveScheduleParams params = new MaintenanceWindowEffectiveScheduleParams();
+        params.setResourceCrn(resourceCrn);
+        params.setEnvironmentCrn(environmentCrn);
+        return params;
     }
 
     private MaintenanceWindowScheduleRequest request(String name) {

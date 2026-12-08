@@ -19,6 +19,7 @@ import com.sequenceiq.cloudbreak.common.service.Clock;
 import com.sequenceiq.maintenance.MaintenanceJpaTest;
 import com.sequenceiq.maintenance.api.model.MaintenanceRecurrenceKind;
 import com.sequenceiq.maintenance.api.model.MaintenanceScopeType;
+import com.sequenceiq.maintenance.api.v1.schedule.model.request.MaintenanceWindowEffectiveScheduleParams;
 import com.sequenceiq.maintenance.api.v1.schedule.model.request.MaintenanceWindowScheduleRequest;
 import com.sequenceiq.maintenance.api.v1.schedule.model.response.MaintenanceWindowScheduleResponse;
 import com.sequenceiq.maintenance.domain.MaintenanceWindowSchedule;
@@ -108,12 +109,44 @@ class MaintenanceWindowScheduleServiceIntegrationTest {
     void hasEffectiveScheduleResolvesTenantScheduleForResourceWithNoCloserScope() {
         scheduleService.create(tenantWeeklyRequest(), ACCOUNT_ID, USER_CRN);
 
-        assertThat(scheduleService.hasEffectiveSchedule(ACCOUNT_ID, DATAHUB_CRN, null).isConfigured()).isTrue();
+        assertThat(scheduleService.hasEffectiveSchedule(ACCOUNT_ID, params(DATAHUB_CRN, null)).isConfigured()).isTrue();
     }
 
     @Test
     void hasEffectiveScheduleReturnsNotConfiguredWhenNoScheduleAtAnyScope() {
-        assertThat(scheduleService.hasEffectiveSchedule(ACCOUNT_ID, DATAHUB_CRN, null).isConfigured()).isFalse();
+        assertThat(scheduleService.hasEffectiveSchedule(ACCOUNT_ID, params(DATAHUB_CRN, null)).isConfigured()).isFalse();
+    }
+
+    @Test
+    void hasEffectiveScheduleRejectsForeignAccountResourceCrn() {
+        // A tenant schedule exists for the caller's account; without CRN validation the foreign resource CRN would
+        // resolve against it and wrongly report configured=true. It must be rejected with 400 instead.
+        scheduleService.create(tenantWeeklyRequest(), ACCOUNT_ID, USER_CRN);
+        String foreignAccountResourceCrn = "crn:cdp:datahub:us-west-1:acc-2:cluster:dh-1";
+
+        assertThrows(BadRequestException.class,
+                () -> scheduleService.hasEffectiveSchedule(ACCOUNT_ID, params(foreignAccountResourceCrn, null)));
+    }
+
+    @Test
+    void hasEffectiveScheduleRejectsMalformedResourceCrn() {
+        assertThrows(BadRequestException.class,
+                () -> scheduleService.hasEffectiveSchedule(ACCOUNT_ID, params("not-a-crn", null)));
+    }
+
+    @Test
+    void hasEffectiveScheduleRejectsEnvironmentCrnFromForeignAccount() {
+        String foreignAccountEnvironmentCrn = "crn:cdp:environments:us-west-1:acc-2:environment:env-1";
+
+        assertThrows(BadRequestException.class,
+                () -> scheduleService.hasEffectiveSchedule(ACCOUNT_ID, params(DATAHUB_CRN, foreignAccountEnvironmentCrn)));
+    }
+
+    @Test
+    void hasEffectiveScheduleRejectsEnvironmentCrnThatIsNotAnEnvironment() {
+        // A non-environment CRN (here a Data Hub) passed as environmentCrn must be rejected, not resolved against.
+        assertThrows(BadRequestException.class,
+                () -> scheduleService.hasEffectiveSchedule(ACCOUNT_ID, params(DATAHUB_CRN, DATAHUB_CRN)));
     }
 
     @Test
@@ -122,6 +155,13 @@ class MaintenanceWindowScheduleServiceIntegrationTest {
         request.setScopeId("not-a-crn");
 
         assertThrows(BadRequestException.class, () -> scheduleService.create(request, ACCOUNT_ID, USER_CRN));
+    }
+
+    private MaintenanceWindowEffectiveScheduleParams params(String resourceCrn, String environmentCrn) {
+        MaintenanceWindowEffectiveScheduleParams params = new MaintenanceWindowEffectiveScheduleParams();
+        params.setResourceCrn(resourceCrn);
+        params.setEnvironmentCrn(environmentCrn);
+        return params;
     }
 
     private MaintenanceWindowScheduleRequest environmentWeeklyRequest() {

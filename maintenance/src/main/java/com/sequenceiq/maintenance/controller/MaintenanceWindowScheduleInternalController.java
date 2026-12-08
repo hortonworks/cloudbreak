@@ -38,7 +38,7 @@ public class MaintenanceWindowScheduleInternalController implements MaintenanceW
     public MaintenanceWindowScheduleExistenceResponse hasEffectiveSchedule(
             @AccountId String accountId,
             MaintenanceWindowEffectiveScheduleParams params) {
-        return scheduleService.hasEffectiveSchedule(accountId, params.getResourceCrn(), params.getEnvironmentCrn());
+        return scheduleService.hasEffectiveSchedule(accountId, params);
     }
 
     @Override

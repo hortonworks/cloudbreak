@@ -198,10 +198,21 @@ public class MaintenanceWindowScheduleService {
         return scheduleConverter.toResponse(findRequired(accountId, scopeType, scopeId));
     }
 
-    public MaintenanceWindowScheduleExistenceResponse hasEffectiveSchedule(String accountId, String resourceCrn, String environmentCrn) {
-        MaintenanceScopeType resourceScopeType = MaintenanceScopeTypes.fromResourceCrn(resourceCrn);
-        MaintenanceWindowResourceIdentity identity =
-                new MaintenanceWindowResourceIdentity(accountId, environmentCrn, resourceCrn, resourceScopeType);
+    /**
+     * Lightweight "does any schedule apply" check for internal callers. Validates resource/environment CRN shape and
+     * account only; it does <em>not</em> verify that {@code environmentCrn} is the resource's actual parent the way the
+     * full effective-schedule read does ({@link #completeEffectiveScheduleLookup} resolves and matches the owning
+     * service's environment). So for a same-account caller a mismatched {@code environmentCrn} is accepted and can make
+     * this answer from that environment's schedule. This is fine for internal callers that pass their own stack's
+     * environment, but do not rely on it as full environment-parentage validation — use the effective-schedule read for
+     * that.
+     */
+    public MaintenanceWindowScheduleExistenceResponse hasEffectiveSchedule(String accountId, MaintenanceWindowEffectiveScheduleParams params) {
+        // Validate CRN shape/account first (same fast-fail as getEffective), so a malformed or cross-account resource
+        // CRN is rejected with 400 rather than silently resolving against the caller's tenant schedule.
+        EffectiveScheduleResourceContext resourceContext = validateEffectiveScheduleResource(accountId, params);
+        MaintenanceWindowResourceIdentity identity = new MaintenanceWindowResourceIdentity(
+                accountId, params.getEnvironmentCrn(), params.getResourceCrn(), resourceContext.resourceScopeType());
         return new MaintenanceWindowScheduleExistenceResponse(
                 scheduleEligibilityService.resolveEffectiveSchedule(identity).isPresent());
     }
