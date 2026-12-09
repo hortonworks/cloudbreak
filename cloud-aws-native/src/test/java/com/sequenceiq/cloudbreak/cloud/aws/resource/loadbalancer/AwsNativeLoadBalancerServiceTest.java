@@ -1,18 +1,19 @@
-package com.sequenceiq.cloudbreak.cloud.aws;
+package com.sequenceiq.cloudbreak.cloud.aws.resource.loadbalancer;
 
-import static com.sequenceiq.cloudbreak.cloud.aws.AwsNativeLoadBalancerService.CROSS_ZONE_LOAD_BALANCING_ENABLED;
+import static com.sequenceiq.cloudbreak.cloud.aws.resource.loadbalancer.AwsNativeLoadBalancerService.CROSS_ZONE_LOAD_BALANCING_ENABLED;
 import static java.util.Collections.emptyList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -20,12 +21,14 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import com.sequenceiq.cloudbreak.cloud.aws.common.CommonAwsClient;
 import com.sequenceiq.cloudbreak.cloud.aws.common.client.AmazonEc2Client;
@@ -43,10 +46,15 @@ import com.sequenceiq.cloudbreak.cloud.model.Location;
 import com.sequenceiq.cloudbreak.cloud.model.Region;
 import com.sequenceiq.cloudbreak.cloud.service.ResourceRetriever;
 import com.sequenceiq.cloudbreak.common.exception.NotFoundException;
+import com.sequenceiq.cloudbreak.service.retry.Retry.ActionFailedException;
 import com.sequenceiq.common.api.type.CommonStatus;
 import com.sequenceiq.common.api.type.OutboundInternetTraffic;
 import com.sequenceiq.common.api.type.ResourceType;
 
+import software.amazon.awssdk.awscore.exception.AwsErrorDetails;
+import software.amazon.awssdk.core.exception.ApiCallAttemptTimeoutException;
+import software.amazon.awssdk.core.exception.ApiCallTimeoutException;
+import software.amazon.awssdk.core.exception.SdkClientException;
 import software.amazon.awssdk.services.ec2.model.DescribeNetworkInterfacesRequest;
 import software.amazon.awssdk.services.ec2.model.DescribeNetworkInterfacesResponse;
 import software.amazon.awssdk.services.ec2.model.DescribeSubnetsRequest;
@@ -101,6 +109,12 @@ class AwsNativeLoadBalancerServiceTest {
 
     @InjectMocks
     private AwsNativeLoadBalancerService underTest;
+
+    @BeforeEach
+    void setUp() {
+        ReflectionTestUtils.setField(underTest, "eniPollingTimeoutSeconds", 5L);
+        ReflectionTestUtils.setField(underTest, "eniPollingIntervalSeconds", 0L);
+    }
 
     @Test
     void testUpdateMultiAzLoadBalancersWhenNoLoadBalancersExistReturnsEmpty() {
@@ -336,38 +350,272 @@ class AwsNativeLoadBalancerServiceTest {
     }
 
     @Test
-    void testGetLoadBalancerIpShouldReturnLoadBalancerIpAddresses() {
-        when(amazonEc2Client.describeNetworkInterfaces(any())).thenReturn(DescribeNetworkInterfacesResponse.builder()
-                .networkInterfaces(NetworkInterface.builder().privateIpAddress(LB_PRIVATE_IP_1).build(),
-                        NetworkInterface.builder().privateIpAddress(LB_PRIVATE_IP_2).build())
-                .build());
+    void testWaitForLoadBalancersKeepsPollingOnRetryableSdkException() {
+        setUpAwsClient();
+        setUpLoadBalancerResource();
+        stubCurrentSubnets("subnet-1");
+        when(amazonEc2Client.describeNetworkInterfaces(any(DescribeNetworkInterfacesRequest.class)))
+                .thenThrow(SdkClientException.create("Unable to execute HTTP request", new IOException("Connection reset")))
+                .thenThrow(ec2Exception(503, "ServiceUnavailable", "Service unavailable"))
+                .thenReturn(DescribeNetworkInterfacesResponse.builder()
+                        .networkInterfaces(NetworkInterface.builder().subnetId("subnet-1").build())
+                        .build());
 
-        List<String> actual = underTest.getLoadBalancerIps(amazonEc2Client, LB_NAME);
+        underTest.waitForLoadBalancers(ac, stackWithSubnets("subnet-1"));
 
-        assertThat(actual).containsExactly(LB_PRIVATE_IP_1, LB_PRIVATE_IP_2);
+        verify(amazonEc2Client, times(3)).describeNetworkInterfaces(any(DescribeNetworkInterfacesRequest.class));
     }
 
     @Test
-    void testGetLoadBalancerIpShouldThrowExceptionWhenTheNetworkInterfaceResponseIsNull() {
-        when(amazonEc2Client.describeNetworkInterfaces(any())).thenReturn(DescribeNetworkInterfacesResponse.builder().build());
+    void testWaitForLoadBalancerIpsReturnsIpsWhenEnisArePresentOnAllExpectedSubnetsAtFirstCall() {
+        stubEnis(eni("subnet-1", LB_PRIVATE_IP_1), eni("subnet-2", LB_PRIVATE_IP_2));
 
-        assertThrows(NotFoundException.class, () -> underTest.getLoadBalancerIps(amazonEc2Client, LB_NAME));
+        List<String> actual = underTest.waitForLoadBalancerIps(amazonEc2Client, loadBalancer("subnet-1", "subnet-2"));
+
+        assertThat(actual).containsExactlyInAnyOrder(LB_PRIVATE_IP_1, LB_PRIVATE_IP_2);
+        verify(amazonEc2Client, times(1)).describeNetworkInterfaces(any(DescribeNetworkInterfacesRequest.class));
     }
 
     @Test
-    void testGetLoadBalancerIpShouldThrowExceptionWhenTheNetworkInterfaceResponsePrivateIpIsNull() {
-        when(amazonEc2Client.describeNetworkInterfaces(any())).thenReturn(DescribeNetworkInterfacesResponse.builder()
-                .networkInterfaces(NetworkInterface.builder().build(), NetworkInterface.builder().build())
-                .build());
+    void testWaitForLoadBalancerIpsWaitsUntilEnisHaveIpOnAllExpectedSubnets() {
+        when(amazonEc2Client.describeNetworkInterfaces(any(DescribeNetworkInterfacesRequest.class)))
+                .thenReturn(DescribeNetworkInterfacesResponse.builder().build())
+                .thenReturn(DescribeNetworkInterfacesResponse.builder()
+                        .networkInterfaces(eni("subnet-1", LB_PRIVATE_IP_1), eni("subnet-2", null))
+                        .build())
+                .thenReturn(DescribeNetworkInterfacesResponse.builder()
+                        .networkInterfaces(eni("subnet-1", LB_PRIVATE_IP_1), eni("subnet-2", LB_PRIVATE_IP_2))
+                        .build());
 
-        assertThrows(NotFoundException.class, () -> underTest.getLoadBalancerIps(amazonEc2Client, LB_NAME));
+        List<String> actual = underTest.waitForLoadBalancerIps(amazonEc2Client, loadBalancer("subnet-1", "subnet-2"));
+
+        assertThat(actual).containsExactlyInAnyOrder(LB_PRIVATE_IP_1, LB_PRIVATE_IP_2);
+        verify(amazonEc2Client, times(3)).describeNetworkInterfaces(any(DescribeNetworkInterfacesRequest.class));
     }
 
     @Test
-    void testGetLoadBalancerIpShouldThrowCloudConnectorExceptionWhenThereIsNoPermission() {
-        doThrow(Ec2Exception.builder().message("No permission").build()).when(amazonEc2Client).describeNetworkInterfaces(any());
+    void testWaitForLoadBalancerIpsReturnsOnlyIpsOfEnisOnExpectedSubnets() {
+        stubEnis(eni("subnet-1", LB_PRIVATE_IP_1), eni("subnet-other", "3.3.3.3"));
 
-        assertThrows(CloudConnectorException.class, () -> underTest.getLoadBalancerIps(amazonEc2Client, LB_NAME));
+        List<String> actual = underTest.waitForLoadBalancerIps(amazonEc2Client, loadBalancer("subnet-1"));
+
+        assertThat(actual).containsExactly(LB_PRIVATE_IP_1);
+    }
+
+    @Test
+    void testWaitForLoadBalancerIpsThrowsNotFoundExceptionWhenEnisNeverAppear() {
+        ReflectionTestUtils.setField(underTest, "eniPollingTimeoutSeconds", 0L);
+        when(amazonEc2Client.describeNetworkInterfaces(any(DescribeNetworkInterfacesRequest.class)))
+                .thenReturn(DescribeNetworkInterfacesResponse.builder().build());
+        LoadBalancer loadBalancer = loadBalancer("subnet-1");
+
+        assertThatThrownBy(() -> underTest.waitForLoadBalancerIps(amazonEc2Client, loadBalancer))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessage("Failed to get the IP address for load balancer: " + LB_NAME)
+                .hasNoCause();
+    }
+
+    @Test
+    void testWaitForLoadBalancerIpsTimeoutCarriesLastRetryableFailureAsCause() {
+        ReflectionTestUtils.setField(underTest, "eniPollingTimeoutSeconds", 0L);
+        ActionFailedException retryableFailure = new ActionFailedException("Retries exhausted", ec2Exception(503, "ServiceUnavailable", "Unavailable"));
+        when(amazonEc2Client.describeNetworkInterfaces(any(DescribeNetworkInterfacesRequest.class))).thenThrow(retryableFailure);
+        LoadBalancer loadBalancer = loadBalancer("subnet-1");
+
+        assertThatThrownBy(() -> underTest.waitForLoadBalancerIps(amazonEc2Client, loadBalancer))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessage("Failed to get the IP address for load balancer: " + LB_NAME)
+                .hasCauseReference(retryableFailure);
+    }
+
+    @Test
+    void testWaitForLoadBalancerIpsTimeoutHasNoCauseWhenLastAttemptSucceededWithIncompleteEnis() {
+        ReflectionTestUtils.setField(underTest, "eniPollingTimeoutSeconds", 1L);
+        ReflectionTestUtils.setField(underTest, "eniPollingIntervalSeconds", 1L);
+        when(amazonEc2Client.describeNetworkInterfaces(any(DescribeNetworkInterfacesRequest.class)))
+                .thenThrow(ec2Exception(503, "ServiceUnavailable", "Unavailable"))
+                .thenReturn(DescribeNetworkInterfacesResponse.builder().networkInterfaces(eni("subnet-1", LB_PRIVATE_IP_1)).build());
+        LoadBalancer loadBalancer = loadBalancer("subnet-1", "subnet-2");
+
+        assertThatThrownBy(() -> underTest.waitForLoadBalancerIps(amazonEc2Client, loadBalancer))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessage("Failed to get the IP address for load balancer: " + LB_NAME)
+                .hasNoCause();
+        verify(amazonEc2Client, times(2)).describeNetworkInterfaces(any(DescribeNetworkInterfacesRequest.class));
+    }
+
+    @Test
+    void testWaitForLoadBalancerIpsThrowsNotFoundExceptionWhenEnisHaveNoIpOnAnExpectedSubnet() {
+        ReflectionTestUtils.setField(underTest, "eniPollingTimeoutSeconds", 0L);
+        stubEnis(eni("subnet-1", LB_PRIVATE_IP_1), eni("subnet-2", null));
+        LoadBalancer loadBalancer = loadBalancer("subnet-1", "subnet-2");
+
+        assertThatThrownBy(() -> underTest.waitForLoadBalancerIps(amazonEc2Client, loadBalancer))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessage("Failed to get the IP address for load balancer: " + LB_NAME);
+    }
+
+    @Test
+    void testWaitForLoadBalancerIpsKeepsPollingOnRetryableEc2ServiceException() {
+        when(amazonEc2Client.describeNetworkInterfaces(any(DescribeNetworkInterfacesRequest.class)))
+                .thenThrow(ec2Exception(503, "ServiceUnavailable", "Service unavailable"))
+                .thenThrow(ec2Exception(400, "RequestLimitExceeded", "Request limit exceeded"))
+                .thenReturn(DescribeNetworkInterfacesResponse.builder().networkInterfaces(eni("subnet-1", LB_PRIVATE_IP_1)).build());
+
+        List<String> actual = underTest.waitForLoadBalancerIps(amazonEc2Client, loadBalancer("subnet-1"));
+
+        assertThat(actual).containsExactly(LB_PRIVATE_IP_1);
+        verify(amazonEc2Client, times(3)).describeNetworkInterfaces(any(DescribeNetworkInterfacesRequest.class));
+    }
+
+    @Test
+    void testWaitForLoadBalancerIpsKeepsPollingOnRetryableClientException() {
+        when(amazonEc2Client.describeNetworkInterfaces(any(DescribeNetworkInterfacesRequest.class)))
+                .thenThrow(SdkClientException.create("Unable to execute HTTP request", new IOException("Connection reset")))
+                .thenReturn(DescribeNetworkInterfacesResponse.builder().networkInterfaces(eni("subnet-1", LB_PRIVATE_IP_1)).build());
+
+        List<String> actual = underTest.waitForLoadBalancerIps(amazonEc2Client, loadBalancer("subnet-1"));
+
+        assertThat(actual).containsExactly(LB_PRIVATE_IP_1);
+        verify(amazonEc2Client, times(2)).describeNetworkInterfaces(any(DescribeNetworkInterfacesRequest.class));
+    }
+
+    @Test
+    void testWaitForLoadBalancerIpsThrowsCloudConnectorExceptionWhenThereIsNoPermission() {
+        Ec2Exception noPermission = ec2Exception(403, "UnauthorizedOperation", "No permission");
+        when(amazonEc2Client.describeNetworkInterfaces(any(DescribeNetworkInterfacesRequest.class))).thenThrow(noPermission);
+        LoadBalancer loadBalancer = loadBalancer("subnet-1");
+
+        assertThatThrownBy(() -> underTest.waitForLoadBalancerIps(amazonEc2Client, loadBalancer))
+                .isInstanceOf(CloudConnectorException.class)
+                .hasMessageContaining(LB_NAME)
+                .hasMessageContaining("No permission")
+                .hasCauseReference(noPermission);
+        verify(amazonEc2Client, times(1)).describeNetworkInterfaces(any(DescribeNetworkInterfacesRequest.class));
+    }
+
+    @Test
+    void testWaitForLoadBalancerIpsThrowsCloudConnectorExceptionOnNonRetryableClientException() {
+        SdkClientException clientException = SdkClientException.create("Unable to load credentials");
+        when(amazonEc2Client.describeNetworkInterfaces(any(DescribeNetworkInterfacesRequest.class))).thenThrow(clientException);
+        LoadBalancer loadBalancer = loadBalancer("subnet-1");
+
+        assertThatThrownBy(() -> underTest.waitForLoadBalancerIps(amazonEc2Client, loadBalancer))
+                .isInstanceOf(CloudConnectorException.class)
+                .hasCauseReference(clientException);
+        verify(amazonEc2Client, times(1)).describeNetworkInterfaces(any(DescribeNetworkInterfacesRequest.class));
+    }
+
+    @Test
+    void testWaitForLoadBalancerIpsKeepsPollingWhenEc2ClientRetriesAreExhausted() {
+        when(amazonEc2Client.describeNetworkInterfaces(any(DescribeNetworkInterfacesRequest.class)))
+                .thenThrow(new ActionFailedException("Retries exhausted", ec2Exception(503, "ServiceUnavailable", "Service unavailable")))
+                .thenReturn(DescribeNetworkInterfacesResponse.builder().networkInterfaces(eni("subnet-1", LB_PRIVATE_IP_1)).build());
+
+        List<String> actual = underTest.waitForLoadBalancerIps(amazonEc2Client, loadBalancer("subnet-1"));
+
+        assertThat(actual).containsExactly(LB_PRIVATE_IP_1);
+        verify(amazonEc2Client, times(2)).describeNetworkInterfaces(any(DescribeNetworkInterfacesRequest.class));
+    }
+
+    @Test
+    void testWaitForLoadBalancerIpsThrowsCloudConnectorExceptionOnUnexpectedRuntimeException() {
+        IllegalStateException unexpected = new IllegalStateException("unexpected");
+        when(amazonEc2Client.describeNetworkInterfaces(any(DescribeNetworkInterfacesRequest.class))).thenThrow(unexpected);
+        LoadBalancer loadBalancer = loadBalancer("subnet-1");
+
+        assertThatThrownBy(() -> underTest.waitForLoadBalancerIps(amazonEc2Client, loadBalancer))
+                .isInstanceOf(CloudConnectorException.class)
+                .hasMessageContaining(LB_NAME)
+                .hasMessageContaining("unexpected")
+                .hasCauseReference(unexpected);
+        verify(amazonEc2Client, times(1)).describeNetworkInterfaces(any(DescribeNetworkInterfacesRequest.class));
+    }
+
+    @Test
+    void testWaitForLoadBalancerIpsKeepsPollingOnApiCallAttemptTimeout() {
+        assertKeepsPollingOn(ApiCallAttemptTimeoutException.create(1000L));
+    }
+
+    @Test
+    void testWaitForLoadBalancerIpsKeepsPollingOnApiCallTimeout() {
+        assertKeepsPollingOn(ApiCallTimeoutException.create(1000L));
+    }
+
+    @Test
+    void testWaitForLoadBalancerIpsKeepsPollingOnClientExceptionCausedByUncheckedIoException() {
+        assertKeepsPollingOn(SdkClientException.create("Unable to read response", new UncheckedIOException(new IOException("Broken pipe"))));
+    }
+
+    private void assertKeepsPollingOn(RuntimeException retryableException) {
+        when(amazonEc2Client.describeNetworkInterfaces(any(DescribeNetworkInterfacesRequest.class)))
+                .thenThrow(retryableException)
+                .thenReturn(DescribeNetworkInterfacesResponse.builder().networkInterfaces(eni("subnet-1", LB_PRIVATE_IP_1)).build());
+
+        List<String> actual = underTest.waitForLoadBalancerIps(amazonEc2Client, loadBalancer("subnet-1"));
+
+        assertThat(actual).containsExactly(LB_PRIVATE_IP_1);
+        verify(amazonEc2Client, times(2)).describeNetworkInterfaces(any(DescribeNetworkInterfacesRequest.class));
+    }
+
+    @Test
+    void testWaitForLoadBalancerIpsReturnsFirstNonEmptyIpListWhenLoadBalancerHasNoAvailabilityZones() {
+        when(amazonEc2Client.describeNetworkInterfaces(any(DescribeNetworkInterfacesRequest.class)))
+                .thenReturn(DescribeNetworkInterfacesResponse.builder().build())
+                .thenReturn(DescribeNetworkInterfacesResponse.builder()
+                        .networkInterfaces(eni(null, null), eni("subnet-1", LB_PRIVATE_IP_1), eni("subnet-2", LB_PRIVATE_IP_2))
+                        .build());
+
+        List<String> actual = underTest.waitForLoadBalancerIps(amazonEc2Client, loadBalancer());
+
+        assertThat(actual).containsExactlyInAnyOrder(LB_PRIVATE_IP_1, LB_PRIVATE_IP_2);
+        verify(amazonEc2Client, times(2)).describeNetworkInterfaces(any(DescribeNetworkInterfacesRequest.class));
+    }
+
+    @Test
+    void testWaitForLoadBalancerIpsFiltersEnisByTheLoadBalancerNameReportedByAws() {
+        stubEnis(eni("subnet-1", LB_PRIVATE_IP_1));
+        LoadBalancer awsLoadBalancer = LoadBalancer.builder()
+                .loadBalancerName("aws-reported-name")
+                .availabilityZones(az("subnet-1"))
+                .build();
+
+        underTest.waitForLoadBalancerIps(amazonEc2Client, awsLoadBalancer);
+
+        ArgumentCaptor<DescribeNetworkInterfacesRequest> captor = ArgumentCaptor.forClass(DescribeNetworkInterfacesRequest.class);
+        verify(amazonEc2Client).describeNetworkInterfaces(captor.capture());
+        assertThat(captor.getValue().filters()).singleElement().satisfies(filter -> {
+            assertThat(filter.name()).isEqualTo("description");
+            assertThat(filter.values()).containsExactly("ELB net/aws-reported-name/*");
+        });
+    }
+
+    private static Ec2Exception ec2Exception(int statusCode, String errorCode, String message) {
+        return (Ec2Exception) Ec2Exception.builder()
+                .statusCode(statusCode)
+                .message(message)
+                .awsErrorDetails(AwsErrorDetails.builder().errorCode(errorCode).errorMessage(message).build())
+                .build();
+    }
+
+    private static NetworkInterface eni(String subnetId, String privateIp) {
+        return NetworkInterface.builder().subnetId(subnetId).privateIpAddress(privateIp).build();
+    }
+
+    private static software.amazon.awssdk.services.elasticloadbalancingv2.model.AvailabilityZone az(String subnetId) {
+        return software.amazon.awssdk.services.elasticloadbalancingv2.model.AvailabilityZone.builder().subnetId(subnetId).zoneName(zoneOf(subnetId)).build();
+    }
+
+    private static LoadBalancer loadBalancer(String... subnetIds) {
+        return LoadBalancer.builder()
+                .loadBalancerName(LB_NAME)
+                .availabilityZones(Arrays.stream(subnetIds).map(AwsNativeLoadBalancerServiceTest::az).toList())
+                .build();
+    }
+
+    private void stubEnis(NetworkInterface... networkInterfaces) {
+        when(amazonEc2Client.describeNetworkInterfaces(any(DescribeNetworkInterfacesRequest.class)))
+                .thenReturn(DescribeNetworkInterfacesResponse.builder().networkInterfaces(networkInterfaces).build());
     }
 
     private void stubEniSubnets(String... subnetIds) {

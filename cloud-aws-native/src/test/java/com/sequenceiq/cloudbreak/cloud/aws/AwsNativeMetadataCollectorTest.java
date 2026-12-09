@@ -14,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -44,6 +45,7 @@ import com.sequenceiq.cloudbreak.cloud.aws.common.loadbalancer.LoadBalancerTypeC
 import com.sequenceiq.cloudbreak.cloud.aws.common.util.AwsLifeCycleMapper;
 import com.sequenceiq.cloudbreak.cloud.aws.metadata.AwsNativeLbMetadataCollector;
 import com.sequenceiq.cloudbreak.cloud.aws.metadata.AwsNativeMetadataCollector;
+import com.sequenceiq.cloudbreak.cloud.aws.resource.loadbalancer.AwsNativeLoadBalancerService;
 import com.sequenceiq.cloudbreak.cloud.context.AuthenticatedContext;
 import com.sequenceiq.cloudbreak.cloud.context.CloudContext;
 import com.sequenceiq.cloudbreak.cloud.exception.CloudConnectorException;
@@ -420,7 +422,7 @@ class AwsNativeMetadataCollectorTest {
         when(loadBalancingClient.describeLoadBalancers(any()))
                 .thenReturn(DescribeLoadBalancersResponse.builder().loadBalancers(loadBalancer).build())
                 .thenThrow(loadBalancerNotFoundException);
-        when(awsNativeLoadBalancerService.getLoadBalancerIps(eq(ec2Client), any())).thenReturn(List.of(LB_PRIVATE_IP));
+        when(awsNativeLoadBalancerService.waitForLoadBalancerIps(eq(ec2Client), any())).thenReturn(List.of(LB_PRIVATE_IP));
 
         List<CloudLoadBalancerMetadata> cloudLoadBalancerMetadata = underTest.collectLoadBalancer(authenticatedContext, loadBalancerTypes, cloudResources);
 
@@ -443,7 +445,7 @@ class AwsNativeMetadataCollectorTest {
         when(loadBalancingClient.describeLoadBalancers(any()))
                 .thenReturn(DescribeLoadBalancersResponse.builder().loadBalancers(loadBalancer).build());
         when(loadBalancerTypeConverter.convert(LoadBalancerSchemeEnum.INTERNAL)).thenReturn(LoadBalancerType.PRIVATE);
-        when(awsNativeLoadBalancerService.getLoadBalancerIps(eq(ec2Client), any())).thenReturn(List.of(LB_PRIVATE_IP));
+        when(awsNativeLoadBalancerService.waitForLoadBalancerIps(eq(ec2Client), any())).thenReturn(List.of(LB_PRIVATE_IP));
 
         List<CloudLoadBalancerMetadata> cloudLoadBalancerMetadata = underTest.collectLoadBalancer(authenticatedContext, loadBalancerTypes, cloudResources);
 
@@ -453,6 +455,28 @@ class AwsNativeMetadataCollectorTest {
         assertThat(cloudLoadBalancerMetadata.stream().map(CloudLoadBalancerMetadata::getType).collect(Collectors.toSet()))
                 .containsExactlyInAnyOrder(LoadBalancerType.PRIVATE, LoadBalancerType.GATEWAY_PRIVATE);
         assertTrue(cloudLoadBalancerMetadata.stream().allMatch(metadata -> LB_PRIVATE_IP.equals(metadata.getIp())));
+    }
+
+    @Test
+    void collectLoadBalancerMetadataPassesDescribedAwsLoadBalancerToIpCollectionAndJoinsIps() {
+        CloudResource cloudResource = getCloudResource("aCrn", "lbname", null, ELASTIC_LOAD_BALANCER);
+        when(awsClient.createElasticLoadBalancingClient(any(), any())).thenReturn(loadBalancingClient);
+        when(awsClient.createEc2Client(any(), any())).thenReturn(ec2Client);
+        LoadBalancer awsLoadBalancer = LoadBalancer.builder()
+                .loadBalancerName("aws-reported-lb-name")
+                .scheme(LoadBalancerSchemeEnum.INTERNAL)
+                .build();
+        when(loadBalancingClient.describeLoadBalancers(any()))
+                .thenReturn(DescribeLoadBalancersResponse.builder().loadBalancers(awsLoadBalancer).build());
+        when(awsNativeLoadBalancerService.waitForLoadBalancerIps(same(ec2Client), same(awsLoadBalancer))).thenReturn(List.of(LB_PRIVATE_IP, "2.2.2.2"));
+
+        List<CloudLoadBalancerMetadata> cloudLoadBalancerMetadata = underTest.collectLoadBalancer(authenticatedContext, List.of(), List.of(cloudResource));
+
+        assertThat(cloudLoadBalancerMetadata).singleElement().satisfies(metadata -> {
+            assertThat(metadata.getName()).isEqualTo("aws-reported-lb-name");
+            assertThat(metadata.getIp()).isEqualTo(LB_PRIVATE_IP + ",2.2.2.2");
+        });
+        verify(awsNativeLoadBalancerService).waitForLoadBalancerIps(same(ec2Client), same(awsLoadBalancer));
     }
 
     @Test
@@ -481,7 +505,7 @@ class AwsNativeMetadataCollectorTest {
 
         assertFalse(cloudLoadBalancerMetadata.isEmpty());
         assertTrue(cloudLoadBalancerMetadata.stream().allMatch(metadata -> metadata.getIp() == null));
-        verify(awsNativeLoadBalancerService, never()).getLoadBalancerIps(any(), any());
+        verify(awsNativeLoadBalancerService, never()).waitForLoadBalancerIps(any(), any());
     }
 
     @Test

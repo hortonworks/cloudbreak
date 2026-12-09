@@ -26,7 +26,6 @@ import org.springframework.stereotype.Service;
 import com.sequenceiq.cloudbreak.auth.altus.EntitlementService;
 import com.sequenceiq.cloudbreak.auth.crn.CrnResourceDescriptor;
 import com.sequenceiq.cloudbreak.cloud.MetadataCollector;
-import com.sequenceiq.cloudbreak.cloud.aws.AwsNativeLoadBalancerService;
 import com.sequenceiq.cloudbreak.cloud.aws.common.AwsPlatformResources;
 import com.sequenceiq.cloudbreak.cloud.aws.common.CommonAwsClient;
 import com.sequenceiq.cloudbreak.cloud.aws.common.client.AmazonEc2Client;
@@ -35,6 +34,7 @@ import com.sequenceiq.cloudbreak.cloud.aws.common.connector.resource.AwsInstance
 import com.sequenceiq.cloudbreak.cloud.aws.common.loadbalancer.LoadBalancerTypeConverter;
 import com.sequenceiq.cloudbreak.cloud.aws.common.util.AwsLifeCycleMapper;
 import com.sequenceiq.cloudbreak.cloud.aws.common.view.AwsCredentialView;
+import com.sequenceiq.cloudbreak.cloud.aws.resource.loadbalancer.AwsNativeLoadBalancerService;
 import com.sequenceiq.cloudbreak.cloud.context.AuthenticatedContext;
 import com.sequenceiq.cloudbreak.cloud.exception.CloudConnectorException;
 import com.sequenceiq.cloudbreak.cloud.model.CloudInstance;
@@ -290,7 +290,7 @@ public class AwsNativeMetadataCollector implements MetadataCollector {
                             .withParameters(parameters);
                     CrnResourceDescriptor resourceDescriptor = CrnResourceDescriptor.getByCrnString(resourceCrn);
                     if (CrnResourceDescriptor.FREEIPA.equals(resourceDescriptor)) {
-                        List<String> loadBalancerIps = awsNativeLoadBalancerService.getLoadBalancerIps(ec2Client, loadBalancer.getName());
+                        List<String> loadBalancerIps = awsNativeLoadBalancerService.waitForLoadBalancerIps(ec2Client, awsLb);
                         if (CollectionUtils.isNotEmpty(loadBalancerIps)) {
                             loadBalancerMetadata.withIp(String.join(",", loadBalancerIps));
                         }
