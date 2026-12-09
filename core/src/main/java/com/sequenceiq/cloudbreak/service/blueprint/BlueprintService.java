@@ -225,8 +225,7 @@ public class BlueprintService extends AbstractWorkspaceAwareResourceService<Blue
     }
 
     private Blueprint checkUsable(Blueprint blueprint, String identifier) {
-        if (blueprintListFilters.isLakehouseOptimizer(blueprint.getName())
-                && !entitlementService.isLakehouseOptimizerEnabled(ThreadBasedUserCrnProvider.getAccountId())) {
+        if (blueprintListFilters.isHiddenByEntitlement(blueprint.getName(), blueprint.getStatus(), ThreadBasedUserCrnProvider.getAccountId())) {
             throw NotFoundException.notFoundException("Cluster template", identifier);
         }
         return blueprint;
@@ -324,8 +323,9 @@ public class BlueprintService extends AbstractWorkspaceAwareResourceService<Blue
         Workspace workspace = getWorkspaceService().get(workspaceId, user);
         updateDefaultBlueprintCollection(workspace);
         Set<BlueprintView> blueprintViews = getAllByNotDeletedInWorkspace(workspaceId);
+        String accountId = ThreadBasedUserCrnProvider.getAccountId();
         return blueprintViews.stream()
-                .filter(blueprintListFilters.createFilter(withSdx, entitlementService.isLakehouseOptimizerEnabled(ThreadBasedUserCrnProvider.getAccountId())))
+                .filter(blueprintListFilters.createFilter(withSdx, accountId))
                 .collect(Collectors.toSet());
     }
 

@@ -446,11 +446,14 @@ public class ClusterTemplateService extends AbstractWorkspaceAwareResourceServic
         if (!internalClusterTemplateValidator.shouldPopulate(clusterTemplate, internalTenant)) {
             throw new BadRequestException(format("Cluster definition does not exist with crn '%s'", crn));
         }
-        if (blueprintListFilters.isLakehouseOptimizer(clusterTemplate.getName()) &&
-                !entitlementService.isLakehouseOptimizerEnabled(ThreadBasedUserCrnProvider.getAccountId())) {
+        if (isHiddenByEntitlement(clusterTemplate)) {
             throw new BadRequestException(format("Cluster definition does not exist with crn '%s'", crn));
         }
         return clusterTemplate;
+    }
+
+    private boolean isHiddenByEntitlement(ClusterTemplate clusterTemplate) {
+        return blueprintListFilters.isHiddenByEntitlement(clusterTemplate.getName(), clusterTemplate.getStatus(), ThreadBasedUserCrnProvider.getAccountId());
     }
 
     public ClusterTemplate deleteByCrn(String crn, Long workspaceId, boolean internalTenant) {
@@ -555,7 +558,7 @@ public class ClusterTemplateService extends AbstractWorkspaceAwareResourceServic
     private ClusterTemplate getClusterTemplateFromGlobalDefaults(String name) {
         ClusterTemplate clusterTemplate = defaultClusterTemplateCache.getTemplateByName(name)
                 .orElseThrow(NotFoundException.notFound("Cluster definition", name));
-        if (blueprintListFilters.isLakehouseOptimizer(name) && !entitlementService.isLakehouseOptimizerEnabled(ThreadBasedUserCrnProvider.getAccountId())) {
+        if (isHiddenByEntitlement(clusterTemplate)) {
             throw NotFoundException.notFoundException("Cluster definition", name);
         }
         return clusterTemplate;

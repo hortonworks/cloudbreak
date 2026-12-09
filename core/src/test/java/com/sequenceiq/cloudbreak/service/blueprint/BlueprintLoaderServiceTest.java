@@ -21,6 +21,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.apache.commons.collections4.CollectionUtils;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -30,6 +31,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import com.google.common.collect.Iterators;
 import com.google.common.collect.Sets;
@@ -94,6 +96,11 @@ class BlueprintLoaderServiceTest {
 
     @Mock
     private CrnGeneratorService crnGeneratorService;
+
+    @BeforeEach
+    void setUp() {
+        ReflectionTestUtils.setField(blueprintListFilters, "entitlementService", entitlementService);
+    }
 
     public static Blueprint createBlueprint(ResourceStatus resourceStatus, int index, BlueprintUpgradeOption upgradeOption) {
         Blueprint blueprint = new Blueprint();
@@ -350,6 +357,46 @@ class BlueprintLoaderServiceTest {
                 () -> underTest.loadBlueprintsForTheWorkspace(new HashSet<>(), this::mockSave, workspace, false));
 
         assertEquals(lakehouseOptimizerEnabled ? 4 : 3, result.size());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void testLoadBlueprintsForTheWorkspaceWhenSpark4DefaultBlueprintsAreMissing(boolean cdpSpark4Enabled) {
+        Map<String, BlueprintFile> defaultBlueprints = generateCacheData(3, BlueprintUpgradeOption.ENABLED);
+        defaultBlueprints.put("7.3.2 - Spark4 Data Engineering", new BlueprintFile.Builder()
+                .stackName("cloudera_spark4")
+                .blueprintText("blueprintText")
+                .stackVersion("stackVersion")
+                .stackType("CDH")
+                .name("7.3.2 - Spark4 Data Engineering")
+                .resourceCrn("resourceCrn")
+                .build());
+        setupMock(defaultBlueprints);
+        when(entitlementService.isCdpSpark4Enabled("1234")).thenReturn(cdpSpark4Enabled);
+
+        Set<Blueprint> result = ThreadBasedUserCrnProvider.doAs(USER_CRN,
+                () -> underTest.loadBlueprintsForTheWorkspace(new HashSet<>(), this::mockSave, workspace, false));
+
+        assertEquals(cdpSpark4Enabled ? 4 : 3, result.size());
+    }
+
+    @Test
+    void testLoadBlueprintsForTheWorkspaceWhenSpark4DefaultBlueprintsAreMissingButGlobalDefaultMigration() {
+        Map<String, BlueprintFile> defaultBlueprints = generateCacheData(3, BlueprintUpgradeOption.ENABLED);
+        defaultBlueprints.put("7.3.2 - Spark4 Data Engineering", new BlueprintFile.Builder()
+                .stackName("cloudera_spark4")
+                .blueprintText("blueprintText")
+                .stackVersion("stackVersion")
+                .stackType("CDH")
+                .name("7.3.2 - Spark4 Data Engineering")
+                .resourceCrn("resourceCrn")
+                .build());
+        setupMock(defaultBlueprints);
+
+        Set<Blueprint> result = ThreadBasedUserCrnProvider.doAs(USER_CRN,
+                () -> underTest.loadBlueprintsForTheWorkspace(new HashSet<>(), this::mockSave, workspace, true));
+
+        assertEquals(4, result.size());
     }
 
     @Test

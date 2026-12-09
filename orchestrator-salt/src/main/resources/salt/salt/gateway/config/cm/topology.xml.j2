@@ -118,6 +118,10 @@
                 <value>*;{{ salt['pillar.get']('gateway:envAccessGroup') }};*</value>
              </param>
              <param>
+                <name>{{ aclsauthz_prefix ~ "livy_for_spark4.acl" }}</name>
+                <value>*;{{ salt['pillar.get']('gateway:envAccessGroup') }};*</value>
+             </param>
+             <param>
                  <name>{{ aclsauthz_prefix ~ "nifi.acl" }}</name>
                  <value>*;{{ salt['pillar.get']('gateway:envAccessGroup') }};*</value>
              </param>
@@ -175,6 +179,10 @@
              </param>
              <param>
                  <name>{{ aclsauthz_prefix ~ "spark3historyui.acl" }}</name>
+                 <value>*;{{ salt['pillar.get']('gateway:envAccessGroup') }};*</value>
+             </param>
+             <param>
+                 <name>{{ aclsauthz_prefix ~ "spark4historyui.acl" }}</name>
                  <value>*;{{ salt['pillar.get']('gateway:envAccessGroup') }};*</value>
              </param>
              <param>
@@ -275,6 +283,12 @@
                  <value>enabled=true;maxFailoverAttempts=3;failoverSleep=1000</value>
              </param>
              {%- endif %}
+             {% if 'LIVY_FOR_SPARK4' in exposed and 'LIVY_SERVER_FOR_SPARK4' in salt['pillar.get']('gateway:location') -%}
+             <param>
+                 <name>LIVY_FOR_SPARK4</name>
+                 <value>enabled=true;maxFailoverAttempts=3;failoverSleep=1000</value>
+             </param>
+             {%- endif %}
              {% if 'NAMENODE' in salt['pillar.get']('gateway:location') -%}
              <param>
                  <name>NAMENODE</name>
@@ -338,6 +352,12 @@
              {% if 'SPARK3HISTORYUI' in exposed and 'SPARK3_YARN_HISTORY_SERVER' in salt['pillar.get']('gateway:location') -%}
              <param>
                  <name>SPARK3HISTORYUI</name>
+                 <value>enabled=true;maxFailoverAttempts=3;failoverSleep=1000</value>
+             </param>
+             {%- endif %}
+             {% if 'SPARK4HISTORYUI' in exposed and 'SPARK4_YARN_HISTORY_SERVER' in salt['pillar.get']('gateway:location') -%}
+             <param>
+                 <name>SPARK4HISTORYUI</name>
                  <value>enabled=true;maxFailoverAttempts=3;failoverSleep=1000</value>
              </param>
              {%- endif %}
@@ -623,6 +643,17 @@
     {%- endif %}
     {%- endif %}
 
+    {% if 'SPARK4_YARN_HISTORY_SERVER' in salt['pillar.get']('gateway:location') -%}
+    {% if 'SPARK4HISTORYUI' in exposed -%}
+    <service>
+        <role>SPARK4HISTORYUI</role>
+        {% for hostloc in salt['pillar.get']('gateway:location')['SPARK4_YARN_HISTORY_SERVER'] -%}
+        <url>{{ protocols['SPARK4HISTORYUI'] }}://{{ hostloc }}:{{ ports['SPARK4HISTORYUI'] }}/</url>
+        {%- endfor %}
+    </service>
+    {%- endif %}
+    {%- endif %}
+
     {% if 'ZEPPELIN_SERVER' in salt['pillar.get']('gateway:location') -%}
     {% if 'ZEPPELIN' in exposed -%}
     <service>
@@ -715,6 +746,17 @@
         <role>LIVY_FOR_SPARK3</role>
         {% for hostloc in salt['pillar.get']('gateway:location')['LIVY_SERVER_FOR_SPARK3'] -%}
         <url>{{ protocols['LIVY_FOR_SPARK3'] }}://{{ hostloc }}:{{ ports['LIVY_FOR_SPARK3'] }}</url>
+        {%- endfor %}
+   </service>
+   {%- endif %}
+   {%- endif %}
+
+   {% if 'LIVY_SERVER_FOR_SPARK4' in salt['pillar.get']('gateway:location') -%}
+   {% if 'LIVY_FOR_SPARK4' in exposed -%}
+   <service>
+        <role>LIVY_FOR_SPARK4</role>
+        {% for hostloc in salt['pillar.get']('gateway:location')['LIVY_SERVER_FOR_SPARK4'] -%}
+        <url>{{ protocols['LIVY_FOR_SPARK4'] }}://{{ hostloc }}:{{ ports['LIVY_FOR_SPARK4'] }}</url>
         {%- endfor %}
    </service>
    {%- endif %}

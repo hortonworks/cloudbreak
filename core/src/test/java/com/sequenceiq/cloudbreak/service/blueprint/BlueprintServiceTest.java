@@ -159,6 +159,7 @@ class BlueprintServiceTest {
         CrnTestUtil.mockCrnGenerator(regionAwareCrnGenerator);
         SupportedRuntimes supportedRuntimes = new SupportedRuntimes();
         ReflectionTestUtils.setField(blueprintListFilters, "supportedRuntimes", supportedRuntimes);
+        ReflectionTestUtils.setField(blueprintListFilters, "entitlementService", entitlementService);
         ReflectionTestUtils.setField(supportedRuntimes, "imageCatalogService", imageCatalogService);
         // An unconfigured policy leaves latest() blank, so these cases keep resolving it from the image catalog.
         ReflectionTestUtils.setField(supportedRuntimes, "runtimeVersions", new RuntimeVersions());
@@ -650,6 +651,74 @@ class BlueprintServiceTest {
     }
 
     @Test
+    void testGetByWorkspaceByNameWhenGlobalDefaultEnabledAndSpark4BlueprintNotEntitled() {
+        Blueprint blueprint = getBlueprint("7.3.2 - Spark4 Data Engineering", DEFAULT);
+        when(entitlementService.isGlobalDefaultTemplateEnabled(ACCOUNT_ID)).thenReturn(true);
+        when(defaultBlueprintCache.isDefaultByName("7.3.2 - Spark4 Data Engineering")).thenReturn(true);
+        when(blueprintRepository.findGlobalDefaultByName("7.3.2 - Spark4 Data Engineering")).thenReturn(Optional.of(blueprint));
+        when(entitlementService.isCdpSpark4Enabled(ACCOUNT_ID)).thenReturn(false);
+
+        assertThrows(NotFoundException.class, () -> ThreadBasedUserCrnProvider.doAs(USER_CRN,
+                () -> underTest.getByWorkspace(NameOrCrn.ofName("7.3.2 - Spark4 Data Engineering"), 1L)));
+    }
+
+    @Test
+    void testGetByWorkspaceByNameWhenGlobalDefaultEnabledAndSpark4BlueprintEntitled() {
+        Blueprint blueprint = getBlueprint("7.3.2 - Spark4 Data Engineering", DEFAULT);
+        when(entitlementService.isGlobalDefaultTemplateEnabled(ACCOUNT_ID)).thenReturn(true);
+        when(defaultBlueprintCache.isDefaultByName("7.3.2 - Spark4 Data Engineering")).thenReturn(true);
+        when(blueprintRepository.findGlobalDefaultByName("7.3.2 - Spark4 Data Engineering")).thenReturn(Optional.of(blueprint));
+        when(entitlementService.isCdpSpark4Enabled(ACCOUNT_ID)).thenReturn(true);
+
+        Blueprint result = ThreadBasedUserCrnProvider.doAs(USER_CRN,
+                () -> underTest.getByWorkspace(NameOrCrn.ofName("7.3.2 - Spark4 Data Engineering"), 1L));
+
+        assertEquals(blueprint, result);
+    }
+
+    @Test
+    void testGetByWorkspaceByNameWhenGlobalDefaultEnabledAndSpark4UserManagedBlueprintReachableWhenNotEntitled() {
+        Blueprint blueprint = getBlueprint("7.3.2 - Spark4 Data Engineering", USER_MANAGED);
+        when(entitlementService.isGlobalDefaultTemplateEnabled(ACCOUNT_ID)).thenReturn(true);
+        when(defaultBlueprintCache.isDefaultByName("7.3.2 - Spark4 Data Engineering")).thenReturn(true);
+        when(blueprintRepository.findGlobalDefaultByName("7.3.2 - Spark4 Data Engineering")).thenReturn(Optional.of(blueprint));
+
+        Blueprint result = ThreadBasedUserCrnProvider.doAs(USER_CRN,
+                () -> underTest.getByWorkspace(NameOrCrn.ofName("7.3.2 - Spark4 Data Engineering"), 1L));
+
+        assertEquals(blueprint, result);
+        verify(entitlementService, never()).isCdpSpark4Enabled(anyString());
+    }
+
+    @Test
+    void testGetByWorkspaceByCrnWhenGlobalDefaultEnabledAndSpark4BlueprintNotEntitled() {
+        Blueprint blueprint = getBlueprint("7.3.2 - Spark4 Data Engineering", DEFAULT);
+        blueprint.setResourceCrn("crn:spark4-bp");
+        when(entitlementService.isGlobalDefaultTemplateEnabled(ACCOUNT_ID)).thenReturn(true);
+        when(defaultBlueprintCache.isDefaultByCrn("crn:spark4-bp")).thenReturn(true);
+        when(blueprintRepository.findGlobalDefaultByResourceCrn("crn:spark4-bp")).thenReturn(Optional.of(blueprint));
+        when(entitlementService.isCdpSpark4Enabled(ACCOUNT_ID)).thenReturn(false);
+
+        assertThrows(NotFoundException.class, () -> ThreadBasedUserCrnProvider.doAs(USER_CRN,
+                () -> underTest.getByWorkspace(NameOrCrn.ofCrn("crn:spark4-bp"), 1L)));
+    }
+
+    @Test
+    void testGetByWorkspaceByCrnWhenGlobalDefaultEnabledAndSpark4BlueprintEntitled() {
+        Blueprint blueprint = getBlueprint("7.3.2 - Spark4 Data Engineering", DEFAULT);
+        blueprint.setResourceCrn("crn:spark4-bp");
+        when(entitlementService.isGlobalDefaultTemplateEnabled(ACCOUNT_ID)).thenReturn(true);
+        when(defaultBlueprintCache.isDefaultByCrn("crn:spark4-bp")).thenReturn(true);
+        when(blueprintRepository.findGlobalDefaultByResourceCrn("crn:spark4-bp")).thenReturn(Optional.of(blueprint));
+        when(entitlementService.isCdpSpark4Enabled(ACCOUNT_ID)).thenReturn(true);
+
+        Blueprint result = ThreadBasedUserCrnProvider.doAs(USER_CRN,
+                () -> underTest.getByWorkspace(NameOrCrn.ofCrn("crn:spark4-bp"), 1L));
+
+        assertEquals(blueprint, result);
+    }
+
+    @Test
     void testGetAllAvailableViewInWorkspaceAndFilterBySdxReadyWhenGlobalDefaultEnabled() {
         BlueprintView globalView = getBlueprintView("global-view", DEFAULT, true);
         BlueprintView workspaceView = getBlueprintView("workspace-view", USER_MANAGED, false);
@@ -665,6 +734,39 @@ class BlueprintServiceTest {
         assertEquals(2, result.size());
         assertTrue(result.stream().map(BlueprintView::getName).collect(Collectors.toSet()).containsAll(Set.of("global-view", "workspace-view")));
         assertFalse(result.stream().map(BlueprintView::getName).collect(Collectors.toSet()).contains("workspace-default-view"));
+    }
+
+    @Test
+    void testGetAllAvailableViewInWorkspaceAndFilterBySdxReadyFiltersSpark4WhenNotEntitled() {
+        BlueprintView spark4View = getBlueprintView("7.3.2 - Spark4 Data Engineering", DEFAULT, false);
+        BlueprintView standardView = getBlueprintView("7.3.2 - Data Engineering", DEFAULT, false);
+
+        when(blueprintViewRepository.findAllByNotDeletedInWorkspace(1L)).thenReturn(Set.of());
+        when(entitlementService.isGlobalDefaultTemplateEnabled(ACCOUNT_ID)).thenReturn(true);
+        when(blueprintViewRepository.findAllGlobalDefaults()).thenReturn(Set.of(spark4View, standardView));
+        when(entitlementService.isCdpSpark4Enabled(ACCOUNT_ID)).thenReturn(false);
+
+        Set<BlueprintView> result = ThreadBasedUserCrnProvider.doAs(USER_CRN,
+                () -> underTest.getAllAvailableViewInWorkspaceAndFilterBySdxReady(1L, false));
+
+        assertEquals(Set.of("7.3.2 - Data Engineering"), result.stream().map(BlueprintView::getName).collect(Collectors.toSet()));
+    }
+
+    @Test
+    void testGetAllAvailableViewInWorkspaceAndFilterBySdxReadyKeepsSpark4WhenEntitled() {
+        BlueprintView spark4View = getBlueprintView("7.3.2 - Spark4 Data Engineering", DEFAULT, false);
+        BlueprintView standardView = getBlueprintView("7.3.2 - Data Engineering", DEFAULT, false);
+
+        when(blueprintViewRepository.findAllByNotDeletedInWorkspace(1L)).thenReturn(Set.of());
+        when(entitlementService.isGlobalDefaultTemplateEnabled(ACCOUNT_ID)).thenReturn(true);
+        when(blueprintViewRepository.findAllGlobalDefaults()).thenReturn(Set.of(spark4View, standardView));
+        when(entitlementService.isCdpSpark4Enabled(ACCOUNT_ID)).thenReturn(true);
+
+        Set<BlueprintView> result = ThreadBasedUserCrnProvider.doAs(USER_CRN,
+                () -> underTest.getAllAvailableViewInWorkspaceAndFilterBySdxReady(1L, false));
+
+        assertEquals(Set.of("7.3.2 - Spark4 Data Engineering", "7.3.2 - Data Engineering"),
+                result.stream().map(BlueprintView::getName).collect(Collectors.toSet()));
     }
 
     @Test

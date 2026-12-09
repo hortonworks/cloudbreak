@@ -92,6 +92,7 @@ import static com.sequenceiq.cloudbreak.auth.altus.model.Entitlement.CDP_SECURIT
 import static com.sequenceiq.cloudbreak.auth.altus.model.Entitlement.CDP_SIMULATE_DATABASE_CAPACITY_FAILURE;
 import static com.sequenceiq.cloudbreak.auth.altus.model.Entitlement.CDP_SKIP_CERTIFICATE_ROTATION_VALIDATION;
 import static com.sequenceiq.cloudbreak.auth.altus.model.Entitlement.CDP_SKIP_ROLLING_UPGRADE_VALIDATION;
+import static com.sequenceiq.cloudbreak.auth.altus.model.Entitlement.CDP_SPARK4_ENABLED;
 import static com.sequenceiq.cloudbreak.auth.altus.model.Entitlement.CDP_TARGETED_UPSCALE;
 import static com.sequenceiq.cloudbreak.auth.altus.model.Entitlement.CDP_UNBOUND_ELIMINATION;
 import static com.sequenceiq.cloudbreak.auth.altus.model.Entitlement.CDP_UPGRADE_SKIP_ATTACHED_DATAHUBS_CHECK;
@@ -606,6 +607,9 @@ public class MockUserManagementService extends UserManagementImplBase {
     @Value("${auth.mock.lakehouse.optimizer.enabled}")
     private boolean lakehouseOptimizerEnabled;
 
+    @Value("${auth.mock.spark4.enabled}")
+    private boolean spark4Enabled;
+
     @Value("${auth.mock.ephemeral.xfs.support.enabled}")
     private boolean ephemeralXfsSupportEnabled;
 
@@ -1016,6 +1020,7 @@ public class MockUserManagementService extends UserManagementImplBase {
         addEntitlement(builder, accountId, tlsv13Enabled, CDP_CB_TLS_1_3);
         addEntitlement(builder, accountId, devTelemetryYumRepoEnabled, CDP_CB_USE_DEV_TELEMETRY_YUM_REPO);
         addEntitlement(builder, accountId, lakehouseOptimizerEnabled, CDP_LAKEHOUSE_OPTIMIZER_ENABLED);
+        addEntitlement(builder, accountId, spark4Enabled, CDP_SPARK4_ENABLED);
         addEntitlement(builder, accountId, ephemeralXfsSupportEnabled, CDP_CB_XFS_FOR_EPHEMERAL_DISK_SUPPORTED);
         addEntitlement(builder, accountId, configureEncryptionProfileEnabled, CDP_CB_CONFIGURE_ENCRYPTION_PROFILE);
         addEntitlement(builder, accountId, zookeeperToKRaftMigrationEnabled, CDP_ENABLE_ZOOKEEPER_TO_KRAFT_MIGRATION);

@@ -87,6 +87,14 @@
       "dependencies": ["SPARK3_ON_YARN"]
     },
     {
+      "name": "LIVY_FOR_SPARK4",
+      "displayName": "Livy for Spark 4",
+      "componentNameInParcel": "spark4",
+      "components": [
+      ],
+      "dependencies": ["SPARK4_ON_YARN"]
+    },
+    {
       "name": "ZEPPELIN",
       "displayName": "Zeppelin",
       "componentNameInParcel": "zeppelin",
@@ -265,6 +273,24 @@
         },
         {
           "name": "SPARK3_YARN_HISTORY_SERVER",
+          "groups": ["master"],
+          "base" : true
+        }
+      ],
+      "dependencies": ["YARN", "HBASE"]
+    },
+    {
+      "name": "SPARK4_ON_YARN",
+      "displayName": "Spark 4",
+      "componentNameInParcel": "spark4",
+      "components": [
+        {
+          "name": "GATEWAY",
+          "groups": ["master", "worker", "compute"],
+          "base" : true
+        },
+        {
+          "name": "SPARK4_YARN_HISTORY_SERVER",
           "groups": ["master"],
           "base" : true
         }

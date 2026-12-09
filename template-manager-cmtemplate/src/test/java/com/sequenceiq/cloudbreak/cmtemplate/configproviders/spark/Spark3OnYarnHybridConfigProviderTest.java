@@ -3,9 +3,9 @@ package com.sequenceiq.cloudbreak.cmtemplate.configproviders.spark;
 import static com.sequenceiq.cloudbreak.cmtemplate.configproviders.ConfigUtils.config;
 import static com.sequenceiq.cloudbreak.cmtemplate.configproviders.spark.Spark3OnYarnHybridConfigProvider.SPARK3_CONF_DEFAULT_FS_PATTERN;
 import static com.sequenceiq.cloudbreak.cmtemplate.configproviders.spark.Spark3OnYarnHybridConfigProvider.SPARK3_CONF_SAFETY_VALVE;
-import static com.sequenceiq.cloudbreak.cmtemplate.configproviders.spark.Spark3OnYarnHybridConfigProvider.SPARK3_HISTORY_LOG_DIR;
 import static com.sequenceiq.cloudbreak.cmtemplate.configproviders.spark.Spark3OnYarnHybridConfigProvider.SPARK3_HISTORY_PATH;
-import static com.sequenceiq.cloudbreak.cmtemplate.configproviders.spark.Spark3OnYarnHybridConfigProvider.SPARK3_KERBEROS_FILESYSTEMS_CONFIG;
+import static com.sequenceiq.cloudbreak.cmtemplate.configproviders.spark.Spark3OnYarnHybridConfigProvider.SPARK_HISTORY_LOG_DIR;
+import static com.sequenceiq.cloudbreak.cmtemplate.configproviders.spark.Spark3OnYarnHybridConfigProvider.SPARK_KERBEROS_FILESYSTEMS_CONFIG;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
@@ -63,7 +63,7 @@ class Spark3OnYarnHybridConfigProviderTest {
 
         List<ApiClusterTemplateConfig> result = underTest.getServiceConfigs(templateProcessor, source);
 
-        assertThat(result).containsExactly(config(SPARK3_HISTORY_LOG_DIR, dhHdfs + SPARK3_HISTORY_PATH));
+        assertThat(result).containsExactly(config(SPARK_HISTORY_LOG_DIR, dhHdfs + SPARK3_HISTORY_PATH));
     }
 
     @Test
@@ -77,7 +77,7 @@ class Spark3OnYarnHybridConfigProviderTest {
 
         assertThat(result).containsExactly(
                 config(SPARK3_CONF_SAFETY_VALVE, SPARK3_CONF_DEFAULT_FS_PATTERN.formatted(dlHdfs)),
-                config(SPARK3_KERBEROS_FILESYSTEMS_CONFIG, dlHdfs));
+                config(SPARK_KERBEROS_FILESYSTEMS_CONFIG, dlHdfs));
     }
 
     @Test
@@ -92,7 +92,7 @@ class Spark3OnYarnHybridConfigProviderTest {
 
         assertThat(result).containsExactly(
                 config(SPARK3_CONF_SAFETY_VALVE, SPARK3_CONF_DEFAULT_FS_PATTERN.formatted(dlHdfs)),
-                config(SPARK3_KERBEROS_FILESYSTEMS_CONFIG, String.join(",", dhHdfs, dlHdfs)));
+                config(SPARK_KERBEROS_FILESYSTEMS_CONFIG, String.join(",", dhHdfs, dlHdfs)));
     }
 
     @Test

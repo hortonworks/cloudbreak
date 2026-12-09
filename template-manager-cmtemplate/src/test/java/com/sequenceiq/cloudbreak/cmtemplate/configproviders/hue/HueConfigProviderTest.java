@@ -115,6 +115,32 @@ public class HueConfigProviderTest {
     }
 
     @Test
+    public void getServiceConfigsWhenOnlyLivyForSpark4IsPresent() {
+        mockLivyTemplatePreparation();
+        when(templateProcessor.getHostsWithComponent(LivyRoles.LIVY_SERVER_FOR_SPARK3)).thenReturn(List.of());
+        when(templateProcessor.getHostsWithComponent(LivyRoles.LIVY_SERVER_FOR_SPARK4)).thenReturn(List.of(HOST));
+
+        underTest.getServiceConfigs(templateProcessor, createLivyTemplatePreparationObject());
+
+        ArgumentCaptor<String> safetyValveCaptor = ArgumentCaptor.forClass(String.class);
+        verify(safetyValve).addContent(safetyValveCaptor.capture());
+        assertThat(safetyValveCaptor.getValue()).contains("livy_server_url=https://%s:29998".formatted(HOST));
+    }
+
+    @Test
+    public void getServiceConfigsWhenBothLivyForSpark3AndSpark4ArePresent() {
+        mockLivyTemplatePreparation();
+        when(templateProcessor.getHostsWithComponent(LivyRoles.LIVY_SERVER_FOR_SPARK3)).thenReturn(List.of(HOST));
+
+        underTest.getServiceConfigs(templateProcessor, createLivyTemplatePreparationObject());
+
+        ArgumentCaptor<String> safetyValveCaptor = ArgumentCaptor.forClass(String.class);
+        verify(safetyValve).addContent(safetyValveCaptor.capture());
+        assertThat(safetyValveCaptor.getValue()).contains("livy_server_url=https://%s:28998".formatted(HOST));
+        verify(templateProcessor, never()).getHostsWithComponent(LivyRoles.LIVY_SERVER_FOR_SPARK4);
+    }
+
+    @Test
     public void getServiceConfigsTestWhenGoodCmVersionButDbSslIsNotRequested() {
         BlueprintView blueprintView = getMockBlueprintView("7.2.2");
 
@@ -591,4 +617,18 @@ public class HueConfigProviderTest {
                 .withVersion(version.getVersion());
     }
 
+    private void mockLivyTemplatePreparation() {
+        when(iniFileFactory.create()).thenReturn(safetyValve);
+        when(safetyValve.print()).thenReturn("");
+    }
+
+    private TemplatePreparationObject createLivyTemplatePreparationObject() {
+        RdsView rdsConfig = mock(RdsView.class);
+        when(rdsConfig.getType()).thenReturn(HUE);
+        return new Builder()
+                .withRdsViews(Set.of(rdsConfig))
+                .withBlueprintView(getMockBlueprintView("7.1.0"))
+                .withProductDetails(generateCmRepo(CMRepositoryVersionUtil.CLOUDERAMANAGER_VERSION_7_1_0), null)
+                .build();
+    }
 }

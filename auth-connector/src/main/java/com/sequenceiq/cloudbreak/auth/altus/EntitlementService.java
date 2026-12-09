@@ -96,6 +96,7 @@ import static com.sequenceiq.cloudbreak.auth.altus.model.Entitlement.CDP_SECURIT
 import static com.sequenceiq.cloudbreak.auth.altus.model.Entitlement.CDP_SIMULATE_DATABASE_CAPACITY_FAILURE;
 import static com.sequenceiq.cloudbreak.auth.altus.model.Entitlement.CDP_SKIP_CERTIFICATE_ROTATION_VALIDATION;
 import static com.sequenceiq.cloudbreak.auth.altus.model.Entitlement.CDP_SKIP_ROLLING_UPGRADE_VALIDATION;
+import static com.sequenceiq.cloudbreak.auth.altus.model.Entitlement.CDP_SPARK4_ENABLED;
 import static com.sequenceiq.cloudbreak.auth.altus.model.Entitlement.CDP_TARGETED_UPSCALE;
 import static com.sequenceiq.cloudbreak.auth.altus.model.Entitlement.CDP_TRIAL;
 import static com.sequenceiq.cloudbreak.auth.altus.model.Entitlement.CDP_UNBOUND_ELIMINATION;
@@ -622,6 +623,10 @@ public class EntitlementService {
 
     public boolean isLakehouseOptimizerEnabled(String accountId) {
         return isEntitlementRegistered(accountId, CDP_LAKEHOUSE_OPTIMIZER_ENABLED);
+    }
+
+    public boolean isCdpSpark4Enabled(String accountId) {
+        return isEntitlementRegistered(accountId, CDP_SPARK4_ENABLED);
     }
 
     public boolean isMaintenanceWindowEnabled(String accountId) {

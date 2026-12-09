@@ -279,9 +279,7 @@ public class ClusterTemplateViewServiceTest {
         List<ClusterTemplate> templates = List.of(globalOptimized, globalStandard, globalMismatchedPlatform);
         when(defaultClusterTemplateCache.getDefaultClusterTemplates()).thenReturn(templates);
 
-        when(blueprintListFilters.isLakehouseOptimizer("lakehouse-opt")).thenReturn(true);
-        when(blueprintListFilters.isLakehouseOptimizer("standard-template")).thenReturn(false);
-        when(blueprintListFilters.isLakehouseOptimizer("mismatched-platform")).thenReturn(false);
+        when(blueprintListFilters.isHiddenByEntitlement("lakehouse-opt", ResourceStatus.DEFAULT, false, false)).thenReturn(true);
 
         ClusterTemplateView userTemplate = new ClusterTemplateView();
         userTemplate.setName("user-template");
@@ -328,6 +326,7 @@ public class ClusterTemplateViewServiceTest {
 
         when(entitlementService.isGlobalDefaultTemplateEnabled(anyString())).thenReturn(true);
         when(entitlementService.isLakehouseOptimizerEnabled(anyString())).thenReturn(true);
+        when(entitlementService.isCdpSpark4Enabled(anyString())).thenReturn(true);
 
         ClusterTemplate globalOptimized = createClusterTemplate("lakehouse-opt", "crn:opt", ResourceStatus.DEFAULT, "AWS", "7.2.10");
         when(defaultClusterTemplateCache.getDefaultClusterTemplates()).thenReturn(List.of(globalOptimized));
@@ -347,7 +346,79 @@ public class ClusterTemplateViewServiceTest {
         assertNotNull(result);
         assertEquals(1, result.size());
         assertEquals("lakehouse-opt", result.iterator().next().getName());
-        verifyNoInteractions(blueprintListFilters);
+    }
+
+    @Test
+    public void testFindAllUserManagedAndDefaultByEnvironmentCrnWhenGlobalDefaultEnabledAndSpark4Disabled() {
+        String envCrn = "envCrn";
+        String cloudPlatform = "AWS";
+        String runtime = "7.2.10";
+
+        when(entitlementService.isGlobalDefaultTemplateEnabled(anyString())).thenReturn(true);
+        when(entitlementService.isLakehouseOptimizerEnabled(anyString())).thenReturn(true);
+        when(entitlementService.isCdpSpark4Enabled(anyString())).thenReturn(false);
+
+        ClusterTemplate globalSpark4 = createClusterTemplate("spark4-template", "crn:spark4", ResourceStatus.DEFAULT, "AWS", "7.2.10");
+        ClusterTemplate globalStandard = createClusterTemplate("standard-template", "crn:std", ResourceStatus.DEFAULT, "AWS", "7.2.10");
+        ClusterTemplate globalMismatchedPlatform = createClusterTemplate("mismatched-platform", "crn:mis", ResourceStatus.DEFAULT, "AZURE", "7.2.10");
+
+        List<ClusterTemplate> templates = List.of(globalSpark4, globalStandard, globalMismatchedPlatform);
+        when(defaultClusterTemplateCache.getDefaultClusterTemplates()).thenReturn(templates);
+
+        when(blueprintListFilters.isHiddenByEntitlement("spark4-template", ResourceStatus.DEFAULT, true, false)).thenReturn(true);
+        when(blueprintListFilters.isHiddenByEntitlement("standard-template", ResourceStatus.DEFAULT, true, false)).thenReturn(false);
+
+        ClusterTemplateView userTemplate = new ClusterTemplateView();
+        userTemplate.setName("user-template");
+        userTemplate.setCloudPlatform("AWS");
+        userTemplate.setClouderaRuntimeVersion("7.2.10");
+
+        when(repository.findAllUserManagedByEnvironmentCrn(WORKSPACE_ID, envCrn, cloudPlatform, runtime))
+                .thenReturn(Set.of(userTemplate));
+
+        when(internalClusterTemplateValidator.shouldPopulate(any(ClusterTemplateView.class), any(Boolean.class)))
+                .thenReturn(true);
+        when(hybridClusterTemplateValidator.shouldPopulate(any(ClusterTemplateView.class), any(Boolean.class)))
+                .thenReturn(true);
+
+        Set<ClusterTemplateView> result = ThreadBasedUserCrnProvider.doAs(TestConstants.CRN, () ->
+                underTest.findAllUserManagedAndDefaultByEnvironmentCrn(WORKSPACE_ID, envCrn, cloudPlatform, runtime, false, false)
+        );
+
+        assertNotNull(result);
+        assertEquals(2, result.size());
+        assertThat(result, hasItem(hasProperty("name", is("standard-template"))));
+        assertThat(result, hasItem(hasProperty("name", is("user-template"))));
+    }
+
+    @Test
+    public void testFindAllUserManagedAndDefaultByEnvironmentCrnWhenGlobalDefaultEnabledAndSpark4Enabled() {
+        String envCrn = "envCrn";
+        String cloudPlatform = "AWS";
+        String runtime = "7.2.10";
+
+        when(entitlementService.isGlobalDefaultTemplateEnabled(anyString())).thenReturn(true);
+        when(entitlementService.isLakehouseOptimizerEnabled(anyString())).thenReturn(true);
+        when(entitlementService.isCdpSpark4Enabled(anyString())).thenReturn(true);
+
+        ClusterTemplate globalSpark4 = createClusterTemplate("spark4-template", "crn:spark4", ResourceStatus.DEFAULT, "AWS", "7.2.10");
+        when(defaultClusterTemplateCache.getDefaultClusterTemplates()).thenReturn(List.of(globalSpark4));
+
+        when(repository.findAllUserManagedByEnvironmentCrn(WORKSPACE_ID, envCrn, cloudPlatform, runtime))
+                .thenReturn(Collections.emptySet());
+
+        when(internalClusterTemplateValidator.shouldPopulate(any(ClusterTemplateView.class), any(Boolean.class)))
+                .thenReturn(true);
+        when(hybridClusterTemplateValidator.shouldPopulate(any(ClusterTemplateView.class), any(Boolean.class)))
+                .thenReturn(true);
+
+        Set<ClusterTemplateView> result = ThreadBasedUserCrnProvider.doAs(TestConstants.CRN, () ->
+                underTest.findAllUserManagedAndDefaultByEnvironmentCrn(WORKSPACE_ID, envCrn, cloudPlatform, runtime, false, false)
+        );
+
+        assertNotNull(result);
+        assertEquals(1, result.size());
+        assertEquals("spark4-template", result.iterator().next().getName());
     }
 
     private ClusterTemplate createClusterTemplate(String name, String crn, ResourceStatus status, String cloudPlatform, String runtime) {

@@ -9,6 +9,7 @@ import org.apache.commons.lang3.Strings;
 import org.springframework.stereotype.Component;
 
 import com.sequenceiq.cloudbreak.api.endpoint.v4.common.ResourceStatus;
+import com.sequenceiq.cloudbreak.auth.altus.EntitlementService;
 import com.sequenceiq.cloudbreak.common.json.Json;
 import com.sequenceiq.cloudbreak.domain.Blueprint;
 import com.sequenceiq.cloudbreak.domain.BlueprintFile;
@@ -24,12 +25,20 @@ public class BlueprintListFilters {
 
     private static final String LAKEHOUSE_OPTIMIZER_NAME = "Lakehouse Optimizer";
 
+    private static final String SPARK4 = "Spark4";
+
     @Inject
     private SupportedRuntimes supportedRuntimes;
 
-    public Predicate<BlueprintView> createFilter(boolean withSdx, boolean lakehouseOptimizerEnabled) {
-        return blueprint -> isDistroXDisplayed(blueprint) && (withSdx || !isDatalakeBlueprint(blueprint)) &&
-                (lakehouseOptimizerEnabled || !isLakehouseOptimizer(blueprint.getName()));
+    @Inject
+    private EntitlementService entitlementService;
+
+    public Predicate<BlueprintView> createFilter(boolean withSdx, String accountId) {
+        boolean lakehouseOptimizerEnabled = entitlementService.isLakehouseOptimizerEnabled(accountId);
+        boolean spark4Enabled = entitlementService.isCdpSpark4Enabled(accountId);
+        return blueprint -> isDistroXDisplayed(blueprint) &&
+                (withSdx || !isDatalakeBlueprint(blueprint)) &&
+                !isHiddenByEntitlement(blueprint.getName(), blueprint.getStatus(), lakehouseOptimizerEnabled, spark4Enabled);
     }
 
     public boolean isDistroXDisplayed(BlueprintView blueprintView) {
@@ -70,5 +79,39 @@ public class BlueprintListFilters {
 
     public boolean isLakehouseOptimizer(String name) {
         return Strings.CI.contains(name, LAKEHOUSE_OPTIMIZER_NAME);
+    }
+
+    public boolean isSpark4(BlueprintFile blueprintFile) {
+        return blueprintFile != null && isSpark4(blueprintFile.getName());
+    }
+
+    public boolean isSpark4(String name) {
+        return Strings.CI.contains(name, SPARK4);
+    }
+
+    public boolean isHiddenByEntitlement(String name, ResourceStatus status, String accountId) {
+        if (!isDefaultStatus(status)) {
+            return false;
+        }
+        return isHiddenByEntitlement(name, status,
+                entitlementService.isLakehouseOptimizerEnabled(accountId),
+                entitlementService.isCdpSpark4Enabled(accountId));
+    }
+
+    public boolean isHiddenByEntitlement(BlueprintFile blueprintFile, String accountId) {
+        return (!entitlementService.isLakehouseOptimizerEnabled(accountId) && isLakehouseOptimizer(blueprintFile))
+                || (!entitlementService.isCdpSpark4Enabled(accountId) && isSpark4(blueprintFile.getName()));
+    }
+
+    public boolean isHiddenByEntitlement(String name, ResourceStatus status, boolean lakehouseOptimizerEnabled, boolean spark4Enabled) {
+        if (!isDefaultStatus(status)) {
+            return false;
+        }
+        return (!lakehouseOptimizerEnabled && isLakehouseOptimizer(name))
+                || (!spark4Enabled && isSpark4(name));
+    }
+
+    private boolean isDefaultStatus(ResourceStatus status) {
+        return status != null && status.isDefault();
     }
 }

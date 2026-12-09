@@ -82,10 +82,14 @@ public class ClusterTemplateViewService extends AbstractWorkspaceAwareResourceSe
     }
 
     private List<ClusterTemplateView> getDefaultClusterTemplateViews() {
-        boolean lakehouseOptimizerEnabled = entitlementService.isLakehouseOptimizerEnabled(ThreadBasedUserCrnProvider.getAccountId());
+        String accountId = ThreadBasedUserCrnProvider.getAccountId();
+        boolean lakehouseOptimizerEnabled = entitlementService.isLakehouseOptimizerEnabled(accountId);
+        boolean cdpSpark4Enabled = entitlementService.isCdpSpark4Enabled(accountId);
+
         return defaultClusterTemplateCache.getDefaultClusterTemplates()
                 .stream()
-                .filter(template -> lakehouseOptimizerEnabled || !blueprintListFilters.isLakehouseOptimizer(template.getName()))
+                .filter(template -> !blueprintListFilters.isHiddenByEntitlement(template.getName(), template.getStatus(),
+                        lakehouseOptimizerEnabled, cdpSpark4Enabled))
                 .map(this::convert)
                 .collect(Collectors.toList());
     }

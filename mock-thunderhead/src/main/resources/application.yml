@@ -120,6 +120,7 @@ auth:
     tlsv13.enable: false
     dev.telemetry.yum.repo.enabled: false
     lakehouse.optimizer.enabled: true
+    spark4.enabled: true
     ephemeral.xfs.support.enabled: false
     configure.encryption.profile.enabled: true
     mitigate.release.failure.7218P1100.enabled: false

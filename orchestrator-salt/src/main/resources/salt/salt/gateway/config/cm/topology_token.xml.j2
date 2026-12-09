@@ -104,6 +104,10 @@
                 <value>*;{{ salt['pillar.get']('gateway:envAccessGroup') }};*</value>
             </param>
             <param>
+                <name>{{ aclsauthz_prefix ~ "livy_for_spark4.acl" }}</name>
+                <value>*;{{ salt['pillar.get']('gateway:envAccessGroup') }};*</value>
+            </param>
+            <param>
                 <name>{{ aclsauthz_prefix ~ "namenode.acl" }}</name>
                 <value>*;{{ salt['pillar.get']('gateway:envAccessGroup') }};*</value>
             </param>
@@ -295,6 +299,12 @@
              {% if 'LIVY_FOR_SPARK3_API' in exposed and 'LIVY_SERVER_FOR_SPARK3' in salt['pillar.get']('gateway:location') -%}
              <param>
                <name>LIVY_FOR_SPARK3</name>
+               <value>enabled=true;maxFailoverAttempts=3;failoverSleep=1000</value>
+             </param>
+            {%- endif %}
+             {% if 'LIVY_FOR_SPARK4_API' in exposed and 'LIVY_SERVER_FOR_SPARK4' in salt['pillar.get']('gateway:location') -%}
+             <param>
+               <name>LIVY_FOR_SPARK4</name>
                <value>enabled=true;maxFailoverAttempts=3;failoverSleep=1000</value>
              </param>
             {%- endif %}
@@ -665,6 +675,17 @@
         <role>LIVY_FOR_SPARK3</role>
         {% for hostloc in salt['pillar.get']('gateway:location')['LIVY_SERVER_FOR_SPARK3'] -%}
         <url>{{ protocols['LIVY_FOR_SPARK3_API'] }}://{{ hostloc }}:{{ ports['LIVY_FOR_SPARK3_API'] }}</url>
+        {%- endfor %}
+    </service>
+    {%- endif %}
+    {%- endif %}
+
+    {% if 'LIVY_SERVER_FOR_SPARK4' in salt['pillar.get']('gateway:location') -%}
+    {% if 'LIVY_FOR_SPARK4_API' in exposed -%}
+    <service>
+        <role>LIVY_FOR_SPARK4</role>
+        {% for hostloc in salt['pillar.get']('gateway:location')['LIVY_SERVER_FOR_SPARK4'] -%}
+        <url>{{ protocols['LIVY_FOR_SPARK4_API'] }}://{{ hostloc }}:{{ ports['LIVY_FOR_SPARK4_API'] }}</url>
         {%- endfor %}
     </service>
     {%- endif %}

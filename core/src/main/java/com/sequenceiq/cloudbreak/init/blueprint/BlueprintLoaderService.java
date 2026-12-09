@@ -136,9 +136,9 @@ public class BlueprintLoaderService {
         Set<Blueprint> resultList = new HashSet<>();
         LOGGER.debug("Adding default blueprints which are missing for the user.");
         for (Entry<String, BlueprintFile> diffBlueprint : collectDeviationOfExistingAndDefaultBlueprints(blueprintsInDatabase).entrySet()) {
-            if (!globalDefaultMigration && blueprintListFilters.isLakehouseOptimizer(diffBlueprint.getValue()) &&
-                    !entitlementService.isLakehouseOptimizerEnabled(ThreadBasedUserCrnProvider.getAccountId())) {
-                LOGGER.info("Lakehouse Optimizer blueprints are not enabled, therefore not adding blueprint '{}' to the database.",
+            if (!globalDefaultMigration && blueprintListFilters.isHiddenByEntitlement(diffBlueprint.getValue(),
+                    ThreadBasedUserCrnProvider.getAccountId())) {
+                LOGGER.info("Blueprint '{}' is not enabled by entitlement, therefore not adding it to the database.",
                         diffBlueprint.getKey());
                 continue;
             }

@@ -49,7 +49,11 @@ public class HueConfigProvider extends AbstractRdsRoleConfigProvider {
 
     private static final String DATABASE_OPTIONS_FORMAT = "'{\"sslmode\": \"%s\", \"sslrootcert\": \"%s\"}'";
 
-    private static final String SPARK_OPTIONS_FORMAT = "[spark]\nlivy_server_url=https://%s:28998\nsecurity_enabled=true\nssl_cert_ca_verify=true";
+    private static final String SPARK_OPTIONS_FORMAT = "[spark]\nlivy_server_url=https://%s:%d\nsecurity_enabled=true\nssl_cert_ca_verify=true";
+
+    private static final int LIVY_FOR_SPARK3_PORT = 28998;
+
+    private static final int LIVY_FOR_SPARK4_PORT = 29998;
 
     @Inject
     private IniFileFactory iniFileFactory;
@@ -85,16 +89,25 @@ public class HueConfigProvider extends AbstractRdsRoleConfigProvider {
                     hueRdsView.getSslCertificateFilePath()));
             safetyValve.addContent(dbSslConfig);
         }
-        List<String> livyServerHosts = templateProcessor.getHostsWithComponent(LivyRoles.LIVY_SERVER_FOR_SPARK3);
-        if (!livyServerHosts.isEmpty()) {
-            safetyValve.addContent(String.format(SPARK_OPTIONS_FORMAT, livyServerHosts.getFirst()));
-        }
+        configureLivyServer(templateProcessor, safetyValve);
         String valveValue = safetyValve.print();
         if (!valveValue.isEmpty()) {
             LOGGER.info("Using {} settings of [{}]", HUE_SERVICE_SAFETY_VALVE, valveValue);
             result.add(config(HUE_SERVICE_SAFETY_VALVE, valveValue));
         }
         return result;
+    }
+
+    private void configureLivyServer(CmTemplateProcessor templateProcessor, IniFile safetyValve) {
+        List<String> livyForSpark3Hosts = templateProcessor.getHostsWithComponent(LivyRoles.LIVY_SERVER_FOR_SPARK3);
+        if (!livyForSpark3Hosts.isEmpty()) {
+            safetyValve.addContent(String.format(SPARK_OPTIONS_FORMAT, livyForSpark3Hosts.getFirst(), LIVY_FOR_SPARK3_PORT));
+        } else {
+            List<String> livyForSpark4Hosts = templateProcessor.getHostsWithComponent(LivyRoles.LIVY_SERVER_FOR_SPARK4);
+            if (!livyForSpark4Hosts.isEmpty()) {
+                safetyValve.addContent(String.format(SPARK_OPTIONS_FORMAT, livyForSpark4Hosts.getFirst(), LIVY_FOR_SPARK4_PORT));
+            }
+        }
     }
 
     @Override

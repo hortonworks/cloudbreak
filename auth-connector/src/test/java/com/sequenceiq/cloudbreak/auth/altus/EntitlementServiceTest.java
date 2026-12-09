@@ -230,7 +230,10 @@ class EntitlementServiceTest {
                 {"CDP_CB_AZURE_UPSCALE_SKIP_EXISTING_LOAD_BALANCER",
                         (EntitlementCheckFunction) EntitlementService::isAzureUpscaleSkipExistingLoadBalancerEnabled, false},
                 {"CDP_CB_AZURE_UPSCALE_SKIP_EXISTING_LOAD_BALANCER",
-                        (EntitlementCheckFunction) EntitlementService::isAzureUpscaleSkipExistingLoadBalancerEnabled, true}
+                        (EntitlementCheckFunction) EntitlementService::isAzureUpscaleSkipExistingLoadBalancerEnabled, true},
+
+                {"CDP_SPARK4_ENABLED", (EntitlementCheckFunction) EntitlementService::isCdpSpark4Enabled, false},
+                {"CDP_SPARK4_ENABLED", (EntitlementCheckFunction) EntitlementService::isCdpSpark4Enabled, true}
         };
     }
 

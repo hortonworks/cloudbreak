@@ -200,6 +200,21 @@
       "visibleForDatahub": true
     },
     {
+      "name": "SPARK4_HISTORY_SERVER",
+      "displayName": "Spark 4 History Server",
+      "serviceName": "SPARK4_YARN_HISTORY_SERVER",
+      "knoxService": "SPARK4HISTORYUI",
+      "knoxUrl": "/spark4history/",
+      "ssoSupported": true,
+      "port": 18090,
+      "tlsPort": 18490,
+      "apiOnly": false,
+      "apiIncluded": false,
+      "visibleForDatalake": true,
+      "visibleForDatahub": true,
+      "minVersion": "7.3.5"
+    },
+    {
       "name": "ZEPPELIN",
       "displayName": "Zeppelin",
       "serviceName": "ZEPPELIN_SERVER",
@@ -297,6 +312,36 @@
       "apiIncluded": true,
       "visibleForDatalake": true,
       "visibleForDatahub": true
+    },
+    {
+      "name": "LIVY_FOR_SPARK4",
+      "displayName": "Livy Server 4",
+      "serviceName": "LIVY_SERVER_FOR_SPARK4",
+      "knoxService": "LIVY_FOR_SPARK4",
+      "knoxUrl": "/livy_for_spark4/ui/",
+      "ssoSupported": true,
+      "port": 29998,
+      "tlsPort": 29998,
+      "apiOnly": false,
+      "apiIncluded": false,
+      "visibleForDatalake": true,
+      "visibleForDatahub": true,
+      "minVersion": "7.3.5"
+    },
+    {
+      "name": "LIVY_FOR_SPARK4_API",
+      "displayName": "Livy Server 4",
+      "serviceName": "LIVY_SERVER_FOR_SPARK4",
+      "knoxService": "LIVY_FOR_SPARK4_API",
+      "knoxUrl": "/livy_for_spark4/",
+      "ssoSupported": true,
+      "port": 29998,
+      "tlsPort": 29998,
+      "apiOnly": true,
+      "apiIncluded": true,
+      "visibleForDatalake": true,
+      "visibleForDatahub": true,
+      "minVersion": "7.3.5"
     },
     {
       "name": "OOZIE_UI",
