@@ -10,6 +10,8 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.sequenceiq.cloudbreak.client.ApiClientRequestFilter;
 import com.sequenceiq.cloudbreak.registry.ServiceAddressResolvingException;
+import com.sequenceiq.environment.api.v1.environment.endpoint.EnvironmentInternalEndpoint;
+import com.sequenceiq.environment.client.internal.EnvironmentApiClientParams;
 import com.sequenceiq.freeipa.api.client.internal.FreeIpaApiClientParams;
 
 class MaintenanceClientConfigContextTest {
@@ -24,6 +26,7 @@ class MaintenanceClientConfigContextTest {
     void bothMaintenanceClientConfigsCoexistWithSingleFreeIpaApiClientParamsBean() throws ServiceAddressResolvingException {
         MaintenancePeerServiceUrlResolver resolver = mock(MaintenancePeerServiceUrlResolver.class);
         when(resolver.resolveBaseUrl(any())).thenReturn("https://localhost:8080");
+        when(resolver.resolveEnvironmentBaseUrl()).thenReturn("https://localhost:8088");
 
         new ApplicationContextRunner()
                 .withAllowBeanDefinitionOverriding(false)
@@ -33,10 +36,13 @@ class MaintenanceClientConfigContextTest {
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     assertThat(context).hasSingleBean(FreeIpaApiClientParams.class);
+                    assertThat(context).hasSingleBean(EnvironmentApiClientParams.class);
+                    assertThat(context).hasSingleBean(EnvironmentInternalEndpoint.class);
                     assertThat(context).getBeanNames(FreeIpaApiClientParams.class).containsExactly("freeIpaApiClientParams");
                     // The single surviving definition is MaintenanceServiceEndpointConfig's (cert.ignorePreValidation
                     // defaults to true there, false in the removed one), so client settings no longer depend on which wins.
                     assertThat(context.getBean(FreeIpaApiClientParams.class).isIgnorePreValidation()).isTrue();
+                    assertThat(context.getBean(EnvironmentApiClientParams.class).isIgnorePreValidation()).isTrue();
                 });
     }
 }

@@ -74,6 +74,7 @@ dependencies {
   implementation     group: 'org.springframework.boot',  name: 'spring-boot-starter-jersey', version: "$springBootVersion"
   implementation     group: 'org.springframework.boot',  name: 'spring-boot-starter-data-jpa', version: "$springBootVersion"
   implementation     group: 'org.springframework.boot',  name: 'spring-boot-starter-quartz', version: "$springBootVersion"
+  implementation     group: 'org.springframework.boot',  name: 'spring-boot-starter-freemarker', version: "$springBootVersion"
   implementation     group: 'org.springframework.data',  name: 'spring-data-jpa',              version: "$springDataVersion"
   implementation     group: 'org.springframework.data',  name: 'spring-data-commons',        version: "$springDataVersion"
   implementation     group: 'org.apache.commons',        name: 'commons-lang3',              version: "$apacheCommonsLangVersion"
@@ -119,6 +120,8 @@ dependencies {
   implementation project(':service-common')
   implementation project(':structuredevent-service-cdp')
   implementation project(':usage-collection')
+  implementation project(':environment-api')
+  implementation project(':notification')
 
   // Pin the version inline (as environment/flow do) rather than relying only on the constraints block: under the CI
   // full build (configure-on-demand + parallel) a versionless starter-test does not reliably pull its transitive

@@ -76,6 +76,12 @@ maintenance:
     url: http://localhost:8090
     server:
       contextPath: /freeipa
+  # Environment service: read by maintenance notifications (environment name, cloud platform) and used to register the
+  # notification distribution list before sending.
+  environment:
+    url: http://localhost:8088
+    server:
+      contextPath: /environmentservice
   db:
     port.5432.tcp.port: 5432
     port.5432.tcp.addr: 127.0.0.1
@@ -103,6 +109,9 @@ spring:
     timeout-per-shutdown-phase: 60s
   main:
     allow-circular-references: true
+  freemarker:
+    template-loader-path: classpath:/
+    prefer-file-system-access: false
 
 rest:
   debug: false
@@ -139,6 +148,20 @@ altus:
   ums:
     host: localhost
     caller: maintenance
+
+cdp:
+  console:
+    url: https://localhost
+
+# The notification module schedules its own cleanup job; keep it off until maintenance notifications are rolled out.
+thunderheadnotification:
+  cleanup:
+    enabled: false
+
+notification:
+  sender:
+    weekly:
+      enabled: false
 
 crn:
   partition: cdp

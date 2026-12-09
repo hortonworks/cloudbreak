@@ -10,7 +10,7 @@ import com.sequenceiq.cloudbreak.registry.ServiceAddressResolvingException;
 import com.sequenceiq.maintenance.api.model.MaintenanceSubmitterService;
 
 /**
- * Resolves peer service base URLs (Cloudbreak / Datalake / FreeIPA) from maintenance's {@code maintenance.*} properties.
+ * Resolves peer service base URLs (Cloudbreak / Datalake / FreeIPA / Environment) from maintenance's {@code maintenance.*} properties.
  */
 @Component
 public class MaintenancePeerServiceUrlResolver {
@@ -44,6 +44,15 @@ public class MaintenancePeerServiceUrlResolver {
     @Value("${maintenance.freeipa.server.contextPath:/freeipa}")
     private String freeipaContextPath;
 
+    @Value("${maintenance.environment.url:}")
+    private String environmentUrl;
+
+    @Value("${maintenance.environment.serviceid:}")
+    private String environmentServiceId;
+
+    @Value("${maintenance.environment.server.contextPath:/environmentservice}")
+    private String environmentContextPath;
+
     @Inject
     public MaintenancePeerServiceUrlResolver(ServiceAddressResolver serviceAddressResolver) {
         this.serviceAddressResolver = serviceAddressResolver;
@@ -51,12 +60,25 @@ public class MaintenancePeerServiceUrlResolver {
 
     public String resolveBaseUrl(MaintenanceSubmitterService peerService) throws ServiceAddressResolvingException {
         return switch (peerService) {
-            case CLOUDBREAK -> serviceAddressResolver.resolveUrl(
-                    cloudbreakUrl + cloudbreakContextPath, "http", cloudbreakServiceId);
-            case DATALAKE -> serviceAddressResolver.resolveUrl(
-                    datalakeUrl + datalakeContextPath, "http", datalakeServiceId);
-            case FREEIPA -> serviceAddressResolver.resolveUrl(
-                    freeipaUrl + freeipaContextPath, "http", freeipaServiceId);
+            case CLOUDBREAK -> resolve(cloudbreakUrl, cloudbreakServiceId, cloudbreakContextPath);
+            case DATALAKE -> resolve(datalakeUrl, datalakeServiceId, datalakeContextPath);
+            case FREEIPA -> resolve(freeipaUrl, freeipaServiceId, freeipaContextPath);
         };
+    }
+
+    /**
+     * The environment service is not a task submitter; maintenance only reads environments and registers notification
+     * distribution lists through it.
+     */
+    public String resolveEnvironmentBaseUrl() throws ServiceAddressResolvingException {
+        return resolve(environmentUrl, environmentServiceId, environmentContextPath);
+    }
+
+    /**
+     * Resolves the host first and appends the context path afterwards: passing {@code url + contextPath} would turn a blank
+     * URL into a non-blank path, and the resolver would take that path as an explicit URL and skip service id discovery.
+     */
+    private String resolve(String url, String serviceId, String contextPath) throws ServiceAddressResolvingException {
+        return serviceAddressResolver.resolveUrl(url, "http", serviceId) + contextPath;
     }
 }
