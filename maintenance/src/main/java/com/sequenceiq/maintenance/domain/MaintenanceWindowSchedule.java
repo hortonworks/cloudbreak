@@ -88,9 +88,27 @@ public class MaintenanceWindowSchedule implements Serializable {
     @Column(nullable = false)
     private boolean archived;
 
+    /**
+     * Notification watermarks, written only by {@code MaintenanceWindowScheduleRepository#advance*NotificationWindowStart}.
+     * Read-only for the entity, so a schedule edit never moves them back and advancing them never bumps {@link #version}.
+     */
+    @Column(name = "last_upcoming_notification_window_start", insertable = false, updatable = false)
+    private Long lastUpcomingNotificationWindowStart;
+
+    @Column(name = "last_digest_notification_window_start", insertable = false, updatable = false)
+    private Long lastDigestNotificationWindowStart;
+
     @Version
     @Column(nullable = false)
     private Integer version;
+
+    public Long getLastUpcomingNotificationWindowStart() {
+        return lastUpcomingNotificationWindowStart;
+    }
+
+    public Long getLastDigestNotificationWindowStart() {
+        return lastDigestNotificationWindowStart;
+    }
 
     public Long getId() {
         return id;
@@ -283,6 +301,8 @@ public class MaintenanceWindowSchedule implements Serializable {
                 ", createdBy='" + createdBy + '\'' +
                 ", updatedBy='" + updatedBy + '\'' +
                 ", archived=" + archived +
+                ", lastUpcomingNotificationWindowStart=" + lastUpcomingNotificationWindowStart +
+                ", lastDigestNotificationWindowStart=" + lastDigestNotificationWindowStart +
                 ", version=" + version +
                 '}';
     }

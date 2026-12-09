@@ -126,6 +126,21 @@ class MaintenanceOccurrenceCalculatorTest {
     }
 
     @Test
+    void findNextOccurrenceStartingAfterSkipsTheWindowInProgress() {
+        MaintenanceWindowSchedule schedule = new MaintenanceWindowSchedule();
+        schedule.setRecurrenceKind(MaintenanceRecurrenceKind.WEEKLY);
+        schedule.setTimezone("UTC");
+        schedule.setDurationMinutes(60);
+        schedule.setStartLocalTime("09:00");
+        schedule.setDayOfWeek(DayOfWeek.MONDAY);
+
+        long now = Instant.parse("2025-01-06T09:30:00Z").toEpochMilli();
+        WindowOccurrence next = calculator.findNextOccurrenceStartingAfter(schedule, now).orElseThrow();
+
+        assertThat(next.windowStart()).isEqualTo(Instant.parse("2025-01-13T09:00:00Z").toEpochMilli());
+    }
+
+    @Test
     void findOccurrenceContainingResolvesMonthlyDayOfMonthWithDurationBasedLookback() {
         MaintenanceWindowSchedule schedule = new MaintenanceWindowSchedule();
         schedule.setRecurrenceKind(MaintenanceRecurrenceKind.MONTHLY_DAY_OF_MONTH);

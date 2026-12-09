@@ -62,6 +62,16 @@ public class MaintenanceOccurrenceCalculator {
     }
 
     /**
+     * Earliest occurrence that has not started yet ({@code windowStart > nowMs}); unlike {@link #findNextUpcomingOccurrence}, a window
+     * in progress is not returned.
+     */
+    public Optional<WindowOccurrence> findNextOccurrenceStartingAfter(MaintenanceWindowSchedule schedule, long nowMs) {
+        return listUpcomingOccurrences(schedule, nowMs).stream()
+                .filter(occurrence -> occurrence.windowStart() > nowMs)
+                .findFirst();
+    }
+
+    /**
      * Occurrences whose window has not yet ended ({@code windowEnd > nowMs}), including any window currently in progress.
      */
     public List<WindowOccurrence> listUpcomingOccurrences(MaintenanceWindowSchedule schedule, long nowMs) {

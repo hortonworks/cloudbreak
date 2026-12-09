@@ -16,6 +16,7 @@ import org.springframework.data.repository.query.Param;
 
 import com.sequenceiq.maintenance.domain.MaintenanceRunStatus;
 import com.sequenceiq.maintenance.domain.MaintenanceWindowRun;
+import com.sequenceiq.maintenance.repository.model.EndedOccurrence;
 
 @Transactional(TxType.REQUIRED)
 public interface MaintenanceWindowRunRepository extends JpaRepository<MaintenanceWindowRun, Long> {
@@ -115,6 +116,47 @@ public interface MaintenanceWindowRunRepository extends JpaRepository<Maintenanc
             @Param("status") MaintenanceRunStatus status,
             @Param("windowStartFrom") Long windowStartFrom,
             @Param("windowStartTo") Long windowStartTo,
+            Pageable pageable);
+
+    /**
+     * All runs of one occurrence of a schedule, across every task that ran (or was skipped) in it, with their task loaded.
+     */
+    @Query("""
+            SELECT r FROM MaintenanceWindowRun r JOIN FETCH r.maintenanceWindowTask
+            WHERE r.maintenanceWindowSchedule.id = :scheduleId AND r.windowStart = :windowStart
+            ORDER BY r.id
+            """)
+    List<MaintenanceWindowRun> findWithTaskByScheduleIdAndWindowStart(@Param("scheduleId") Long scheduleId, @Param("windowStart") Long windowStart);
+
+    /**
+     * Occurrences of non-archived schedules that ended in {@code [endedAfter, endedBefore]} and whose window summary has not been
+     * sent yet (window start after the schedule's digest watermark), oldest first per schedule, bounded by {@code pageable}.
+     * <p>
+     * One row per occurrence: runs of the same window can carry different window ends when the schedule's duration changed while
+     * it was open, so the latest end is used. Filtering on {@code endedAfter} per run selects the same occurrences as filtering
+     * on their latest end, and lets the {@code window_end} index serve the lookback bound.
+     * <ul>
+     *   <li>Occurrences that ended before {@code endedAfter} are dropped on purpose: the watermarks start empty, so the lookback
+     *       keeps the first pass from summarising every past window, and a summary that much later is no longer useful.</li>
+     *   <li>"Ended" means the scheduled window end. A returned occurrence can still have PLANNED or RUNNING runs; the caller must
+     *       check that it is settled and stop at the first unsettled occurrence of a schedule, so the forward-only watermark never
+     *       passes it.</li>
+     *   <li>A page cut-off is safe: with the oldest-first order and the forward-only watermark, the rest is returned next time.</li>
+     * </ul>
+     */
+    @Query("""
+            SELECT new com.sequenceiq.maintenance.repository.model.EndedOccurrence(s.id, r.windowStart, MAX(r.windowEnd))
+            FROM MaintenanceWindowRun r JOIN r.maintenanceWindowSchedule s
+            WHERE s.archived = false
+                AND r.windowEnd >= :endedAfter
+                AND (s.lastDigestNotificationWindowStart IS NULL OR r.windowStart > s.lastDigestNotificationWindowStart)
+            GROUP BY s.id, r.windowStart
+            HAVING MAX(r.windowEnd) <= :endedBefore
+            ORDER BY s.id, r.windowStart
+            """)
+    List<EndedOccurrence> findEndedOccurrencesWithoutDigest(
+            @Param("endedAfter") Long endedAfter,
+            @Param("endedBefore") Long endedBefore,
             Pageable pageable);
 
     @Query("SELECT DISTINCT r.resourceCrn FROM MaintenanceWindowRun r WHERE r.accountId = :accountId")
