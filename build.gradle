@@ -48,6 +48,16 @@ def springBootApps() {
 }
 
 def excludeSupersededArtifacts(configuration) {
+  // Jackson 3 only ever arrives transitively, through spring-boot-starter-web ->
+  // spring-boot-starter-jackson -> spring-boot-jackson. We never asked for it: Jackson 2 is pinned in
+  // dependencies.gradle and no source in this repo imports tools.jackson. Keeping both on the
+  // classpath is what causes trouble, because Framework 7 prefers Jackson 3 whenever it is present -
+  // HttpMessageConverters.forClient().registerDefaults() tests JACKSON_PRESENT before
+  // JACKSON_2_PRESENT - so any plain new RestTemplate() silently parses with a different library, and
+  // different defaults, than the rest of the service. Boot's Jackson 2 support is unaffected:
+  // spring-boot-jackson2 is a separate module depending only on Jackson 2 artifacts, so ObjectMapper
+  // auto-configuration still applies. See CB-36130.
+  configuration.exclude group: 'tools.jackson.core', module: 'jackson-databind'
   configuration.exclude group: 'org.slf4j', module: 'slf4j-log4j12'
   configuration.exclude group: 'com.google.guava', module: 'guava-jdk5'
   configuration.exclude group: 'org.hamcrest', module: 'hamcrest-library'
