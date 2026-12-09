@@ -341,7 +341,7 @@ public class StackToStackDetailsConverterTest {
         stack.setInstanceGroups(new HashSet<>());
         stack.setTags(new Json(""));
         stack.setCluster(new Cluster());
-        stack.setJavaVersion(11);
+        stack.setJavaVersion(17);
         return stack;
     }
 }

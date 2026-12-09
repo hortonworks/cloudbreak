@@ -23,6 +23,6 @@
       "apple": "pear"
     }
   },
-  "javaVersion": 11,
+  "javaVersion": 17,
   "creatorClient": "cdp-cli"
 }

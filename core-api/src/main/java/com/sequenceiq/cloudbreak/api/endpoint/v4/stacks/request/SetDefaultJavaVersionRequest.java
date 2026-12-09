@@ -12,8 +12,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class SetDefaultJavaVersionRequest {
 
-    @Pattern(regexp = "^(8|11|17|21|22|23|24|25|26)$",
-            message = "The requested default Java version is not valid. Valid versions are 8, 11, 17, 21, 22, 23, 24, 25, 26")
+    @Pattern(regexp = "^(8|17|21|22|23|24|25|26)$",
+            message = "The requested default Java version is not valid. Valid versions are 8, 17, 21, 22, 23, 24, 25, 26")
     @Schema(description = "Default java version", requiredMode = REQUIRED)
     private String defaultJavaVersion;
 

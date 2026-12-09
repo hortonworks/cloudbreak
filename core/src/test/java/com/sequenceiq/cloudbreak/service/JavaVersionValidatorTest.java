@@ -6,6 +6,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.Map;
@@ -25,9 +27,9 @@ import com.sequenceiq.cloudbreak.service.java.JavaVersionValidator;
 @ExtendWith(MockitoExtension.class)
 class JavaVersionValidatorTest {
 
-    private static final int JAVA_VERSION_11 = 11;
-
     private static final int JAVA_VERSION_8 = 8;
+
+    private static final int JAVA_VERSION_17 = 17;
 
     private static final int JAVA_VERSION_21 = 21;
 
@@ -48,12 +50,12 @@ class JavaVersionValidatorTest {
     @Test
     public void shouldNotFailInCaseOfImageSupportsJavaVersion() {
         doNothing().when(javaVersionPolicy).validateSupported(any(), anyInt());
-        when(image.getPackageVersion(ImagePackageVersion.JAVA)).thenReturn("11");
+        when(image.getPackageVersion(ImagePackageVersion.JAVA)).thenReturn("17");
         when(image.getPackageVersions()).thenReturn(Map.of(
-                String.format("java%d", JAVA_VERSION_11), "anyvalue",
-                "java", "11"));
+                String.format("java%d", JAVA_VERSION_17), "anyvalue",
+                "java", "17"));
 
-        victim.validateImage(image, null, JAVA_VERSION_11);
+        victim.validateImage(image, null, JAVA_VERSION_17);
     }
 
     @Test
@@ -88,7 +90,7 @@ class JavaVersionValidatorTest {
         doThrow(new BadRequestException("java error")).when(javaVersionPolicy).validateSupported(any(), anyInt());
 
         BadRequestException exception = assertThrows(BadRequestException.class,
-                () -> victim.validateImage(image, null, JAVA_VERSION_11));
+                () -> victim.validateImage(image, null, JAVA_VERSION_17));
 
         assertEquals("java error", exception.getMessage());
     }
@@ -99,9 +101,9 @@ class JavaVersionValidatorTest {
         when(image.getUuid()).thenReturn("imageuuid");
 
         BadRequestException exception = assertThrows(BadRequestException.class,
-                () -> victim.validateImage(image, null, JAVA_VERSION_11));
+                () -> victim.validateImage(image, null, JAVA_VERSION_17));
 
-        assertEquals("The 'imageuuid' image does not contain Java version 11. Choose an image that contains it, or request a different Java version.",
+        assertEquals("The 'imageuuid' image does not contain Java version 17. Choose an image that contains it, or request a different Java version.",
                 exception.getMessage());
     }
 
@@ -112,9 +114,9 @@ class JavaVersionValidatorTest {
         when(image.getPackageVersion(ImagePackageVersion.JAVA)).thenReturn("java8");
 
         BadRequestException exception = assertThrows(BadRequestException.class,
-                () -> victim.validateImage(image, null, JAVA_VERSION_11));
+                () -> victim.validateImage(image, null, JAVA_VERSION_17));
 
-        assertEquals("The 'imageuuid' image does not contain Java version 11. Choose an image that contains it, or request a different Java version.",
+        assertEquals("The 'imageuuid' image does not contain Java version 17. Choose an image that contains it, or request a different Java version.",
                 exception.getMessage());
     }
 
@@ -123,5 +125,15 @@ class JavaVersionValidatorTest {
         doNothing().when(javaVersionPolicy).validateSupported(any(), anyInt());
 
         victim.validateImage(image, null, JAVA_VERSION_8);
+    }
+
+    @Test
+    public void retainedLegacyJava11SkipsProvisioningPolicyButRequiresImagePackage() {
+        when(image.getPackageVersion(ImagePackageVersion.JAVA)).thenReturn("11");
+        when(image.getPackageVersions()).thenReturn(Map.of("java11", "anyvalue", "java", "11"));
+
+        victim.validateRetainedJavaVersionOnImage(image, 11);
+
+        verify(javaVersionPolicy, never()).validateSupported(any(), anyInt());
     }
 }

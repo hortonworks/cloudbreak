@@ -95,11 +95,11 @@ class StructuredEventToCDPVersionDetailsConverterTest {
     public void testJavaVersionForced() {
         StructuredFlowEvent structuredFlowEvent = new StructuredFlowEvent();
         StackDetails stackDetails = createStackDetails();
-        stackDetails.setJavaVersion(11);
+        stackDetails.setJavaVersion(17);
         structuredFlowEvent.setStack(stackDetails);
 
         UsageProto.CDPVersionDetails flowVersionDetails = underTest.convert(structuredFlowEvent);
-        assertEquals("11", flowVersionDetails.getJavaVersion());
+        assertEquals("17", flowVersionDetails.getJavaVersion());
         assertTrue(flowVersionDetails.getJavaVersionForced());
     }
 

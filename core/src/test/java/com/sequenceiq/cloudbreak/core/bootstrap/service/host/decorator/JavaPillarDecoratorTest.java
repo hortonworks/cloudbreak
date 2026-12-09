@@ -31,7 +31,7 @@ import com.sequenceiq.environment.api.v1.environment.model.response.DetailedEnvi
 @ExtendWith(MockitoExtension.class)
 class JavaPillarDecoratorTest {
 
-    private static final int JAVA_VERSION = 11;
+    private static final int JAVA_VERSION = 17;
 
     @InjectMocks
     private JavaPillarDecorator underTest;
@@ -138,11 +138,25 @@ class JavaPillarDecoratorTest {
 
     @Test
     void safeLogicPropertiesForGovStack() {
+        when(stack.getJavaVersion()).thenReturn(8);
+
         Map<String, SaltPillarProperties> result = underTest.createJavaPillars(stackDto, new DetailedEnvironmentResponse());
 
         assertThatSafeLogicProperties(result)
                 .containsEntry("cryptoComplyPath", "ccj8")
                 .containsEntry("bouncyCastleTlsPath", "bctls8");
+    }
+
+    @Test
+    void safeLogicPropertiesForGovStackWithLegacyJava11UsesNonJdk17Paths() {
+        when(stack.getJavaVersion()).thenReturn(11);
+
+        Map<String, SaltPillarProperties> result = underTest.createJavaPillars(stackDto, new DetailedEnvironmentResponse());
+
+        assertThatSafeLogicProperties(result)
+                .containsEntry("cryptoComplyPath", "ccj8")
+                .containsEntry("bouncyCastleTlsPath", "bctls8")
+                .doesNotContainKey("saslProviderPath");
     }
 
     @Test

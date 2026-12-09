@@ -207,6 +207,7 @@ public class SdxResizeService {
         prepareImageForStack(stackRequest, stackV4Response);
 
         stackRequest.setResourceCrn(newSdxCluster.getCrn());
+        stackRequest.setRetainSourceJavaVersion(true);
         List<InstanceGroupV4Request> originalInstanceGroups = getInstanceGroupsByCDPConfig(sdxCluster.getClusterShape(), cloudPlatform, sdxCluster.getRuntime(),
                 sdxCluster.getArchitecture());
         sdxInstanceService.overrideDefaultInstanceType(environment, stackRequest, sdxClusterResizeRequest.getCustomInstanceGroups(), originalInstanceGroups,

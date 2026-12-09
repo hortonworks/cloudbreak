@@ -302,7 +302,7 @@ public class StackToStackV4ResponseConverterTest extends AbstractEntityConverter
         stack.setEnvironmentCrn("");
         stack.setTerminated(100L);
         stack.setDatalakeCrn("");
-        stack.setJavaVersion(11);
+        stack.setJavaVersion(17);
         Database database = new Database();
         database.setExternalDatabaseAvailabilityType(DatabaseAvailabilityType.HA);
         stack.setDatabase(database);

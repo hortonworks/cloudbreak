@@ -854,6 +854,7 @@ class SdxResizeServiceTest {
                 underTest.resizeSdx(USER_CRN, sdxCluster.getClusterName(), resizeRequest));
 
         StackV4Request stackV4Request = JsonUtil.readValue(captorResize.getValue().getStackRequest(), StackV4Request.class);
+        assertTrue(stackV4Request.isRetainSourceJavaVersion());
         InstanceGroupV4Request masterInstGroup = stackV4Request.getInstanceGroups().stream().filter(ig -> "master".equals(ig.getName())).findAny().get();
         ArgumentCaptor<StackV4Request> stackV4RequestCaptor = ArgumentCaptor.forClass(StackV4Request.class);
         verify(sdxInstanceService, times(1)).overrideDefaultInstanceType(eq(environmentResponse), stackV4RequestCaptor.capture(),

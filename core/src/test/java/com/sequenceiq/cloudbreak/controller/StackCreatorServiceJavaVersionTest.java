@@ -242,7 +242,7 @@ class StackCreatorServiceJavaVersionTest {
         lenient().when(environment.getTunnel()).thenReturn(mock());
         lenient().when(environmentClientService.getByCrn(any())).thenReturn(environment);
 
-        when(regionAwareCrnGenerator.generateCrnStringWithUuid(any(), anyString())).thenReturn(STACK_CRN);
+        lenient().when(regionAwareCrnGenerator.generateCrnStringWithUuid(any(), anyString())).thenReturn(STACK_CRN);
         when(stackDtoService.getStackViewByNameOrCrnOpt(any(), anyString())).thenReturn(Optional.empty());
         lenient().when(blueprintService.getCdhVersion(any(), any())).thenReturn("7.3.2");
         lenient().when(entitlementService.isEntitledToUseOS(anyString(), any())).thenReturn(true);
@@ -386,6 +386,67 @@ class StackCreatorServiceJavaVersionTest {
         verify(javaVersionPolicy).requestedOrDefaultVersion(21, "7.3.3.0");
         verify(javaVersionValidator).validateImage(image, "7.3.3.0", 21);
         assertEquals(21, stack.getJavaVersion());
+    }
+
+    @Test
+    void presetResourceCrnUsesFullJavaVersionValidation() throws Exception {
+        Image image = mock(Image.class);
+        when(image.getRuntimeVersion()).thenReturn(Optional.of("7.3.3.0"));
+        lenient().when(image.getArchitecture()).thenReturn("x86_64");
+        StatedImage statedImage = StatedImage.statedImage(image, "url", "catalog");
+        setupImageFuture(statedImage);
+        when(javaVersionPolicy.requestedOrDefaultVersion(eq(null), eq("7.3.3.0"))).thenReturn(17);
+
+        StackV4Request stackRequest = createStackRequest("7.3.3-1.cdh7.3.3.p0.80393083");
+        stackRequest.setResourceCrn("crn:cdp:datalake:us-west-1:" + ACCOUNT_ID + ":datalake:dl1");
+
+        callCreateStack(stackRequest);
+
+        verify(javaVersionValidator).validateImage(image, "7.3.3.0", 17);
+        verify(javaVersionValidator, never()).validateRetainedJavaVersionOnImage(any(), any());
+    }
+
+    @Test
+    void presetResourceCrnRejectsUnsupportedJavaVersion() throws Exception {
+        Image image = mock(Image.class);
+        when(image.getRuntimeVersion()).thenReturn(Optional.of("7.3.3.0"));
+        lenient().when(image.getArchitecture()).thenReturn("x86_64");
+        StatedImage statedImage = StatedImage.statedImage(image, "url", "catalog");
+        setupImageFuture(statedImage);
+        when(javaVersionPolicy.requestedOrDefaultVersion(eq(11), eq("7.3.3.0"))).thenReturn(11);
+        doThrow(new BadRequestException("Java version '11' is not supported for runtime version '7.3.3.0'."))
+                .when(javaVersionValidator).validateImage(image, "7.3.3.0", 11);
+
+        StackV4Request stackRequest = createStackRequest("7.3.3-1.cdh7.3.3.p0.80393083");
+        stackRequest.setResourceCrn("crn:cdp:datalake:us-west-1:" + ACCOUNT_ID + ":datalake:dl1");
+        stackRequest.setJavaVersion(11);
+
+        BadRequestException exception = assertThrows(BadRequestException.class, () -> callCreateStack(stackRequest));
+
+        assertEquals("Java version '11' is not supported for runtime version '7.3.3.0'.", exception.getMessage());
+        verify(javaVersionValidator, never()).validateRetainedJavaVersionOnImage(any(), any());
+        verify(stackService, never()).create(any(Stack.class), any(StatedImage.class), any(User.class), any(Workspace.class));
+    }
+
+    @Test
+    void retainSourceJavaVersionSkipsProvisioningPolicyValidation() throws Exception {
+        Image image = mock(Image.class);
+        when(image.getRuntimeVersion()).thenReturn(Optional.of("7.3.3.0"));
+        lenient().when(image.getArchitecture()).thenReturn("x86_64");
+        StatedImage statedImage = StatedImage.statedImage(image, "url", "catalog");
+        setupImageFuture(statedImage);
+        when(javaVersionPolicy.requestedOrDefaultVersion(eq(11), eq("7.3.3.0"))).thenReturn(11);
+
+        StackV4Request stackRequest = createStackRequest("7.3.3-1.cdh7.3.3.p0.80393083");
+        stackRequest.setResourceCrn("crn:cdp:datalake:us-west-1:" + ACCOUNT_ID + ":datalake:dl1-resize");
+        stackRequest.setRetainSourceJavaVersion(true);
+        stackRequest.setJavaVersion(11);
+
+        callCreateStack(stackRequest);
+
+        verify(javaVersionValidator).validateRetainedJavaVersionOnImage(image, 11);
+        verify(javaVersionValidator, never()).validateImage(any(), any(), any());
+        assertEquals(11, stack.getJavaVersion());
     }
 
     @Test

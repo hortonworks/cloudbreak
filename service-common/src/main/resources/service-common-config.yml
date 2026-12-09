@@ -82,8 +82,8 @@ cb:
 #                       Example: a Java 8 cluster upgraded from 7.3.1 to 7.3.2 moves to Java 17 by step 3,
 #                       and to 7.3.4 it would also move to Java 17, not to 21, even if 'defaults' gives 21
 #                       for new 7.3.4 clusters. Moving to a newer Java version than that stays explicit.
-#                       Java 11 can still be requested for new clusters up to 7.3.1.x, as before, but a running
-#                       cluster is never switched to it, and the rules below migrate clusters running it.
+#                       Java 11 is not in java.versions; stacks that already run it keep stack.java_version=11 and
+#                       are migrated by java.auto-upgrades below. Salt/pillar logic still honors 11 on nodes.
 #
 # Overriding (env vars, e.g. JAVA_VERSIONS_2_FROM, or an override file): Spring replaces a whole list, it does
 # not merge entries by index. To change one entry, restate every entry of that list, otherwise the missing
@@ -91,13 +91,11 @@ cb:
 java:
   versions:
     - { jdk: 8,  from: 7.1.0, until: 7.3.1.X }
-    - { jdk: 11, from: 7.1.0, until: 7.3.1.X }
     - { jdk: 17, from: 7.3.1 }
     # Java 21 will be enabled from 7.3.4. It is configured from 7.3.3 here to enable testing, and it is
     # temporarily overridden in the cloud-services-infra repo for prod clusters.
     - { jdk: 21, from: 7.3.3 }
   switch-restrictions:
-    - { jdk: 11, reason: "Java 11 is kept only for existing clusters, a running cluster cannot be switched to it" }
     - { jdk: 17, until: 7.3.1.500, reason: "CB-30923 Cloudera Manager supports switching a running cluster to JDK 17 from 7.3.1.500" }
   defaults:
     - { jdk: 8,  from: 7.1.0 }

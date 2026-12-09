@@ -573,7 +573,7 @@ class SdxServiceTest {
 
         ThreadBasedUserCrnProvider.doAs(USER_CRN, () -> underTest.createSdx(USER_CRN, "name", sdxClusterRequest, null));
 
-        verify(javaVersionPolicy, times(1)).validateSupported(any(), eq(11));
+        verify(javaVersionPolicy, times(1)).validateSupported(any(), eq(17));
         verify(imageCatalogService, times(1)).getImageResponseFromImageRequest(any(), any());
         verify(environmentService, times(2)).validateAndGetEnvironment(anyString());
         verify(stackRequestHandler, times(1)).getStackRequest(any(), any(), any(), any(), any(), any(), any());
@@ -1042,9 +1042,9 @@ class SdxServiceTest {
         String lightDutyJson = readLightDutyTestTemplate();
         when(stackRequestHandler.getStackRequest(any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(JsonUtil.readValue(lightDutyJson, StackV4Request.class));
-        doNothing().when(javaVersionPolicy).validateSupported(any(), eq(11));
+        doNothing().when(javaVersionPolicy).validateSupported(any(), eq(17));
         SdxClusterRequest sdxClusterRequest = createSdxClusterRequest(null, LIGHT_DUTY);
-        sdxClusterRequest.setJavaVersion(11);
+        sdxClusterRequest.setJavaVersion(17);
         withCloudStorage(sdxClusterRequest);
         long id = 10L;
         when(sdxClusterRepository.save(any(SdxCluster.class))).thenAnswer(invocation -> {
@@ -1059,7 +1059,7 @@ class SdxServiceTest {
                 underTest.createSdx(USER_CRN, CLUSTER_NAME, sdxClusterRequest, null));
 
         SdxCluster createdSdxCluster = result.getLeft();
-        assertThat(createdSdxCluster.getStackRequest()).containsSubsequence("\"javaVersion\":11");
+        assertThat(createdSdxCluster.getStackRequest()).containsSubsequence("\"javaVersion\":17");
     }
 
     @Test
@@ -1158,10 +1158,10 @@ class SdxServiceTest {
     @Test
     void testCreateSdxClusterFailsInCaseOfForcedJavaVersionIsNotSupportedByTheJavaVersionPolicy() {
         SdxClusterRequest sdxClusterRequest = createSdxClusterRequest(null, MEDIUM_DUTY_HA);
-        sdxClusterRequest.setJavaVersion(11);
+        sdxClusterRequest.setJavaVersion(21);
         when(sdxClusterRepository.findByAccountIdAndEnvNameAndDeletedIsNullAndDetachedIsFalse(
                 anyString(), anyString())).thenReturn(Collections.emptyList());
-        doThrow(new BadRequestException("java error")).when(javaVersionPolicy).validateSupported(any(), eq(11));
+        doThrow(new BadRequestException("java error")).when(javaVersionPolicy).validateSupported(any(), eq(21));
         when(accountIdService.getAccountIdFromResourceCrn(any())).thenReturn(ACCOUNT_ID);
         mockEnvironmentCall(sdxClusterRequest, AWS, null);
 
@@ -1175,11 +1175,11 @@ class SdxServiceTest {
     @Test
     void testCreateSdxClusterFailsInCaseOfForcedJavaVersionIsNotSupportedByRuntime() {
         SdxClusterRequest sdxClusterRequest = createSdxClusterRequest(null, MEDIUM_DUTY_HA);
-        sdxClusterRequest.setJavaVersion(11);
+        sdxClusterRequest.setJavaVersion(21);
         when(cdpConfigService.getDefaultRuntime()).thenReturn("7.3.2");
         when(sdxClusterRepository.findByAccountIdAndEnvNameAndDeletedIsNullAndDetachedIsFalse(
                 anyString(), anyString())).thenReturn(Collections.emptyList());
-        doThrow(new BadRequestException("java error")).when(javaVersionPolicy).validateSupported(any(), eq(11));
+        doThrow(new BadRequestException("java error")).when(javaVersionPolicy).validateSupported(any(), eq(21));
         when(accountIdService.getAccountIdFromResourceCrn(any())).thenReturn(ACCOUNT_ID);
         when(imageCatalogService.getImageResponseFromImageRequest(any(), any())).thenReturn(new ImageV4Response());
         mockEnvironmentCall(sdxClusterRequest, AWS, null);
@@ -1190,7 +1190,7 @@ class SdxServiceTest {
 
         assertEquals("java error", badRequestException.getMessage());
 
-        verify(javaVersionPolicy).validateSupported(eq("7.3.2"), eq(11));
+        verify(javaVersionPolicy).validateSupported(eq("7.3.2"), eq(21));
     }
 
     @Test
@@ -1430,7 +1430,7 @@ class SdxServiceTest {
         sdxClusterRequest.setEnvironment(ENVIRONMENT_CRN);
         sdxClusterRequest.setEnableRangerRms(true);
         sdxClusterRequest.setEnableRangerRaz(true);
-        sdxClusterRequest.setJavaVersion(11);
+        sdxClusterRequest.setJavaVersion(17);
         sdxClusterRequest.setOs("os");
         SdxCloudStorageRequest sdxCloudStorageRequest = new SdxCloudStorageRequest();
         sdxCloudStorageRequest.setBaseLocation("s3a://");

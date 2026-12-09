@@ -26,16 +26,12 @@ class JavaVersionPolicyTest {
 
     @Test
     void shippedConfigurationIsLoadedAndValid() {
-        assertThat(SHIPPED_POLICY.getVersions()).hasSize(4);
+        assertThat(SHIPPED_POLICY.getVersions()).hasSize(3);
         assertThat(SHIPPED_POLICY.getDefaults()).hasSize(2);
         assertThat(SHIPPED_POLICY.getAutoUpgrades()).hasSize(2);
-        assertThat(SHIPPED_POLICY.getVersions().stream().map(SupportedJavaVersion::jdk)).containsExactly(8, 11, 17, 21);
+        assertThat(SHIPPED_POLICY.getVersions().stream().map(SupportedJavaVersion::jdk)).containsExactly(8, 17, 21);
         assertThat(SHIPPED_POLICY.getAutoUpgrades().stream().map(JavaVersionAutoUpgrade::whenJdk)).containsOnly(11);
-        assertThat(SHIPPED_POLICY.getSwitchRestrictions()).hasSize(2);
-        assertThat(SHIPPED_POLICY.getSwitchRestrictions()).anySatisfy(restriction -> {
-            assertThat(restriction.jdk()).isEqualTo(11);
-            assertThat(restriction.until()).isNull();
-        });
+        assertThat(SHIPPED_POLICY.getSwitchRestrictions()).hasSize(1);
         assertThat(SHIPPED_POLICY.getSwitchRestrictions()).anySatisfy(restriction -> {
             assertThat(restriction.jdk()).isEqualTo(17);
             assertThat(restriction.until()).isEqualTo("7.3.1.500");
@@ -59,13 +55,13 @@ class JavaVersionPolicyTest {
 
     static Stream<Arguments> supportedVersions() {
         return Stream.of(
-                Arguments.of("7.1.0", List.of(8, 11)),
-                Arguments.of("7.2.9", List.of(8, 11)),
-                Arguments.of("7.2.10", List.of(8, 11)),
-                Arguments.of("7.2.18", List.of(8, 11)),
-                Arguments.of("7.3.0", List.of(8, 11)),
-                Arguments.of("7.3.1", List.of(8, 11, 17)),
-                Arguments.of("7.3.1.500", List.of(8, 11, 17)),
+                Arguments.of("7.1.0", List.of(8)),
+                Arguments.of("7.2.9", List.of(8)),
+                Arguments.of("7.2.10", List.of(8)),
+                Arguments.of("7.2.18", List.of(8)),
+                Arguments.of("7.3.0", List.of(8)),
+                Arguments.of("7.3.1", List.of(8, 17)),
+                Arguments.of("7.3.1.500", List.of(8, 17)),
                 Arguments.of("7.3.2", List.of(17)),
                 Arguments.of("7.3.2.30000", List.of(17)),
                 Arguments.of("7.3.3", List.of(17, 21)),
@@ -227,42 +223,27 @@ class JavaVersionPolicyTest {
                 .hasMessageContaining("Java version 21 is not supported for runtime " + runtimeVersion);
     }
 
-    @ParameterizedTest(name = "[{index}] a new cluster on {0} may be created with Java 11")
-    @CsvSource({"7.1.0", "7.2.10", "7.2.18", "7.3.0", "7.3.1", "7.3.1.499", "7.3.1.600"})
-    void java11MayBeRequestedUpTo731(String runtimeVersion) {
-        assertThatCode(() -> SHIPPED_POLICY.validateSupported(runtimeVersion, 11)).doesNotThrowAnyException();
-    }
-
     @ParameterizedTest(name = "[{index}] Java 11 is not supported on {0}")
-    @CsvSource({"7.0.2", "7.3.2", "7.3.3", "7.3.4"})
-    void java11IsNotSupportedFrom732(String runtimeVersion) {
+    @CsvSource({"7.0.2", "7.1.0", "7.2.18", "7.3.1", "7.3.1.500", "7.3.2", "7.3.3", "7.3.4"})
+    void java11IsNotSupported(String runtimeVersion) {
         assertThat(SHIPPED_POLICY.supportedVersions(runtimeVersion)).doesNotContain(11);
         assertThatThrownBy(() -> SHIPPED_POLICY.validateSupported(runtimeVersion, 11))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("Java version 11 is not supported for runtime " + runtimeVersion);
     }
 
-    @ParameterizedTest(name = "[{index}] a running cluster on {0} may never be switched to Java 11")
-    @CsvSource({"7.2.18", "7.3.1", "7.3.1.600"})
+    @ParameterizedTest(name = "[{index}] a running cluster on {0} cannot switch to Java 11")
+    @CsvSource({"7.2.18", "7.3.1", "7.3.1.600", "7.3.2"})
     void java11IsNeverSwitchable(String runtimeVersion) {
         assertThat(SHIPPED_POLICY.switchableVersions(runtimeVersion)).doesNotContain(11);
         assertThatThrownBy(() -> SHIPPED_POLICY.validateSwitchable(runtimeVersion, 11))
                 .isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("Java 11 is kept only for existing clusters");
+                .hasMessageContaining("Java version 11 cannot be set for runtime " + runtimeVersion);
     }
 
     @Test
-    void java11IsNotListedAmongTheSwitchableVersions() {
+    void allShippedVersionsAreSwitchableWithoutARuntimeSpecificRestriction() {
         assertThat(SHIPPED_POLICY.allSwitchableVersions()).containsExactly(8, 17, 21);
-    }
-
-    @Test
-    void aRestrictionWithoutUntilBlocksEveryRuntime() {
-        JavaVersionSwitchRestriction restriction = new JavaVersionSwitchRestriction(11, null, "legacy");
-
-        assertThat(restriction.blocks("7.1.0")).isTrue();
-        assertThat(restriction.blocks("9.9.9")).isTrue();
-        assertThat(restriction).hasToString("Java 11 never switchable (legacy)");
     }
 
     @Test
@@ -440,18 +421,25 @@ class JavaVersionPolicyTest {
         assertThat(policyWithJava17To21RuleFrom733().autoUpgradeTarget(null, "7.3.4", 17)).isEqualTo(OptionalInt.empty());
     }
 
-    @ParameterizedTest(name = "[{index}] Java 11 upgraded from {0} to {1} -> {2}")
-    @MethodSource("java11Cases")
-    void rulesForAnUnsupportedVersionApplyOnEveryUpgradeIntoTheirRange(String sourceRuntimeVersion, String runtimeVersion, OptionalInt expectedTarget) {
+    @ParameterizedTest(name = "[{index}] legacy Java 11 upgraded from {0} to {1} -> {2}")
+    @MethodSource("legacyJava11AutoUpgradeCases")
+    void legacyJava11ClustersAreMigratedByAutoUpgradeRules(String sourceRuntimeVersion, String runtimeVersion, OptionalInt expectedTarget) {
         assertThat(SHIPPED_POLICY.autoUpgradeTarget(sourceRuntimeVersion, runtimeVersion, 11)).isEqualTo(expectedTarget);
     }
 
-    static Stream<Arguments> java11Cases() {
+    static Stream<Arguments> legacyJava11AutoUpgradeCases() {
         return Stream.of(
                 Arguments.of("7.3.1.100", "7.3.1.200", OptionalInt.of(8)),
                 Arguments.of("7.3.1.600", "7.3.1.700", OptionalInt.of(17)),
                 Arguments.of("", "7.3.2", OptionalInt.of(17))
         );
+    }
+
+    @Test
+    void theShippedAutoUpgradeRulesBindTheirTargetRange() {
+        assertThat(SHIPPED_POLICY.getAutoUpgrades()).containsExactly(
+                new JavaVersionAutoUpgrade("7.3.1", "7.3.1.500", 11, 8),
+                new JavaVersionAutoUpgrade("7.3.1.500", null, 11, 17));
     }
 
     @Test
@@ -481,13 +469,6 @@ class JavaVersionPolicyTest {
     void startupAcceptsRulesForTheSameVersionThatOnlyTouch() {
         assertThatCode(() -> SHIPPED_POLICY.validateConfiguration()).doesNotThrowAnyException();
         assertThatCode(() -> policyWithJava17To21RuleFrom733().validateConfiguration()).doesNotThrowAnyException();
-    }
-
-    @Test
-    void theShippedAutoUpgradeRulesBindTheirTargetRange() {
-        assertThat(SHIPPED_POLICY.getAutoUpgrades()).containsExactly(
-                new JavaVersionAutoUpgrade("7.3.1", "7.3.1.500", 11, 8),
-                new JavaVersionAutoUpgrade("7.3.1.500", null, 11, 17));
     }
 
     @Test

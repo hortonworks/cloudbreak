@@ -78,7 +78,7 @@ class DefaultJavaVersionUpdateValidatorTest {
         when(mockImage.getImageId()).thenReturn("mockImageId");
         Map<String, String> imagePackageVersions = Map.of(
                 "java", "8",
-                "java11", "11.0.23",
+                "java17", "17.0.12",
                 "java8", "1.8.0_412");
         when(mockImage.getPackageVersions()).thenReturn(imagePackageVersions);
         when(imageService.getImage(STACK_ID)).thenReturn(mockImage);
@@ -96,18 +96,18 @@ class DefaultJavaVersionUpdateValidatorTest {
         when(mockImage.getImageId()).thenReturn("mockImageId");
         Map<String, String> imagePackageVersions = Map.of(
                 "java", "8",
-                "java11", "11.0.23",
+                "java17", "17.0.12",
                 "java8", "1.8.0_412",
-                ImagePackageVersion.STACK.getKey(), "7.3.1");
+                ImagePackageVersion.STACK.getKey(), "7.3.1.500");
         when(mockImage.getPackageVersions()).thenReturn(imagePackageVersions);
         when(imageService.getImage(STACK_ID)).thenReturn(mockImage);
         when(imageService.getCurrentImage(anyLong(), eq(STACK_ID)))
                 .thenReturn(StatedImage.statedImage(mock(com.sequenceiq.cloudbreak.cloud.model.catalog.Image.class), "url", "catalog"));
         SetDefaultJavaVersionRequest javaVersionRequest = new SetDefaultJavaVersionRequest();
-        javaVersionRequest.setDefaultJavaVersion("11");
+        javaVersionRequest.setDefaultJavaVersion("17");
 
         assertDoesNotThrow(() -> underTest.validate(stack, javaVersionRequest));
-        verify(javaVersionPolicy).validateSwitchable("7.3.1", 11);
+        verify(javaVersionPolicy).validateSwitchable("7.3.1.500", 17);
     }
 
     @Test
@@ -116,16 +116,16 @@ class DefaultJavaVersionUpdateValidatorTest {
         when(mockImage.getImageId()).thenReturn("mockImageId");
         Map<String, String> imagePackageVersions = Map.of(
                 "java", "8",
-                "java11", "11.0.23",
+                "java17", "17.0.12",
                 "java8", "1.8.0_412",
-                ImagePackageVersion.STACK.getKey(), "7.3.1");
+                ImagePackageVersion.STACK.getKey(), "7.3.1.500");
         when(mockImage.getPackageVersions()).thenReturn(imagePackageVersions);
         when(imageService.getImage(STACK_ID)).thenReturn(mockImage);
         when(imageService.getCurrentImage(anyLong(), eq(STACK_ID)))
                 .thenReturn(StatedImage.statedImage(mock(com.sequenceiq.cloudbreak.cloud.model.catalog.Image.class), "url", "catalog"));
         SetDefaultJavaVersionRequest javaVersionRequest = new SetDefaultJavaVersionRequest();
-        javaVersionRequest.setDefaultJavaVersion("11");
-        doThrow(new BadRequestException("Not valid")).when(javaVersionPolicy).validateSwitchable("7.3.1", 11);
+        javaVersionRequest.setDefaultJavaVersion("17");
+        doThrow(new BadRequestException("Not valid")).when(javaVersionPolicy).validateSwitchable("7.3.1.500", 17);
 
         BadRequestException actual = assertThrows(BadRequestException.class, () -> underTest.validate(stack, javaVersionRequest));
         assertEquals("Not valid", actual.getMessage());
@@ -138,14 +138,14 @@ class DefaultJavaVersionUpdateValidatorTest {
         when(mockImage.getImageId()).thenReturn(mockImageId);
         Map<String, String> imagePackageVersions = Map.of(
                 "java", "8",
-                "java11", "11.0.23",
+                "java17", "17.0.12",
                 "java8", "1.8.0_412");
         when(mockImage.getPackageVersions()).thenReturn(imagePackageVersions);
         when(imageService.getImage(STACK_ID)).thenReturn(mockImage);
         when(imageService.getCurrentImage(anyLong(), eq(STACK_ID)))
                 .thenReturn(StatedImage.statedImage(mock(com.sequenceiq.cloudbreak.cloud.model.catalog.Image.class), "url", "catalog"));
         SetDefaultJavaVersionRequest javaVersionRequest = new SetDefaultJavaVersionRequest();
-        javaVersionRequest.setDefaultJavaVersion("11");
+        javaVersionRequest.setDefaultJavaVersion("17");
 
         assertDoesNotThrow(() -> underTest.validate(stack, javaVersionRequest));
         verifyNoInteractions(javaVersionPolicy);
@@ -159,17 +159,17 @@ class DefaultJavaVersionUpdateValidatorTest {
         when(mockImage.getTags()).thenReturn(Map.of("release-version", "7.3.1.500"));
         Map<String, String> imagePackageVersions = Map.of(
                 "java", "8",
-                "java11", "11.0.23",
+                "java17", "17.0.12",
                 "java8", "1.8.0_412",
                 ImagePackageVersion.STACK.getKey(), "7.3.1");
         when(mockImage.getPackageVersions()).thenReturn(imagePackageVersions);
         when(imageService.getImage(STACK_ID)).thenReturn(mockImage);
 
         SetDefaultJavaVersionRequest javaVersionRequest = new SetDefaultJavaVersionRequest();
-        javaVersionRequest.setDefaultJavaVersion("11");
+        javaVersionRequest.setDefaultJavaVersion("17");
 
         assertDoesNotThrow(() -> underTest.validate(stack, javaVersionRequest));
-        verify(javaVersionPolicy).validateSwitchable("7.3.1.500", 11);
+        verify(javaVersionPolicy).validateSwitchable("7.3.1.500", 17);
         verify(imageService, never()).getCurrentImage(anyLong(), eq(STACK_ID));
     }
 

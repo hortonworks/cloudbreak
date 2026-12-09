@@ -126,6 +126,9 @@ public class StackV4Request extends StackV4Base implements TaggableRequest {
     @Schema(description = StackModelDescription.SECURITY)
     private SecurityV4Request security;
 
+    @Schema(hidden = true)
+    private boolean retainSourceJavaVersion;
+
     public String getEnvironmentCrn() {
         return environmentCrn;
     }
@@ -333,5 +336,13 @@ public class StackV4Request extends StackV4Base implements TaggableRequest {
 
     public void setNotificationState(NotificationState notificationState) {
         this.notificationState = notificationState;
+    }
+
+    public boolean isRetainSourceJavaVersion() {
+        return retainSourceJavaVersion;
+    }
+
+    public void setRetainSourceJavaVersion(boolean retainSourceJavaVersion) {
+        this.retainSourceJavaVersion = retainSourceJavaVersion;
     }
 }

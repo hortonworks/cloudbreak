@@ -261,14 +261,14 @@ class SetDefaultJavaVersionFlowChainFactoryTest {
 
     @Test
     void testStandaloneJavaUpgradePreservesRequestedVersionAndRestartOptions() {
-        SetDefaultJavaVersionTriggerEvent trigger = new SetDefaultJavaVersionTriggerEvent("selector", 1L, "11", true, true, true);
+        SetDefaultJavaVersionTriggerEvent trigger = new SetDefaultJavaVersionTriggerEvent("selector", 1L, "17", true, true, true);
         ClusterUpgradeProperties properties = ClusterUpgradePropertiesTestUtils.withRuntimeVersion("7.3.2");
 
         FlowTriggerEventQueue result = underTest.createFlowTriggerEventQueue(trigger, Map.of(ClusterUpgradeProperties.FLOW_VARIABLE_NAME, properties));
 
         assertThat(result.getQueue()).hasSize(4);
         SetDefaultJavaVersionTriggerEvent selected = (SetDefaultJavaVersionTriggerEvent) result.getQueue().remove();
-        assertThat(selected.getDefaultJavaVersion()).isEqualTo("11");
+        assertThat(selected.getDefaultJavaVersion()).isEqualTo("17");
         assertThat(selected.isRestartCM()).isTrue();
         assertThat(selected.isRestartServices()).isTrue();
         assertThat(selected.isRollingRestart()).isTrue();

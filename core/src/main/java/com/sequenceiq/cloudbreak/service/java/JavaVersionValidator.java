@@ -18,8 +18,18 @@ public class JavaVersionValidator {
     private JavaVersionPolicy javaVersionPolicy;
 
     public void validateImage(Image image, String runtimeVersion, Integer javaVersion) {
+        validateImage(image, runtimeVersion, javaVersion, true);
+    }
+
+    public void validateRetainedJavaVersionOnImage(Image image, Integer javaVersion) {
+        validateImage(image, null, javaVersion, false);
+    }
+
+    private void validateImage(Image image, String runtimeVersion, Integer javaVersion, boolean enforceProvisioningPolicy) {
         if (javaVersion != null) {
-            javaVersionPolicy.validateSupported(runtimeVersion, javaVersion);
+            if (enforceProvisioningPolicy) {
+                javaVersionPolicy.validateSupported(runtimeVersion, javaVersion);
+            }
             if (javaPresentedInMetadata(image)) {
                 if (!image.getPackageVersions().containsKey(String.format("java%d", javaVersion))) {
                     throw javaVersionNotSupporter(image.getUuid(), javaVersion);

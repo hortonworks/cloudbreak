@@ -359,7 +359,7 @@ Example import commands, **do not forget to update the path of the certificate t
 sudo keytool -import -alias mock-infra -noprompt -file "/home/${USER}/prj/cloudbreak/mock-infrastructure/src/main/resources/keystore/infrastructure-mock.cer" -keystore         /etc/ssl/certs/java/cacerts -storepass changeit
 
 # How to import on MacOS
-keytool -import -alias mock-infra -noprompt -file ~/prj/cloudbreak/cloudbreak/mock-infrastructure/src/main/resources/keystore/infrastructure-mock.cer -keystore /opt/homebrew/opt/openjdk@11/libexec/openjdk.jdk/Contents/Home/lib/security/cacerts -storepass changeit
+keytool -import -alias mock-infra -noprompt -file ~/prj/cloudbreak/cloudbreak/mock-infrastructure/src/main/resources/keystore/infrastructure-mock.cer -keystore /opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home/lib/security/cacerts -storepass changeit
 ```
 
 If you still get the same error then specify the `Trust Store` for `Cloudbreak(core)` and/or `FreeIpa`:
@@ -368,7 +368,7 @@ If you still get the same error then specify the `Trust Store` for `Cloudbreak(c
 -Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts
 
 # How to import on MacOS
--Djavax.net.ssl.trustStore=/opt/homebrew/opt/openjdk@11/libexec/openjdk.jdk/Contents/Home/lib/security/cacerts
+-Djavax.net.ssl.trustStore=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home/lib/security/cacerts
 ```
 
 ***Note:***

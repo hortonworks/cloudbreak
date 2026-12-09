@@ -325,7 +325,11 @@ public class StackCreatorService {
                 int javaVersion = javaVersionPolicy.requestedOrDefaultVersion(stackRequest.getJavaVersion(), imageRuntimeVersion);
                 setJavaVersion(stackRequest, stack, javaVersion);
                 LOGGER.info("Selected java version: {}", javaVersion);
-                javaVersionValidator.validateImage(imgFromCatalog.getImage(), imageRuntimeVersion, javaVersion);
+                if (stackRequest.isRetainSourceJavaVersion()) {
+                    javaVersionValidator.validateRetainedJavaVersionOnImage(imgFromCatalog.getImage(), javaVersion);
+                } else {
+                    javaVersionValidator.validateImage(imgFromCatalog.getImage(), imageRuntimeVersion, javaVersion);
+                }
                 stackCreationRuntimeVersionValidator.validate(stackRequest, imgFromCatalog.getImage(), stackType);
                 cmRepoOsValidator.validate(stackRequest, imgFromCatalog.getImage());
                 imageService.getSupportedImdsVersion(stack.cloudPlatform(), imgFromCatalog).ifPresent(stack::setSupportedImdsVersion);

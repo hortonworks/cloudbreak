@@ -565,11 +565,11 @@ class DistroXV1RequestToStackV4RequestConverterTest {
     @Test
     void testJavaVersionInStackRequestPassedToDistroXRequest() {
         StackV4Request source = new StackV4Request();
-        source.setJavaVersion(11);
+        source.setJavaVersion(17);
 
         DistroXV1Request result = underTest.convert(source);
 
-        assertThat(result.getJavaVersion()).isEqualTo(11);
+        assertThat(result.getJavaVersion()).isEqualTo(17);
     }
 
     @Test
@@ -579,11 +579,11 @@ class DistroXV1RequestToStackV4RequestConverterTest {
 
         DistroXV1Request source = new DistroXV1Request();
         source.setEnvironmentName("env");
-        source.setJavaVersion(11);
+        source.setJavaVersion(17);
 
         StackV4Request result = ThreadBasedUserCrnProvider.doAs(USER_CRN, () -> underTest.convert(source));
 
-        assertThat(result.getJavaVersion()).isEqualTo(11);
+        assertThat(result.getJavaVersion()).isEqualTo(17);
     }
 
     @Test
