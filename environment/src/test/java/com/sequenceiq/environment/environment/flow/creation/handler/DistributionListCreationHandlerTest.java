@@ -3,6 +3,7 @@ package com.sequenceiq.environment.environment.flow.creation.handler;
 import static com.sequenceiq.cloudbreak.event.ResourceEvent.ENVIRONMENT_DISTRIBUTION_LIST_CREATION_FAILED_WITH_REASON;
 import static com.sequenceiq.environment.environment.flow.creation.event.EnvCreationHandlerSelectors.CREATE_DISTRIBUTION_LISTS_EVENT;
 import static com.sequenceiq.environment.environment.flow.creation.event.EnvCreationStateSelectors.FINISH_ENV_CREATION_EVENT;
+import static com.sequenceiq.notification.domain.NotificationGroupType.ENVIRONMENT;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -34,7 +35,10 @@ import com.sequenceiq.environment.events.EventSenderService;
 import com.sequenceiq.environment.parameters.service.ParametersService;
 import com.sequenceiq.flow.reactor.api.handler.HandlerEvent;
 import com.sequenceiq.notification.domain.DistributionList;
+import com.sequenceiq.notification.domain.EventChannelPreference;
 import com.sequenceiq.notification.domain.NotificationSeverity;
+import com.sequenceiq.notification.domain.NotificationType;
+import com.sequenceiq.notification.sender.DefaultEventChannelPreferences;
 import com.sequenceiq.notification.sender.DistributionListManagementService;
 import com.sequenceiq.notification.sender.dto.CreateDistributionListRequest;
 
@@ -98,9 +102,13 @@ class DistributionListCreationHandlerTest {
         assertEquals(ENV_CRN, capturedRequest.getTargetResourceCrn());
         assertEquals(ENV_NAME, capturedRequest.getTargetResourceName());
         assertEquals(ENV_CRN, capturedRequest.getParentResourceCrn());
-        assertNotNull(capturedRequest.getEventChannelPreferences());
-        assertTrue(capturedRequest.getEventChannelPreferences().stream()
-                .allMatch(pref -> pref.eventSeverityList().contains(NotificationSeverity.ERROR)));
+        assertEquals(DefaultEventChannelPreferences.forGroup(ENVIRONMENT), capturedRequest.getEventChannelPreferences());
+        EventChannelPreference azureDefaultOutbound = capturedRequest.getEventChannelPreferences().stream()
+                .filter(pref -> NotificationType.AZURE_DEFAULT_OUTBOUND.getEventTypeId().equals(pref.eventType()))
+                .findFirst()
+                .orElseThrow();
+        assertTrue(azureDefaultOutbound.eventSeverityList().contains(NotificationSeverity.WARNING),
+                "The Azure default outbound notification is sent at WARNING, so a new list must subscribe to it");
     }
 
     @Test

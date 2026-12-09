@@ -1,10 +1,12 @@
 package com.sequenceiq.notification.sender;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
@@ -50,7 +52,9 @@ import com.sequenceiq.notification.domain.DistributionList;
 import com.sequenceiq.notification.domain.DistributionListActionType;
 import com.sequenceiq.notification.domain.DistributionListManagementType;
 import com.sequenceiq.notification.domain.EventChannelPreference;
+import com.sequenceiq.notification.domain.NotificationGroupType;
 import com.sequenceiq.notification.domain.NotificationSeverity;
+import com.sequenceiq.notification.domain.NotificationType;
 import com.sequenceiq.notification.sender.converter.EventChannelPreferenceToEventChannelPreferenceDtoConverter;
 import com.sequenceiq.notification.sender.converter.NotificationSeverityConverter;
 import com.sequenceiq.notification.sender.dto.CreateDistributionListRequest;
@@ -737,6 +741,70 @@ class DistributionListManagementServiceTest {
         ArgumentCaptor<CreateOrUpdateDistributionListRequestDto> captor = ArgumentCaptor.forClass(CreateOrUpdateDistributionListRequestDto.class);
         verify(grpcNotificationClient).createOrUpdateDistributionList(captor.capture());
         assertEquals(Set.of("env-owner@example.com", "dh-owner@example.com"), captor.getValue().getEmailAddresses());
+    }
+
+    @Test
+    void registrationSubscribesEnvironmentTypesAtTheirDeclaredSeverities() {
+        stubExistingList("dl-user", DistributionListManagementType.USER_MANAGED, List.of("user1@example.com"));
+        stubUpdateResponse("dl-user");
+
+        underTest.createOrUpdateList(RESOURCE_CRN, RESOURCE_NAME, RESOURCE_NAME, RESOURCE_CRN, NotificationGroupType.ENVIRONMENT,
+                DistributionListActionType.REGISTRATION);
+
+        assertThat(sentPreferences()).containsExactlyInAnyOrder(
+                preference(NotificationType.AZURE_DEFAULT_OUTBOUND.getEventTypeId(),
+                        NotificationSeverity.INFO, NotificationSeverity.WARNING, NotificationSeverity.ERROR),
+                preference(NotificationType.MAINTENANCE_WINDOW_UPCOMING.getEventTypeId(), NotificationSeverity.INFO),
+                preference(NotificationType.MAINTENANCE_WINDOW_DIGEST.getEventTypeId(), NotificationSeverity.INFO, NotificationSeverity.ERROR));
+    }
+
+    @Test
+    void registrationSubscribesStackTypesAtTheirDeclaredSeverities() {
+        String datahubCrn = "crn:cdp:datahub:us-west-1:" + ACCOUNT_ID + ":cluster:dh1";
+        lenient().when(notificationConfig.isEnabled(any(Crn.class))).thenReturn(true);
+        lenient().when(channelPreferenceConverter.convertToDomain(any(List.class))).thenCallRealMethod();
+        lenient().when(channelPreferenceConverter.convert(any(List.class))).thenReturn(List.of(samplePreferenceDto));
+        DistributionListDetailsDto dhList = new DistributionListDetailsDto("dh-dl", datahubCrn, "dh1", null, Set.of(),
+                DistributionListManagementType.USER_MANAGED.name(), List.of("user1@example.com"), List.of());
+        when(grpcNotificationClient.listDistributionLists(any(ListDistributionListsRequestDto.class)))
+                .thenReturn(new ListDistributionListsResponseDto(List.of(dhList)));
+        stubUpdateResponse("dh-dl");
+
+        underTest.createOrUpdateList(RESOURCE_CRN, RESOURCE_NAME, "dh1", datahubCrn, NotificationGroupType.DATAHUB,
+                DistributionListActionType.REGISTRATION);
+
+        List<EventChannelPreference> sent = sentPreferences();
+        assertThat(sent).contains(
+                preference(NotificationType.STACK_HEALTH.getEventTypeId(),
+                        NotificationSeverity.INFO, NotificationSeverity.WARNING, NotificationSeverity.ERROR),
+                preference(NotificationType.STACK_PROVISIONING.getEventTypeId(),
+                        NotificationSeverity.INFO, NotificationSeverity.WARNING, NotificationSeverity.ERROR),
+                preference(NotificationType.MAINTENANCE_WINDOW_UPCOMING.getEventTypeId(), NotificationSeverity.INFO),
+                preference(NotificationType.MAINTENANCE_WINDOW_DIGEST.getEventTypeId(), NotificationSeverity.INFO, NotificationSeverity.ERROR));
+        assertThat(sent).hasSize(NotificationType.getByGroupType(NotificationGroupType.DATAHUB).size());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void newEnvironmentListIsSeededAtTheDeclaredSeveritiesIncludingAzureWarning() {
+        String datahubCrn = "crn:cdp:datahub:us-west-1:" + ACCOUNT_ID + ":cluster:dh1";
+        stubOwnerEmails(RESOURCE_CRN, "env-owner@example.com");
+        when(notificationConfig.isEnabled(any(Crn.class))).thenReturn(true);
+        when(channelPreferenceConverter.convert(any(List.class))).thenReturn(List.of(samplePreferenceDto));
+        when(grpcNotificationClient.listDistributionLists(any(ListDistributionListsRequestDto.class)))
+                .thenReturn(new ListDistributionListsResponseDto(List.of()));
+        stubUpdateResponse("env-dl");
+
+        underTest.createOrUpdateList(RESOURCE_CRN, RESOURCE_NAME, "dh1", datahubCrn, NotificationGroupType.DATAHUB,
+                DistributionListActionType.REGISTRATION);
+
+        ArgumentCaptor<List<EventChannelPreference>> captor = ArgumentCaptor.forClass(List.class);
+        verify(channelPreferenceConverter, atLeastOnce()).convert(captor.capture());
+        assertThat(captor.getAllValues().getFirst()).containsExactlyInAnyOrder(
+                preference(NotificationType.AZURE_DEFAULT_OUTBOUND.getEventTypeId(),
+                        NotificationSeverity.INFO, NotificationSeverity.WARNING, NotificationSeverity.ERROR),
+                preference(NotificationType.MAINTENANCE_WINDOW_UPCOMING.getEventTypeId(), NotificationSeverity.INFO),
+                preference(NotificationType.MAINTENANCE_WINDOW_DIGEST.getEventTypeId(), NotificationSeverity.INFO, NotificationSeverity.ERROR));
     }
 
     private DistributionListDetailsDto existingDto(String id) {

@@ -156,9 +156,14 @@ public enum NotificationType {
         return groupTypes;
     }
 
-    public static Set<String> getEventTypeIds(NotificationGroupType notificationGroupType) {
+    public static Set<NotificationType> getByGroupType(NotificationGroupType notificationGroupType) {
         return Arrays.stream(NotificationType.values())
                 .filter(e -> e.groupTypes.contains(notificationGroupType))
+                .collect(toSet());
+    }
+
+    public static Set<String> getEventTypeIds(NotificationGroupType notificationGroupType) {
+        return getByGroupType(notificationGroupType).stream()
                 .map(NotificationType::getEventTypeId)
                 .collect(toSet());
     }

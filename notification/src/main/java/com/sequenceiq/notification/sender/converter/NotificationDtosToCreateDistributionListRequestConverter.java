@@ -70,9 +70,7 @@ public class NotificationDtosToCreateDistributionListRequestConverter {
                 AggregatedPreference preference = aggregatedPreferences.computeIfAbsent(eventTypeId, k -> new AggregatedPreference());
                 Optional.ofNullable(dto.getChannelType()).ifPresent(preference.channelTypes::add);
 
-                NotificationSeverity dtoSeverity = dto.getSeverity();
-                Set<NotificationSeverity> severity = dtoSeverity == null ? type.getNotificationSeverity() : Set.of(dtoSeverity);
-                Optional.ofNullable(severity).ifPresent(preference.severities::addAll);
+                preference.severities.addAll(type.getNotificationSeverity());
             }
         }
 

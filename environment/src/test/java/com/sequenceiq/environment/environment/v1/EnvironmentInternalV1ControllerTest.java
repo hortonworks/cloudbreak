@@ -22,7 +22,6 @@ import com.sequenceiq.environment.parameters.service.ParametersService;
 import com.sequenceiq.notification.domain.DistributionList;
 import com.sequenceiq.notification.domain.DistributionListActionType;
 import com.sequenceiq.notification.domain.NotificationGroupType;
-import com.sequenceiq.notification.domain.NotificationSeverity;
 import com.sequenceiq.notification.sender.DistributionListManagementService;
 
 @ExtendWith(MockitoExtension.class)
@@ -80,7 +79,6 @@ class EnvironmentInternalV1ControllerTest {
                 eq(TARGET_RESOURCE_NAME),
                 eq(TARGET_RESOURCE_CRN),
                 eq(NotificationGroupType.DATALAKE),
-                eq(NotificationSeverity.ERROR),
                 eq(DistributionListActionType.REGISTRATION)
         )).thenReturn(Optional.of(distributionList));
 
@@ -98,7 +96,6 @@ class EnvironmentInternalV1ControllerTest {
                 eq(TARGET_RESOURCE_NAME),
                 eq(TARGET_RESOURCE_CRN),
                 eq(NotificationGroupType.DATALAKE),
-                eq(NotificationSeverity.ERROR),
                 eq(DistributionListActionType.REGISTRATION)
         );
         verify(parametersService).updateDistributionListDetails(ENV_ID, distributionList);
@@ -116,7 +113,6 @@ class EnvironmentInternalV1ControllerTest {
                 eq(ENV_NAME),
                 eq(ENV_CRN),
                 eq(NotificationGroupType.ENVIRONMENT),
-                eq(NotificationSeverity.ERROR),
                 eq(DistributionListActionType.REGISTRATION)
         )).thenReturn(Optional.of(distributionList));
 
@@ -134,7 +130,6 @@ class EnvironmentInternalV1ControllerTest {
                 eq(ENV_NAME),
                 eq(ENV_CRN),
                 eq(NotificationGroupType.ENVIRONMENT),
-                eq(NotificationSeverity.ERROR),
                 eq(DistributionListActionType.REGISTRATION)
         );
         verify(parametersService).updateDistributionListDetails(ENV_ID, distributionList);
@@ -152,7 +147,6 @@ class EnvironmentInternalV1ControllerTest {
                 eq(ENV_NAME),
                 eq(ENV_CRN),
                 eq(NotificationGroupType.ENVIRONMENT),
-                eq(NotificationSeverity.ERROR),
                 eq(DistributionListActionType.REGISTRATION)
         )).thenReturn(Optional.of(distributionList));
 
@@ -170,7 +164,6 @@ class EnvironmentInternalV1ControllerTest {
                 eq(ENV_NAME),
                 eq(ENV_CRN),
                 eq(NotificationGroupType.ENVIRONMENT),
-                eq(NotificationSeverity.ERROR),
                 eq(DistributionListActionType.REGISTRATION)
         );
         verify(parametersService).updateDistributionListDetails(ENV_ID, distributionList);
@@ -184,7 +177,6 @@ class EnvironmentInternalV1ControllerTest {
                 eq(TARGET_RESOURCE_NAME),
                 eq(TARGET_RESOURCE_CRN),
                 eq(NotificationGroupType.DATALAKE),
-                eq(NotificationSeverity.ERROR),
                 eq(DistributionListActionType.REGISTRATION)
         )).thenReturn(Optional.empty());
 
@@ -197,67 +189,5 @@ class EnvironmentInternalV1ControllerTest {
         );
 
         verify(parametersService, never()).updateDistributionListDetails(ENV_ID, null);
-    }
-
-    @Test
-    void createOrUpdateDistributionListWhenSeverityIsInfoThenPassedCorrectly() {
-        when(distributionListManagementService.createOrUpdateList(
-                eq(ENV_CRN),
-                eq(ENV_NAME),
-                eq(TARGET_RESOURCE_NAME),
-                eq(TARGET_RESOURCE_CRN),
-                eq(NotificationGroupType.DATALAKE),
-                eq(NotificationSeverity.INFO),
-                eq(DistributionListActionType.REGISTRATION)
-        )).thenReturn(Optional.empty());
-
-        underTest.createOrUpdateDistributionListByEnvironmentCrn(
-                ENV_CRN,
-                TARGET_RESOURCE_CRN,
-                TARGET_RESOURCE_NAME,
-                "INFO",
-                "REGISTRATION"
-        );
-
-        verify(distributionListManagementService).createOrUpdateList(
-                eq(ENV_CRN),
-                eq(ENV_NAME),
-                eq(TARGET_RESOURCE_NAME),
-                eq(TARGET_RESOURCE_CRN),
-                eq(NotificationGroupType.DATALAKE),
-                eq(NotificationSeverity.INFO),
-                eq(DistributionListActionType.REGISTRATION)
-        );
-    }
-
-    @Test
-    void createOrUpdateDistributionListWhenSeverityIsEmptyThenDefaultsToError() {
-        when(distributionListManagementService.createOrUpdateList(
-                eq(ENV_CRN),
-                eq(ENV_NAME),
-                eq(TARGET_RESOURCE_NAME),
-                eq(TARGET_RESOURCE_CRN),
-                eq(NotificationGroupType.DATALAKE),
-                eq(NotificationSeverity.ERROR),
-                eq(DistributionListActionType.REGISTRATION)
-        )).thenReturn(Optional.empty());
-
-        underTest.createOrUpdateDistributionListByEnvironmentCrn(
-                ENV_CRN,
-                TARGET_RESOURCE_CRN,
-                TARGET_RESOURCE_NAME,
-                "",
-                "REGISTRATION"
-        );
-
-        verify(distributionListManagementService).createOrUpdateList(
-                eq(ENV_CRN),
-                eq(ENV_NAME),
-                eq(TARGET_RESOURCE_NAME),
-                eq(TARGET_RESOURCE_CRN),
-                eq(NotificationGroupType.DATALAKE),
-                eq(NotificationSeverity.ERROR),
-                eq(DistributionListActionType.REGISTRATION)
-        );
     }
 }

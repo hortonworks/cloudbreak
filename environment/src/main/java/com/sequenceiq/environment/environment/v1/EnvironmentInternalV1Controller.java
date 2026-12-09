@@ -23,7 +23,6 @@ import com.sequenceiq.notification.WebSocketNotificationController;
 import com.sequenceiq.notification.domain.DistributionList;
 import com.sequenceiq.notification.domain.DistributionListActionType;
 import com.sequenceiq.notification.domain.NotificationGroupType;
-import com.sequenceiq.notification.domain.NotificationSeverity;
 import com.sequenceiq.notification.sender.DistributionListManagementService;
 
 @Controller
@@ -83,7 +82,6 @@ public class EnvironmentInternalV1Controller extends WebSocketNotificationContro
                 StringUtils.isEmpty(targetResourceName) ? environmentDto.getName() : targetResourceName,
                 StringUtils.isEmpty(targetResourceCrn) ? environmentDto.getResourceCrn() : targetResourceCrn,
                 NotificationGroupType.byCrn(targetResourceCrn),
-                NotificationSeverity.fromString(notificationSeverity),
                 DistributionListActionType.fromString(actionType)
         );
         distributionList.ifPresent(list ->

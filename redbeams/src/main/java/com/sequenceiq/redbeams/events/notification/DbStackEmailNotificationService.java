@@ -21,7 +21,6 @@ import com.sequenceiq.cloudbreak.event.ResourceEvent;
 import com.sequenceiq.cloudbreak.structuredevent.event.cdp.CDPStructuredNotificationEvent;
 import com.sequenceiq.notification.domain.DistributionListActionType;
 import com.sequenceiq.notification.domain.NotificationGroupType;
-import com.sequenceiq.notification.domain.NotificationSeverity;
 import com.sequenceiq.notification.generator.dto.NotificationGeneratorDtos;
 import com.sequenceiq.notification.sender.DistributionListManagementService;
 import com.sequenceiq.notification.service.NotificationSendingService;
@@ -141,7 +140,6 @@ public class DbStackEmailNotificationService {
                             ownerCluster.sourceClusterName(),
                             ownerCluster.sourceClusterCrn(),
                             NotificationGroupType.byCrn(ownerCluster.sourceClusterCrn()),
-                            NotificationSeverity.ERROR,
                             DistributionListActionType.REGISTRATION);
                     NotificationGeneratorDtos dtos = dataPreparationService.notificationGeneratorDtos(
                             dbStack,

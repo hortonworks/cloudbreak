@@ -1,8 +1,6 @@
 package com.sequenceiq.notification.sender;
 
-import static com.sequenceiq.notification.domain.ChannelType.EMAIL;
 import static com.sequenceiq.notification.domain.NotificationGroupType.ENVIRONMENT;
-import static com.sequenceiq.notification.domain.NotificationSeverity.ERROR;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -35,14 +33,11 @@ import com.sequenceiq.cloudbreak.notification.client.dto.EventChannelPreferenceD
 import com.sequenceiq.cloudbreak.notification.client.dto.ListDistributionListsRequestDto;
 import com.sequenceiq.cloudbreak.notification.client.dto.ListDistributionListsResponseDto;
 import com.sequenceiq.notification.config.NotificationConfig;
-import com.sequenceiq.notification.domain.ChannelType;
 import com.sequenceiq.notification.domain.DistributionList;
 import com.sequenceiq.notification.domain.DistributionListActionType;
 import com.sequenceiq.notification.domain.DistributionListManagementType;
 import com.sequenceiq.notification.domain.EventChannelPreference;
 import com.sequenceiq.notification.domain.NotificationGroupType;
-import com.sequenceiq.notification.domain.NotificationSeverity;
-import com.sequenceiq.notification.domain.NotificationType;
 import com.sequenceiq.notification.sender.converter.EventChannelPreferenceToEventChannelPreferenceDtoConverter;
 import com.sequenceiq.notification.sender.dto.CreateDistributionListRequest;
 
@@ -92,12 +87,8 @@ public class DistributionListManagementService {
             String targetResourceName,
             String targetResourceCrn,
             NotificationGroupType notificationGroupType,
-            NotificationSeverity notificationSeverity,
             DistributionListActionType distributionListActionType) {
-        List<EventChannelPreference> preferences = NotificationType.getEventTypeIds(notificationGroupType)
-                .stream()
-                .map(id -> new EventChannelPreference(id, Set.of(ChannelType.EMAIL), Set.of(notificationSeverity)))
-                .toList();
+        List<EventChannelPreference> preferences = DefaultEventChannelPreferences.forGroup(notificationGroupType);
         CreateDistributionListRequest request = new CreateDistributionListRequest.Builder()
                 .withParentResourceCrn(parentResourceCrn)
                 .withParentResourceName(parentResourceName)
@@ -184,10 +175,7 @@ public class DistributionListManagementService {
                 request.getParentResourceCrn(),
                 request.getParentResourceCrn(),
                 request.getParentResourceName(),
-                NotificationType.getEventTypeIds(ENVIRONMENT)
-                        .stream()
-                        .map(id -> new EventChannelPreference(id, Set.of(EMAIL), Set.of(ERROR)))
-                        .toList()
+                DefaultEventChannelPreferences.forGroup(ENVIRONMENT)
         );
     }
 

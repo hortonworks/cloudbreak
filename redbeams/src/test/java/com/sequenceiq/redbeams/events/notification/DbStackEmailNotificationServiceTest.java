@@ -34,7 +34,6 @@ import com.sequenceiq.cloudbreak.structuredevent.event.cdp.CDPStructuredNotifica
 import com.sequenceiq.environment.api.v1.environment.model.response.DetailedEnvironmentResponse;
 import com.sequenceiq.notification.domain.DistributionListActionType;
 import com.sequenceiq.notification.domain.NotificationGroupType;
-import com.sequenceiq.notification.domain.NotificationSeverity;
 import com.sequenceiq.notification.generator.dto.NotificationGeneratorDtos;
 import com.sequenceiq.notification.sender.DistributionListManagementService;
 import com.sequenceiq.notification.service.NotificationSendingService;
@@ -191,7 +190,6 @@ class DbStackEmailNotificationServiceTest {
                 eq(CLUSTER_NAME),
                 eq(CLUSTER_CRN),
                 eq(NotificationGroupType.byCrn(CLUSTER_CRN)),
-                eq(NotificationSeverity.ERROR),
                 eq(DistributionListActionType.REGISTRATION));
         inOrder.verify(notificationSendingService).processAndImmediatelySend(dtos);
     }
@@ -215,7 +213,7 @@ class DbStackEmailNotificationServiceTest {
         stubGates(true, true, NotificationState.ENABLED);
         stubEnvironmentName();
         doThrow(new RuntimeException("ums down")).when(distributionListManagementService).createOrUpdateList(
-                any(), any(), any(), any(), any(), any(), any());
+                any(), any(), any(), any(), any(), any());
 
         underTest.notify(databaseServerConfig, dbStack, DBEmailDto.storageAlert(), event);
 

@@ -3,9 +3,7 @@ package com.sequenceiq.environment.environment.flow.creation.handler;
 import static com.sequenceiq.cloudbreak.event.ResourceEvent.ENVIRONMENT_DISTRIBUTION_LIST_CREATION_FAILED_WITH_REASON;
 import static com.sequenceiq.environment.environment.flow.creation.event.EnvCreationHandlerSelectors.CREATE_DISTRIBUTION_LISTS_EVENT;
 import static com.sequenceiq.environment.environment.flow.creation.event.EnvCreationStateSelectors.FINISH_ENV_CREATION_EVENT;
-import static com.sequenceiq.notification.domain.ChannelType.EMAIL;
 import static com.sequenceiq.notification.domain.NotificationGroupType.ENVIRONMENT;
-import static com.sequenceiq.notification.domain.NotificationSeverity.ERROR;
 
 import java.util.List;
 import java.util.Optional;
@@ -26,7 +24,7 @@ import com.sequenceiq.flow.reactor.api.handler.ExceptionCatcherEventHandler;
 import com.sequenceiq.flow.reactor.api.handler.HandlerEvent;
 import com.sequenceiq.notification.domain.DistributionList;
 import com.sequenceiq.notification.domain.EventChannelPreference;
-import com.sequenceiq.notification.domain.NotificationType;
+import com.sequenceiq.notification.sender.DefaultEventChannelPreferences;
 import com.sequenceiq.notification.sender.DistributionListManagementService;
 import com.sequenceiq.notification.sender.dto.CreateDistributionListRequest;
 
@@ -65,10 +63,7 @@ public class DistributionListCreationHandler extends ExceptionCatcherEventHandle
         EnvironmentDto environmentDto = event.getData();
         try {
             Long environmentId = environmentDto.getId();
-            List<EventChannelPreference> preferences = NotificationType.getEventTypeIds(ENVIRONMENT)
-                    .stream()
-                    .map(id -> new EventChannelPreference(id, Set.of(EMAIL), Set.of(ERROR)))
-                    .toList();
+            List<EventChannelPreference> preferences = DefaultEventChannelPreferences.forGroup(ENVIRONMENT);
             CreateDistributionListRequest request = new CreateDistributionListRequest.Builder()
                     .withParentResourceCrn(environmentDto.getResourceCrn())
                     .withParentResourceName(environmentDto.getName())

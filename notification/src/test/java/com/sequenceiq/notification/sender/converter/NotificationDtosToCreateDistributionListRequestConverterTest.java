@@ -100,7 +100,7 @@ public class NotificationDtosToCreateDistributionListRequestConverterTest {
         assertEquals(1, c1.getEventChannelPreferences().size());
         EventChannelPreference p1 = c1.getEventChannelPreferences().getFirst();
         assertEquals(Set.of(ChannelType.EMAIL, ChannelType.SLACK), p1.channelType());
-        assertEquals(Set.of(NotificationSeverity.WARNING, NotificationSeverity.INFO), p1.eventSeverityList());
+        assertEquals(NotificationType.AZURE_DEFAULT_OUTBOUND.getNotificationSeverity(), p1.eventSeverityList());
         EventChannelPreference p2 = c2.getEventChannelPreferences().getFirst();
         assertEquals(Set.of(ChannelType.EMAIL), p2.channelType());
         assertEquals(Set.of(NotificationSeverity.INFO, NotificationSeverity.WARNING, NotificationSeverity.ERROR), p2.eventSeverityList());
@@ -132,7 +132,7 @@ public class NotificationDtosToCreateDistributionListRequestConverterTest {
         assertEquals(1, req.getEventChannelPreferences().size());
         EventChannelPreference pref = req.getEventChannelPreferences().getFirst();
         assertEquals(Set.of(ChannelType.EMAIL), pref.channelType());
-        assertEquals(Set.of(NotificationSeverity.INFO), pref.eventSeverityList());
+        assertEquals(NotificationType.AZURE_DEFAULT_OUTBOUND.getNotificationSeverity(), pref.eventSeverityList());
     }
 
     @Test
@@ -191,13 +191,32 @@ public class NotificationDtosToCreateDistributionListRequestConverterTest {
         assertNotNull(pref1, "Preference for event1 should exist");
         assertNotNull(pref2, "Preference for event2 should exist");
 
-        // Verify first preference
+        // The declared severities of the type are subscribed, not the severity sent
         assertEquals(Set.of(ChannelType.EMAIL), pref1.channelType());
-        assertEquals(Set.of(NotificationSeverity.CRITICAL), pref1.eventSeverityList());
+        assertEquals(Set.of(NotificationSeverity.WARNING), pref1.eventSeverityList());
 
         // Verify second preference
         assertEquals(Set.of(ChannelType.SLACK, ChannelType.EMAIL), pref2.channelType());
-        assertEquals(Set.of(NotificationSeverity.INFO, NotificationSeverity.ERROR), pref2.eventSeverityList());
+        assertEquals(Set.of(NotificationSeverity.INFO), pref2.eventSeverityList());
+    }
+
+    @Test
+    @DisplayName("convert subscribes at all the declared severities of the type, whatever the severity sent")
+    void convertUsesDeclaredSeverities() {
+        NotificationDto digest = NotificationDto.builder()
+                .resourceCrn("crn:cluster:1")
+                .resourceName("cluster1")
+                .channelType(ChannelType.EMAIL)
+                .notificationFormFactor(NotificationFormFactor.DISTRIBUTION_LIST)
+                .type(NotificationType.MAINTENANCE_WINDOW_DIGEST)
+                .severity(NotificationSeverity.INFO)
+                .build();
+
+        Set<CreateDistributionListRequest> result = underTest.convert(new NotificationSendingDtos(List.of(digest)));
+
+        EventChannelPreference preference = findPreferenceByEventType(result.iterator().next(),
+                NotificationType.MAINTENANCE_WINDOW_DIGEST.getEventTypeId());
+        assertEquals(Set.of(NotificationSeverity.INFO, NotificationSeverity.ERROR), preference.eventSeverityList());
     }
 
     // Helper method to create mock NotificationType
