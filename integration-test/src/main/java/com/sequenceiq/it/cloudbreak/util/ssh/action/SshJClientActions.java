@@ -1,5 +1,6 @@
 package com.sequenceiq.it.cloudbreak.util.ssh.action;
 
+import static com.sequenceiq.it.cloudbreak.assertion.util.InstanceIPCollectorUtil.getAllFreeIpaInstanceIps;
 import static com.sequenceiq.it.cloudbreak.assertion.util.InstanceIPCollectorUtil.getAllInstanceIps;
 import static com.sequenceiq.it.cloudbreak.assertion.util.InstanceIPCollectorUtil.getFreeIpaMasterInstanceIps;
 import static com.sequenceiq.it.cloudbreak.assertion.util.InstanceIPCollectorUtil.getInstanceGroupIps;
@@ -63,6 +64,12 @@ public class SshJClientActions {
     private static final String LOGGING_AGENT_STATUS_MARKER = "LOGGING_AGENT_STATUS: ";
 
     private static final String SERVICE_STATUS_MARKER = "SERVICE_STATUS: ";
+
+    private static final String CIPA_COLLECTOR_SCRIPT = "/var/lib/node_exporter/scripts/cipa.py";
+
+    private static final String CIPA_METRICS_FILE = "/var/lib/node_exporter/files/cipa.prom";
+
+    private static final List<String> REQUIRED_CIPA_METRICS = List.of("cipa_collector_up 1", "cipa_active_users", "cipa_replication_status_state");
 
     @Inject
     private SshJClientFactory sshJClientFactory;
@@ -423,6 +430,25 @@ public class SshJClientActions {
         List<String> instanceIps = getFreeIpaInstanceGroupIps(InstanceMetadataType.GATEWAY_PRIMARY, environmentCrn, freeipaClient, false,
                 testDto.getTestContext());
         return checkFilesystemFreeBytesGeneratedMetric(testDto, instanceIps);
+    }
+
+    public FreeIpaTestDto checkCipaMetrics(FreeIpaTestDto testDto, String environmentCrn, FreeIpaClient freeipaClient) {
+        List<String> instanceIps = getAllFreeIpaInstanceIps(freeipaClient.getDefaultClient(testDto.getTestContext()).getFreeIpaV1Endpoint()
+                .describe(environmentCrn).getInstanceGroups(), false);
+        String collectCipaMetricsCommand = format("sudo %s && sudo cat %s", CIPA_COLLECTOR_SCRIPT, CIPA_METRICS_FILE);
+        for (SshCommandOutcome cipaMetrics : executeOnIps(instanceIps, collectCipaMetricsCommand).requireAllSucceeded("Collecting cipa metrics")) {
+            List<String> missingMetrics = REQUIRED_CIPA_METRICS.stream()
+                    .filter(metric -> !cipaMetrics.commandOutput().contains(metric))
+                    .toList();
+            if (!missingMetrics.isEmpty()) {
+                String message = format("Metrics %s are missing from '%s' at '%s' instance! Collector output: %s", missingMetrics, CIPA_METRICS_FILE,
+                        cipaMetrics.instanceIp(), cipaMetrics.commandOutput());
+                Log.error(LOGGER, message);
+                throw new TestFailException(message);
+            }
+            Log.log(LOGGER, format(" cipa metrics have been collected at '%s' instance. ", cipaMetrics.instanceIp()));
+        }
+        return checkMonitoringStatus(testDto, instanceIps, List.of("cipa_replication_status_state"), List.of("cdp-request-signer"));
     }
 
     private List<String> checkRequestSignerSuccessCount(List<String> instanceIps) {

@@ -72,7 +72,7 @@ public class MonitoringTests extends AbstractE2ETest implements ImageValidatorE2
             given = "creating an environment along with freeIpa by metering pre-warmed image",
             when = "the new environment and attached freeIpa should be created",
                 and = "metering setting should be inherited from environment",
-            then = "Metering Services, Scrapping and Metrics should be up and running on freeIpa")
+            then = "Metering Services, Scrapping and Metrics, including the cipa consistency metrics, should be up and running on freeIpa")
     public void testMonitoringOnEnvironment(TestContext testContext) {
         testContext
                 .given(EnvironmentNetworkTestDto.class)
@@ -98,6 +98,7 @@ public class MonitoringTests extends AbstractE2ETest implements ImageValidatorE2
                     sshJClientActions.checkMonitoringStatus(testDto, testDto.getEnvironmentCrn(), client,
                             List.of("node_filesystem_free_bytes"), List.of("cdp-request-signer"));
                     sshJClientActions.checkFilesystemFreeBytesGeneratedMetric(testDto, testDto.getEnvironmentCrn(), client);
+                    sshJClientActions.checkCipaMetrics(testDto, testDto.getEnvironmentCrn(), client);
                     sshJClientActions.checkCipherSuiteConfiguration(testDto, testDto.getEnvironmentCrn(), client);
                     return testDto;
                 })
@@ -149,6 +150,7 @@ public class MonitoringTests extends AbstractE2ETest implements ImageValidatorE2
                     sshJClientActions.checkMonitoringStatus(testDto, testDto.getEnvironmentCrn(), client,
                             List.of("node_filesystem_free_bytes"), List.of("cdp-request-signer"));
                     sshJClientActions.checkFilesystemFreeBytesGeneratedMetric(testDto, testDto.getEnvironmentCrn(), client);
+                    sshJClientActions.checkCipaMetrics(testDto, testDto.getEnvironmentCrn(), client);
                     return testDto;
                 })
                 .given(FreeIpaRotationTestDto.class)
