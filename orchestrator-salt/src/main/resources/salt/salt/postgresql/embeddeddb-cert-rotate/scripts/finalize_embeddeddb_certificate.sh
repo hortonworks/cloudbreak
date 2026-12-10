@@ -13,6 +13,9 @@ trap cleanup EXIT
 CM_KEYTAB_FILE={{ cm_keytab.path }}
 CM_PRINCIPAL={{ cm_keytab.principal }}
 CERTS_DIR={{ postgres_directory }}/certs
+PGSQL_PRINCIPAL=postgres/{{ postgres_fqdn }}
+
+source /opt/salt/scripts/embeddeddb_cert_utils.sh
 
 if [ -e ${CERTS_DIR}/old_cert_sn ]
 then
@@ -20,9 +23,7 @@ then
   if [ -n "$content" ] && [[ "$content" =~ [0-9] ]];
   then
     kinit -kt ${CM_KEYTAB_FILE} ${CM_PRINCIPAL}
-    echo "$(date '+%d/%m/%Y %H:%M:%S') - Revoking cert with following Serial number:"
-    cat ${CERTS_DIR}/old_cert_sn
-    cat ${CERTS_DIR}/old_cert_sn | xargs ipa cert-revoke
+    revoke_postgres_owned_certs "${CERTS_DIR}/old_cert_sn"
   else
     echo "$(date '+%d/%m/%Y %H:%M:%S') - Old certificate serial number missing, possible reason: missing from FreeIPA server or it is already expired, thus revocation is not necessary."
   fi
