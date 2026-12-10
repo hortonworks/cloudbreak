@@ -31,11 +31,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.sequenceiq.cloudbreak.auth.altus.EntitlementService;
 import com.sequenceiq.cloudbreak.common.exception.BadRequestException;
-import com.sequenceiq.common.api.type.OrchestratorType;
 import com.sequenceiq.flow.api.model.FlowIdentifier;
 import com.sequenceiq.flow.api.model.FlowType;
 import com.sequenceiq.freeipa.api.v1.freeipa.stack.model.common.AvailabilityInfo;
-import com.sequenceiq.freeipa.api.v1.freeipa.stack.model.common.DetailedStackStatus;
 import com.sequenceiq.freeipa.api.v1.freeipa.stack.model.common.Status;
 import com.sequenceiq.freeipa.api.v1.freeipa.stack.model.common.instance.InstanceMetadataType;
 import com.sequenceiq.freeipa.api.v1.freeipa.stack.model.common.instance.InstanceTemplateRequest;
@@ -51,7 +49,6 @@ import com.sequenceiq.freeipa.api.v1.operation.model.OperationType;
 import com.sequenceiq.freeipa.entity.InstanceMetaData;
 import com.sequenceiq.freeipa.entity.Operation;
 import com.sequenceiq.freeipa.entity.Stack;
-import com.sequenceiq.freeipa.entity.StackStatus;
 import com.sequenceiq.freeipa.flow.chain.FlowChainTriggers;
 import com.sequenceiq.freeipa.flow.freeipa.downscale.event.DownscaleEvent;
 import com.sequenceiq.freeipa.flow.freeipa.rollingvscale.event.FreeIpaRollingVerticalScaleChainTriggerEvent;
@@ -115,7 +112,6 @@ class FreeIpaScalingServiceTest {
         VerticalScaleRequest request = createVerticalScaleRequest();
 
         when(stack.getId()).thenReturn(1L);
-        when(stack.getStackStatus()).thenReturn(createStackStatus(Status.AVAILABLE));
         when(stackService.getByEnvironmentCrnAndAccountIdWithListsAndMdcContext(anyString(), anyString())).thenReturn(stack);
         FlowIdentifier flowIdentifier = new FlowIdentifier(FlowType.FLOW, POLLABLE_ID);
         when(flowManager.notify(anyString(), any())).thenReturn(flowIdentifier);
@@ -298,55 +294,11 @@ class FreeIpaScalingServiceTest {
     }
 
     @Test
-    public void testVerticalScaleWithOneByOneWithoutRollingEntitlementThrowsBadRequest() {
-        when(entitlementService.isFreeIpaRollingVerticalScaleEnabled(ACCOUNT_ID)).thenReturn(false);
-        Stack stack = mock(Stack.class);
-        when(stack.getStackStatus()).thenReturn(createStackStatus(Status.AVAILABLE));
-        when(stackService.getByEnvironmentCrnAndAccountIdWithListsAndMdcContext(ENV_CRN, ACCOUNT_ID)).thenReturn(stack);
-        VerticalScaleRequest request = createVerticalScaleRequest();
-        request.setOrchestratorType(OrchestratorType.ONE_BY_ONE.name());
-
-        BadRequestException exception = assertThrows(BadRequestException.class,
-                () -> underTest.verticalScale(ACCOUNT_ID, ENV_CRN, request));
-
-        assertEquals("Rolling vertical scale for FreeIPA is not enabled for this account.", exception.getMessage());
-        verify(validationService, never()).validateStackForVerticalUpscale(any(), any());
-        verify(flowManager, never()).notify(anyString(), any());
-    }
-
-    @Test
-    public void testVerticalScaleWithOneByOneRoutesToRollingPath() {
-        Stack stack = mock(Stack.class);
-        when(stack.getId()).thenReturn(1L);
-        when(stack.getResourceCrn()).thenReturn("crn");
-        when(stack.getEnvironmentCrn()).thenReturn(ENV_CRN);
-        when(stack.getStackStatus()).thenReturn(createStackStatus(Status.AVAILABLE));
-        when(entitlementService.isFreeIpaRollingVerticalScaleEnabled(ACCOUNT_ID)).thenReturn(true);
-        when(stackService.getByEnvironmentCrnAndAccountIdWithListsAndMdcContext(ENV_CRN, ACCOUNT_ID)).thenReturn(stack);
-        doNothing().when(validationService).validateStackForRollingVerticalScale(any(), any());
-        when(operationService.startOperation(ACCOUNT_ID, OperationType.VERTICAL_SCALE, List.of(ENV_CRN), List.of()))
-                .thenReturn(createOperation(true));
-        FlowIdentifier flowIdentifier = new FlowIdentifier(FlowType.FLOW_CHAIN, POLLABLE_ID);
-        when(flowManager.notify(anyString(), any())).thenReturn(flowIdentifier);
-
-        VerticalScaleRequest request = createVerticalScaleRequest();
-        request.setOrchestratorType(OrchestratorType.ONE_BY_ONE.name());
-
-        VerticalScaleResponse result = underTest.verticalScale(ACCOUNT_ID, ENV_CRN, request);
-
-        assertEquals(flowIdentifier, result.getFlowIdentifier());
-        assertEquals(OPERATION_ID, result.getOperationId());
-        verify(flowManager).notify(eq(FlowChainTriggers.FREEIPA_ROLLING_VERTICAL_SCALE_CHAIN_TRIGGER_EVENT),
-                any(FreeIpaRollingVerticalScaleChainTriggerEvent.class));
-    }
-
-    @Test
-    public void testVerticalScaleWithAllAtOnceAndRollingEntitlementRoutesToRollingPath() {
+    public void testVerticalScaleWithRollingEntitlementRoutesToRollingPath() {
         Stack stack = mockStackForRollingVerticalScale(Status.AVAILABLE);
         FlowIdentifier flowIdentifier = new FlowIdentifier(FlowType.FLOW_CHAIN, POLLABLE_ID);
         when(flowManager.notify(anyString(), any())).thenReturn(flowIdentifier);
         VerticalScaleRequest request = createVerticalScaleRequest();
-        request.setOrchestratorType(OrchestratorType.ALL_AT_ONCE.name());
 
         VerticalScaleResponse result = underTest.verticalScale(ACCOUNT_ID, ENV_CRN, request);
 
@@ -359,16 +311,15 @@ class FreeIpaScalingServiceTest {
     }
 
     @Test
-    public void testVerticalScaleWithAllAtOnceWithoutRollingEntitlementRoutesToExistingPath() {
+    public void testVerticalScaleWithoutRollingEntitlementRoutesToExistingPath() {
         Stack stack = mock(Stack.class);
         when(stack.getId()).thenReturn(1L);
-        when(stack.getStackStatus()).thenReturn(createStackStatus(Status.AVAILABLE));
+        when(stack.isStopped()).thenReturn(false);
         when(entitlementService.isFreeIpaRollingVerticalScaleEnabled(ACCOUNT_ID)).thenReturn(false);
         when(stackService.getByEnvironmentCrnAndAccountIdWithListsAndMdcContext(ENV_CRN, ACCOUNT_ID)).thenReturn(stack);
         FlowIdentifier flowIdentifier = new FlowIdentifier(FlowType.FLOW, POLLABLE_ID);
         when(flowManager.notify(anyString(), any())).thenReturn(flowIdentifier);
         VerticalScaleRequest request = createVerticalScaleRequest();
-        request.setOrchestratorType(OrchestratorType.ALL_AT_ONCE.name());
 
         VerticalScaleResponse result = underTest.verticalScale(ACCOUNT_ID, ENV_CRN, request);
 
@@ -382,12 +333,11 @@ class FreeIpaScalingServiceTest {
     public void testVerticalScaleWithRollingEntitlementButStoppedFreeIpaRoutesToExistingPath() {
         Stack stack = mock(Stack.class);
         when(stack.getId()).thenReturn(1L);
-        when(stack.getStackStatus()).thenReturn(createStackStatus(Status.STOPPED));
+        when(stack.isStopped()).thenReturn(true);
         when(stackService.getByEnvironmentCrnAndAccountIdWithListsAndMdcContext(ENV_CRN, ACCOUNT_ID)).thenReturn(stack);
         FlowIdentifier flowIdentifier = new FlowIdentifier(FlowType.FLOW, POLLABLE_ID);
         when(flowManager.notify(anyString(), any())).thenReturn(flowIdentifier);
         VerticalScaleRequest request = createVerticalScaleRequest();
-        request.setOrchestratorType(OrchestratorType.ALL_AT_ONCE.name());
 
         VerticalScaleResponse result = underTest.verticalScale(ACCOUNT_ID, ENV_CRN, request);
 
@@ -399,98 +349,34 @@ class FreeIpaScalingServiceTest {
     }
 
     @Test
-    public void testVerticalScaleWithOneByOneStoppedEntitledRoutesToExistingPath() {
+    public void testVerticalScaleEntitledOnAwsCloudFormationThrowsWithCfHint() {
         Stack stack = mock(Stack.class);
-        when(stack.getId()).thenReturn(1L);
-        when(stack.getStackStatus()).thenReturn(createStackStatus(Status.STOPPED));
-        when(stackService.getByEnvironmentCrnAndAccountIdWithListsAndMdcContext(ENV_CRN, ACCOUNT_ID)).thenReturn(stack);
-        FlowIdentifier flowIdentifier = new FlowIdentifier(FlowType.FLOW, POLLABLE_ID);
-        when(flowManager.notify(anyString(), any())).thenReturn(flowIdentifier);
-        VerticalScaleRequest request = createVerticalScaleRequest();
-        request.setOrchestratorType(OrchestratorType.ONE_BY_ONE.name());
-
-        VerticalScaleResponse result = underTest.verticalScale(ACCOUNT_ID, ENV_CRN, request);
-
-        assertEquals(flowIdentifier, result.getFlowIdentifier());
-        verify(validationService).validateStackForVerticalUpscale(stack, request);
-        verify(flowManager).notify(eq(STACK_VERTICALSCALE_EVENT.event()), any(FreeIpaVerticalScalingTriggerEvent.class));
-        verify(validationService, never()).validateStackForRollingVerticalScale(any(), any());
-        verify(entitlementService, never()).isFreeIpaRollingVerticalScaleEnabled(any());
-    }
-
-    @Test
-    public void testVerticalScaleOneByOneOnAwsCloudFormationThrowsBadRequest() {
-        Stack stack = mock(Stack.class);
-        when(stack.getStackStatus()).thenReturn(createStackStatus(Status.AVAILABLE));
+        when(stack.isStopped()).thenReturn(false);
         when(stack.getCloudPlatform()).thenReturn("AWS");
         when(stack.getPlatformvariant()).thenReturn("AWS");
-        when(stack.getName()).thenReturn("freeipa-cf-stack");
-        when(stackService.getByEnvironmentCrnAndAccountIdWithListsAndMdcContext(ENV_CRN, ACCOUNT_ID)).thenReturn(stack);
-        VerticalScaleRequest request = createVerticalScaleRequest();
-        request.setOrchestratorType(OrchestratorType.ONE_BY_ONE.name());
-
-        BadRequestException exception = assertThrows(BadRequestException.class,
-                () -> underTest.verticalScale(ACCOUNT_ID, ENV_CRN, request));
-
-        assertThat(exception.getMessage()).contains("not supported for FreeIPA 'freeipa-cf-stack' on AWS CloudFormation");
-        verify(validationService, never()).validateStackForRollingVerticalScale(any(), any());
-        verify(flowManager, never()).notify(anyString(), any());
-    }
-
-    @Test
-    public void testVerticalScaleOneByOneOnStoppedAwsCloudFormationRoutesToExistingFlow() {
-        Stack stack = mock(Stack.class);
-        when(stack.getId()).thenReturn(1L);
-        when(stack.getStackStatus()).thenReturn(createStackStatus(Status.STOPPED));
-        when(stack.getCloudPlatform()).thenReturn("AWS");
-        when(stack.getPlatformvariant()).thenReturn("AWS");
-        when(stackService.getByEnvironmentCrnAndAccountIdWithListsAndMdcContext(ENV_CRN, ACCOUNT_ID)).thenReturn(stack);
-        FlowIdentifier flowIdentifier = new FlowIdentifier(FlowType.FLOW, POLLABLE_ID);
-        when(flowManager.notify(anyString(), any())).thenReturn(flowIdentifier);
-        VerticalScaleRequest request = createVerticalScaleRequest();
-        request.setOrchestratorType(OrchestratorType.ONE_BY_ONE.name());
-
-        VerticalScaleResponse result = underTest.verticalScale(ACCOUNT_ID, ENV_CRN, request);
-
-        assertEquals(flowIdentifier, result.getFlowIdentifier());
-        verify(validationService).validateStackForVerticalUpscale(stack, request);
-        verify(flowManager).notify(eq(STACK_VERTICALSCALE_EVENT.event()), any(FreeIpaVerticalScalingTriggerEvent.class));
-        verify(validationService, never()).validateStackForRollingVerticalScale(any(), any());
-        verify(entitlementService, never()).isFreeIpaRollingVerticalScaleEnabled(any());
-    }
-
-    @Test
-    public void testVerticalScaleEntitledAllAtOnceOnAwsCloudFormationRoutesToExistingFlow() {
-        Stack stack = mock(Stack.class);
-        when(stack.getId()).thenReturn(1L);
-        when(stack.getStackStatus()).thenReturn(createStackStatus(Status.AVAILABLE));
-        when(stack.getCloudPlatform()).thenReturn("AWS");
-        when(stack.getPlatformvariant()).thenReturn("AWS");
+        when(stack.getName()).thenReturn("my-freeipa");
         when(entitlementService.isFreeIpaRollingVerticalScaleEnabled(ACCOUNT_ID)).thenReturn(true);
         when(stackService.getByEnvironmentCrnAndAccountIdWithListsAndMdcContext(ENV_CRN, ACCOUNT_ID)).thenReturn(stack);
-        FlowIdentifier flowIdentifier = new FlowIdentifier(FlowType.FLOW, POLLABLE_ID);
-        when(flowManager.notify(anyString(), any())).thenReturn(flowIdentifier);
         VerticalScaleRequest request = createVerticalScaleRequest();
-        request.setOrchestratorType(OrchestratorType.ALL_AT_ONCE.name());
 
-        VerticalScaleResponse result = underTest.verticalScale(ACCOUNT_ID, ENV_CRN, request);
+        BadRequestException ex = assertThrows(BadRequestException.class,
+                () -> underTest.verticalScale(ACCOUNT_ID, ENV_CRN, request));
 
-        assertEquals(flowIdentifier, result.getFlowIdentifier());
-        verify(flowManager).notify(eq(STACK_VERTICALSCALE_EVENT.event()), any(FreeIpaVerticalScalingTriggerEvent.class));
+        assertThat(ex.getMessage()).contains("CloudFormation");
         verify(validationService, never()).validateStackForRollingVerticalScale(any(), any());
-        verify(validationService).validateStackForVerticalUpscale(stack, request);
+        verify(validationService, never()).validateStackForVerticalUpscale(any(), any());
+        verify(flowManager, never()).notify(anyString(), any());
     }
 
     @Test
     public void testVerticalScaleStoppedFreeIpaDoesNotCallEntitlementService() {
         Stack stack = mock(Stack.class);
         when(stack.getId()).thenReturn(1L);
-        when(stack.getStackStatus()).thenReturn(createStackStatus(Status.STOPPED));
+        when(stack.isStopped()).thenReturn(true);
         when(stackService.getByEnvironmentCrnAndAccountIdWithListsAndMdcContext(ENV_CRN, ACCOUNT_ID)).thenReturn(stack);
         FlowIdentifier flowIdentifier = new FlowIdentifier(FlowType.FLOW, POLLABLE_ID);
         when(flowManager.notify(anyString(), any())).thenReturn(flowIdentifier);
         VerticalScaleRequest request = createVerticalScaleRequest();
-        request.setOrchestratorType(OrchestratorType.ALL_AT_ONCE.name());
 
         VerticalScaleResponse result = underTest.verticalScale(ACCOUNT_ID, ENV_CRN, request);
 
@@ -504,14 +390,13 @@ class FreeIpaScalingServiceTest {
     public void testVerticalScaleStoppedFreeIpaSucceedsEvenWhenEntitlementServiceThrows() {
         Stack stack = mock(Stack.class);
         when(stack.getId()).thenReturn(1L);
-        when(stack.getStackStatus()).thenReturn(createStackStatus(Status.STOPPED));
+        when(stack.isStopped()).thenReturn(true);
         when(stackService.getByEnvironmentCrnAndAccountIdWithListsAndMdcContext(ENV_CRN, ACCOUNT_ID)).thenReturn(stack);
         lenient().when(entitlementService.isFreeIpaRollingVerticalScaleEnabled(ACCOUNT_ID))
                 .thenThrow(new RuntimeException("UMS unavailable"));
         FlowIdentifier flowIdentifier = new FlowIdentifier(FlowType.FLOW, POLLABLE_ID);
         when(flowManager.notify(anyString(), any())).thenReturn(flowIdentifier);
         VerticalScaleRequest request = createVerticalScaleRequest();
-        request.setOrchestratorType(OrchestratorType.ALL_AT_ONCE.name());
 
         VerticalScaleResponse result = underTest.verticalScale(ACCOUNT_ID, ENV_CRN, request);
 
@@ -525,17 +410,12 @@ class FreeIpaScalingServiceTest {
         when(stack.getId()).thenReturn(1L);
         when(stack.getResourceCrn()).thenReturn("crn");
         when(stack.getEnvironmentCrn()).thenReturn(ENV_CRN);
-        when(stack.getStackStatus()).thenReturn(createStackStatus(status));
+        when(stack.isStopped()).thenReturn(Status.STOPPED.equals(status));
         when(entitlementService.isFreeIpaRollingVerticalScaleEnabled(ACCOUNT_ID)).thenReturn(true);
         when(stackService.getByEnvironmentCrnAndAccountIdWithListsAndMdcContext(ENV_CRN, ACCOUNT_ID)).thenReturn(stack);
         when(operationService.startOperation(ACCOUNT_ID, OperationType.VERTICAL_SCALE, List.of(ENV_CRN), List.of()))
                 .thenReturn(createOperation(true));
         return stack;
-    }
-
-    private StackStatus createStackStatus(Status status) {
-        DetailedStackStatus detailedStackStatus = Status.STOPPED == status ? DetailedStackStatus.STOPPED : DetailedStackStatus.AVAILABLE;
-        return new StackStatus(null, status, "", detailedStackStatus);
     }
 
     private Set<InstanceMetaData> createValidImSet() {

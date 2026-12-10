@@ -6,7 +6,6 @@ import static com.sequenceiq.environment.environment.flow.verticalscale.freeipa.
 import static com.sequenceiq.environment.environment.flow.verticalscale.freeipa.event.EnvironmentVerticalScaleStateSelectors.HANDLED_FAILED_VERTICAL_SCALING_FREEIPA_EVENT;
 
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
@@ -20,7 +19,6 @@ import com.sequenceiq.cloudbreak.auth.altus.EntitlementService;
 import com.sequenceiq.cloudbreak.auth.crn.Crn;
 import com.sequenceiq.cloudbreak.common.type.CloudConstants;
 import com.sequenceiq.cloudbreak.event.ResourceEvent;
-import com.sequenceiq.common.api.type.OrchestratorType;
 import com.sequenceiq.environment.environment.EnvironmentStatus;
 import com.sequenceiq.environment.environment.dto.EnvironmentDto;
 import com.sequenceiq.environment.environment.flow.verticalscale.freeipa.event.EnvironmentVerticalScaleEvent;
@@ -32,7 +30,6 @@ import com.sequenceiq.environment.metrics.MetricType;
 import com.sequenceiq.flow.core.CommonContext;
 import com.sequenceiq.freeipa.api.v1.freeipa.stack.model.common.Status;
 import com.sequenceiq.freeipa.api.v1.freeipa.stack.model.describe.DescribeFreeIpaResponse;
-import com.sequenceiq.freeipa.api.v1.freeipa.stack.model.scale.VerticalScaleRequest;
 
 @Configuration
 public class EnvironmentVerticalScaleActions {
@@ -70,19 +67,16 @@ public class EnvironmentVerticalScaleActions {
             @Override
             protected void doExecute(CommonContext context, EnvironmentVerticalScaleEvent payload, Map<Object, Object> variables) {
                 String accountId = Crn.safeFromString(payload.getResourceCrn()).getAccountId();
-                VerticalScaleRequest scaleRequest = payload.getFreeIPAVerticalScaleRequest();
-                boolean oneByOne = scaleRequest.getOrchestratorType() != null
-                        && OrchestratorType.ONE_BY_ONE == OrchestratorType.valueOf(scaleRequest.getOrchestratorType().toUpperCase(Locale.ROOT));
                 Optional<DescribeFreeIpaResponse> describeFreeIpaResponse = freeIpaService.describe(payload.getResourceCrn());
                 boolean freeIpaStopped = describeFreeIpaResponse.map(d -> Status.STOPPED.equals(d.getStatus())).orElse(false);
-                boolean entitled = !freeIpaStopped && entitlementService.isFreeIpaRollingVerticalScaleEnabled(accountId);
+                boolean rollingEligible = !freeIpaStopped && entitlementService.isFreeIpaRollingVerticalScaleEnabled(accountId);
                 boolean cloudFormation = describeFreeIpaResponse.map(d ->
                         CloudConstants.AWS.equals(d.getCloudPlatform()) && CloudConstants.AWS.equals(d.getVariant())
                 ).orElse(false);
-                boolean rolling = !freeIpaStopped && !cloudFormation && (oneByOne || entitled);
+                boolean rolling = rollingEligible && !cloudFormation;
                 variables.put(IS_ROLLING_SCALE, rolling);
-                LOGGER.info("FreeIPA vertical scale routing: oneByOne={}, entitled={}, freeIpaStopped={}, cloudFormation={}, rolling={}",
-                        oneByOne, entitled, freeIpaStopped, cloudFormation, rolling);
+                LOGGER.info("FreeIPA vertical scale routing: rollingEligible={}, freeIpaStopped={}, cloudFormation={}, rolling={}",
+                        rollingEligible, freeIpaStopped, cloudFormation, rolling);
                 if (rolling) {
                     environmentStatusUpdateService.notifyOnly(context, payload,
                             ResourceEvent.ENVIRONMENT_VERTICAL_SCALE_VALIDATION_STARTED,

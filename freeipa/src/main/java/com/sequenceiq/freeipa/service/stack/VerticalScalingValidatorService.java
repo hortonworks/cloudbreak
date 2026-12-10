@@ -26,7 +26,6 @@ import com.sequenceiq.cloudbreak.common.exception.BadRequestException;
 import com.sequenceiq.cloudbreak.common.json.Json;
 import com.sequenceiq.cloudbreak.service.verticalscale.VerticalScaleInstanceProvider;
 import com.sequenceiq.common.api.type.CdpResourceType;
-import com.sequenceiq.common.api.type.OrchestratorType;
 import com.sequenceiq.freeipa.api.v1.freeipa.stack.model.common.Status;
 import com.sequenceiq.freeipa.api.v1.freeipa.stack.model.scale.VerticalScaleRequest;
 import com.sequenceiq.freeipa.converter.cloud.CredentialToExtendedCloudCredentialConverter;
@@ -65,11 +64,10 @@ public class VerticalScalingValidatorService {
     private InstanceGroupAvailabilityZoneService availabilityZoneService;
 
     public void validateRequestForRollingScale(Stack stack, VerticalScaleRequest verticalScaleV4Request) {
-        if (OrchestratorType.ONE_BY_ONE.name().equalsIgnoreCase(verticalScaleV4Request.getOrchestratorType())
-                && stack.getNotDeletedInstanceMetaDataSet().size() < 2) {
+        if (stack.getNotDeletedInstanceMetaDataSet().size() < 2) {
             throw new BadRequestException(String.format(
-                    "Rolling (ONE_BY_ONE) vertical scale is reserved for multi-node FreeIPA deployments. "
-                            + "For single-node FreeIPA '%s', use ALL_AT_ONCE or upscale FreeIPA to HA first.",
+                    "Rolling vertical scale is reserved for multi-node FreeIPA deployments. "
+                            + "For single-node FreeIPA '%s', upscale FreeIPA to HA first.",
                     stack.getName()));
         }
         Status stackStatus = stack.getStackStatus().getStatus();

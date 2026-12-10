@@ -38,7 +38,6 @@ import com.sequenceiq.cloudbreak.event.ResourceEvent;
 import com.sequenceiq.cloudbreak.eventbus.ErrorHandlerAwareReactorEventFactory;
 import com.sequenceiq.cloudbreak.eventbus.Event;
 import com.sequenceiq.cloudbreak.eventbus.EventBus;
-import com.sequenceiq.common.api.type.OrchestratorType;
 import com.sequenceiq.environment.environment.EnvironmentStatus;
 import com.sequenceiq.environment.environment.dto.EnvironmentDto;
 import com.sequenceiq.environment.environment.flow.verticalscale.freeipa.event.EnvironmentVerticalScaleEvent;
@@ -157,19 +156,6 @@ class EnvironmentVerticalScaleActionsTest {
     }
 
     @Test
-    void validationRollingNotifiesWithoutStatusUpdate() {
-        setPayload(rollingRequest());
-
-        executeAction(underTest::verticalScaleValidationAction);
-
-        verify(environmentStatusUpdateService, never()).updateEnvironmentStatusAndNotify(any(), any(), any(), any(), any());
-        verify(environmentStatusUpdateService).notifyOnly(any(), any(),
-                eq(ResourceEvent.ENVIRONMENT_VERTICAL_SCALE_VALIDATION_STARTED), any());
-        assertThat(variables).containsEntry("IS_ROLLING_SCALE", true);
-        verifySentEvent(VERTICAL_SCALING_FREEIPA_VALIDATION_HANDLER.selector());
-    }
-
-    @Test
     void validationEntitledNonStoppedRoutesToRolling() {
         when(entitlementService.isFreeIpaRollingVerticalScaleEnabled(ACCOUNT_ID)).thenReturn(true);
         setPayload(nonRollingRequest());
@@ -188,7 +174,7 @@ class EnvironmentVerticalScaleActionsTest {
         DescribeFreeIpaResponse stoppedResponse = new DescribeFreeIpaResponse();
         stoppedResponse.setStatus(Status.STOPPED);
         when(freeIpaService.describe(any())).thenReturn(Optional.of(stoppedResponse));
-        setPayload(rollingRequest());
+        setPayload(nonRollingRequest());
         EnvironmentDto environmentDto = mock(EnvironmentDto.class);
         when(environmentStatusUpdateService.updateEnvironmentStatusAndNotify(any(), any(), any(), any(), any()))
                 .thenReturn(environmentDto);
@@ -211,7 +197,7 @@ class EnvironmentVerticalScaleActionsTest {
         DescribeFreeIpaResponse stoppedResponse = new DescribeFreeIpaResponse();
         stoppedResponse.setStatus(Status.STOPPED);
         when(freeIpaService.describe(any())).thenReturn(Optional.of(stoppedResponse));
-        setPayload(rollingRequest());
+        setPayload(nonRollingRequest());
         EnvironmentDto environmentDto = mock(EnvironmentDto.class);
         when(environmentStatusUpdateService.updateEnvironmentStatusAndNotify(any(), any(), any(), any(), any()))
                 .thenReturn(environmentDto);
@@ -270,7 +256,7 @@ class EnvironmentVerticalScaleActionsTest {
     @Test
     void inProgressRollingNotifiesWithoutStatusUpdate() {
         variables.put("IS_ROLLING_SCALE", true);
-        setPayload(rollingRequest());
+        setPayload(nonRollingRequest());
 
         executeAction(underTest::verticalScaleInFreeIpaAction);
 
@@ -301,7 +287,7 @@ class EnvironmentVerticalScaleActionsTest {
     @Test
     void finishedRollingNotifiesWithoutStatusUpdate() {
         variables.put("IS_ROLLING_SCALE", true);
-        setPayload(rollingRequest());
+        setPayload(nonRollingRequest());
         EnvironmentDto environmentDto = mock(EnvironmentDto.class);
         when(environmentStatusUpdateService.notifyOnly(any(), any(), any(), any(), any()))
                 .thenReturn(environmentDto);
@@ -341,7 +327,7 @@ class EnvironmentVerticalScaleActionsTest {
     void failedRollingNotifiesWithoutStatusUpdate() {
         variables.put("IS_ROLLING_SCALE", true);
         RuntimeException exception = new RuntimeException(FAILURE_MESSAGE);
-        setFailedPayload(rollingRequest(), exception, EnvironmentStatus.VERTICAL_SCALE_ON_FREEIPA_FAILED);
+        setFailedPayload(nonRollingRequest(), exception, EnvironmentStatus.VERTICAL_SCALE_ON_FREEIPA_FAILED);
         EnvironmentDto environmentDto = mock(EnvironmentDto.class);
         when(environmentStatusUpdateService.notifyOnly(any(), any(), any(), any(), any()))
                 .thenReturn(environmentDto);
@@ -362,12 +348,6 @@ class EnvironmentVerticalScaleActionsTest {
         VerticalScaleRequest req = new VerticalScaleRequest();
         req.setGroup(INSTANCE_GROUP);
         req.setTemplate(template);
-        return req;
-    }
-
-    private VerticalScaleRequest rollingRequest() {
-        VerticalScaleRequest req = nonRollingRequest();
-        req.setOrchestratorType(OrchestratorType.ONE_BY_ONE.name());
         return req;
     }
 

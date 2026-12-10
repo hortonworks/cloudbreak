@@ -134,15 +134,6 @@ public class FreeIpaModelDescriptions {
         public static final String RESOURCE_ID = "resource id of the LoadBalancer";
     }
 
-    public static class FreeIpaVerticalScalingModelDescriptions {
-        public static final String ORCHESTRATOR = "Orchestrator strategy for vertical scaling operations. "
-                + "ONE_BY_ONE performs a rolling scale on each instance sequentially (requires the rolling-vertical-scale entitlement). "
-                + "ALL_AT_ONCE scales all instances at once; for entitled accounts with a running FreeIPA the rolling path is "
-                + "used regardless of this setting, so instances are still resized sequentially.";
-        private FreeIpaVerticalScalingModelDescriptions() {
-        }
-    }
-
     public static class CrossRealmTrustModelDescriptions {
         public static final String FQDN = "Fully qualified domain name of the Active Directory server.";
         public static final String IP = "IP address of the Active Directory server.";

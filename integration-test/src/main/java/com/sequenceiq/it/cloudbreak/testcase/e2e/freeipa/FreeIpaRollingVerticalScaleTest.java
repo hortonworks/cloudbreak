@@ -49,9 +49,9 @@ public class FreeIpaRollingVerticalScaleTest extends PreconditionSdxE2ETest {
     @Description(
             given = "there is an available environment with an HA FreeIPA (2 nodes)",
             when = "the environment is stopped and a vertical scale request is sent, then the environment is started "
-                    + "and a vertical scale request back to the original instance type is sent with orchestratorType=ALL_AT_ONCE on an entitled account",
+                    + "and a vertical scale request back to the original instance type is sent on an entitled account",
             then = "the stopped FreeIPA is resized without being started and the environment stays stopped; "
-                    + "then each FreeIPA instance is resized one by one without cluster downtime (entitled ALL_AT_ONCE routes to rolling), "
+                    + "then each FreeIPA instance is resized one by one without cluster downtime (entitled running FreeIPA routes to rolling), "
                     + "the environment ends AVAILABLE, and all nodes have the original instance type as confirmed by the cloud provider"
     )
     public void testFreeIpaRollingVerticalScale(TestContext testContext) {
@@ -97,7 +97,7 @@ public class FreeIpaRollingVerticalScaleTest extends PreconditionSdxE2ETest {
                 .when(freeIpaTestClient.describe())
                 .await(Status.AVAILABLE)
                 .awaitForHealthyInstances()
-                // running environment: entitled ALL_AT_ONCE routes to rolling, resizes back to the original instance type
+                // running environment: entitled account auto-routes to rolling resize, resizes back to the original instance type
                 .useAlternativeServiceEndpointIfConfigured()
                 .given(EnvironmentTestDto.class)
                 .when(environmentTestClient.verticalScale(FREEIPA_ROLLING_VERTICAL_SCALE_KEY))

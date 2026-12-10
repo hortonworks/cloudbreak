@@ -53,7 +53,6 @@ import com.sequenceiq.cloudbreak.common.exception.BadRequestException;
 import com.sequenceiq.cloudbreak.common.mappable.CloudPlatform;
 import com.sequenceiq.cloudbreak.service.verticalscale.VerticalScaleInstanceProvider;
 import com.sequenceiq.common.api.type.CdpResourceType;
-import com.sequenceiq.common.api.type.OrchestratorType;
 import com.sequenceiq.freeipa.api.v1.freeipa.stack.model.common.DetailedStackStatus;
 import com.sequenceiq.freeipa.api.v1.freeipa.stack.model.common.Status;
 import com.sequenceiq.freeipa.api.v1.freeipa.stack.model.common.instance.InstanceTemplateRequest;
@@ -574,40 +573,26 @@ public class VerticalScalingValidatorServiceTest {
         return instanceGroup;
     }
 
-    @ParameterizedTest
-    @EnumSource(value = Status.class, names = {"AVAILABLE", "STOPPED"})
-    public void testRollingScaleOneByOneOnSingleNodeShouldThrowBadRequestWhateverTheState(Status status) {
-        lenient().when(stack.getStackStatus()).thenReturn(createStackStatus(status));
+    @Test
+    public void testRollingScaleSingleNodeShouldThrowBadRequest() {
         when(stack.getNotDeletedInstanceMetaDataSet()).thenReturn(Set.of(new InstanceMetaData()));
-        VerticalScaleRequest verticalScaleRequest = createRollingRequest(OrchestratorType.ONE_BY_ONE);
+        when(stack.getName()).thenReturn("freeipa-name");
+        VerticalScaleRequest verticalScaleRequest = createRollingRequest();
 
         BadRequestException badRequestException = assertThrows(BadRequestException.class,
                 () -> underTest.validateRequestForRollingScale(stack, verticalScaleRequest));
 
-        assertTrue(badRequestException.getMessage().contains("Rolling (ONE_BY_ONE) vertical scale is reserved for multi-node FreeIPA deployments"));
-        assertTrue(badRequestException.getMessage().contains("use ALL_AT_ONCE or upscale FreeIPA to HA first"));
+        assertTrue(badRequestException.getMessage().contains("Rolling vertical scale is reserved for multi-node FreeIPA deployments"));
+        assertTrue(badRequestException.getMessage().contains("upscale FreeIPA to HA first"));
     }
 
     @Test
-    public void testRollingScaleAllAtOnceOnSingleNodeShouldPassStateChecks() {
-        when(stack.getStackStatus()).thenReturn(createStackStatus(Status.AVAILABLE));
-        when(stack.isAvailable()).thenReturn(true);
-        when(stack.getCloudPlatform()).thenReturn(AWS);
-        VerticalScaleRequest verticalScaleRequest = createRollingRequest(OrchestratorType.ALL_AT_ONCE);
-
-        BadRequestException badRequestException = assertThrows(BadRequestException.class,
-                () -> underTest.validateRequestForRollingScale(stack, verticalScaleRequest));
-
-        assertTrue(badRequestException.getMessage().contains("instance type"), badRequestException.getMessage());
-    }
-
-    @Test
-    public void testRollingScaleOneByOneOnHaShouldPassStateChecks() {
+    public void testRollingScaleHaShouldPassStateChecks() {
         when(stack.getNotDeletedInstanceMetaDataSet()).thenReturn(Set.of(new InstanceMetaData(), new InstanceMetaData()));
         when(stack.getStackStatus()).thenReturn(createStackStatus(Status.AVAILABLE));
         when(stack.isAvailable()).thenReturn(true);
         when(stack.getCloudPlatform()).thenReturn(AWS);
-        VerticalScaleRequest verticalScaleRequest = createRollingRequest(OrchestratorType.ONE_BY_ONE);
+        VerticalScaleRequest verticalScaleRequest = createRollingRequest();
 
         BadRequestException badRequestException = assertThrows(BadRequestException.class,
                 () -> underTest.validateRequestForRollingScale(stack, verticalScaleRequest));
@@ -621,7 +606,8 @@ public class VerticalScalingValidatorServiceTest {
     public void testRollingScaleWhenStackStateIsNotAllowedShouldThrowBadRequest(Status status) {
         when(stack.getStackStatus()).thenReturn(createStackStatus(status));
         when(stack.getName()).thenReturn("freeipa-name");
-        VerticalScaleRequest verticalScaleRequest = createRollingRequest(OrchestratorType.ALL_AT_ONCE);
+        when(stack.getNotDeletedInstanceMetaDataSet()).thenReturn(Set.of(new InstanceMetaData(), new InstanceMetaData()));
+        VerticalScaleRequest verticalScaleRequest = createRollingRequest();
 
         BadRequestException badRequestException = assertThrows(BadRequestException.class,
                 () -> underTest.validateRequestForRollingScale(stack, verticalScaleRequest));
@@ -637,7 +623,7 @@ public class VerticalScalingValidatorServiceTest {
         when(stack.isAvailable()).thenReturn(true);
         when(stack.getNotDeletedInstanceMetaDataSet()).thenReturn(Set.of(new InstanceMetaData(), new InstanceMetaData()));
 
-        VerticalScaleRequest verticalScaleRequest = createRollingRequest(OrchestratorType.ONE_BY_ONE);
+        VerticalScaleRequest verticalScaleRequest = createRollingRequest();
 
         // Even though the template is null (which triggers a later check), the platform check passes.
         // We verify this by ensuring the thrown exception is about the template, not the platform.
@@ -649,35 +635,33 @@ public class VerticalScalingValidatorServiceTest {
     }
 
     /**
-     * Acceptance criteria rows of CB-35287 (entitled account) that must pass the rolling validation.
-     * S4/S7/S8 (stopped) are excluded: stopped FreeIPA is routed to the existing vertical scale flow
-     * before reaching the rolling validator, so STOPPED is rejected if the validator is called directly.
+     * Acceptance criteria rows that must pass the rolling validation.
+     * Stopped FreeIPA is routed to the existing vertical scale flow before reaching the rolling validator,
+     * so STOPPED is rejected if the validator is called directly.
      */
     static Stream<Arguments> acceptedRollingScaleScenarios() {
         return Stream.of(
-                Arguments.of("S3 single node, ALL_AT_ONCE, running", 1, OrchestratorType.ALL_AT_ONCE, Status.AVAILABLE),
-                Arguments.of("S6 HA, ONE_BY_ONE, running", 2, OrchestratorType.ONE_BY_ONE, Status.AVAILABLE)
+                Arguments.of("S9 HA, running", 2, Status.AVAILABLE)
         );
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("acceptedRollingScaleScenarios")
-    public void testRollingScaleAcceptanceScenarioPassesValidation(String scenario, int nodeCount, OrchestratorType orchestratorType, Status status) {
+    public void testRollingScaleAcceptanceScenarioPassesValidation(String scenario, int nodeCount, Status status) {
         mockValidRollingScaleStack(nodeCount, status);
 
-        underTest.validateRequestForRollingScale(stack, createValidRollingRequest(orchestratorType));
+        underTest.validateRequestForRollingScale(stack, createValidRollingRequest());
 
         verify(verticalScaleInstanceProvider)
                 .validateInstanceTypeForVerticalScaling(anyString(), any(List.class), any(List.class), isNull(), anyMap(), any());
     }
 
     /**
-     * Acceptance criteria rows of CB-35287 (entitled account) that must be rejected by the rolling validation.
+     * Acceptance criteria rows that must be rejected by the rolling validation.
      */
     static Stream<Arguments> rejectedRollingScaleScenarios() {
         return Stream.of(
-                Arguments.of("S1 single node, ONE_BY_ONE, running", Status.AVAILABLE),
-                Arguments.of("S2 single node, ONE_BY_ONE, stopped", Status.STOPPED)
+                Arguments.of("S6 single node, running", Status.AVAILABLE)
         );
     }
 
@@ -689,10 +673,10 @@ public class VerticalScalingValidatorServiceTest {
         when(stack.getNotDeletedInstanceMetaDataSet()).thenReturn(Set.of(new InstanceMetaData()));
 
         BadRequestException badRequestException = assertThrows(BadRequestException.class,
-                () -> underTest.validateRequestForRollingScale(stack, createValidRollingRequest(OrchestratorType.ONE_BY_ONE)));
+                () -> underTest.validateRequestForRollingScale(stack, createValidRollingRequest()));
 
-        assertEquals("Rolling (ONE_BY_ONE) vertical scale is reserved for multi-node FreeIPA deployments. "
-                + "For single-node FreeIPA 'freeipa-name', use ALL_AT_ONCE or upscale FreeIPA to HA first.", badRequestException.getMessage());
+        assertEquals("Rolling vertical scale is reserved for multi-node FreeIPA deployments. "
+                + "For single-node FreeIPA 'freeipa-name', upscale FreeIPA to HA first.", badRequestException.getMessage());
         verify(verticalScaleInstanceProvider, never())
                 .validateInstanceTypeForVerticalScaling(anyString(), any(List.class), any(List.class), any(), anyMap(), any());
     }
@@ -720,8 +704,8 @@ public class VerticalScalingValidatorServiceTest {
                         new VolumeParameterConfig(VolumeParameterType.EPHEMERAL, 1, 1, 1, 1))));
     }
 
-    private VerticalScaleRequest createValidRollingRequest(OrchestratorType orchestratorType) {
-        VerticalScaleRequest verticalScaleRequest = createRollingRequest(orchestratorType);
+    private VerticalScaleRequest createValidRollingRequest() {
+        VerticalScaleRequest verticalScaleRequest = createRollingRequest();
         InstanceTemplateRequest instanceTemplateRequest = new InstanceTemplateRequest();
         instanceTemplateRequest.setInstanceType("m5.2xlarge");
         verticalScaleRequest.setTemplate(instanceTemplateRequest);
@@ -729,10 +713,8 @@ public class VerticalScalingValidatorServiceTest {
         return verticalScaleRequest;
     }
 
-    private VerticalScaleRequest createRollingRequest(OrchestratorType orchestratorType) {
-        VerticalScaleRequest verticalScaleRequest = new VerticalScaleRequest();
-        verticalScaleRequest.setOrchestratorType(orchestratorType.name());
-        return verticalScaleRequest;
+    private VerticalScaleRequest createRollingRequest() {
+        return new VerticalScaleRequest();
     }
 
     private StackStatus createStackStatus(Status status) {
