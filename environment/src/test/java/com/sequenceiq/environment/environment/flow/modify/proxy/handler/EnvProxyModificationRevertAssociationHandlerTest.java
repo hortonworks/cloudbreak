@@ -3,33 +3,33 @@ package com.sequenceiq.environment.environment.flow.modify.proxy.handler;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
-import java.util.Optional;
+import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.sequenceiq.cloudbreak.common.event.Selectable;
 import com.sequenceiq.cloudbreak.eventbus.Event;
+import com.sequenceiq.cloudbreak.eventbus.EventBus;
 import com.sequenceiq.environment.environment.EnvironmentStatus;
-import com.sequenceiq.environment.environment.dto.EnvironmentDto;
 import com.sequenceiq.environment.environment.flow.modify.proxy.event.EnvProxyModificationDefaultEvent;
 import com.sequenceiq.environment.environment.flow.modify.proxy.event.EnvProxyModificationFailedEvent;
 import com.sequenceiq.environment.environment.flow.modify.proxy.event.EnvProxyModificationStateSelectors;
 import com.sequenceiq.environment.environment.service.EnvironmentService;
 import com.sequenceiq.environment.proxy.domain.ProxyConfig;
 import com.sequenceiq.environment.proxy.service.ProxyConfigService;
-import com.sequenceiq.flow.reactor.api.event.EventSender;
 
 @ExtendWith(MockitoExtension.class)
 class EnvProxyModificationRevertAssociationHandlerTest {
@@ -37,6 +37,10 @@ class EnvProxyModificationRevertAssociationHandlerTest {
     private static final String SELECTOR = "selector";
 
     private static final long ENV_ID = 1L;
+
+    private static final String ENV_CRN = "env-crn";
+
+    private static final String NAME = "name";
 
     private static final String PROXY_CONFIG_CRN = "proxy-crn";
 
@@ -46,6 +50,8 @@ class EnvProxyModificationRevertAssociationHandlerTest {
 
     private static final EnvironmentStatus ENVIRONMENT_STATUS = EnvironmentStatus.PROXY_CONFIG_MODIFICATION_FAILED;
 
+    private static final String HANDLE_FAILED_SELECTOR = EnvProxyModificationStateSelectors.HANDLE_FAILED_MODIFY_PROXY_EVENT.selector();
+
     @Mock
     private ProxyConfigService proxyConfigService;
 
@@ -53,27 +59,19 @@ class EnvProxyModificationRevertAssociationHandlerTest {
     private EnvironmentService environmentService;
 
     @Mock
-    private EventSender eventSender;
-
-    @InjectMocks
-    private EnvProxyModificationRevertAssociationHandler underTest;
-
-    @Mock
-    private EnvironmentDto environmentDto;
+    private EventBus eventBus;
 
     @Mock
     private ProxyConfig previousProxyConfig;
 
-    @Captor
-    private ArgumentCaptor<EnvProxyModificationDefaultEvent> eventCaptor;
+    @InjectMocks
+    private EnvProxyModificationRevertAssociationHandler underTest;
 
-    private EnvProxyModificationFailedEvent event;
+    private Event.Headers headers;
 
     @BeforeEach
     void setUp() {
-        event = createFailedEventWithPreviousProxyCrn(PREVIOUS_PROXY_CONFIG_CRN);
-        lenient().when(environmentDto.getId()).thenReturn(ENV_ID);
-        lenient().when(environmentService.findById(ENV_ID)).thenReturn(Optional.of(environmentDto));
+        headers = new Event.Headers(Map.of("header-key", "header-value"));
         lenient().when(proxyConfigService.getByCrn(PREVIOUS_PROXY_CONFIG_CRN)).thenReturn(previousProxyConfig);
     }
 
@@ -81,6 +79,8 @@ class EnvProxyModificationRevertAssociationHandlerTest {
         EnvProxyModificationDefaultEvent defaultEvent = EnvProxyModificationDefaultEvent.builder()
                 .withSelector(SELECTOR)
                 .withResourceId(ENV_ID)
+                .withResourceCrn(ENV_CRN)
+                .withResourceName(NAME)
                 .withProxyConfigCrn(PROXY_CONFIG_CRN)
                 .withPreviousProxyConfigCrn(previousProxyConfigCrn)
                 .build();
@@ -89,39 +89,57 @@ class EnvProxyModificationRevertAssociationHandlerTest {
 
     @Test
     void revertToPreviousProxy() {
-        Event<EnvProxyModificationFailedEvent> wrappedEvent = Event.wrap(event);
-
-        underTest.accept(wrappedEvent);
+        underTest.accept(new Event<>(headers, createFailedEventWithPreviousProxyCrn(PREVIOUS_PROXY_CONFIG_CRN)));
 
         verify(environmentService).updateProxyConfig(ENV_ID, previousProxyConfig);
-        verifySendEvent(wrappedEvent);
+        verifyOnlyHandleFailedEventSent(PREVIOUS_PROXY_CONFIG_CRN);
     }
 
     @Test
     void revertToNoProxy() {
-        event = createFailedEventWithPreviousProxyCrn(null);
-        Event<EnvProxyModificationFailedEvent> wrappedEvent = Event.wrap(event);
-
-        underTest.accept(wrappedEvent);
+        underTest.accept(new Event<>(headers, createFailedEventWithPreviousProxyCrn(null)));
 
         verify(environmentService).updateProxyConfig(ENV_ID, null);
-        verifySendEvent(wrappedEvent);
+        verifyOnlyHandleFailedEventSent(null);
     }
 
     @Test
     void updateProxyConfigFailureShouldNotFailHandler() {
         doThrow(new RuntimeException()).when(environmentService).updateProxyConfig(any(), any());
-        Event<EnvProxyModificationFailedEvent> wrappedEvent = Event.wrap(event);
+        Event<EnvProxyModificationFailedEvent> wrappedEvent = new Event<>(headers, createFailedEventWithPreviousProxyCrn(PREVIOUS_PROXY_CONFIG_CRN));
 
-        assertThatCode(() -> underTest.accept(wrappedEvent))
-                .doesNotThrowAnyException();
-        verifySendEvent(wrappedEvent);
+        assertThatCode(() -> underTest.accept(wrappedEvent)).doesNotThrowAnyException();
+
+        verifyOnlyHandleFailedEventSent(PREVIOUS_PROXY_CONFIG_CRN);
     }
 
-    private void verifySendEvent(Event<EnvProxyModificationFailedEvent> wrappedEvent) {
-        verify(eventSender).sendEvent(eventCaptor.capture(), eq(wrappedEvent.getHeaders()));
-        assertThat(eventCaptor.getValue())
-                .returns(EnvProxyModificationStateSelectors.HANDLE_FAILED_MODIFY_PROXY_EVENT.selector(), Selectable::getSelector);
+    @Test
+    void defaultFailureEventShouldReturnHandleFailedEvent() {
+        Event<EnvProxyModificationFailedEvent> wrappedEvent = new Event<>(headers, createFailedEventWithPreviousProxyCrn(PREVIOUS_PROXY_CONFIG_CRN));
+
+        Selectable result = underTest.defaultFailureEvent(ENV_ID, new RuntimeException("unexpected"), wrappedEvent);
+
+        assertHandleFailedEvent(result, PREVIOUS_PROXY_CONFIG_CRN);
+    }
+
+    private void verifyOnlyHandleFailedEventSent(String expectedPreviousProxyCrn) {
+        ArgumentCaptor<Event<?>> eventCaptor = ArgumentCaptor.forClass(Event.class);
+        verify(eventBus, times(1)).notify(eq(HANDLE_FAILED_SELECTOR), eventCaptor.capture());
+        verify(eventBus, times(1)).notify(anyString(), any());
+        Event<?> sent = eventCaptor.getValue();
+        assertThat(sent.getHeaders()).isEqualTo(headers);
+        assertHandleFailedEvent((Selectable) sent.getData(), expectedPreviousProxyCrn);
+    }
+
+    private void assertHandleFailedEvent(Selectable result, String expectedPreviousProxyCrn) {
+        assertThat(result).isInstanceOf(EnvProxyModificationDefaultEvent.class);
+        EnvProxyModificationDefaultEvent payload = (EnvProxyModificationDefaultEvent) result;
+        assertThat(payload.selector()).isEqualTo(HANDLE_FAILED_SELECTOR);
+        assertThat(payload.getResourceId()).isEqualTo(ENV_ID);
+        assertThat(payload.getResourceCrn()).isEqualTo(ENV_CRN);
+        assertThat(payload.getResourceName()).isEqualTo(NAME);
+        assertThat(payload.getProxyConfigCrn()).isEqualTo(PROXY_CONFIG_CRN);
+        assertThat(payload.getPreviousProxyConfigCrn()).isEqualTo(expectedPreviousProxyCrn);
     }
 
 }

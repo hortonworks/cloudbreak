@@ -62,6 +62,17 @@ public class EnvProxyModificationDefaultEvent extends BaseNamedFlowEvent impleme
         return new Builder();
     }
 
+    public static EnvProxyModificationDefaultEvent from(ProxyConfigModificationEvent source, String selector) {
+        return builder()
+                .withSelector(selector)
+                .withResourceCrn(source.getResourceCrn())
+                .withResourceId(source.getResourceId())
+                .withResourceName(source.getResourceName())
+                .withProxyConfigCrn(source.getProxyConfigCrn())
+                .withPreviousProxyConfigCrn(source.getPreviousProxyConfigCrn())
+                .build();
+    }
+
     public static final class Builder {
         private String proxyConfigCrn;
 

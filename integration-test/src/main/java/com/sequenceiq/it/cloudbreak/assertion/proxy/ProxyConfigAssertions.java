@@ -6,12 +6,16 @@ import jakarta.inject.Inject;
 
 import org.springframework.stereotype.Component;
 
+import com.sequenceiq.environment.api.v1.proxy.model.response.ProxyResponse;
 import com.sequenceiq.it.cloudbreak.assertion.Assertion;
 import com.sequenceiq.it.cloudbreak.dto.distrox.DistroXTestDto;
+import com.sequenceiq.it.cloudbreak.dto.environment.EnvironmentTestDto;
 import com.sequenceiq.it.cloudbreak.dto.freeipa.FreeIpaTestDto;
 import com.sequenceiq.it.cloudbreak.dto.proxy.ProxyTestDto;
 import com.sequenceiq.it.cloudbreak.dto.sdx.SdxInternalTestDto;
+import com.sequenceiq.it.cloudbreak.exception.TestFailException;
 import com.sequenceiq.it.cloudbreak.microservice.CloudbreakClient;
+import com.sequenceiq.it.cloudbreak.microservice.EnvironmentClient;
 import com.sequenceiq.it.cloudbreak.microservice.FreeIpaClient;
 import com.sequenceiq.it.cloudbreak.microservice.SdxClient;
 
@@ -71,5 +75,28 @@ public class ProxyConfigAssertions {
                 proxyConfigUserDataAssertions.validateDatahubUserDataProxySettings(proxy),
                 proxyConfigCmAssertions.validateDatahubCmProxySettings(proxy)
         );
+    }
+
+    public Assertion<EnvironmentTestDto, EnvironmentClient> validateEnvironmentNoProxyConfig() {
+        return (testContext, testDto, client) -> {
+            ProxyResponse proxyConfig = testDto.getResponse().getProxyConfig();
+            if (proxyConfig != null) {
+                throw new TestFailException(String.format("The environment '%s' should not have proxy config, but it is associated with '%s'",
+                        testDto.getName(), proxyConfig.getName()));
+            }
+            return testDto;
+        };
+    }
+
+    public Assertion<EnvironmentTestDto, EnvironmentClient> validateEnvironmentProxyConfig(ProxyTestDto proxy) {
+        return (testContext, testDto, client) -> {
+            ProxyResponse proxyConfig = testDto.getResponse().getProxyConfig();
+            String actualName = proxyConfig == null ? null : proxyConfig.getName();
+            if (!proxy.getName().equals(actualName)) {
+                throw new TestFailException(String.format("The environment '%s' should be associated with proxy config '%s', but it is associated with '%s'",
+                        testDto.getName(), proxy.getName(), actualName));
+            }
+            return testDto;
+        };
     }
 }

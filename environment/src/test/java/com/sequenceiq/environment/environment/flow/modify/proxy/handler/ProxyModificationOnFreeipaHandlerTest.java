@@ -1,30 +1,31 @@
 package com.sequenceiq.environment.environment.flow.modify.proxy.handler;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+
+import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import com.sequenceiq.cloudbreak.common.event.Selectable;
 import com.sequenceiq.cloudbreak.eventbus.Event;
+import com.sequenceiq.cloudbreak.eventbus.EventBus;
 import com.sequenceiq.environment.environment.EnvironmentStatus;
-import com.sequenceiq.environment.environment.dto.EnvironmentDto;
 import com.sequenceiq.environment.environment.flow.modify.proxy.event.EnvProxyModificationDefaultEvent;
 import com.sequenceiq.environment.environment.flow.modify.proxy.event.EnvProxyModificationFailedEvent;
 import com.sequenceiq.environment.environment.flow.modify.proxy.event.EnvProxyModificationStateSelectors;
 import com.sequenceiq.environment.environment.service.freeipa.FreeIpaPollerService;
-import com.sequenceiq.flow.reactor.api.event.BaseFailedFlowEvent;
-import com.sequenceiq.flow.reactor.api.event.EventSender;
 
 @ExtendWith(MockitoExtension.class)
 class ProxyModificationOnFreeipaHandlerTest {
@@ -33,68 +34,85 @@ class ProxyModificationOnFreeipaHandlerTest {
 
     private static final long ENV_ID = 1L;
 
-    private static final String CRN = "crn";
+    private static final String ENV_CRN = "env-crn";
 
-    private static final String PROXY_CONFIG_CRN = "proxy-crn";
+    private static final String NAME = "name";
+
+    private static final String PROXY_CRN = "proxy-crn";
 
     private static final String PREV_PROXY_CRN = "prev-proxy-crn";
+
+    private static final String FAILED_SELECTOR = EnvProxyModificationStateSelectors.FAILED_MODIFY_PROXY_EVENT.selector();
+
+    private static final String SUCCESS_SELECTOR = EnvProxyModificationStateSelectors.MODIFY_PROXY_DATALAKE_EVENT.selector();
 
     @Mock
     private FreeIpaPollerService freeIpaPollerService;
 
     @Mock
-    private EventSender eventSender;
+    private EventBus eventBus;
 
     @InjectMocks
     private ProxyModificationOnFreeipaHandler underTest;
 
-    @Mock
-    private EnvironmentDto environmentDto;
-
-    @Captor
-    private ArgumentCaptor<EnvProxyModificationDefaultEvent> defaultEventCaptor;
-
-    @Captor
-    private ArgumentCaptor<EnvProxyModificationFailedEvent> failedEventCaptor;
-
     private EnvProxyModificationDefaultEvent event;
+
+    private Event<EnvProxyModificationDefaultEvent> wrappedEvent;
 
     @BeforeEach
     void setUp() {
         event = EnvProxyModificationDefaultEvent.builder()
                 .withSelector(SELECTOR)
                 .withResourceId(ENV_ID)
-                .withResourceCrn(CRN)
-                .withProxyConfigCrn(PROXY_CONFIG_CRN)
+                .withResourceCrn(ENV_CRN)
+                .withResourceName(NAME)
+                .withProxyConfigCrn(PROXY_CRN)
                 .withPreviousProxyConfigCrn(PREV_PROXY_CRN)
                 .build();
-        lenient().when(environmentDto.getId()).thenReturn(ENV_ID);
-        lenient().when(environmentDto.getResourceCrn()).thenReturn(CRN);
+        wrappedEvent = new Event<>(new Event.Headers(Map.of("header-key", "header-value")), event);
+    }
+
+    @Test
+    void success() {
+        underTest.accept(wrappedEvent);
+
+        verify(freeIpaPollerService).waitForModifyProxyConfig(ENV_ID, ENV_CRN, PREV_PROXY_CRN);
+        ArgumentCaptor<Event<?>> eventCaptor = ArgumentCaptor.forClass(Event.class);
+        verify(eventBus, times(1)).notify(eq(SUCCESS_SELECTOR), eventCaptor.capture());
+        verify(eventBus, times(1)).notify(anyString(), any());
+        verify(eventBus, never()).notify(eq(FAILED_SELECTOR), any());
+        Event<?> sent = eventCaptor.getValue();
+        assertThat(sent.getHeaders()).isEqualTo(wrappedEvent.getHeaders());
+        assertThat(sent.getData()).isInstanceOf(EnvProxyModificationDefaultEvent.class);
+        EnvProxyModificationDefaultEvent payload = (EnvProxyModificationDefaultEvent) sent.getData();
+        assertThat(payload.selector()).isEqualTo(SUCCESS_SELECTOR);
+        assertThat(payload.getProxyConfigCrn()).isEqualTo(PROXY_CRN);
+        assertThat(payload.getPreviousProxyConfigCrn()).isEqualTo(PREV_PROXY_CRN);
+        assertThat(payload.getResourceId()).isEqualTo(ENV_ID);
+        assertThat(payload.getResourceCrn()).isEqualTo(ENV_CRN);
+        assertThat(payload.getResourceName()).isEqualTo(NAME);
     }
 
     @Test
     void failure() {
         RuntimeException cause = new RuntimeException("cause");
-        doThrow(cause).when(freeIpaPollerService).waitForModifyProxyConfig(ENV_ID, CRN, PREV_PROXY_CRN);
-        Event<EnvProxyModificationDefaultEvent> wrappedEvent = Event.wrap(event);
+        doThrow(cause).when(freeIpaPollerService).waitForModifyProxyConfig(ENV_ID, ENV_CRN, PREV_PROXY_CRN);
 
         underTest.accept(wrappedEvent);
 
-        verify(eventSender).sendEvent(failedEventCaptor.capture(), eq(wrappedEvent.getHeaders()));
-        assertThat(failedEventCaptor.getValue())
-                .returns(cause, BaseFailedFlowEvent::getException)
-                .returns(EnvironmentStatus.PROXY_CONFIG_MODIFICATION_ON_FREEIPA_FAILED, EnvProxyModificationFailedEvent::getEnvironmentStatus);
-    }
-
-    @Test
-    void success() {
-        Event<EnvProxyModificationDefaultEvent> wrappedEvent = Event.wrap(event);
-
-        underTest.accept(wrappedEvent);
-
-        verify(eventSender).sendEvent(defaultEventCaptor.capture(), eq(wrappedEvent.getHeaders()));
-        assertThat(defaultEventCaptor.getValue())
-                .returns(EnvProxyModificationStateSelectors.MODIFY_PROXY_DATALAKE_EVENT.selector(), Selectable::getSelector);
+        ArgumentCaptor<Event<?>> eventCaptor = ArgumentCaptor.forClass(Event.class);
+        verify(eventBus, times(1)).notify(eq(FAILED_SELECTOR), eventCaptor.capture());
+        verify(eventBus, times(1)).notify(anyString(), any());
+        verify(eventBus, never()).notify(eq(SUCCESS_SELECTOR), any());
+        Event<?> sent = eventCaptor.getValue();
+        assertThat(sent.getHeaders()).isEqualTo(wrappedEvent.getHeaders());
+        assertThat(sent.getData()).isInstanceOf(EnvProxyModificationFailedEvent.class);
+        EnvProxyModificationFailedEvent payload = (EnvProxyModificationFailedEvent) sent.getData();
+        assertThat(payload.getEnvironmentStatus()).isEqualTo(EnvironmentStatus.PROXY_CONFIG_MODIFICATION_ON_FREEIPA_FAILED);
+        assertThat(payload.getException()).isSameAs(cause);
+        assertThat(payload.getProxyConfigCrn()).isEqualTo(PROXY_CRN);
+        assertThat(payload.getPreviousProxyConfigCrn()).isEqualTo(PREV_PROXY_CRN);
+        assertThat(payload.getResourceId()).isEqualTo(ENV_ID);
     }
 
 }

@@ -1,5 +1,7 @@
 package com.sequenceiq.it.cloudbreak.testcase.e2e.proxy;
 
+import static com.sequenceiq.it.cloudbreak.context.RunningParameter.doNotWaitForFlow;
+
 import jakarta.inject.Inject;
 
 import org.testng.annotations.Test;
@@ -79,8 +81,11 @@ public class ModifyProxyConfigE2ETest extends AbstractE2ETest {
         testContext
                 .given(EnvironmentTestDto.class)
                 .when(environmentTestClient.modifyProxyConfig(proxy.getName()))
-                .await(EnvironmentStatus.PROXY_CONFIG_MODIFICATION_ON_FREEIPA_IN_PROGRESS)
+                .await(EnvironmentStatus.PROXY_CONFIG_MODIFICATION_ON_FREEIPA_IN_PROGRESS, doNotWaitForFlow())
+                .awaitForFlow()
                 .await(EnvironmentStatus.AVAILABLE)
+                .when(environmentTestClient.describe())
+                .then(proxyConfigAssertions.validateEnvironmentProxyConfig(proxy))
                 .given(FreeIpaTestDto.class)
                 .then(proxyConfigAssertions.validateFreeIpaProxyConfig(proxy))
                 .validate();
@@ -97,8 +102,11 @@ public class ModifyProxyConfigE2ETest extends AbstractE2ETest {
         testContext
                 .given(EnvironmentTestDto.class)
                 .when(environmentTestClient.modifyProxyConfig(proxy2.getName()))
-                .await(EnvironmentStatus.PROXY_CONFIG_MODIFICATION_ON_DATALAKE_IN_PROGRESS)
+                .await(EnvironmentStatus.PROXY_CONFIG_MODIFICATION_ON_DATALAKE_IN_PROGRESS, doNotWaitForFlow())
+                .awaitForFlow()
                 .await(EnvironmentStatus.AVAILABLE)
+                .when(environmentTestClient.describe())
+                .then(proxyConfigAssertions.validateEnvironmentProxyConfig(proxy2))
                 .given(FreeIpaTestDto.class)
                 .then(proxyConfigAssertions.validateFreeIpaProxyConfig(proxy2))
                 .given(SdxInternalTestDto.class)
@@ -117,8 +125,11 @@ public class ModifyProxyConfigE2ETest extends AbstractE2ETest {
         testContext
                 .given(EnvironmentTestDto.class)
                 .when(environmentTestClient.modifyProxyConfig(null))
-                .await(EnvironmentStatus.PROXY_CONFIG_MODIFICATION_ON_DATAHUBS_IN_PROGRESS)
+                .await(EnvironmentStatus.PROXY_CONFIG_MODIFICATION_ON_DATAHUBS_IN_PROGRESS, doNotWaitForFlow())
+                .awaitForFlow()
                 .await(EnvironmentStatus.AVAILABLE)
+                .when(environmentTestClient.describe())
+                .then(proxyConfigAssertions.validateEnvironmentNoProxyConfig())
                 .given(FreeIpaTestDto.class)
                 .then(proxyConfigAssertions.validateFreeIpaNoProxyConfig())
                 .given(SdxInternalTestDto.class)

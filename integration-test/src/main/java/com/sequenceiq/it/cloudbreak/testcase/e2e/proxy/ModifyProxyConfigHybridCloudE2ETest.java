@@ -1,5 +1,6 @@
 package com.sequenceiq.it.cloudbreak.testcase.e2e.proxy;
 
+import static com.sequenceiq.it.cloudbreak.context.RunningParameter.doNotWaitForFlow;
 import static com.sequenceiq.it.cloudbreak.context.RunningParameter.key;
 
 import java.util.Optional;
@@ -131,7 +132,8 @@ public class ModifyProxyConfigHybridCloudE2ETest extends HybridCloudE2ETest {
         testContext
                 .given(EnvironmentTestDto.class)
                 .when(environmentTestClient.modifyProxyConfig(getProxyConfigName(proxy)))
-                .await(EnvironmentStatus.PROXY_CONFIG_MODIFICATION_ON_FREEIPA_IN_PROGRESS)
+                .await(EnvironmentStatus.PROXY_CONFIG_MODIFICATION_ON_FREEIPA_IN_PROGRESS, doNotWaitForFlow())
+                .awaitForFlow()
                 .await(EnvironmentStatus.AVAILABLE)
                 .validate();
     }
@@ -140,7 +142,8 @@ public class ModifyProxyConfigHybridCloudE2ETest extends HybridCloudE2ETest {
         testContext
                 .given(CHILD_ENVIRONMENT_KEY, EnvironmentTestDto.class, CHILD_CLOUD_PLATFORM)
                 .when(environmentTestClient.modifyProxyConfig(getProxyConfigName(proxy)), key(CHILD_ENVIRONMENT_KEY))
-                .await(awaitStatus, key(CHILD_ENVIRONMENT_KEY))
+                .await(awaitStatus, key(CHILD_ENVIRONMENT_KEY).withoutWaitForFlow())
+                .awaitForFlow(key(CHILD_ENVIRONMENT_KEY))
                 .await(EnvironmentStatus.AVAILABLE, key(CHILD_ENVIRONMENT_KEY))
                 .validate();
     }

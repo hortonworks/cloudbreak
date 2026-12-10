@@ -9,6 +9,7 @@ import com.sequenceiq.it.cloudbreak.context.TestContext;
 import com.sequenceiq.it.cloudbreak.dto.environment.EnvironmentTestDto;
 import com.sequenceiq.it.cloudbreak.log.Log;
 import com.sequenceiq.it.cloudbreak.microservice.EnvironmentClient;
+import com.sequenceiq.it.cloudbreak.util.FlowIdentifierUtil;
 
 public class EnvironmentModifyProxyConfigAction extends AbstractEnvironmentAction {
 
@@ -23,9 +24,12 @@ public class EnvironmentModifyProxyConfigAction extends AbstractEnvironmentActio
     @Override
     protected EnvironmentTestDto environmentAction(TestContext testContext, EnvironmentTestDto testDto, EnvironmentClient client) throws Exception {
         EnvironmentEditRequest request = createEditRequest();
+        String crn = testDto.getResponse().getCrn();
         client.getDefaultClient(testContext)
                 .environmentV1Endpoint()
-                .editByCrn(testDto.getResponse().getCrn(), request);
+                .editByCrn(crn, request);
+        testDto.setFlow("environmentModifyProxyConfigFlow",
+                FlowIdentifierUtil.getLastFlowIdentifier(client.getInternalClient(testContext).flowEndpoint(), crn));
         Log.when(LOGGER, "Environment modify proxy config action posted");
         return testDto;
     }
