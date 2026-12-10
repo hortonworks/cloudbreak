@@ -418,6 +418,10 @@
     "label": "rotation_db_secrets"
   },
   {
+    "path": "/var/log/*_embeddeddb_certificate.log",
+    "label": "rotation_embeddeddb_certificate"
+  },
+  {
     "path": "/var/log/mount-disks-after-adding-volumes.log",
     "label": "mount_disks_after_adding_volumes"
   },
