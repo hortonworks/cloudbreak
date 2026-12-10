@@ -27,9 +27,9 @@ import org.testng.xml.XmlTest;
 import com.sequenceiq.it.cloudbreak.listener.GatekeeperBehaviour;
 import com.sequenceiq.it.cloudbreak.listener.PassedTestsReporter;
 import com.sequenceiq.it.cloudbreak.listener.ReportListener;
-import com.sequenceiq.it.cloudbreak.listener.TestCaseTimeoutListener;
 import com.sequenceiq.it.cloudbreak.listener.TestInvocationListener;
 import com.sequenceiq.it.cloudbreak.listener.TestNgListener;
+import com.sequenceiq.it.cloudbreak.listener.TestTimeoutListener;
 import com.sequenceiq.it.cloudbreak.listener.ThreadLocalTestListener;
 import com.sequenceiq.it.cloudbreak.search.CustomHTMLReporter;
 import com.sequenceiq.it.cloudbreak.search.CustomJUnitXMLReporter;
@@ -78,9 +78,10 @@ public class TestNGUtil {
         testng.addListener(new TestInvocationListener());
         testng.addListener(new CustomHTMLReporter());
         testng.addListener(new CustomJUnitXMLReporter());
-        testng.addListener(new TestCaseTimeoutListener());
         testng.addListener(new PassedTestsReporter());
         testng.addListener(new GatekeeperBehaviour());
+        // registered last, so TestNG (which calls ITestListener.onFinish in reverse order) marks the unfinished tests first
+        testng.addListener(new TestTimeoutListener());
     }
 
     private void decorate(XmlSuite xmlSuite) {
@@ -96,9 +97,10 @@ public class TestNGUtil {
                     TestInvocationListener.class.getName(),
                     CustomHTMLReporter.class.getName(),
                     CustomJUnitXMLReporter.class.getName(),
-                    TestCaseTimeoutListener.class.getName(),
                     PassedTestsReporter.class.getName(),
-                    GatekeeperBehaviour.class.getName()
+                    GatekeeperBehaviour.class.getName(),
+                    // registered last, see decorate(TestNG)
+                    TestTimeoutListener.class.getName()
                 )
         );
     }

@@ -142,6 +142,10 @@ public class FlowUtil {
         } catch (InterruptedException ignored) {
             LOGGER.warn("Waiting for flowId:flowChainId '{}:{}' has been interrupted at resource {}, because of: {}", flowId, flowChainId, crn,
                     ignored.getMessage(), ignored);
+            // restore the flag and stop waiting, otherwise every following sleep would be interrupted immediately in a busy loop
+            Thread.currentThread().interrupt();
+            throw new TestFailException(String.format("Waiting for flowId:flowChainId '%s:%s' has been interrupted at resource %s", flowId, flowChainId, crn),
+                    ignored);
         }
     }
 

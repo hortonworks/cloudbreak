@@ -1168,6 +1168,9 @@ public abstract class TestContext implements ApplicationContextAware {
             LOGGER.info("Wait '{}' duration has been done.", duration.toString());
         } catch (InterruptedException e) {
             LOGGER.warn(StringUtils.join(intrMessage, e));
+            // restore the flag and stop waiting, a swallowed interrupt would let the test run on after its timeout
+            Thread.currentThread().interrupt();
+            throw new TestFailException(intrMessage + " " + e.getMessage(), e);
         }
     }
 

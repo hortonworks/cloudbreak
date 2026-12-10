@@ -9,6 +9,7 @@ import org.slf4j.LoggerFactory;
 import com.sequenceiq.cloudbreak.polling.AttemptBasedTimeoutChecker;
 import com.sequenceiq.cloudbreak.polling.TimeoutChecker;
 import com.sequenceiq.it.cloudbreak.context.TestContext;
+import com.sequenceiq.it.cloudbreak.exception.TestFailException;
 
 public class WaitService<T extends WaitObject> {
     private static final Logger LOGGER = LoggerFactory.getLogger(WaitService.class);
@@ -71,6 +72,9 @@ public class WaitService<T extends WaitObject> {
             Thread.sleep(duration.toMillis());
         } catch (InterruptedException e) {
             LOGGER.warn("Waiting for '{}' has been interrupted, because of: {}", statusMap, e.getMessage(), e);
+            // restore the flag and stop waiting, otherwise every following sleep would be interrupted immediately in a busy loop
+            Thread.currentThread().interrupt();
+            throw new TestFailException("Waiting for " + statusMap + " has been interrupted", e);
         }
     }
 }
