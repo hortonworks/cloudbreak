@@ -1,5 +1,6 @@
 package com.sequenceiq.it.cloudbreak.await.sdx;
 
+import java.time.Duration;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
@@ -20,18 +21,27 @@ public class SdxConfigStalenessAwait implements Await<SdxInternalTestDto, SdxCli
 
     private static final Logger LOGGER = LoggerFactory.getLogger(SdxConfigStalenessAwait.class);
 
+    private static final Duration DEFAULT_MAX_DURATION = Duration.ofMinutes(30);
+
     private final ConfigStalenessState configStalenessState;
 
+    private final Duration maxDuration;
+
     public SdxConfigStalenessAwait(ConfigStalenessState configStalenessState) {
+        this(configStalenessState, DEFAULT_MAX_DURATION);
+    }
+
+    SdxConfigStalenessAwait(ConfigStalenessState configStalenessState, Duration maxDuration) {
         this.configStalenessState = configStalenessState;
+        this.maxDuration = maxDuration;
     }
 
     @Override
     public SdxInternalTestDto await(TestContext testContext, SdxInternalTestDto testDto, SdxClient client, RunningParameter runningParameter) {
         try {
-            Polling.stopAfterAttempt(testContext.getMaxRetry())
-                    .waitPeriodly(testContext.getPollingInterval(), TimeUnit.MILLISECONDS)
-                    .run(() -> checkConfigStaleness(testContext, testDto));
+            Polling.stopAfterDelay(maxDuration.toMillis(), TimeUnit.MILLISECONDS)
+                    .waitPeriodly(testContext.getPollingDurationOrTheDefault(runningParameter).toMillis(), TimeUnit.MILLISECONDS)
+                    .run(() -> checkConfigStaleness(testDto));
         } catch (Exception e) {
             testContext.getExceptionMap().put(String.format("Cloudbreak await for Data Lake config staleness %s", testDto), e);
             LOGGER.error("Failure while waited for config staleness. Message: {}", e.getMessage(), e);
@@ -39,7 +49,7 @@ public class SdxConfigStalenessAwait implements Await<SdxInternalTestDto, SdxCli
         return testDto;
     }
 
-    private AttemptResult<Void> checkConfigStaleness(TestContext testContext, SdxInternalTestDto testDto) {
+    private AttemptResult<Void> checkConfigStaleness(SdxInternalTestDto testDto) {
         testDto.refresh();
         String configStalenessState = testDto.getResponse().getConfigStaleness().getState();
         LOGGER.debug("Current Data Lake config staleness state: {}", configStalenessState);

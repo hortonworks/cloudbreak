@@ -863,8 +863,13 @@ public abstract class TestContext implements ApplicationContextAware {
         if (awaitEntity == null) {
             awaitEntity = entity;
         }
+        boolean skipAwait = !getExceptionMap().isEmpty() && runningParameter.isSkipOnFail();
         if (customAwait != null) {
-            customAwait.await(getTestContext(), awaitEntity, client, runningParameter);
+            if (skipAwait) {
+                Log.await(LOGGER, String.format("Custom await should be skipped because of previous error. await [%s]", desiredStatuses));
+            } else {
+                customAwait.await(getTestContext(), awaitEntity, client, runningParameter);
+            }
         }
         if (runningParameter.isWaitForFlow()) {
             awaitForFlow(awaitEntity, runningParameter);
@@ -877,7 +882,7 @@ public abstract class TestContext implements ApplicationContextAware {
             LOGGER.info("Resource Crn is not available for: {}", awaitEntity.getName());
         }
 
-        if (!getExceptionMap().isEmpty() && runningParameter.isSkipOnFail()) {
+        if (skipAwait) {
             Log.await(LOGGER, String.format("Cloudbreak await should be skipped because of previous error. await [%s]", desiredStatuses));
         } else {
             resourceAwait.await(awaitEntity, desiredStatuses, getTestContext(), runningParameter,

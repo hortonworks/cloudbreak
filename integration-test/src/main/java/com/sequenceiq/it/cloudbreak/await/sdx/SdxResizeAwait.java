@@ -25,7 +25,7 @@ public class SdxResizeAwait implements Await<SdxInternalTestDto, SdxClient> {
         SdxRecoveryEndpoint sdxRecoveryEndpoint = client.getDefaultClient(testContext).sdxRecoveryEndpoint();
         try {
             Polling.stopAfterAttempt(testContext.getMaxRetry())
-                    .waitPeriodly(testContext.getPollingInterval(), TimeUnit.MILLISECONDS)
+                    .waitPeriodly(testContext.getPollingDurationOrTheDefault(runningParameter).toMillis(), TimeUnit.MILLISECONDS)
                     .run(() -> checkResizeOperation(testContext, testDto, sdxRecoveryEndpoint));
         } catch (Exception e) {
             testContext.getExceptionMap().put(String.format("Cloudbreak await for Data Lake resize %s", testDto), e);

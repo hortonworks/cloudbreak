@@ -7,6 +7,7 @@ import static com.sequenceiq.it.cloudbreak.context.RunningParameter.key;
 import static com.sequenceiq.sdx.api.model.SdxClusterStatusResponse.DELETED;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -113,6 +114,9 @@ public class SdxInternalTestDto extends AbstractSdxTestDto<SdxInternalClusterReq
     private static final String MASTER_INSTANCE_TEMPLATE = "sdx-master-instance-template";
 
     private static final String IDBROKER_INSTANCE_TEMPLATE = "sdx-idbroker-instance-template";
+
+    // Config staleness is synced by the Core and Data Lake status checker jobs (every 180s by default), so 30s polling still catches every change.
+    private static final Duration CONFIG_STALENESS_POLLING_INTERVAL = Duration.ofSeconds(30);
 
     @Inject
     private SdxTestClient sdxTestClient;
@@ -429,7 +433,8 @@ public class SdxInternalTestDto extends AbstractSdxTestDto<SdxInternalClusterReq
     }
 
     public SdxInternalTestDto awaitConfigStalenessState(SdxClusterStatusResponse status, ConfigStalenessState configStalenessState) {
-        return getTestContext().await(this, Map.of("status", status), emptyRunningParameter(), new SdxConfigStalenessAwait(configStalenessState));
+        return getTestContext().await(this, Map.of("status", status), emptyRunningParameter().withPollingInterval(CONFIG_STALENESS_POLLING_INTERVAL),
+                new SdxConfigStalenessAwait(configStalenessState));
     }
 
     public SdxInternalTestDto awaitForFlow() {
