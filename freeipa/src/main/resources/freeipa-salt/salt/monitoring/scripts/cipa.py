@@ -1,49 +1,69 @@
 #!/usr/bin/env python3
 
 import os
-import subprocess
 import shutil
+import subprocess
 import sys
 
-MAIN_PATCHED_SCRIPT = "/usr/local/lib/python" + str(sys.version_info.major) + "." + str(sys.version_info.minor) + "/site-packages/checkipaconsistency/main.py"
-CIPA_METRICS_PATH="/var/lib/node_exporter/files/cipa.prom"
-CIPA_CONFIG_PATH="/root/.config/checkipaconsistency"
-CIPA_BIN_PATH="/usr/local/bin/cipa"
+CIPA_METRICS_PATH = os.environ.get("CIPA_METRICS_PATH", "/var/lib/node_exporter/files/cipa.prom")
+CIPA_CONFIG_PATH = os.environ.get("CIPA_CONFIG_PATH", "/root/.config/checkipaconsistency")
+# Current images install cipa into a virtualenv, older ones with a global pip install into /usr/local/bin.
+# The /usr/bin/cipa wrapper of the virtualenv is not used, because it does not return the exit code of cipa.
+CIPA_BIN_PATHS = os.environ.get("CIPA_BIN_PATHS", "/opt/cipa_venv/bin/cipa:/usr/local/bin/cipa").split(":")
+CIPA_TIMEOUT_SECONDS = int(os.environ.get("CIPA_TIMEOUT_SECONDS", "300"))
+COLLECTOR_UP_METRIC = """# HELP cipa_collector_up Whether the cipa consistency metrics could be collected.
+# TYPE cipa_collector_up gauge
+cipa_collector_up %d
+"""
 
-def run_cipa():
-    global CIPA_BIN_PATH
-    proc = subprocess.Popen("%s --output metrics" % CIPA_BIN_PATH,
-                            stdout=subprocess.PIPE,
-                            stderr=subprocess.PIPE,
-                            stdin=subprocess.PIPE,
-                            shell=True)
-    output, err = proc.communicate()
-    return proc.returncode, output, err
+def find_cipa_bin():
+    for cipa_bin_path in CIPA_BIN_PATHS:
+        if os.access(cipa_bin_path, os.X_OK):
+            return cipa_bin_path
+    return None
 
-def check_content(fname):
-    with open(fname) as dataf:
-        return any("--output" in line for line in dataf)
+def run_cipa(cipa_bin, *args):
+    return subprocess.run([cipa_bin] + list(args),
+                          stdin=subprocess.DEVNULL,
+                          stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE,
+                          universal_newlines=True,
+                          timeout=CIPA_TIMEOUT_SECONDS)
+
+def supports_metrics_output(cipa_bin):
+    return "--output" in run_cipa(cipa_bin, "--help").stdout
+
+def write_metrics(metrics):
+    cipa_metrics_temp_path = "%s.%s" % (CIPA_METRICS_PATH, os.getpid())
+    with open(cipa_metrics_temp_path, "w") as f:
+        f.write(metrics)
+    shutil.move(cipa_metrics_temp_path, CIPA_METRICS_PATH)
+
+def collect_metrics():
+    cipa_bin = find_cipa_bin()
+    if cipa_bin is None or not os.path.exists(CIPA_CONFIG_PATH):
+        print("[SKIP] cipa tool is required (with root config). Checked cipa paths: %s" % ", ".join(CIPA_BIN_PATHS))
+        return 0, None
+    try:
+        if not supports_metrics_output(cipa_bin):
+            print("[SKIP] OpenMetrics format output is not supported by %s" % cipa_bin)
+            return 0, None
+        result = run_cipa(cipa_bin, "--output", "metrics")
+    except (OSError, subprocess.SubprocessError) as err:
+        print("Executing cipa command failed: %s" % str(err))
+        return 1, None
+    if result.returncode != 0 or not result.stdout.strip():
+        print("Executing cipa command failed with exit code %d: %s" % (result.returncode, result.stderr))
+        return 1, None
+    return 0, result.stdout
 
 def main():
-    global MAIN_PATCHED_SCRIPT, CIPA_METRICS_PATH, CIPA_CONFIG_PATH, CIPA_BIN_PATH
-    if not os.path.exists(MAIN_PATCHED_SCRIPT) or not check_content(MAIN_PATCHED_SCRIPT):
-        print("No cipa tool installed or OpenMetrics format output is not supported. Package location path: " + MAIN_PATCHED_SCRIPT)
-        sys.exit(0)
-    if not os.path.exists(CIPA_BIN_PATH) or not os.path.exists(CIPA_CONFIG_PATH):
-        print("[SKIP] cipa tool is required (with root config).")
-        sys.exit(0)
-    ret_code, out, err= run_cipa()
-    if ret_code != 0:
-        print("Executing cipa command failed: %s" % str(err))
-        sys.exit(1)
-    current_pid=os.getpid()
-    cipa_metrics_temp_path="%s.%s" % (CIPA_METRICS_PATH, current_pid)
-    if out:
-        out_decoded=out.decode()
-        with open(cipa_metrics_temp_path, 'a') as f:
-           f.write(out_decoded)
-        if os.path.exists(cipa_metrics_temp_path):
-            shutil.move(cipa_metrics_temp_path, CIPA_METRICS_PATH)
+    exit_code, cipa_metrics = collect_metrics()
+    if cipa_metrics:
+        write_metrics(cipa_metrics.rstrip("\n") + "\n" + COLLECTOR_UP_METRIC % 1)
+    else:
+        write_metrics(COLLECTOR_UP_METRIC % 0)
+    sys.exit(exit_code)
 
 if __name__ == "__main__":
     main()
