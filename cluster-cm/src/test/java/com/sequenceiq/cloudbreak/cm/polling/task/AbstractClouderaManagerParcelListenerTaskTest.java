@@ -97,6 +97,16 @@ abstract class AbstractClouderaManagerParcelListenerTaskTest<T extends AbstractC
                 .hasMessage("Command [%s] failed: error1; error2", underTest.getCommandName());
     }
 
+    @Test
+    void timeoutMessageSurvivesRuntimeExceptionWhileReadingParcel() throws ApiException {
+        when(parcelResourceApi.readParcel(anyString(), anyString(), anyString())).thenThrow(new IllegalStateException("boom"));
+
+        assertThatThrownBy(() -> underTest.throwParcelTimeout(pollerObject, "test"))
+                .isInstanceOf(ClouderaManagerOperationFailedException.class)
+                .hasMessageStartingWith("Operation timed out. Failed to test parcel " + PRODUCT + " " + VERSION)
+                .message().doesNotContain("Parcel stage");
+    }
+
     @ParameterizedTest
     @EnumSource(ParcelStatus.class)
     void doStatusCheck(ParcelStatus parcelStatus) throws ApiException {

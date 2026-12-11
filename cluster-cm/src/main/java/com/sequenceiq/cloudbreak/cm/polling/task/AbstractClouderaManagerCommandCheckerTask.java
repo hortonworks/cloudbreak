@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
@@ -76,9 +77,8 @@ public abstract class AbstractClouderaManagerCommandCheckerTask<T extends Cloude
 
     @Override
     public void handleTimeout(ClouderaManagerCommandPollerObject pollerObject) {
-        String timeoutInfo = pollerObject.getTimeoutInSeconds() != ClouderaManagerCommandPollerObject.TIMEOUT_UNKNOWN
-                ? String.format(" Timeout limit: %d minutes.", TimeUnit.SECONDS.toMinutes(pollerObject.getTimeoutInSeconds()))
-                : "";
+        OptionalLong timeoutMinutes = getTimeoutMinutes(pollerObject);
+        String timeoutInfo = timeoutMinutes.isPresent() ? String.format(" Timeout limit: %d minutes.", timeoutMinutes.getAsLong()) : "";
         String msg = String.format("Operation timed out. Failed to execute command %s (command id: %d).%s%s",
                 getCommandName().toLowerCase(Locale.ROOT), pollerObject.getId(), timeoutInfo, getBusyClusterManagerTimeoutDetails().orElse(""));
         try {
@@ -96,13 +96,19 @@ public abstract class AbstractClouderaManagerCommandCheckerTask<T extends Cloude
         throw new ClouderaManagerOperationFailedException(msg);
     }
 
+    protected OptionalLong getTimeoutMinutes(ClouderaManagerCommandPollerObject pollerObject) {
+        return pollerObject.getTimeoutInSeconds() != ClouderaManagerCommandPollerObject.TIMEOUT_UNKNOWN
+                ? OptionalLong.of(TimeUnit.SECONDS.toMinutes(pollerObject.getTimeoutInSeconds()))
+                : OptionalLong.empty();
+    }
+
     protected String getOperationIdentifier(T pollerObject) {
         return String.valueOf(pollerObject.getId());
     }
 
     @Override
     public void sendFailureEvent(T pollerObject) {
-        if (pollerObject.getId() != null) {
+        if (hasRealCommandId(pollerObject)) {
             getClusterEventService().fireClusterManagerEvent(pollerObject.getStack(),
                     ResourceEvent.CLUSTER_CM_COMMAND_FAILED, getCommandName(), Optional.of(new BigDecimal(pollerObject.getId())));
         }
@@ -110,10 +116,15 @@ public abstract class AbstractClouderaManagerCommandCheckerTask<T extends Cloude
 
     @Override
     public void sendTimeoutEvent(T pollerObject) {
-        if (pollerObject.getId() != null) {
+        if (hasRealCommandId(pollerObject)) {
             getClusterEventService().fireClusterManagerEvent(pollerObject.getStack(),
                     ResourceEvent.CLUSTER_CM_COMMAND_TIMEOUT, getCommandName(), Optional.of(new BigDecimal(pollerObject.getId())));
         }
+    }
+
+    // Cloudera Manager parcel commands return the synthetic command id -1, which has no command page to link to.
+    private boolean hasRealCommandId(T pollerObject) {
+        return pollerObject.getId() != null && pollerObject.getId() >= 0;
     }
 
     protected abstract String getCommandName();

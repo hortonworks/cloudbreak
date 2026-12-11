@@ -57,4 +57,11 @@ class ClouderaManagerHostHealthUtilTest {
 
         assertThat(ClouderaManagerHostHealthUtil.getHostScmHealthChecks(host)).containsExactly(goodCheck, badCheck);
     }
+
+    @Test
+    void concerningWithNullHealthChecksIsNotGood() {
+        ApiHost host = new ApiHost().healthSummary(ApiHealthSummary.CONCERNING).healthChecks(null);
+
+        assertThat(ClouderaManagerHostHealthUtil.isGoodHealth(host)).isFalse();
+    }
 }

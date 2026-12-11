@@ -6,10 +6,12 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.net.ConnectException;
@@ -36,6 +38,7 @@ import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerBusyPollingGuard;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerCommandPollerObject;
 import com.sequenceiq.cloudbreak.domain.stack.Stack;
 import com.sequenceiq.cloudbreak.domain.stack.StackStatus;
+import com.sequenceiq.cloudbreak.event.ResourceEvent;
 
 @ExtendWith(MockitoExtension.class)
 class AbstractClouderaManagerCommandCheckerTaskTest {
@@ -69,6 +72,23 @@ class AbstractClouderaManagerCommandCheckerTaskTest {
         when(clouderaManagerApiPojoFactory.getCommandsResourceApi(apiClient)).thenReturn(commandsResourceApi);
         lenient().when(clouderaManagerRoleLogFetcher.appendRoleStderr(any(), any(), any()))
                 .thenAnswer(invocation -> invocation.getArgument(0));
+    }
+
+    @Test
+    void timeoutEventIsSentForRealCommandId() {
+        underTest.sendTimeoutEvent(new ClouderaManagerCommandPollerObject(new Stack(), apiClient, ID));
+
+        verify(clusterEventService).fireClusterManagerEvent(any(), eq(ResourceEvent.CLUSTER_CM_COMMAND_TIMEOUT), any(), any());
+    }
+
+    @Test
+    void timeoutAndFailureEventsAreNotSentForSyntheticCommandId() {
+        ClouderaManagerCommandPollerObject pollerObject = new ClouderaManagerCommandPollerObject(new Stack(), apiClient, -1L);
+
+        underTest.sendTimeoutEvent(pollerObject);
+        underTest.sendFailureEvent(pollerObject);
+
+        verifyNoInteractions(clusterEventService);
     }
 
     @Test

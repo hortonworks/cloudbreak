@@ -44,6 +44,11 @@ public class ClouderaManagerSingleParcelActivationListenerTask extends AbstractC
     }
 
     @Override
+    public void handleTimeout(ClouderaManagerCommandPollerObject pollerObject) {
+        throwParcelTimeout(pollerObject, "activate");
+    }
+
+    @Override
     protected String getCommandName() {
         return String.format("Activate parcel [%s]", product.getName());
     }

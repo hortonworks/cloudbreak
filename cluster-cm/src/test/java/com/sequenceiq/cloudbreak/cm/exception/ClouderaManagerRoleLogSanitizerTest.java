@@ -10,6 +10,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -676,5 +677,20 @@ class ClouderaManagerRoleLogSanitizerTest {
         SanitizedRoleLog result = underTest.sanitize(input).orElseThrow();
 
         assertThat(result.extract()).isEqualTo("Tue Nov 24 03:00:30 PM UTC 2026");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "https://user:p/ss@host/path, https://user:****@host/path",
+            "https://user:p@ss@host/path, https://user:****@host/path",
+            "no url here, no url here"
+    })
+    void maskUrlCredentialsMasksThePasswordOnly(String input, String expected) {
+        assertThat(ClouderaManagerRoleLogSanitizer.maskUrlCredentials(input)).isEqualTo(expected);
+    }
+
+    @Test
+    void maskUrlCredentialsReturnsNullForNull() {
+        assertThat(ClouderaManagerRoleLogSanitizer.maskUrlCredentials(null)).isNull();
     }
 }

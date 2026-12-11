@@ -3,7 +3,6 @@ package com.sequenceiq.cloudbreak.cm.polling.task;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.Iterator;
-import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -13,7 +12,6 @@ import org.slf4j.LoggerFactory;
 import com.cloudera.api.swagger.HostsResourceApi;
 import com.cloudera.api.swagger.client.ApiException;
 import com.cloudera.api.swagger.model.ApiCommissionState;
-import com.cloudera.api.swagger.model.ApiHealthCheck;
 import com.cloudera.api.swagger.model.ApiHealthSummary;
 import com.cloudera.api.swagger.model.ApiHost;
 import com.cloudera.api.swagger.model.ApiHostList;
@@ -22,6 +20,7 @@ import com.sequenceiq.cloudbreak.cluster.service.ClusterEventService;
 import com.sequenceiq.cloudbreak.cm.client.ClouderaManagerApiPojoFactory;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerBusyPollingGuard;
 import com.sequenceiq.cloudbreak.cm.polling.ClouderaManagerPollerObject;
+import com.sequenceiq.cloudbreak.cm.util.ClouderaManagerHostHealthUtil;
 import com.sequenceiq.cloudbreak.view.InstanceMetadataView;
 
 /**
@@ -32,9 +31,7 @@ import com.sequenceiq.cloudbreak.view.InstanceMetadataView;
 public class ClouderaManagerHostHealthyStatusChecker extends AbstractClouderaManagerApiCheckerTask<ClouderaManagerPollerObject> {
 
     @VisibleForTesting
-    static final String VIEW_TYPE = "FULL";
-
-    private static final String HOST_AGENT_CERTIFICATE_EXPIRY = "HOST_AGENT_CERTIFICATE_EXPIRY";
+    static final String VIEW_TYPE = ClouderaManagerHostHealthUtil.HOST_VIEW_FULL;
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ClouderaManagerHostHealthyStatusChecker.class);
 
@@ -117,21 +114,8 @@ public class ClouderaManagerHostHealthyStatusChecker extends AbstractClouderaMan
             LOGGER.trace("CM info for: [{}]: lastHeatbeat={}, lastHeartbeatInstant={}, healthSummary={}, commissionState={}, maint={}",
                     hostname, apiHost.getLastHeartbeat(), lastHeartBeat, healthSummary, commissionState, inMaintenance);
 
-            if (lastHeartBeat != null && start.isBefore(lastHeartBeat)) {
-                if (healthSummary == ApiHealthSummary.GOOD) {
-                    goodHealthSet.add(hostname);
-                } else if (healthSummary == ApiHealthSummary.CONCERNING) {
-                    List<String> concerningHealthCheckNames = apiHost.getHealthChecks()
-                            .stream()
-                            .filter(apiHealthCheck -> apiHealthCheck.getSummary().equals(ApiHealthSummary.CONCERNING))
-                            .map(ApiHealthCheck::getName)
-                            .toList();
-                    if (concerningHealthCheckNames.size() == 1) {
-                        if (concerningHealthCheckNames.getFirst().equals(HOST_AGENT_CERTIFICATE_EXPIRY)) {
-                            goodHealthSet.add(hostname);
-                        }
-                    }
-                }
+            if (lastHeartBeat != null && start.isBefore(lastHeartBeat) && ClouderaManagerHostHealthUtil.isGoodHealth(apiHost)) {
+                goodHealthSet.add(hostname);
             }
         }
         LOGGER.info("Found good host count={}", goodHealthSet.size());

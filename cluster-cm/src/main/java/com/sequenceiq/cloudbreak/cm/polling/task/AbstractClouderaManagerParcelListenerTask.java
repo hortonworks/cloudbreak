@@ -5,6 +5,7 @@ import static com.sequenceiq.cloudbreak.util.NullUtil.getIfNotNull;
 import java.util.List;
 import java.util.Set;
 
+import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.util.CollectionUtils;
@@ -55,6 +56,48 @@ public abstract class AbstractClouderaManagerParcelListenerTask extends Abstract
         ApiClient apiClient = pollerObject.getApiClient();
         ParcelResourceApi parcelResourceApi = clouderaManagerApiPojoFactory.getParcelResourceApi(apiClient);
         return parcelResourceApi.readParcel(clusterName, product, version);
+    }
+
+    /**
+     * Parcel commands return a synthetic command id, so the timeout message describes the parcel instead of the command.
+     * Subclasses opt in by calling it from handleTimeout.
+     */
+    protected void throwParcelTimeout(ClouderaManagerCommandPollerObject pollerObject, String operation) {
+        ApiParcel apiParcel = null;
+        try {
+            apiParcel = getApiParcel(pollerObject, getClusterName(pollerObject), getProduct(), getVersion());
+        } catch (ApiException | RuntimeException e) {
+            LOGGER.info("Unable to fetch parcel {} {} details for the timed out {}", getProduct(), getVersion(), getCommandName(), e);
+        }
+        StringBuilder message = new StringBuilder(String.format("Operation timed out. Failed to %s parcel %s %s", operation, getProduct(), getVersion()));
+        getTimeoutMinutes(pollerObject).ifPresent(minutes -> message.append(String.format(" within %d minutes", minutes)));
+        message.append('.');
+        if (apiParcel != null) {
+            ApiParcelState state = apiParcel.getState();
+            String progress = state == null ? "" : getProgressDescription(state);
+            message.append(" Parcel stage: ").append(apiParcel.getStage() == null ? "unknown" : apiParcel.getStage());
+            message.append(StringUtils.isBlank(progress) ? "." : ", " + progress + ".");
+        }
+        String hints = getTimeoutHints(apiParcel, pollerObject);
+        if (StringUtils.isNotBlank(hints)) {
+            message.append(' ').append(hints);
+        }
+        message.append(getBusyClusterManagerTimeoutDetails().orElse(""));
+        throw new ClouderaManagerOperationFailedException(message.toString());
+    }
+
+    /**
+     * @return the progress of the operation, or blank when it is not known
+     */
+    protected String getProgressDescription(ApiParcelState state) {
+        return "";
+    }
+
+    /**
+     * @param apiParcel the current parcel, null when it could not be fetched
+     */
+    protected String getTimeoutHints(ApiParcel apiParcel, ClouderaManagerCommandPollerObject pollerObject) {
+        return "";
     }
 
     private void checkErrors(ApiParcel apiParcel) {

@@ -206,6 +206,18 @@ public class ClouderaManagerRoleLogSanitizer {
     }
 
     /**
+     * Masks the password part of the credentials in the URLs of the text, e.g. {@code https://user:****@host/path}.
+     *
+     * @return the masked text, or {@code null} for {@code null}
+     */
+    public static String maskUrlCredentials(String text) {
+        if (text == null) {
+            return null;
+        }
+        return URL_CREDENTIALS.matcher(text).replaceAll("$1" + MASK + "@");
+    }
+
+    /**
      * Redacts secrets from an arbitrary piece of text with exactly the same patterns {@link #sanitize(String)} applies
      * to a role log, so a caller can redact another string (e.g. a failure reason) and compare it against a sanitized
      * extract on equal footing. Never throws: on any error it returns {@value #MASK} rather than risk leaking a secret.
@@ -236,7 +248,7 @@ public class ClouderaManagerRoleLogSanitizer {
         redacted = SECRET_VALUE_SINGLE_QUOTED.matcher(redacted).replaceAll("$1'" + MASK + "'");
         redacted = SECRET_VALUE_BARE.matcher(redacted).replaceAll("$1" + MASK);
         redacted = AnonymizerUtil.anonymize(redacted);
-        redacted = URL_CREDENTIALS.matcher(redacted).replaceAll("$1" + MASK + "@");
+        redacted = maskUrlCredentials(redacted);
         redacted = PWD_PARAM.matcher(redacted).replaceAll("$1" + MASK);
         redacted = TOKEN_ASSIGNMENT.matcher(redacted).replaceAll("$1" + MASK);
         redacted = AUTHORIZATION_HEADER.matcher(redacted).replaceAll("$1" + MASK);

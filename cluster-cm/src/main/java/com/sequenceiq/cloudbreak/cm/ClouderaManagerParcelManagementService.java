@@ -1,12 +1,10 @@
 package com.sequenceiq.cloudbreak.cm;
 
 import static com.sequenceiq.cloudbreak.api.endpoint.v4.common.Status.UPDATE_IN_PROGRESS;
-import static com.sequenceiq.cloudbreak.auth.PaywallCredentialPopulator.ARCHIVE_URL_PATTERN;
 import static java.util.Objects.requireNonNull;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -121,20 +119,15 @@ class ClouderaManagerParcelManagementService {
                 fireCloudbreakEvent(stack, ResourceEvent.CLUSTER_UPGRADE_DOWNLOAD_PARCEL, product);
                 ApiCommand apiCommand = parcelResourceApi.startDownloadCommand(stack.getName(), product.getName(), product.getVersion());
                 ExtendedPollingResult pollingResult = clouderaManagerPollingServiceProvider.startPollingCdpRuntimeParcelDownload(
-                        stack, apiClient, apiCommand.getId(), new ParcelResource(stack.getName(), product.getName(), product.getVersion()));
+                        stack, apiClient, apiCommand.getId(), toParcelResource(stack, product));
                 handlePollingResult(pollingResult.getPollingResult(), "Cluster was terminated while waiting for CDP Runtime Parcel to be downloaded",
-                        isArchiveUrl(product) ? "The upgrade process encountered issues due to the degradation of archive.cloudera.com or the build cache, "
-                                + "resulting in the inability to download the parcels within 120 minutes. "
-                                + "If this issue persists, please contact our Support team for assistance."
-                                : "The upgrade process encountered issues due to the degradation of build-cache.vpc.cloudera.com or the build cache, "
-                                + "resulting in the inability to download the parcels within 120 minutes. "
-                                + "If this issue persists, please contact our Release Engineering team for assistance.");
+                        "Timeout during the CDP Runtime Parcel download.");
             }
         }
     }
 
-    private boolean isArchiveUrl(ClouderaManagerProduct product) {
-        return Optional.ofNullable(product.getParcel()).map(parcel -> ARCHIVE_URL_PATTERN.matcher(parcel).find()).orElse(false);
+    private ParcelResource toParcelResource(StackDtoDelegate stack, ClouderaManagerProduct product) {
+        return new ParcelResource(stack.getName(), product.getName(), product.getVersion(), product.getParcel());
     }
 
     public void distributeParcels(Set<ClouderaManagerProduct> products, ParcelResourceApi parcelResourceApi, ParcelsResourceApi parcelsResourceApi,
@@ -148,7 +141,7 @@ class ClouderaManagerParcelManagementService {
                 fireCloudbreakEvent(stack, ResourceEvent.CLUSTER_UPGRADE_DISTRIBUTE_PARCEL, product);
                 ApiCommand apiCommand = parcelResourceApi.startDistributionCommand(stack.getName(), product.getName(), product.getVersion());
                 ExtendedPollingResult pollingResult = clouderaManagerPollingServiceProvider.startPollingCdpRuntimeParcelDistribute(
-                        stack, apiClient, apiCommand.getId(), new ParcelResource(stack.getName(), product.getName(), product.getVersion()));
+                        stack, apiClient, apiCommand.getId(), toParcelResource(stack, product));
                 handlePollingResult(pollingResult.getPollingResult(), "Cluster was terminated while waiting for CDP Runtime Parcel to be distributed",
                         "Timeout during the updated CDP Runtime Parcel distribution.");
             }

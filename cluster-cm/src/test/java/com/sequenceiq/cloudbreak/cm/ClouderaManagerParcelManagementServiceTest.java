@@ -232,16 +232,10 @@ class ClouderaManagerParcelManagementServiceTest {
                 any(ParcelResource.class));
         verify(clouderaManagerPollingServiceProvider).startPollingCdpRuntimeParcelDownload(eq(stack), eq(apiClient), eq(flinkDownloadCommand.getId()),
                 any(ParcelResource.class));
-        verify(pollingResultErrorHandler, times(1)).handlePollingResult(pollingResult.getPollingResult(),
-                "Cluster was terminated while waiting for CDP Runtime Parcel to be downloaded",
-                "The upgrade process encountered issues due to the degradation of build-cache.vpc.cloudera.com or the build cache, "
-                        + "resulting in the inability to download the parcels within 120 minutes. "
-                        + "If this issue persists, please contact our Release Engineering team for assistance.");
-        verify(pollingResultErrorHandler, times(1)).handlePollingResult(pollingResult.getPollingResult(),
-                "Cluster was terminated while waiting for CDP Runtime Parcel to be downloaded",
-                "The upgrade process encountered issues due to the degradation of archive.cloudera.com or the build cache, "
-                        + "resulting in the inability to download the parcels within 120 minutes. "
-                        + "If this issue persists, please contact our Support team for assistance.");
+        verify(clouderaManagerPollingServiceProvider).startPollingCdpRuntimeParcelDownload(eq(stack), eq(apiClient), eq(cdhDownloadCommand.getId()),
+                eq(new ParcelResource(stack.getName(), CDH, "7.2.15", "http://parcel")));
+        verify(pollingResultErrorHandler, times(2)).handlePollingResult(pollingResult.getPollingResult(),
+                "Cluster was terminated while waiting for CDP Runtime Parcel to be downloaded", "Timeout during the CDP Runtime Parcel download.");
     }
 
     @Test

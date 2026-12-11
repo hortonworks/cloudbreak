@@ -10,10 +10,17 @@ public class ParcelResource {
 
     private String version;
 
-    public ParcelResource(String clusterName, String product, String version) {
+    private String repositoryUrl;
+
+    public ParcelResource(String clusterName, String product, String version, String repositoryUrl) {
         this.clusterName = clusterName;
         this.product = product;
         this.version = version;
+        this.repositoryUrl = repositoryUrl;
+    }
+
+    public String getRepositoryUrl() {
+        return repositoryUrl;
     }
 
     public String getClusterName() {
