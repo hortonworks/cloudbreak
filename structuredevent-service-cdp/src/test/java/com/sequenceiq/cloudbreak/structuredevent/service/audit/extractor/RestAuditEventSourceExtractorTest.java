@@ -24,6 +24,7 @@ class RestAuditEventSourceExtractorTest {
                 Arguments.of("FreeipaService", true),
                 Arguments.of("CloudbreakService", true),
                 Arguments.of("DatahubService", true),
+                Arguments.of("MaintenanceService", true),
                 Arguments.of("Periscope", false),
                 Arguments.of("TheNewestService", false)
         );

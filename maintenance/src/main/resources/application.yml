@@ -97,6 +97,10 @@ spring:
 rest:
   debug: false
 
+cdp.structuredevent:
+  rest:
+    contentlogging: true
+
 cert:
   validation: true
   ignorePreValidation: false

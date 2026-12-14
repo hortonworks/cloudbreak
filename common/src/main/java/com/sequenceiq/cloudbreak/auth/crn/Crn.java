@@ -161,6 +161,7 @@ public class Crn {
         DATAHUB("datahub", NON_ADMIN_SERVICE),
         DATALAKE("datalake", NON_ADMIN_SERVICE),
         EXTERNALIZED_COMPUTE("externalizedcompute", NON_ADMIN_SERVICE),
+        MAINTENANCE("maintenance", NON_ADMIN_SERVICE),
         /**
          * @deprecated {@link #DEX} was replaced by {@link #DE} and is kept here for backward compatibility.
          */
