@@ -13,17 +13,13 @@ import static com.sequenceiq.distrox.api.v1.distrox.model.cluster.kraft.KraftMig
 import static com.sequenceiq.distrox.api.v1.distrox.model.cluster.kraft.KraftMigrationOperationStatus.ZOOKEEPER_TO_KRAFT_MIGRATION_IN_PROGRESS;
 import static com.sequenceiq.distrox.api.v1.distrox.model.cluster.kraft.KraftMigrationOperationStatus.ZOOKEEPER_TO_KRAFT_MIGRATION_TRIGGERABLE;
 
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 import jakarta.inject.Inject;
 
-import org.apache.commons.collections4.CollectionUtils;
 import org.slf4j.Logger;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
@@ -41,9 +37,11 @@ import com.sequenceiq.cloudbreak.core.flow2.stack.sync.StackSyncFlowConfig;
 import com.sequenceiq.cloudbreak.core.flow2.stack.upscale.StackUpscaleConfig;
 import com.sequenceiq.cloudbreak.dto.StackDto;
 import com.sequenceiq.distrox.api.v1.distrox.model.cluster.kraft.KraftMigrationOperationStatus;
+import com.sequenceiq.flow.core.FlowConstants;
 import com.sequenceiq.flow.domain.ClassValue;
 import com.sequenceiq.flow.domain.FlowChainLog;
 import com.sequenceiq.flow.domain.FlowLog;
+import com.sequenceiq.flow.domain.FlowLogIdWithTypeAndTimestamp;
 import com.sequenceiq.flow.domain.StateStatus;
 import com.sequenceiq.flow.service.flowlog.FlowChainLogService;
 import com.sequenceiq.flow.service.flowlog.FlowLogDBService;
@@ -61,8 +59,11 @@ public class KraftMigrationOperationStatusFactory {
             ClassValue.of(ClusterDownscaleFlowConfig.class),
             ClassValue.of(StackDownscaleConfig.class));
 
+    private static final String MIGRATION_FLOW_CHAIN_TYPE = MigrateZookeeperToKraftFlowEventChainFactory.class.getSimpleName();
+
     private static final Logger LOGGER = org.slf4j.LoggerFactory.getLogger(KraftMigrationOperationStatusFactory.class);
 
+    // The failure handling of a flow adds the rows of the failure state and the finished state after the FAILED row
     private static final int NUMBER_OF_LOGS_TO_CHECK_FOR_FAILURE = 3;
 
     @Inject
@@ -71,47 +72,79 @@ public class KraftMigrationOperationStatusFactory {
     @Inject
     private FlowChainLogService flowChainLogService;
 
+    /**
+     * The flow information is used only while a Kraft operation is running, including the gap between the flows of the migration flow chain.
+     * Otherwise the cluster side is the source of truth, so the status does not depend on the retention of the finalized flow logs,
+     * a manual change on the cluster is visible right away, and a failed operation can be restarted based on the state of the cluster.
+     * A running Kraft operation is the last running flow of the stack, because only the termination flows can run in parallel with other flows.
+     * The last flow log of the stack can belong to a request which was rejected by its trigger condition while another flow is running,
+     * so it is used only when no flow is running, to find the gap between the flows of the migration flow chain.
+     */
     public Optional<KraftMigrationOperationStatus> getStatusFromFlowInformation(StackDto stack) {
-        Optional<KraftMigrationOperationStatus> migrationStatus = Optional.empty();
-        List<FlowLog> lastKraftFlowLogs = getMostRecentKraftFlowLastLogs(stack);
-        Optional<FlowLog> lastKraftFlowLog = lastKraftFlowLogs.stream().max(Comparator.comparingLong(FlowLog::getCreated));
-        if (CollectionUtils.isNotEmpty(lastKraftFlowLogs) && lastKraftFlowLog.isPresent()) {
-            FlowLog lastKnownFlowLog = lastKraftFlowLog.get();
-            LOGGER.info("The last flow has been found for Kraft migration calculating status based on that: {}", lastKnownFlowLog);
-            migrationStatus = Optional.of(getStatusFromFlowInformation(lastKnownFlowLog, lastKraftFlowLogs));
+        Optional<FlowLog> lastFlowLog = getLastFlowLogOfRunningFlow(stack.getId()).or(() -> flowLogDBService.getLastFlowLog(stack.getId()));
+        Optional<KraftMigrationOperationStatus> migrationStatus = lastFlowLog.flatMap(this::getStatusOfRunningKraftOperation);
+        if (migrationStatus.isEmpty()) {
+            LOGGER.info("No Kraft operation is running, the status should be calculated based on the cluster. The last flow log: {}",
+                    lastFlowLog.orElse(null));
         }
         return migrationStatus;
     }
 
-    private List<FlowLog> getMostRecentKraftFlowLastLogs(StackDto stackDto) {
-        Long stackId = stackDto.getId();
-        List<FlowLog> kraftFlowLogs = new ArrayList<>(flowLogDBService.findAllByResourceIdAndFlowTypeInOrderByCreatedDesc(stackId, RELATED_FLOW_CONFIGS));
-        flowChainLogService.findLastByResourceIdAndFlowChainTypeOrderByCreatedDesc(stackId,
-                MigrateZookeeperToKraftFlowEventChainFactory.class.getSimpleName()).ifPresent(migrationFlowChain -> {
-                    Set<String> flowChainIds = flowChainLogService.collectRelatedFlowChains(migrationFlowChain).stream()
-                            .map(FlowChainLog::getFlowChainId)
-                            .collect(Collectors.toSet());
-                    Set<String> flowIds = flowLogDBService.getFlowIdsByChainIds(flowChainIds);
-                    List<FlowLog> migrationFlowLogs = flowLogDBService.getFlowLogsByFlowIdsCreatedDesc(flowIds,
-                            PageRequest.of(0, NUMBER_OF_LOGS_TO_CHECK_FOR_FAILURE)).getContent();
-                    LOGGER.debug("The Kraft migration flow chain '{}' has been found, adding the relevant '{}' flow logs",
-                            migrationFlowChain.getFlowChainId(), migrationFlowLogs.size());
-                    kraftFlowLogs.addAll(migrationFlowLogs);
-                });
+    private Optional<FlowLog> getLastFlowLogOfRunningFlow(Long stackId) {
+        return flowLogDBService.findAllRunningFlowsByResourceId(stackId).stream()
+                .max(Comparator.comparing(FlowLogIdWithTypeAndTimestamp::getCreated))
+                .flatMap(runningFlow -> flowLogDBService.findFirstByFlowIdOrderByCreatedDesc(runningFlow.getFlowId()));
+    }
 
-        return kraftFlowLogs.stream()
-                .sorted(Comparator.comparingLong(FlowLog::getCreated).reversed())
-                .limit(NUMBER_OF_LOGS_TO_CHECK_FOR_FAILURE)
-                .toList();
+    private Optional<KraftMigrationOperationStatus> getStatusOfRunningKraftOperation(FlowLog lastFlowLog) {
+        Optional<KraftMigrationOperationStatus> migrationStatus = Optional.empty();
+        boolean lastFlowLogFinalized = Optional.ofNullable(lastFlowLog.getFinalized()).orElse(false);
+        if (!lastFlowLogFinalized && isKraftFlow(lastFlowLog)) {
+            migrationStatus = Optional.of(getStatusFromFlowInformation(lastFlowLog, isFlowFailed(lastFlowLog)));
+        } else if (lastFlowLogFinalized && isMigrationFlowChainContinuing(lastFlowLog)) {
+            migrationStatus = Optional.of(getStatusFromFlowInformation(lastFlowLog, false));
+        }
+        migrationStatus.ifPresent(status -> LOGGER.info("A Kraft operation is running, the status is {} based on the last flow log: {}", status,
+                lastFlowLog));
+        return migrationStatus;
+    }
+
+    // The finalization and the rollback are standalone flows, the other flows run in the migration flow chain, which nests the upscale flow chain
+    private boolean isKraftFlow(FlowLog flowLog) {
+        return RELATED_FLOW_CONFIGS.contains(flowLog.getFlowType()) || !getMigrationFlowChains(flowLog).isEmpty();
+    }
+
+    // Between two flows of the migration flow chain the finished flow is finalized while the chain still has events in its queue.
+    // The stack status does not tell it, e.g. the configuration flow sets AVAILABLE before the next flow starts.
+    // A failed flow drops the chain, but the saved queue of the chain is kept.
+    private boolean isMigrationFlowChainContinuing(FlowLog lastFlowLog) {
+        if (FlowConstants.FINISHED_STATE.equals(lastFlowLog.getCurrentState())) {
+            List<FlowChainLog> migrationFlowChains = getMigrationFlowChains(lastFlowLog);
+            return !migrationFlowChains.isEmpty() && flowChainLogService.hasEventInFlowChainQueue(migrationFlowChains) && !isFlowFailed(lastFlowLog);
+        }
+        return false;
+    }
+
+    private List<FlowChainLog> getMigrationFlowChains(FlowLog flowLog) {
+        List<FlowChainLog> relatedFlowChains = Optional.ofNullable(flowLog.getFlowChainId())
+                .flatMap(flowChainLogService::findFirstByFlowChainIdOrderByCreatedDesc)
+                .map(flowChainLogService::collectRelatedFlowChains)
+                .orElse(List.of());
+        boolean migrationFlowChain = relatedFlowChains.stream().anyMatch(flowChain -> MIGRATION_FLOW_CHAIN_TYPE.equals(flowChain.getFlowChainType()));
+        return migrationFlowChain ? relatedFlowChains : List.of();
+    }
+
+    private boolean isFlowFailed(FlowLog lastFlowLog) {
+        return flowLogDBService.getFlowLogsByFlowIdsCreatedDesc(Set.of(lastFlowLog.getFlowId()), PageRequest.of(0, NUMBER_OF_LOGS_TO_CHECK_FOR_FAILURE))
+                .getContent()
+                .stream()
+                .anyMatch(log -> StateStatus.FAILED.equals(log.getStateStatus()));
     }
 
     @SuppressWarnings("checkstyle:CyclomaticComplexity")
-    private KraftMigrationOperationStatus getStatusFromFlowInformation(FlowLog lastKnownFlowLog, List<FlowLog> mostRecentKraftFlowLogs) {
+    private KraftMigrationOperationStatus getStatusFromFlowInformation(FlowLog lastKnownFlowLog, boolean lastFlowFailed) {
         Class<?> flowType = Optional.ofNullable(lastKnownFlowLog.getFlowType()).map(ClassValue::getClassValue).orElse(null);
         boolean lastFlowLogFinalized = Optional.ofNullable(lastKnownFlowLog.getFinalized()).orElse(false);
-        boolean lastFlowFailed = mostRecentKraftFlowLogs.stream()
-                .filter(log -> Objects.equals(lastKnownFlowLog.getFlowId(), log.getFlowId()))
-                .anyMatch(log -> StateStatus.FAILED.equals(log.getStateStatus()));
         return switch (flowType) {
             case null -> NOT_APPLICABLE;
 
@@ -147,14 +180,17 @@ public class KraftMigrationOperationStatusFactory {
             case Class<?> c when c ==
                     MigrateZookeeperToKraftRollbackFlowConfig.class -> ROLLBACK_ZOOKEEPER_TO_KRAFT_MIGRATION_IN_PROGRESS;
 
-            default -> NOT_APPLICABLE;
+            // Other flows of the migration flow chain, e.g. the Data Lake reachability validation of the nested upscale flow chain
+            default -> lastFlowFailed ? ZOOKEEPER_TO_KRAFT_MIGRATION_FAILED : ZOOKEEPER_TO_KRAFT_MIGRATION_IN_PROGRESS;
         };
     }
 
     public KraftMigrationOperationStatus getStatusFromClusterKRaftMigrationStatus(KraftMigrationStatus kraftMigrationStatus) {
         return switch (kraftMigrationStatus) {
-            case ZOOKEEPER_INSTALLED -> ZOOKEEPER_TO_KRAFT_MIGRATION_TRIGGERABLE;
-            case PRE_MIGRATION, BROKERS_IN_MIGRATION -> ZOOKEEPER_TO_KRAFT_MIGRATION_IN_PROGRESS;
+            // Without a running migration flow PRE_MIGRATION means the migration can be (re)started, e.g. the CM rollback keeps the KRaft migration flag
+            case ZOOKEEPER_INSTALLED, PRE_MIGRATION -> ZOOKEEPER_TO_KRAFT_MIGRATION_TRIGGERABLE;
+            // Without a running migration flow the CM migration command failed midway, it can be continued only after a rollback
+            case BROKERS_IN_MIGRATION -> ZOOKEEPER_TO_KRAFT_MIGRATION_FAILED;
             case KRAFT_INSTALLED -> FINALIZE_ZOOKEEPER_TO_KRAFT_MIGRATION_COMPLETE;
             case BROKERS_IN_KRAFT -> ZOOKEEPER_TO_KRAFT_MIGRATION_COMPLETE;
             default -> NOT_APPLICABLE;

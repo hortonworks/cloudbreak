@@ -19,6 +19,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.base.InstanceStatus;
 import com.sequenceiq.cloudbreak.cloud.model.CloudPlatformVariant;
 import com.sequenceiq.cloudbreak.common.event.Selectable;
 import com.sequenceiq.cloudbreak.core.flow2.cluster.migration.kraft.event.MigrateZookeeperToKraftConfigurationTriggerEvent;
@@ -63,7 +64,7 @@ class MigrateZookeeperToKraftFlowEventChainFactoryTest {
         Queue<Selectable> restrainedQueueData = new ConcurrentLinkedQueue<>(queue);
         assertEquals(3, queue.size());
         checkEventIsKraftConfiguration(queue.poll());
-        checkEventIsStackAndClusterUpscale(queue.poll());
+        checkEventIsStackAndClusterUpscale(queue.poll(), 3);
         checkEventIsKraftMigration(queue.poll(), false, true);
         flowTriggerEventQueue.getQueue().addAll(restrainedQueueData);
 
@@ -94,6 +95,30 @@ class MigrateZookeeperToKraftFlowEventChainFactoryTest {
         FlowChainConfigGraphGeneratorUtil.generateFor(underTest, FLOW_CONFIGS_PACKAGE, flowTriggerEventQueue, "ZOOKEEPER_TO_KRAFT_MIGRATION");
     }
 
+    // The migration is rejected while a KRaft node is failed, the removed failed nodes are terminated, so the chain upscales again
+    @Test
+    void testCreateFlowTriggerEventQueueUpscalesTheRemovedKraftNodes() {
+        Stack stack = new Stack();
+        InstanceGroup instanceGroup = new InstanceGroup();
+        instanceGroup.setGroupName("kraft");
+        InstanceMetaData removedInstance = new InstanceMetaData();
+        removedInstance.setInstanceStatus(InstanceStatus.TERMINATED);
+        removedInstance.setTerminationDate(1L);
+        instanceGroup.setInstanceMetaData(Set.of(healthyInstance(), healthyInstance(), removedInstance));
+        stack.setInstanceGroups(Set.of(instanceGroup));
+        when(stackService.getByIdWithLists(0L)).thenReturn(stack);
+        when(stackService.getPlatformVariantByStackId(0L)).thenReturn(new CloudPlatformVariant("AWS", "AWS_NATIVE"));
+        MigrateZookeeperToKraftFlowChainTriggerEvent triggerEvent = new MigrateZookeeperToKraftFlowChainTriggerEvent(
+                FlowChainTriggers.MIGRATE_ZOOKEEPER_TO_KRAFT_CHAIN_TRIGGER_EVENT, 0L);
+
+        Queue<Selectable> queue = underTest.createFlowTriggerEventQueue(triggerEvent).getQueue();
+
+        assertEquals(3, queue.size());
+        checkEventIsKraftConfiguration(queue.poll());
+        checkEventIsStackAndClusterUpscale(queue.poll(), 1);
+        checkEventIsKraftMigration(queue.poll(), false, true);
+    }
+
     @Test
     void testCreateFlowTriggerEventQueueWhenKraftHostGroupNotPresent() {
         Stack stack = new Stack();
@@ -112,18 +137,24 @@ class MigrateZookeeperToKraftFlowEventChainFactoryTest {
         checkEventIsKraftMigration(queue.poll(), false, false);
     }
 
+    private InstanceMetaData healthyInstance() {
+        InstanceMetaData instance = new InstanceMetaData();
+        instance.setInstanceStatus(InstanceStatus.SERVICES_HEALTHY);
+        return instance;
+    }
+
     private void checkEventIsKraftConfiguration(Selectable event) {
         assertEquals(START_MIGRATE_ZOOKEEPER_TO_KRAFT_CONFIGURATION_VALIDATION_EVENT.selector(), event.selector());
         assertInstanceOf(MigrateZookeeperToKraftConfigurationTriggerEvent.class, event);
         assertEquals(0L, event.getResourceId());
     }
 
-    private void checkEventIsStackAndClusterUpscale(Selectable event) {
+    private void checkEventIsStackAndClusterUpscale(Selectable event, int expectedAdjustment) {
         assertEquals(FULL_UPSCALE_TRIGGER_EVENT, event.selector());
         assertInstanceOf(StackAndClusterUpscaleTriggerEvent.class, event);
         assertEquals(0L, event.getResourceId());
         StackAndClusterUpscaleTriggerEvent upscaleEvent = (StackAndClusterUpscaleTriggerEvent) event;
-        assertEquals(Map.of("kraft", 3), (upscaleEvent.getHostGroupsWithAdjustment()));
+        assertEquals(Map.of("kraft", expectedAdjustment), (upscaleEvent.getHostGroupsWithAdjustment()));
     }
 
     private void checkEventIsKraftMigration(Selectable event, boolean staleConfigsOnly, boolean kraftHostGroupPresent) {

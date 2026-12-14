@@ -2,6 +2,7 @@ package com.sequenceiq.cloudbreak.service.migration.kraft;
 
 import static com.sequenceiq.cloudbreak.api.endpoint.v4.common.DetailedStackStatus.ZOOKEEPER_TO_KRAFT_MIGRATION_VALIDATION_IN_PROGRESS;
 
+import java.util.List;
 import java.util.Optional;
 
 import jakarta.inject.Inject;
@@ -70,6 +71,26 @@ public class KraftMigrationService {
             KraftMigrationStatus kraftMigrationStatus = getKraftMigrationStatus(stack, kraftMigrationSupported);
             LOGGER.info("Calculating status based on cluster configs migration status: {}", kraftMigrationStatus);
             migrationOperationStatus = migrationOperationStatusFactory.getStatusFromClusterKRaftMigrationStatus(kraftMigrationStatus);
+            migrationOperationStatus = getStatusIfKraftInstancesFailed(stack, kraftMigrationStatus, migrationOperationStatus);
+        }
+        return migrationOperationStatus;
+    }
+
+    // A failed KRaft upscale leaves the stack available, but the migration can be started only after the failed KRaft nodes are repaired or removed.
+    // The migration flow chain configures the KRaft migration before it upscales the KRaft nodes, so the migration failed only in PRE_MIGRATION.
+    // In ZOOKEEPER_INSTALLED no migration was started, e.g. a manual KRaft upscale failed, so the migration is not applicable until the repair.
+    private KraftMigrationOperationStatus getStatusIfKraftInstancesFailed(StackDto stack, KraftMigrationStatus kraftMigrationStatus,
+            KraftMigrationOperationStatus migrationOperationStatus) {
+        if (migrationOperationStatus == KraftMigrationOperationStatus.ZOOKEEPER_TO_KRAFT_MIGRATION_TRIGGERABLE) {
+            List<String> failedKraftInstances = zookeeperToKraftMigrationValidator.getFailedKraftInstances(stack);
+            if (!failedKraftInstances.isEmpty()) {
+                KraftMigrationOperationStatus statusWithFailedKraftInstances = kraftMigrationStatus == KraftMigrationStatus.PRE_MIGRATION
+                        ? KraftMigrationOperationStatus.ZOOKEEPER_TO_KRAFT_MIGRATION_FAILED
+                        : KraftMigrationOperationStatus.NOT_APPLICABLE;
+                LOGGER.info("The Kraft migration is not triggerable, because the following KRaft nodes have failed: {}. Cluster migration status: {}, "
+                        + "operation status: {}", failedKraftInstances, kraftMigrationStatus, statusWithFailedKraftInstances);
+                return statusWithFailedKraftInstances;
+            }
         }
         return migrationOperationStatus;
     }

@@ -19,10 +19,8 @@ import com.sequenceiq.cloudbreak.core.flow2.cluster.migration.kraft.event.Migrat
 import com.sequenceiq.cloudbreak.dto.StackDto;
 import com.sequenceiq.cloudbreak.eventbus.Event;
 import com.sequenceiq.cloudbreak.message.FlowMessageService;
-import com.sequenceiq.cloudbreak.service.migration.kraft.KraftMigrationOperationStatusFactory;
 import com.sequenceiq.cloudbreak.service.migration.kraft.KraftMigrationService;
 import com.sequenceiq.cloudbreak.service.stack.StackDtoService;
-import com.sequenceiq.distrox.api.v1.distrox.model.cluster.kraft.KraftMigrationOperationStatus;
 import com.sequenceiq.flow.reactor.api.handler.ExceptionCatcherEventHandler;
 import com.sequenceiq.flow.reactor.api.handler.HandlerEvent;
 
@@ -35,9 +33,6 @@ public class MigrateZookeeperToKraftRollbackValidationHandler extends ExceptionC
 
     @Inject
     private KraftMigrationService kraftMigrationService;
-
-    @Inject
-    private KraftMigrationOperationStatusFactory kraftMigrationOperationStatusFactory;
 
     @Inject
     private FlowMessageService flowMessageService;
@@ -54,14 +49,11 @@ public class MigrateZookeeperToKraftRollbackValidationHandler extends ExceptionC
         StackDto stack = stackDtoService.getById(stackId);
         try {
             KraftMigrationStatus kraftMigrationStatus = kraftMigrationService.getKraftMigrationStatus(stack);
-            boolean rollbackCompleted = kraftMigrationOperationStatusFactory.getStatusFromFlowInformation(stack)
-                    .filter(KraftMigrationOperationStatus.ROLLBACK_ZOOKEEPER_TO_KRAFT_MIGRATION_COMPLETE::equals)
-                    .isPresent();
             boolean statusIsNotRollbackable = KraftMigrationStatus.ZOOKEEPER_INSTALLED.equals(kraftMigrationStatus)
                     || KraftMigrationStatus.KRAFT_INSTALLED.equals(kraftMigrationStatus);
-            if (rollbackCompleted || statusIsNotRollbackable) {
-                String skipReason = String.format("Skipping rollback Zookeeper to KRaft migration because rollback is executed recently or it is not in a" +
-                        " rollbackable state: [rollbackCompleted=%s], [statusIsNotRollbackable=%s]", rollbackCompleted, statusIsNotRollbackable);
+            if (statusIsNotRollbackable) {
+                String skipReason = String.format("Skipping rollback Zookeeper to KRaft migration because it is not in a rollbackable state: %s",
+                        kraftMigrationStatus);
                 LOGGER.debug(skipReason);
                 flowMessageService.fireEventAndLog(stackId, AVAILABLE.name(), CLUSTER_KRAFT_MIGRATION_ROLLBACK_SKIPPED_EVENT, skipReason);
                 return new MigrateZookeeperToKraftRollbackEvent(FINISH_ROLLBACK_ZOOKEEPER_TO_KRAFT_MIGRATION_EVENT.name(), stackId);

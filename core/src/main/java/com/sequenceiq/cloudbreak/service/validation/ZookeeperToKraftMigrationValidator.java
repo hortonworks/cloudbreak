@@ -1,5 +1,8 @@
 package com.sequenceiq.cloudbreak.service.validation;
 
+import static com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.base.InstanceStatus.SERVICES_HEALTHY;
+import static com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.base.InstanceStatus.SERVICES_RUNNING;
+import static com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.base.InstanceStatus.SERVICES_UNHEALTHY;
 import static com.sequenceiq.cloudbreak.auth.altus.model.Entitlement.CDP_ENABLE_ZOOKEEPER_TO_KRAFT_MIGRATION;
 import static com.sequenceiq.cloudbreak.cluster.status.KraftMigrationStatus.BROKERS_IN_MIGRATION;
 import static com.sequenceiq.cloudbreak.cluster.status.KraftMigrationStatus.NOT_APPLICABLE;
@@ -17,6 +20,7 @@ import java.util.function.Predicate;
 
 import org.springframework.stereotype.Component;
 
+import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.base.InstanceStatus;
 import com.sequenceiq.cloudbreak.auth.altus.EntitlementService;
 import com.sequenceiq.cloudbreak.cloud.model.ClouderaManagerProduct;
 import com.sequenceiq.cloudbreak.cluster.service.ClouderaManagerProductsProvider;
@@ -34,6 +38,10 @@ public class ZookeeperToKraftMigrationValidator {
 
     private static final Set<KraftMigrationStatus> INVALID_KRAFT_MIGRATION_FINALIZATION_STATUSES = Set.of(ZOOKEEPER_INSTALLED, PRE_MIGRATION,
             BROKERS_IN_MIGRATION, NOT_APPLICABLE);
+
+    private static final String KRAFT_HOST_GROUP_NAME = "kraft";
+
+    private static final Set<InstanceStatus> INSTANCE_STATUSES_WITH_INSTALLED_SERVICES = Set.of(SERVICES_RUNNING, SERVICES_HEALTHY, SERVICES_UNHEALTHY);
 
     private final EntitlementService entitlementService;
 
@@ -89,6 +97,24 @@ public class ZookeeperToKraftMigrationValidator {
             throw new BadRequestException("Zookeeper to KRaft migration is supported only for Cloudera Runtime version "
                     + CLOUDERA_STACK_VERSION_7_3_2_10000.getVersion() + " or higher. Current Cloudera Runtime version is: " + cdhVersion);
         }
+    }
+
+    // The migration flow chain upscales the KRaft host group only if it has fewer than 3 instances which are not terminated,
+    // so the KRaft controller would be missing on a failed instance, e.g. an ORCHESTRATION_FAILED or ZOMBIE instance after a failed upscale
+    public void validateKraftInstancesForMigration(StackDto stack) {
+        List<String> failedKraftInstances = getFailedKraftInstances(stack);
+        if (!failedKraftInstances.isEmpty()) {
+            throw new BadRequestException(String.format("Zookeeper to KRaft migration cannot be started, because the following KRaft nodes have failed: %s. "
+                    + "Please repair or remove them before the migration.", String.join(", ", failedKraftInstances)));
+        }
+    }
+
+    public List<String> getFailedKraftInstances(StackDto stack) {
+        return stack.getAllNotTerminatedInstanceMetaData().stream()
+                .filter(instance -> KRAFT_HOST_GROUP_NAME.equalsIgnoreCase(instance.getInstanceGroupName()))
+                .filter(instance -> !INSTANCE_STATUSES_WITH_INSTALLED_SERVICES.contains(instance.getInstanceStatus()))
+                .map(instance -> Optional.ofNullable(instance.getDiscoveryFQDN()).orElseGet(instance::getInstanceId))
+                .toList();
     }
 
     public boolean isMigrationFromZookeeperToKraftSupported(StackDto stack, String accountId) {

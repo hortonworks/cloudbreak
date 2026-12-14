@@ -792,6 +792,7 @@ public class StackOperationService {
         MDCBuilder.buildMdcContext(stack);
         zookeeperToKraftMigrationValidator.validateZookeeperToKraftMigrationEligibility(stack, accountId);
         zookeeperToKraftMigrationValidator.validateZookeeperToKraftMigrationRuntimeVersion(stack);
+        zookeeperToKraftMigrationValidator.validateKraftInstancesForMigration(stack);
         return flowManager.triggerZookeeperToKraftMigration(stack.getId());
     }
 

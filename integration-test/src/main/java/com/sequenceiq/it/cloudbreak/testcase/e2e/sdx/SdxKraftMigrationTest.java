@@ -1,7 +1,6 @@
 package com.sequenceiq.it.cloudbreak.testcase.e2e.sdx;
 
 import static com.sequenceiq.distrox.api.v1.distrox.model.cluster.kraft.KraftMigrationOperationStatus.FINALIZE_ZOOKEEPER_TO_KRAFT_MIGRATION_COMPLETE;
-import static com.sequenceiq.distrox.api.v1.distrox.model.cluster.kraft.KraftMigrationOperationStatus.ROLLBACK_ZOOKEEPER_TO_KRAFT_MIGRATION_COMPLETE;
 import static com.sequenceiq.distrox.api.v1.distrox.model.cluster.kraft.KraftMigrationOperationStatus.ZOOKEEPER_TO_KRAFT_MIGRATION_COMPLETE;
 import static com.sequenceiq.distrox.api.v1.distrox.model.cluster.kraft.KraftMigrationOperationStatus.ZOOKEEPER_TO_KRAFT_MIGRATION_TRIGGERABLE;
 
@@ -53,7 +52,7 @@ public class SdxKraftMigrationTest extends PreconditionSdxE2ETest {
                 .when(sdxTestClient.rollbackKraftMigration())
                 .await(SdxClusterStatusResponse.RUNNING)
                 .awaitForHealthyInstances()
-                .when(sdxTestClient.validateKraftMigrationStatus(ROLLBACK_ZOOKEEPER_TO_KRAFT_MIGRATION_COMPLETE.name()))
+                .when(sdxTestClient.validateKraftMigrationStatus(ZOOKEEPER_TO_KRAFT_MIGRATION_TRIGGERABLE.name()))
                 .when(sdxTestClient.startKraftMigration())
                 .await(SdxClusterStatusResponse.RUNNING)
                 .awaitForHealthyInstances()

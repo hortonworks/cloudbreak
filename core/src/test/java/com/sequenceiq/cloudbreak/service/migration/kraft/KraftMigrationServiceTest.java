@@ -165,6 +165,50 @@ class KraftMigrationServiceTest {
         assertEquals(KraftMigrationStatus.ZOOKEEPER_INSTALLED, underTest.getKraftMigrationStatus(stack));
     }
 
+    @ParameterizedTest
+    @MethodSource("failedKraftNodesStatusResponseParameters")
+    void testGetKraftMigrationStatusResponseWhenKraftNodesFailed(KraftMigrationStatus clusterMigrationStatus,
+            KraftMigrationOperationStatus expectedOperationStatus) {
+        StackDto stack = setupStack(STACK_ID, Status.AVAILABLE);
+        ClusterApi clusterApi = mock(ClusterApi.class);
+        ClusterKraftMigrationStatusService clusterKraftMigrationStatusService = mock(ClusterKraftMigrationStatusService.class);
+        when(zookeeperToKraftMigrationValidator.isKraftMigrationStatusSupported(stack, stack.getAccountId())).thenReturn(true);
+        when(clusterApiConnectors.getConnector(stack)).thenReturn(clusterApi);
+        when(clusterApi.clusterKraftMigrationStatusService()).thenReturn(clusterKraftMigrationStatusService);
+        when(clusterKraftMigrationStatusService.getKraftMigrationStatus()).thenReturn(clusterMigrationStatus);
+        when(operationStatusFactory.getStatusFromFlowInformation(stack)).thenReturn(Optional.empty());
+        when(operationStatusFactory.getStatusFromClusterKRaftMigrationStatus(clusterMigrationStatus))
+                .thenReturn(ZOOKEEPER_TO_KRAFT_MIGRATION_TRIGGERABLE);
+        when(zookeeperToKraftMigrationValidator.getFailedKraftInstances(stack)).thenReturn(List.of("kraft0.example.com"));
+
+        KraftMigrationStatusResponse response = underTest.getKraftMigrationStatusResponse(stack);
+
+        assertEquals(expectedOperationStatus.name(), response.getKraftMigrationStatus());
+        assertEquals(NO_ACTION.name(), response.getRecommendedAction());
+        assertEquals(false, response.isKraftMigrationRequired());
+        verify(zookeeperToKraftMigrationValidator, never()).isZookeeperToKRaftMigrationSupportedForRuntimeVersion(stack);
+    }
+
+    @Test
+    void testGetKraftMigrationStatusResponseChecksTheKraftNodesOnlyWhenTheMigrationIsTriggerable() {
+        StackDto stack = setupStack(STACK_ID, Status.AVAILABLE);
+        ClusterApi clusterApi = mock(ClusterApi.class);
+        ClusterKraftMigrationStatusService clusterKraftMigrationStatusService = mock(ClusterKraftMigrationStatusService.class);
+        when(zookeeperToKraftMigrationValidator.isKraftMigrationStatusSupported(stack, stack.getAccountId())).thenReturn(true);
+        when(clusterApiConnectors.getConnector(stack)).thenReturn(clusterApi);
+        when(clusterApi.clusterKraftMigrationStatusService()).thenReturn(clusterKraftMigrationStatusService);
+        when(clusterKraftMigrationStatusService.getKraftMigrationStatus()).thenReturn(KraftMigrationStatus.BROKERS_IN_KRAFT);
+        when(operationStatusFactory.getStatusFromFlowInformation(stack)).thenReturn(Optional.empty());
+        when(operationStatusFactory.getStatusFromClusterKRaftMigrationStatus(KraftMigrationStatus.BROKERS_IN_KRAFT))
+                .thenReturn(ZOOKEEPER_TO_KRAFT_MIGRATION_COMPLETE);
+
+        KraftMigrationStatusResponse response = underTest.getKraftMigrationStatusResponse(stack);
+
+        assertEquals(ZOOKEEPER_TO_KRAFT_MIGRATION_COMPLETE.name(), response.getKraftMigrationStatus());
+        assertEquals(FINALIZE.name(), response.getRecommendedAction());
+        verify(zookeeperToKraftMigrationValidator, never()).getFailedKraftInstances(stack);
+    }
+
     @Test
     void testGetKraftMigrationStatusIsNotApplicableWhileAnotherOperationIsInProgress() {
         StackDto stack = setupStack(STACK_ID, Status.UPDATE_IN_PROGRESS);
@@ -255,8 +299,16 @@ class KraftMigrationServiceTest {
                 Arguments.of(minimumRuntime, KraftMigrationStatus.ZOOKEEPER_INSTALLED, true, ZOOKEEPER_TO_KRAFT_MIGRATION_TRIGGERABLE, MIGRATE),
                 Arguments.of(olderRuntime, KraftMigrationStatus.BROKERS_IN_KRAFT, false, ZOOKEEPER_TO_KRAFT_MIGRATION_COMPLETE, FINALIZE),
                 Arguments.of(olderRuntime, KraftMigrationStatus.BROKERS_IN_KRAFT, true, ZOOKEEPER_TO_KRAFT_MIGRATION_COMPLETE, FINALIZE),
-                Arguments.of(olderRuntime, KraftMigrationStatus.BROKERS_IN_MIGRATION, false, ZOOKEEPER_TO_KRAFT_MIGRATION_IN_PROGRESS, NO_ACTION),
-                Arguments.of(olderRuntime, KraftMigrationStatus.BROKERS_IN_MIGRATION, true, ZOOKEEPER_TO_KRAFT_MIGRATION_IN_PROGRESS, NO_ACTION)
+                Arguments.of(olderRuntime, KraftMigrationStatus.BROKERS_IN_MIGRATION, false, ZOOKEEPER_TO_KRAFT_MIGRATION_FAILED, NO_ACTION),
+                Arguments.of(olderRuntime, KraftMigrationStatus.BROKERS_IN_MIGRATION, true, ZOOKEEPER_TO_KRAFT_MIGRATION_FAILED, NO_ACTION)
+        );
+    }
+
+    // The migration flow chain configures the KRaft migration before the KRaft upscale, so ZOOKEEPER_INSTALLED means no migration was started
+    private static Stream<Arguments> failedKraftNodesStatusResponseParameters() {
+        return Stream.of(
+                Arguments.of(KraftMigrationStatus.PRE_MIGRATION, ZOOKEEPER_TO_KRAFT_MIGRATION_FAILED),
+                Arguments.of(KraftMigrationStatus.ZOOKEEPER_INSTALLED, NOT_APPLICABLE)
         );
     }
 
@@ -281,8 +333,8 @@ class KraftMigrationServiceTest {
                 Arguments.of(KraftMigrationStatus.ZOOKEEPER_INSTALLED, true, MIGRATE, true, Status.AVAILABLE, ZOOKEEPER_TO_KRAFT_MIGRATION_TRIGGERABLE),
                 Arguments.of(KraftMigrationStatus.NOT_APPLICABLE, true, NO_ACTION, false, Status.UPDATE_IN_PROGRESS, NOT_APPLICABLE),
                 Arguments.of(KraftMigrationStatus.NOT_APPLICABLE, true, NO_ACTION, false, Status.UPDATE_FAILED, NOT_APPLICABLE),
-                Arguments.of(KraftMigrationStatus.PRE_MIGRATION, true, NO_ACTION, false, Status.AVAILABLE, ZOOKEEPER_TO_KRAFT_MIGRATION_IN_PROGRESS),
-                Arguments.of(KraftMigrationStatus.BROKERS_IN_MIGRATION, true, NO_ACTION, false, Status.AVAILABLE, ZOOKEEPER_TO_KRAFT_MIGRATION_IN_PROGRESS),
+                Arguments.of(KraftMigrationStatus.PRE_MIGRATION, true, MIGRATE, true, Status.AVAILABLE, ZOOKEEPER_TO_KRAFT_MIGRATION_TRIGGERABLE),
+                Arguments.of(KraftMigrationStatus.BROKERS_IN_MIGRATION, true, NO_ACTION, false, Status.AVAILABLE, ZOOKEEPER_TO_KRAFT_MIGRATION_FAILED),
                 Arguments.of(KraftMigrationStatus.BROKERS_IN_KRAFT, true, FINALIZE, false, Status.AVAILABLE, ZOOKEEPER_TO_KRAFT_MIGRATION_COMPLETE),
                 Arguments.of(KraftMigrationStatus.KRAFT_INSTALLED, true, FINALIZE, false, Status.AVAILABLE, ZOOKEEPER_TO_KRAFT_MIGRATION_COMPLETE)
         );

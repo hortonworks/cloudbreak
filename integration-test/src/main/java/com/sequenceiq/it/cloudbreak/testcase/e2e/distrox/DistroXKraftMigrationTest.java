@@ -1,9 +1,8 @@
 package com.sequenceiq.it.cloudbreak.testcase.e2e.distrox;
 
 import static com.sequenceiq.distrox.api.v1.distrox.model.cluster.kraft.KraftMigrationOperationStatus.FINALIZE_ZOOKEEPER_TO_KRAFT_MIGRATION_COMPLETE;
-import static com.sequenceiq.distrox.api.v1.distrox.model.cluster.kraft.KraftMigrationOperationStatus.ROLLBACK_ZOOKEEPER_TO_KRAFT_MIGRATION_COMPLETE;
+import static com.sequenceiq.distrox.api.v1.distrox.model.cluster.kraft.KraftMigrationOperationStatus.NOT_APPLICABLE;
 import static com.sequenceiq.distrox.api.v1.distrox.model.cluster.kraft.KraftMigrationOperationStatus.ZOOKEEPER_TO_KRAFT_MIGRATION_COMPLETE;
-import static com.sequenceiq.distrox.api.v1.distrox.model.cluster.kraft.KraftMigrationOperationStatus.ZOOKEEPER_TO_KRAFT_MIGRATION_FAILED;
 import static com.sequenceiq.distrox.api.v1.distrox.model.cluster.kraft.KraftMigrationOperationStatus.ZOOKEEPER_TO_KRAFT_MIGRATION_TRIGGERABLE;
 import static com.sequenceiq.it.cloudbreak.cloud.HostGroupType.KRAFT;
 
@@ -86,7 +85,7 @@ public class DistroXKraftMigrationTest extends AbstractE2EWithReusableResourcesT
                 .when(distroXTestClient.rollbackKraftMigration())
                 .await(STACK_AVAILABLE)
                 .awaitForHealthyInstances()
-                .when(distroXTestClient.validateKraftMigrationStatus(ROLLBACK_ZOOKEEPER_TO_KRAFT_MIGRATION_COMPLETE.name()))
+                .when(distroXTestClient.validateKraftMigrationStatus(ZOOKEEPER_TO_KRAFT_MIGRATION_TRIGGERABLE.name()))
                 .when(distroXTestClient.startKraftMigration())
                 .await(STACK_AVAILABLE)
                 .awaitForHealthyInstances()
@@ -119,7 +118,7 @@ public class DistroXKraftMigrationTest extends AbstractE2EWithReusableResourcesT
                 .when(distroXTestClient.rollbackKraftMigration())
                 .await(STACK_AVAILABLE)
                 .awaitForHealthyInstances()
-                .when(distroXTestClient.validateKraftMigrationStatus(ROLLBACK_ZOOKEEPER_TO_KRAFT_MIGRATION_COMPLETE.name()))
+                .when(distroXTestClient.validateKraftMigrationStatus(ZOOKEEPER_TO_KRAFT_MIGRATION_TRIGGERABLE.name()))
                 .when(distroXTestClient.startKraftMigration())
                 .await(STACK_AVAILABLE)
                 .awaitForHealthyInstances()
@@ -155,7 +154,7 @@ public class DistroXKraftMigrationTest extends AbstractE2EWithReusableResourcesT
                     return testDto;
                 })
                 .await(NODE_FAILURE, RunningParameter.emptyRunningParameter().withoutWaitForFlow())
-                .when(distroXTestClient.validateKraftMigrationStatus(ZOOKEEPER_TO_KRAFT_MIGRATION_FAILED.name()))
+                .when(distroXTestClient.validateKraftMigrationStatus(NOT_APPLICABLE.name()))
                 .when(distroXTestClient.repair(KRAFT))
                 .await(STACK_AVAILABLE)
                 .when(distroXTestClient.startKraftMigration())

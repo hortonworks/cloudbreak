@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -21,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -28,6 +30,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.sequenceiq.cloudbreak.api.endpoint.v4.common.Status;
+import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.base.InstanceStatus;
 import com.sequenceiq.cloudbreak.auth.altus.EntitlementService;
 import com.sequenceiq.cloudbreak.cloud.model.ClouderaManagerProduct;
 import com.sequenceiq.cloudbreak.cluster.service.ClouderaManagerProductsProvider;
@@ -38,6 +41,7 @@ import com.sequenceiq.cloudbreak.domain.Blueprint;
 import com.sequenceiq.cloudbreak.domain.view.ClusterComponentView;
 import com.sequenceiq.cloudbreak.dto.StackDto;
 import com.sequenceiq.cloudbreak.service.blueprint.BlueprintService;
+import com.sequenceiq.cloudbreak.view.InstanceMetadataView;
 
 @ExtendWith(MockitoExtension.class)
 class ZookeeperToKraftMigrationValidatorTest {
@@ -386,5 +390,55 @@ class ZookeeperToKraftMigrationValidatorTest {
 
         assertEquals("Cannot finalize KRaft migration. The cluster has [ZOOKEEPER_INSTALLED] KRaft migration status.",
                 exception.getMessage());
+    }
+
+    @Test
+    void testValidateKraftInstancesForMigrationWhenKraftNodesFailed() {
+        List<InstanceMetadataView> instances = List.of(
+                instance("kraft", "kraft0.example.com", InstanceStatus.SERVICES_HEALTHY),
+                instance("kraft", "kraft1.example.com", InstanceStatus.ORCHESTRATION_FAILED),
+                instance("kraft", "kraft2.example.com", InstanceStatus.ZOMBIE),
+                instance("broker", "broker0.example.com", InstanceStatus.ORCHESTRATION_FAILED));
+        when(stack.getAllNotTerminatedInstanceMetaData()).thenReturn(instances);
+
+        BadRequestException exception = assertThrows(BadRequestException.class, () -> underTest.validateKraftInstancesForMigration(stack));
+
+        assertEquals("Zookeeper to KRaft migration cannot be started, because the following KRaft nodes have failed: "
+                + "kraft1.example.com, kraft2.example.com. Please repair or remove them before the migration.", exception.getMessage());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = InstanceStatus.class, names = {"SERVICES_RUNNING", "SERVICES_HEALTHY", "SERVICES_UNHEALTHY"})
+    void testValidateKraftInstancesForMigrationWhenTheServicesAreInstalled(InstanceStatus instanceStatus) {
+        List<InstanceMetadataView> instances = List.of(instance("kraft", "kraft0.example.com", instanceStatus));
+        when(stack.getAllNotTerminatedInstanceMetaData()).thenReturn(instances);
+
+        assertDoesNotThrow(() -> underTest.validateKraftInstancesForMigration(stack));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = InstanceStatus.class, names = {"CREATED", "ORCHESTRATION_FAILED", "ZOMBIE", "FAILED", "STOPPED", "DELETED_ON_PROVIDER_SIDE"})
+    void testGetFailedKraftInstancesWhenTheServicesAreNotInstalled(InstanceStatus instanceStatus) {
+        List<InstanceMetadataView> instances = List.of(instance("KRAFT", "kraft0.example.com", instanceStatus));
+        when(stack.getAllNotTerminatedInstanceMetaData()).thenReturn(instances);
+
+        assertEquals(List.of("kraft0.example.com"), underTest.getFailedKraftInstances(stack));
+    }
+
+    @Test
+    void testGetFailedKraftInstancesUsesTheInstanceIdWithoutHostname() {
+        List<InstanceMetadataView> instances = List.of(instance("kraft", null, InstanceStatus.ORCHESTRATION_FAILED));
+        when(stack.getAllNotTerminatedInstanceMetaData()).thenReturn(instances);
+
+        assertEquals(List.of("i-kraft"), underTest.getFailedKraftInstances(stack));
+    }
+
+    private InstanceMetadataView instance(String instanceGroupName, String hostname, InstanceStatus instanceStatus) {
+        InstanceMetadataView instance = mock(InstanceMetadataView.class);
+        lenient().when(instance.getInstanceGroupName()).thenReturn(instanceGroupName);
+        lenient().when(instance.getDiscoveryFQDN()).thenReturn(hostname);
+        lenient().when(instance.getInstanceId()).thenReturn("i-" + instanceGroupName);
+        lenient().when(instance.getInstanceStatus()).thenReturn(instanceStatus);
+        return instance;
     }
 }

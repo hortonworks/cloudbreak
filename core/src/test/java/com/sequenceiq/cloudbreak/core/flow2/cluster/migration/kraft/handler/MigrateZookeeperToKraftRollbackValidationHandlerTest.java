@@ -12,8 +12,6 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import java.util.Optional;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -28,10 +26,8 @@ import com.sequenceiq.cloudbreak.core.flow2.cluster.migration.kraft.event.Migrat
 import com.sequenceiq.cloudbreak.dto.StackDto;
 import com.sequenceiq.cloudbreak.eventbus.Event;
 import com.sequenceiq.cloudbreak.message.FlowMessageService;
-import com.sequenceiq.cloudbreak.service.migration.kraft.KraftMigrationOperationStatusFactory;
 import com.sequenceiq.cloudbreak.service.migration.kraft.KraftMigrationService;
 import com.sequenceiq.cloudbreak.service.stack.StackDtoService;
-import com.sequenceiq.distrox.api.v1.distrox.model.cluster.kraft.KraftMigrationOperationStatus;
 import com.sequenceiq.flow.reactor.api.handler.HandlerEvent;
 
 @ExtendWith(MockitoExtension.class)
@@ -43,9 +39,6 @@ class MigrateZookeeperToKraftRollbackValidationHandlerTest {
 
     @Mock
     private KraftMigrationService kraftMigrationService;
-
-    @Mock
-    private KraftMigrationOperationStatusFactory kraftMigrationOperationStatusFactory;
 
     @Mock
     private FlowMessageService flowMessageService;
@@ -77,13 +70,11 @@ class MigrateZookeeperToKraftRollbackValidationHandlerTest {
         HandlerEvent<MigrateZookeeperToKraftRollbackEvent> event = new HandlerEvent<>(new Event<>(request));
         when(stackDtoService.getById(STACK_ID)).thenReturn(stackDto);
         KraftMigrationStatus kraftMigrationStatus = KraftMigrationStatus.ZOOKEEPER_INSTALLED;
-        when(kraftMigrationOperationStatusFactory.getStatusFromFlowInformation(stackDto))
-                .thenReturn(Optional.of(KraftMigrationOperationStatus.ROLLBACK_ZOOKEEPER_TO_KRAFT_MIGRATION_COMPLETE));
+        when(kraftMigrationService.getKraftMigrationStatus(stackDto)).thenReturn(kraftMigrationStatus);
 
         Selectable result = underTest.doAccept(event);
 
-        String expectedMessage = "Skipping rollback Zookeeper to KRaft migration because rollback is executed recently or it is not in a rollbackable state: " +
-                "[rollbackCompleted=true], [statusIsNotRollbackable=false]";
+        String expectedMessage = "Skipping rollback Zookeeper to KRaft migration because it is not in a rollbackable state: ZOOKEEPER_INSTALLED";
         verify(flowMessageService).fireEventAndLog(STACK_ID, AVAILABLE.name(), CLUSTER_KRAFT_MIGRATION_ROLLBACK_SKIPPED_EVENT, expectedMessage);
         assertInstanceOf(MigrateZookeeperToKraftRollbackEvent.class, result);
         assertEquals(FINISH_ROLLBACK_ZOOKEEPER_TO_KRAFT_MIGRATION_EVENT.name(), result.getSelector());
@@ -101,8 +92,7 @@ class MigrateZookeeperToKraftRollbackValidationHandlerTest {
 
         Selectable result = underTest.doAccept(event);
 
-        String expectedMessage = "Skipping rollback Zookeeper to KRaft migration because rollback is executed recently or it is not in a rollbackable state: " +
-                "[rollbackCompleted=false], [statusIsNotRollbackable=true]";
+        String expectedMessage = "Skipping rollback Zookeeper to KRaft migration because it is not in a rollbackable state: KRAFT_INSTALLED";
         verify(flowMessageService).fireEventAndLog(STACK_ID, AVAILABLE.name(), CLUSTER_KRAFT_MIGRATION_ROLLBACK_SKIPPED_EVENT, expectedMessage);
         assertInstanceOf(MigrateZookeeperToKraftRollbackEvent.class, result);
         assertEquals(FINISH_ROLLBACK_ZOOKEEPER_TO_KRAFT_MIGRATION_EVENT.name(), result.getSelector());

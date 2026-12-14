@@ -1288,7 +1288,20 @@ class StackOperationServiceTest {
         underTest.triggerZookeeperToKraftMigration(nameOrCrn, "accountId");
 
         verify(zookeeperToKraftMigrationValidator).validateZookeeperToKraftMigrationRuntimeVersion(stack);
+        verify(zookeeperToKraftMigrationValidator).validateKraftInstancesForMigration(stack);
         verify(flowManager).triggerZookeeperToKraftMigration(STACK_ID);
+    }
+
+    @Test
+    public void testTriggerZookeeperToKraftMigrationWhenKraftNodesFailed() {
+        StackDto stack = mock(StackDto.class);
+        NameOrCrn nameOrCrn = NameOrCrn.ofName("Test");
+        when(stackDtoService.getByNameOrCrn(nameOrCrn, "accountId")).thenReturn(stack);
+        doThrow(BadRequestException.class).when(zookeeperToKraftMigrationValidator).validateKraftInstancesForMigration(stack);
+
+        assertThrows(BadRequestException.class, () -> underTest.triggerZookeeperToKraftMigration(nameOrCrn, "accountId"));
+
+        verifyNoInteractions(flowManager);
     }
 
     @Test
@@ -1326,6 +1339,7 @@ class StackOperationServiceTest {
         underTest.triggerZookeeperToKraftMigrationFinalization(nameOrCrn, "accountId");
 
         verify(zookeeperToKraftMigrationValidator, never()).validateZookeeperToKraftMigrationRuntimeVersion(any());
+        verify(zookeeperToKraftMigrationValidator, never()).validateKraftInstancesForMigration(any());
         verify(flowManager).triggerZookeeperToKraftMigrationFinalization(STACK_ID);
     }
 
@@ -1352,6 +1366,7 @@ class StackOperationServiceTest {
         underTest.triggerZookeeperToKraftMigrationRollback(nameOrCrn, "accountId");
 
         verify(zookeeperToKraftMigrationValidator, never()).validateZookeeperToKraftMigrationRuntimeVersion(any());
+        verify(zookeeperToKraftMigrationValidator, never()).validateKraftInstancesForMigration(any());
         verify(flowManager).triggerZookeeperToKraftMigrationRollback(STACK_ID);
     }
 
