@@ -9,7 +9,8 @@
     <timestamp key="date" datePattern="yyyyMMdd"/>
 
     <appender name="SUITE_BASED" class="ch.qos.logback.classic.sift.SiftingAppender">
-        <discriminator>
+        <!-- logback's default MDCBasedDiscriminator drops labels longer than 64 characters into the default file (CB-36104) -->
+        <discriminator class="com.sequenceiq.it.cloudbreak.log.TestLabelDiscriminator">
             <key>testlabel</key>
             <defaultValue>spring</defaultValue>
         </discriminator>
