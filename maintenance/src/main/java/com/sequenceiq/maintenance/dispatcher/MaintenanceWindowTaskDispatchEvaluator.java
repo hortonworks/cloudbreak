@@ -37,7 +37,7 @@ import com.sequenceiq.maintenance.util.MaintenanceTaskResourceScope;
  * callers must set {@code depends_on} for hard prerequisites. {@link MaintenanceWindowTask#getPriority()
  * Priority} is applied by the dispatcher when iterating {@code activeTasks}, not inside this class.
  * <p>
- * <b>Retry attempts:</b> For a {@link MaintenanceRunStatus#FAILED} prior run, redispatch is allowed only while
+ * <b>Retry attempts:</b> For a {@link MaintenanceRunStatus#FAILED} or {@link MaintenanceRunStatus#CANCELLED} prior run, redispatch is allowed only while
  * {@link MaintenanceWindowRun#getAttemptCount()} is strictly less than
  * {@link MaintenanceWindowTask#getMaxAttemptsPerOccurrence()}. This class reads {@code attemptCount} but never
  * writes it — the dispatcher must increment {@code attempt_count} on the run row when each new attempt begins
@@ -145,7 +145,7 @@ public class MaintenanceWindowTaskDispatchEvaluator {
             case RUNNING -> Optional.of(TaskDispatchSkipReason.DEDUP_RUNNING);
             case COMPLETED -> Optional.of(TaskDispatchSkipReason.DEDUP_COMPLETED);
             case SKIPPED -> Optional.of(TaskDispatchSkipReason.DEDUP_SKIPPED);
-            case FAILED -> failedRetrySkipReason(task, priorRun, now);
+            case FAILED, CANCELLED -> failedRetrySkipReason(task, priorRun, now);
             case PLANNED -> Optional.empty();
         };
     }
@@ -175,7 +175,7 @@ public class MaintenanceWindowTaskDispatchEvaluator {
     }
 
     /**
-     * True when a {@link MaintenanceRunStatus#FAILED} run cannot be retried within this occurrence:
+     * True when a {@link MaintenanceRunStatus#FAILED} or {@link MaintenanceRunStatus#CANCELLED} run cannot be retried within this occurrence:
      * retries are disabled or {@link MaintenanceWindowRun#getAttemptCount()} has reached
      * {@link MaintenanceWindowTask#getMaxAttemptsPerOccurrence()}. Cooldown and other dispatch gates are
      * intentionally excluded — callers that need "may redispatch now?" should use
@@ -245,7 +245,7 @@ public class MaintenanceWindowTaskDispatchEvaluator {
         return switch (run.get().getStatus()) {
             case COMPLETED -> Optional.empty();
             case SKIPPED -> Optional.of(TaskDispatchSkipReason.DEPENDENCY_SKIPPED);
-            case FAILED -> prerequisiteTerminallyFailed(prerequisite, run.get())
+            case FAILED, CANCELLED -> prerequisiteTerminallyFailed(prerequisite, run.get())
                     ? Optional.of(TaskDispatchSkipReason.DEPENDENCY_FAILED)
                     : Optional.of(TaskDispatchSkipReason.DEPENDENCY_NOT_COMPLETED);
             case RUNNING, PLANNED -> Optional.of(TaskDispatchSkipReason.DEPENDENCY_NOT_COMPLETED);
@@ -264,7 +264,7 @@ public class MaintenanceWindowTaskDispatchEvaluator {
     }
 
     /**
-     * True when a FAILED prerequisite will not produce another attempt within the overlapping occurrence.
+     * True when a FAILED or CANCELLED prerequisite will not produce another attempt within the overlapping occurrence.
      * Uses {@link #retryPolicyTerminated} only — prerequisite cooldown does not make the dependency terminal.
      */
     private boolean prerequisiteTerminallyFailed(MaintenanceWindowTask prerequisite, MaintenanceWindowRun run) {

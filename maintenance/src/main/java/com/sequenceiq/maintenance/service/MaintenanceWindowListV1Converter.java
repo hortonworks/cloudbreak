@@ -33,6 +33,9 @@ public class MaintenanceWindowListV1Converter {
     static final String FAILED_RUN_MESSAGE =
             "The maintenance task run failed. Check the maintenance run history or contact support with the run id for details.";
 
+    static final String CANCELLED_RUN_MESSAGE =
+            "The maintenance task run was interrupted before its outcome was known. It is retried if the task's retry policy allows it.";
+
     /**
      * @param readableDependencyResourceCrns resource CRNs the caller may READ, used to decide whether a task's
      *     {@code dependsOn} reference (which may point at a <em>different</em> resource in the same account) is surfaced.
@@ -95,11 +98,14 @@ public class MaintenanceWindowListV1Converter {
     }
 
     /**
-     * Returns a fixed, bounded failure message for a failed run (so no uncontrolled internal {@code errorDetail} reaches
+     * Returns a fixed, bounded message for a failed or cancelled run (so no uncontrolled internal {@code errorDetail} reaches
      * the public API), and {@code null} for any other status.
      */
     private static String failureMessage(String status) {
-        return MaintenanceRunStatus.FAILED.name().equals(status) ? FAILED_RUN_MESSAGE : null;
+        if (MaintenanceRunStatus.FAILED.name().equals(status)) {
+            return FAILED_RUN_MESSAGE;
+        }
+        return MaintenanceRunStatus.CANCELLED.name().equals(status) ? CANCELLED_RUN_MESSAGE : null;
     }
 
     /**

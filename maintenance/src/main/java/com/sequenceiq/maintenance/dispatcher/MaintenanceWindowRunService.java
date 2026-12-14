@@ -56,7 +56,8 @@ public class MaintenanceWindowRunService {
     /**
      * Creates a new run or transitions an existing row to {@link MaintenanceRunStatus#RUNNING}.
      * Increments {@link MaintenanceWindowRun#getAttemptCount()} only when redispatching after
-     * {@link MaintenanceRunStatus#FAILED}; a {@link MaintenanceRunStatus#PLANNED} row keeps its count.
+     * {@link MaintenanceRunStatus#FAILED} or {@link MaintenanceRunStatus#CANCELLED}; a {@link MaintenanceRunStatus#PLANNED} row
+     * keeps its count.
      * Other prior statuses are rejected.
      * <p>
      * Concurrent dispatcher ticks or pods may both see no {@code priorRun} and attempt insert; the unique
@@ -124,7 +125,7 @@ public class MaintenanceWindowRunService {
      *   <li>{@code SYNC_COMPLETED} — run → {@link MaintenanceRunStatus#COMPLETED}; if the task is
      *       {@link MaintenanceTaskKind#ONE_SHOT}, task → {@link MaintenanceTaskStatus#COMPLETED}.</li>
      *   <li>{@code ASYNC_ACCEPTED} — run stays {@link MaintenanceRunStatus#RUNNING} awaiting the submitter's
-     *       completion callback ({@link #completeRun}); only {@code updated_at} is touched.</li>
+     *       completion callback ({@link #completeRun}); {@code updated_at} and {@code dispatch_accepted_at} are set.</li>
      *   <li>{@code FAILED} — run → {@link MaintenanceRunStatus#FAILED} with {@code error_detail} persisted; for
      *       {@link MaintenanceTaskKind#ONE_SHOT}, the task is completed unless {@code retry_within_occurrence}
      *       is set and {@code attempt_count < max_attempts_per_occurrence}.</li>
@@ -144,6 +145,7 @@ public class MaintenanceWindowRunService {
                 requireRunning(run);
                 long now = clock.getCurrentTimeMillis();
                 run.setUpdatedAt(now);
+                run.setDispatchAcceptedAt(now);
                 runRepository.saveAndFlush(run);
             }
             case FAILED -> applyTerminalOutcome(run, task, MaintenanceRunStatus.FAILED, result.errorDetail());
@@ -161,8 +163,8 @@ public class MaintenanceWindowRunService {
      * the task for ONE_SHOT completion.
      */
     @Transactional(TxType.REQUIRED)
-    public MaintenanceWindowRun completeRun(String accountId, Long runId, Long taskId) {
-        return applyCallbackOutcome(accountId, runId, taskId, MaintenanceRunStatus.COMPLETED, null);
+    public MaintenanceWindowRun completeRun(String accountId, Long runId, Long taskId, Integer attempt) {
+        return applyCallbackOutcome(accountId, runId, taskId, attempt, MaintenanceRunStatus.COMPLETED, null);
     }
 
     /**
@@ -171,15 +173,57 @@ public class MaintenanceWindowRunService {
      * failed run is an idempotent no-op.
      */
     @Transactional(TxType.REQUIRED)
-    public MaintenanceWindowRun failRun(String accountId, Long runId, Long taskId, String errorDetail) {
-        return applyCallbackOutcome(accountId, runId, taskId, MaintenanceRunStatus.FAILED, errorDetail);
+    public MaintenanceWindowRun failRun(String accountId, Long runId, Long taskId, Integer attempt, String errorDetail) {
+        return applyCallbackOutcome(accountId, runId, taskId, attempt, MaintenanceRunStatus.FAILED, errorDetail);
     }
 
+    /**
+     * Cancels a stale {@link MaintenanceRunStatus#RUNNING} run on behalf of the run reconciler. The reconciler only knows
+     * the run was interrupted, not that the work failed, so it is closed as {@link MaintenanceRunStatus#CANCELLED} rather
+     * than {@link MaintenanceRunStatus#FAILED}; retry-within-occurrence and ONE_SHOT completion treat both alike.
+     *
+     * <p>
+     * The row is reused across attempts, so {@code staleCondition} is evaluated again on the fresh row: a run that was
+     * re-dispatched or accepted after the reconciler selected it no longer matches and is left alone.
+     *
+     * @return {@code true} if the run was cancelled; {@code false} if it is gone, no longer {@code RUNNING}, or no longer
+     *     matches {@code staleCondition} (a submitter callback or a new dispatch attempt got there first)
+     */
+    @Transactional(TxType.REQUIRED)
+    public boolean expireStaleRun(Long runId, StaleRunCondition staleCondition, String reason) {
+        MaintenanceWindowRun run = runRepository.findById(runId).orElse(null);
+        if (run == null || run.getStatus() != MaintenanceRunStatus.RUNNING) {
+            LOGGER.debug("Stale maintenance run id={} no longer RUNNING; nothing to expire", runId);
+            return false;
+        }
+        if (!staleCondition.matches(run)) {
+            LOGGER.debug("Maintenance run id={} attemptCount={} no longer matches {}; nothing to expire",
+                    runId, run.getAttemptCount(), staleCondition);
+            return false;
+        }
+        MaintenanceWindowTask task = run.getMaintenanceWindowTask();
+        LOGGER.info("Cancelling stale RUNNING maintenance run: runId={} taskId={} attemptCount={} reason={}",
+                runId, task.getId(), run.getAttemptCount(), reason);
+        applyTerminalOutcome(run, task, MaintenanceRunStatus.CANCELLED, reason);
+        return true;
+    }
+
+    /**
+     * A non-null {@code attempt} must be the run's current attempt. The row is reused across attempts, so a late report from
+     * an attempt that was expired (and possibly re-dispatched) would otherwise close the current attempt, or hit the
+     * idempotent "already terminal" branch. It is checked first, so such a report is rejected with 409 either way.
+     * A {@code null} attempt (submitters that do not send it) is applied to the current attempt.
+     */
     private MaintenanceWindowRun applyCallbackOutcome(
-            String accountId, Long runId, Long taskId, MaintenanceRunStatus terminalStatus, String errorDetail) {
+            String accountId, Long runId, Long taskId, Integer attempt, MaintenanceRunStatus terminalStatus, String errorDetail) {
         MaintenanceWindowRun run = runRepository.findByIdAndMaintenanceWindowTaskIdAndAccountId(runId, taskId, accountId)
                 .orElseThrow(notFound(String.format(
                         "Maintenance run not found for accountId=%s taskId=%s runId=%s", accountId, taskId, runId)));
+        if (attempt != null && attempt != run.getAttemptCount()) {
+            throw new ConflictException(String.format(
+                    "Outcome %s reported for attempt %d of run %s, but the run is on attempt %d",
+                    terminalStatus, attempt, runId, run.getAttemptCount()));
+        }
         MaintenanceWindowTask task = taskRepository.findByIdAndAccountId(taskId, accountId)
                 .orElseThrow(notFound(String.format(
                         "Maintenance task not found for accountId=%s taskId=%s", accountId, taskId)));
@@ -273,6 +317,7 @@ public class MaintenanceWindowRunService {
         run.setWindowExecutionEnd(null);
         run.setErrorDetail(null);
         run.setSkipReason(null);
+        run.setDispatchAcceptedAt(null);
         MaintenanceWindowRun saved = runRepository.saveAndFlush(run);
         LOGGER.debug("Marked maintenance run status RUNNING: taskId={} runId={} attemptCount={}",
                 task.getId(), saved.getId(), saved.getAttemptCount());
@@ -355,7 +400,7 @@ public class MaintenanceWindowRunService {
 
     private int nextAttemptCount(MaintenanceWindowRun priorRun) {
         return switch (priorRun.getStatus()) {
-            case FAILED -> priorRun.getAttemptCount() + 1;
+            case FAILED, CANCELLED -> priorRun.getAttemptCount() + 1;
             case PLANNED -> priorRun.getAttemptCount();
             default -> throw new IllegalArgumentException(
                     "priorRun in status " + priorRun.getStatus() + " cannot transition to RUNNING");

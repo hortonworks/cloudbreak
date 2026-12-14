@@ -42,14 +42,14 @@ class MaintenanceWindowRunReportServiceTest {
         run.setStatus(MaintenanceRunStatus.COMPLETED);
         MaintenanceWindowRunResponse response = new MaintenanceWindowRunResponse();
         response.setStatus("COMPLETED");
-        when(runService.completeRun(ACCOUNT_ID, 10L, 5L)).thenReturn(run);
+        when(runService.completeRun(ACCOUNT_ID, 10L, 5L, null)).thenReturn(run);
         when(runConverter.toResponse(run, 5L)).thenReturn(response);
 
         ReportMaintenanceWindowRunOutcomeRequest request = new ReportMaintenanceWindowRunOutcomeRequest();
         request.setStatus("COMPLETED");
 
         assertThat(underTest.reportOutcome(ACCOUNT_ID, 5L, 10L, request).getStatus()).isEqualTo("COMPLETED");
-        verify(runService).completeRun(ACCOUNT_ID, 10L, 5L);
+        verify(runService).completeRun(ACCOUNT_ID, 10L, 5L, null);
     }
 
     @Test
@@ -77,15 +77,16 @@ class MaintenanceWindowRunReportServiceTest {
     void reportOutcomeFailedDelegatesToFailRun() {
         MaintenanceWindowRun run = new MaintenanceWindowRun();
         run.setStatus(MaintenanceRunStatus.FAILED);
-        when(runService.failRun(ACCOUNT_ID, 10L, 5L, "timeout")).thenReturn(run);
+        when(runService.failRun(ACCOUNT_ID, 10L, 5L, 3, "timeout")).thenReturn(run);
         when(runConverter.toResponse(run, 5L)).thenReturn(new MaintenanceWindowRunResponse());
 
         ReportMaintenanceWindowRunOutcomeRequest request = new ReportMaintenanceWindowRunOutcomeRequest();
         request.setStatus("FAILED");
         request.setErrorDetail("timeout");
+        request.setAttempt(3);
 
         underTest.reportOutcome(ACCOUNT_ID, 5L, 10L, request);
-        verify(runService).failRun(ACCOUNT_ID, 10L, 5L, "timeout");
+        verify(runService).failRun(ACCOUNT_ID, 10L, 5L, 3, "timeout");
     }
 
     @Test

@@ -46,7 +46,17 @@ maintenance:
   cert.dir: /certs/
   dispatcher:
     enabled: false
-    interval-minutes: 15
+    interval-in-minutes: 15
+    # Fails runs stuck in RUNNING; scheduled only while the dispatcher is enabled.
+    reconciler:
+      enabled: true
+      interval-in-minutes: 5
+      # Dispatch never acknowledged by the submitter (dispatcher died mid-dispatch). Raised at runtime to at least
+      # the submitter connect + read timeout.
+      unacknowledged-threshold-minutes: 10
+      # Submitter accepted the dispatch (HTTP 202) but never reported COMPLETED/FAILED.
+      accepted-timeout-minutes: 1440
+      batch-size: 500
     submitter:
       # Outbound HTTP to submitter execute callbacks (not bound by the 15-minute tick interval).
       connect-timeout-ms: 30000

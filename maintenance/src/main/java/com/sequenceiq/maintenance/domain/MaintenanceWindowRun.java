@@ -76,9 +76,16 @@ public class MaintenanceWindowRun implements Serializable {
     private String skipReason;
 
     /**
+     * When the submitter accepted the current attempt (HTTP 202), or {@code null} while the dispatch has not been
+     * acknowledged. Cleared on every transition to {@link MaintenanceRunStatus#RUNNING}.
+     */
+    @Column(name = "dispatch_accepted_at")
+    private Long dispatchAcceptedAt;
+
+    /**
      * Number of execution attempts that have started for this (task, window occurrence) pair. Starts at {@code 1} when
      * the first attempt is dispatched. The dispatcher must increment this when starting each subsequent attempt within
-     * the same occurrence (including redispatch after {@link MaintenanceRunStatus#FAILED}). This class does not
+     * the same occurrence (including redispatch after {@link MaintenanceRunStatus#FAILED} or {@link MaintenanceRunStatus#CANCELLED}). This class does not
      * enforce the increment — callers that dispatch without updating {@code attempt_count} break
      * {@code maxAttemptsPerOccurrence} enforcement.
      */
@@ -209,6 +216,14 @@ public class MaintenanceWindowRun implements Serializable {
         this.skipReason = skipReason;
     }
 
+    public Long getDispatchAcceptedAt() {
+        return dispatchAcceptedAt;
+    }
+
+    public void setDispatchAcceptedAt(Long dispatchAcceptedAt) {
+        this.dispatchAcceptedAt = dispatchAcceptedAt;
+    }
+
     public int getAttemptCount() {
         return attemptCount;
     }
@@ -243,6 +258,7 @@ public class MaintenanceWindowRun implements Serializable {
                 ", windowExecutionEnd=" + windowExecutionEnd +
                 ", errorDetail='" + errorDetail + '\'' +
                 ", skipReason='" + skipReason + '\'' +
+                ", dispatchAcceptedAt=" + dispatchAcceptedAt +
                 ", attemptCount=" + attemptCount +
                 ", version=" + version +
                 '}';

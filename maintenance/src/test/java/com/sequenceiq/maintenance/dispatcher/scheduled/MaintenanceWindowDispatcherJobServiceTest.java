@@ -48,11 +48,12 @@ class MaintenanceWindowDispatcherJobServiceTest {
     }
 
     @Test
-    void scheduleSkippedWhenDispatcherDisabled() throws Exception {
+    void scheduleRemovesStoredJobWhenDispatcherDisabled() throws Exception {
         when(dispatcherConfig.isEnabled()).thenReturn(false);
 
         underTest.schedule();
 
+        verify(scheduler).deleteJob(JobKey.jobKey("maintenance-window-dispatcher-job", "maintenance-window-dispatcher-job-group"));
         verify(scheduler, never()).scheduleJob(any(JobDetail.class), any(Trigger.class));
     }
 

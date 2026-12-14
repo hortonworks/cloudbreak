@@ -144,6 +144,22 @@ class MaintenanceWindowTaskDispatchEvaluatorTest {
     }
 
     @Test
+    void skipsWhenDependencyCancelledAndRetriesExhausted() {
+        stubNow(WINDOW_START.plusSeconds(1));
+        MaintenanceWindowTask dependency = task(1L, "TASK_A", 200, null, DATALAKE_CRN);
+        MaintenanceWindowTask dependent = task(2L, "TASK_B", 150, 1L, DATALAKE_CRN);
+        MaintenanceWindowRun cancelled = completedRun(dependency);
+        cancelled.setStatus(MaintenanceRunStatus.CANCELLED);
+        stubOverlappingPrerequisiteRun(1L, occurrence, cancelled);
+        when(runRepository.findByMaintenanceWindowTaskIdAndWindowStart(2L, WINDOW_START_MS)).thenReturn(Optional.empty());
+
+        TaskDispatchEvaluation evaluation = evaluate(dependent, List.of(dependency, dependent));
+
+        assertThat(evaluation.shouldDispatch()).isFalse();
+        assertThat(evaluation.skipReason()).contains(TaskDispatchSkipReason.DEPENDENCY_FAILED);
+    }
+
+    @Test
     void waitsWhenDependencyFailedButRetryStillAllowed() {
         stubNow(WINDOW_START.plus(60, ChronoUnit.MINUTES));
         MaintenanceWindowTask dependency = task(1L, "TASK_A", 200, null, DATALAKE_CRN);
@@ -377,6 +393,42 @@ class MaintenanceWindowTaskDispatchEvaluatorTest {
         TaskDispatchEvaluation evaluation = evaluate(task, List.of(task));
 
         assertThat(evaluation.shouldDispatch()).isTrue();
+    }
+
+    @Test
+    void allowsRedispatchAfterCancelledWhenRetryEnabled() {
+        stubNow(WINDOW_START.plus(46, ChronoUnit.MINUTES));
+        MaintenanceWindowTask task = task(3L, "TASK_C", 50, null, DATALAKE_CRN);
+        task.setRetryWithinOccurrence(true);
+        task.setMaxAttemptsPerOccurrence(3);
+        task.setRetryCooldownMinutes(15);
+        MaintenanceWindowRun cancelled = completedRun(task);
+        cancelled.setStatus(MaintenanceRunStatus.CANCELLED);
+        cancelled.setWindowExecutionEnd(WINDOW_START_MS + TimeUnit.MINUTES.toMillis(30));
+        when(runRepository.findByMaintenanceWindowTaskIdAndWindowStart(3L, WINDOW_START_MS))
+                .thenReturn(Optional.of(cancelled));
+
+        TaskDispatchEvaluation evaluation = evaluate(task, List.of(task));
+
+        assertThat(evaluation.shouldDispatch()).isTrue();
+    }
+
+    @Test
+    void skipsCancelledRedispatchWhenRetriesExhausted() {
+        stubNow(WINDOW_START.plus(46, ChronoUnit.MINUTES));
+        MaintenanceWindowTask task = task(3L, "TASK_C", 50, null, DATALAKE_CRN);
+        task.setRetryWithinOccurrence(true);
+        task.setMaxAttemptsPerOccurrence(2);
+        MaintenanceWindowRun cancelled = completedRun(task);
+        cancelled.setStatus(MaintenanceRunStatus.CANCELLED);
+        cancelled.setAttemptCount(2);
+        when(runRepository.findByMaintenanceWindowTaskIdAndWindowStart(3L, WINDOW_START_MS))
+                .thenReturn(Optional.of(cancelled));
+
+        TaskDispatchEvaluation evaluation = evaluate(task, List.of(task));
+
+        assertThat(evaluation.shouldDispatch()).isFalse();
+        assertThat(evaluation.skipReason()).contains(TaskDispatchSkipReason.RETRY_NOT_ALLOWED);
     }
 
     @Test

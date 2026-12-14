@@ -55,6 +55,18 @@ class MaintenanceWindowListV1ConverterTest {
     }
 
     @Test
+    void cancelledRunReturnsBoundedInterruptedMessage() {
+        MaintenanceWindowRunResponse run = new MaintenanceWindowRunResponse();
+        run.setId(9L);
+        run.setStatus(MaintenanceRunStatus.CANCELLED.name());
+        run.setErrorDetail("The submitter did not report an outcome within 1440 minutes of accepting the dispatch.");
+
+        MaintenanceWindowRunV1ListResponse result = underTest.toRunListResponse(page(run));
+
+        assertThat(result.getItems().get(0).getErrorDetail()).isEqualTo(MaintenanceWindowListV1Converter.CANCELLED_RUN_MESSAGE);
+    }
+
+    @Test
     void nonFailedRunHasNoErrorDetail() {
         MaintenanceWindowRunResponse run = new MaintenanceWindowRunResponse();
         run.setId(8L);

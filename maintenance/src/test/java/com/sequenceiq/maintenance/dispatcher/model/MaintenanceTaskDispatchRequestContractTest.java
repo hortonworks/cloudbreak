@@ -37,7 +37,7 @@ class MaintenanceTaskDispatchRequestContractTest {
     @Test
     void producerPayloadRoundTripsThroughEverySubmitterConsumerDtoWithoutDrift() throws Exception {
         MaintenanceTaskDispatchRequest producer = new MaintenanceTaskDispatchRequest(
-                7L, 99L, "99:2", "acc-12345", "crn:cdp:datahub:us-west-1:acc-12345:cluster:my-dh",
+                7L, 99L, "99:2", 2, "acc-12345", "crn:cdp:datahub:us-west-1:acc-12345:cluster:my-dh",
                 "SECRET_ROTATION", "SALT_PASSWORD", "ONE_SHOT", Map.of("secretNames", List.of("SALT_PASSWORD")),
                 42L, "42:v1", 1000L, 2000L);
         ObjectMapper mapper = new ObjectMapper();
@@ -47,7 +47,7 @@ class MaintenanceTaskDispatchRequestContractTest {
         // Pin the snake_case wire format once, centrally: the consumer round-trip below only proves producer and
         // consumers agree, so a coordinated rename on both sides would otherwise pass while breaking the wire.
         assertThat(producerFields).containsOnlyKeys(
-                "task_id", "run_id", "idempotency_key", "account_id", "resource_crn", "task_type",
+                "task_id", "run_id", "idempotency_key", "attempt", "account_id", "resource_crn", "task_type",
                 "work_item_id", "task_kind", "task_payload", "maintenance_schedule_id", "policy_revision",
                 "window_start", "window_end");
 
