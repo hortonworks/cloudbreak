@@ -45,37 +45,6 @@ public interface MaintenanceWindowRunRepository extends JpaRepository<Maintenanc
 
     List<MaintenanceWindowRun> findByStatus(MaintenanceRunStatus status);
 
-    /**
-     * Ids of runs in {@code status} whose dispatch was never acknowledged by the submitter and that have not been
-     * touched since {@code updatedBefore} — oldest first, bounded by {@code pageable}.
-     */
-    @Query("""
-            SELECT r.id FROM MaintenanceWindowRun r
-            WHERE r.status = :status
-                AND r.dispatchAcceptedAt IS NULL
-                AND r.updatedAt < :updatedBefore
-            ORDER BY r.updatedAt ASC, r.id ASC
-            """)
-    List<Long> findUnacknowledgedRunIds(
-            @Param("status") MaintenanceRunStatus status,
-            @Param("updatedBefore") Long updatedBefore,
-            Pageable pageable);
-
-    /**
-     * Ids of runs in {@code status} that the submitter accepted before {@code acceptedBefore} — oldest first, bounded by
-     * {@code pageable}.
-     */
-    @Query("""
-            SELECT r.id FROM MaintenanceWindowRun r
-            WHERE r.status = :status
-                AND r.dispatchAcceptedAt < :acceptedBefore
-            ORDER BY r.dispatchAcceptedAt ASC, r.id ASC
-            """)
-    List<Long> findAcceptedRunIds(
-            @Param("status") MaintenanceRunStatus status,
-            @Param("acceptedBefore") Long acceptedBefore,
-            Pageable pageable);
-
     @Query(value = """
             SELECT r FROM MaintenanceWindowRun r
             WHERE r.accountId = :accountId

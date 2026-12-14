@@ -33,8 +33,8 @@ import com.sequenceiq.maintenance.util.MaintenanceTaskResourceScope;
  * {@link MaintenanceWindowRunService#applySubmitterOutcome} commits again. If the process is killed between the two
  * commits, the run row is left in {@code RUNNING}; subsequent ticks hit the evaluator's
  * {@link TaskDispatchSkipReason#DEDUP_RUNNING} gate (non-terminal defer), so {@code markRunning} is never reached.
- * {@link MaintenanceWindowRunReconcileService} fails such rows (and accepted runs whose outcome never arrives), after
- * which the task's retry-within-occurrence policy applies.
+ * A separate reconciler is required to age out orphan
+ * {@code RUNNING} rows; TODO(CB-33852) wire that in before Phase 2 GA.
  */
 @Service
 public class MaintenanceWindowDispatchTickService {
@@ -75,7 +75,7 @@ public class MaintenanceWindowDispatchTickService {
     }
 
     /**
-     * Entry point for one dispatcher cycle, invoked by the Quartz job on {@code maintenance.dispatcher.interval-in-minutes}.
+     * Entry point for one dispatcher cycle, invoked by the Quartz job on {@code maintenance.dispatcher.interval-minutes}.
      * <p>
      * Loads all ACTIVE tasks (priority desc, then registration time asc) into a snapshot, then for each task:
      * {@link MaintenanceWindowScheduleEligibilityService#checkEligibility} →

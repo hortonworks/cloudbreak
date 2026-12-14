@@ -162,7 +162,6 @@ public class MaintenanceTaskSubmitterHttpClient implements MaintenanceTaskSubmit
                 task.getId(),
                 run.getId(),
                 idempotencyKey,
-                run.getAttemptCount(),
                 task.getAccountId(),
                 task.getResourceCrn(),
                 task.getTaskType(),

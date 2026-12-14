@@ -130,35 +130,6 @@ class MaintenanceWindowRunRepositoryTest {
                 .containsExactlyInAnyOrder(DATAHUB_CRN, OTHER_DATAHUB_CRN);
     }
 
-    @Test
-    void findUnacknowledgedRunIdsReturnsOnlyOldRunningRunsWithoutAcceptanceOldestFirst() {
-        MaintenanceWindowTask task = persistTask("wi-1");
-        MaintenanceWindowRun newer = persistRun(task, DATAHUB_CRN, 200L, MaintenanceRunStatus.RUNNING);
-        MaintenanceWindowRun older = persistRun(task, DATAHUB_CRN, 100L, MaintenanceRunStatus.RUNNING);
-        persistRun(task, DATAHUB_CRN, 300L, MaintenanceRunStatus.RUNNING);
-        persistRun(task, DATAHUB_CRN, 50L, MaintenanceRunStatus.FAILED);
-        persistRun(task, DATAHUB_CRN, 150L, MaintenanceRunStatus.RUNNING, 150L);
-        em.clear();
-
-        assertThat(underTest.findUnacknowledgedRunIds(MaintenanceRunStatus.RUNNING, 250L, PageRequest.of(0, 10)))
-                .containsExactly(older.getId(), newer.getId());
-        assertThat(underTest.findUnacknowledgedRunIds(MaintenanceRunStatus.RUNNING, 250L, PageRequest.of(0, 1)))
-                .containsExactly(older.getId());
-    }
-
-    @Test
-    void findAcceptedRunIdsReturnsOnlyRunningRunsAcceptedBeforeCutoff() {
-        MaintenanceWindowTask task = persistTask("wi-1");
-        MaintenanceWindowRun acceptedLongAgo = persistRun(task, DATAHUB_CRN, 100L, MaintenanceRunStatus.RUNNING, 100L);
-        persistRun(task, DATAHUB_CRN, 200L, MaintenanceRunStatus.RUNNING, 900L);
-        persistRun(task, DATAHUB_CRN, 300L, MaintenanceRunStatus.COMPLETED, 100L);
-        persistRun(task, DATAHUB_CRN, 400L, MaintenanceRunStatus.RUNNING);
-        em.clear();
-
-        assertThat(underTest.findAcceptedRunIds(MaintenanceRunStatus.RUNNING, 500L, PageRequest.of(0, 10)))
-                .containsExactly(acceptedLongAgo.getId());
-    }
-
     private MaintenanceWindowTask persistTask(String workItemId) {
         MaintenanceWindowTask task = new MaintenanceWindowTask();
         task.setAccountId(ACCOUNT_ID);
@@ -178,15 +149,6 @@ class MaintenanceWindowRunRepositoryTest {
     }
 
     private MaintenanceWindowRun persistRun(MaintenanceWindowTask task, String resourceCrn, long windowStart, MaintenanceRunStatus status) {
-        return persistRun(task, resourceCrn, windowStart, status, null);
-    }
-
-    /**
-     * The {@code @Version} column is DB-defaulted ({@code insertable = false}), so a seeded row cannot be saved a second time here:
-     * {@code dispatchAcceptedAt} is set before the single insert.
-     */
-    private MaintenanceWindowRun persistRun(MaintenanceWindowTask task, String resourceCrn, long windowStart, MaintenanceRunStatus status,
-            Long dispatchAcceptedAt) {
         MaintenanceWindowRun run = new MaintenanceWindowRun();
         run.setAccountId(ACCOUNT_ID);
         run.setMaintenanceWindowTask(task);
@@ -198,7 +160,6 @@ class MaintenanceWindowRunRepositoryTest {
         run.setCreatedAt(windowStart);
         run.setUpdatedAt(windowStart);
         run.setAttemptCount(1);
-        run.setDispatchAcceptedAt(dispatchAcceptedAt);
         return em.persistAndFlush(run);
     }
 }

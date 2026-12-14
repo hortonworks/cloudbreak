@@ -51,8 +51,6 @@ class MaintenanceWindowRunServiceTest {
 
     private static final String UPDATED_POLICY_REVISION = "42:v5";
 
-    private static final StaleRunCondition UNACKNOWLEDGED_BEFORE_NOW = StaleRunCondition.unacknowledgedBefore(NOW);
-
     @Mock
     private MaintenanceWindowRunRepository runRepository;
 
@@ -256,141 +254,7 @@ class MaintenanceWindowRunServiceTest {
         assertThat(run.getStatus()).isEqualTo(MaintenanceRunStatus.RUNNING);
         assertThat(run.getWindowExecutionEnd()).isNull();
         assertThat(run.getUpdatedAt()).isEqualTo(NOW);
-        assertThat(run.getDispatchAcceptedAt()).isEqualTo(NOW);
         verify(runRepository).saveAndFlush(run);
-    }
-
-    @Test
-    void markRunningClearsDispatchAcceptedAtOfPreviousAttempt() {
-        MaintenanceWindowRun failed = priorRun(MaintenanceRunStatus.FAILED);
-        failed.setDispatchAcceptedAt(NOW - 60_000L);
-
-        MaintenanceWindowRun run = underTest.markRunning(task, schedule, occurrence, INITIAL_POLICY_REVISION, failed);
-
-        assertThat(run.getDispatchAcceptedAt()).isNull();
-    }
-
-    @Test
-    void expireStaleRunFailsRunningRunWithReason() {
-        MaintenanceWindowRun run = staleRun(MaintenanceRunStatus.RUNNING);
-        run.setId(99L);
-        when(runRepository.findById(99L)).thenReturn(Optional.of(run));
-
-        assertThat(underTest.expireStaleRun(99L, UNACKNOWLEDGED_BEFORE_NOW, "stale")).isTrue();
-
-        assertThat(run.getStatus()).isEqualTo(MaintenanceRunStatus.FAILED);
-        assertThat(run.getErrorDetail()).isEqualTo("stale");
-        assertThat(run.getWindowExecutionEnd()).isEqualTo(NOW);
-        verify(runRepository).saveAndFlush(run);
-    }
-
-    @Test
-    void expireStaleRunCompletesOneShotWhenRetriesExhausted() {
-        MaintenanceWindowTask oneShot = task(MaintenanceTaskKind.ONE_SHOT);
-        MaintenanceWindowRun run = staleRun(MaintenanceRunStatus.RUNNING);
-        run.setId(99L);
-        run.setMaintenanceWindowTask(oneShot);
-        when(runRepository.findById(99L)).thenReturn(Optional.of(run));
-
-        underTest.expireStaleRun(99L, UNACKNOWLEDGED_BEFORE_NOW, "stale");
-
-        assertThat(oneShot.getStatus()).isEqualTo(MaintenanceTaskStatus.COMPLETED);
-        verify(taskRepository).saveAndFlush(oneShot);
-    }
-
-    @Test
-    void expireStaleRunKeepsOneShotActiveWhenRetriesRemain() {
-        MaintenanceWindowTask oneShot = task(MaintenanceTaskKind.ONE_SHOT);
-        oneShot.setRetryWithinOccurrence(true);
-        oneShot.setMaxAttemptsPerOccurrence(3);
-        MaintenanceWindowRun run = staleRun(MaintenanceRunStatus.RUNNING);
-        run.setId(99L);
-        run.setMaintenanceWindowTask(oneShot);
-        when(runRepository.findById(99L)).thenReturn(Optional.of(run));
-
-        underTest.expireStaleRun(99L, UNACKNOWLEDGED_BEFORE_NOW, "stale");
-
-        assertThat(run.getStatus()).isEqualTo(MaintenanceRunStatus.FAILED);
-        assertThat(oneShot.getStatus()).isEqualTo(MaintenanceTaskStatus.ACTIVE);
-        verify(taskRepository, never()).saveAndFlush(oneShot);
-    }
-
-    @Test
-    void expireStaleRunSkipsRunNoLongerRunning() {
-        MaintenanceWindowRun run = staleRun(MaintenanceRunStatus.COMPLETED);
-        when(runRepository.findById(99L)).thenReturn(Optional.of(run));
-
-        assertThat(underTest.expireStaleRun(99L, UNACKNOWLEDGED_BEFORE_NOW, "stale")).isFalse();
-
-        assertThat(run.getStatus()).isEqualTo(MaintenanceRunStatus.COMPLETED);
-        verify(runRepository, never()).saveAndFlush(any(MaintenanceWindowRun.class));
-    }
-
-    @Test
-    void expireStaleRunSkipsMissingRun() {
-        when(runRepository.findById(99L)).thenReturn(Optional.empty());
-
-        assertThat(underTest.expireStaleRun(99L, UNACKNOWLEDGED_BEFORE_NOW, "stale")).isFalse();
-    }
-
-    @Test
-    void expireStaleRunMapsOptimisticLockFailureToConflict() {
-        MaintenanceWindowRun run = staleRun(MaintenanceRunStatus.RUNNING);
-        run.setId(99L);
-        when(runRepository.findById(99L)).thenReturn(Optional.of(run));
-        when(runRepository.saveAndFlush(run)).thenThrow(new ObjectOptimisticLockingFailureException(MaintenanceWindowRun.class, 99L));
-
-        assertThatThrownBy(() -> underTest.expireStaleRun(99L, UNACKNOWLEDGED_BEFORE_NOW, "stale")).isInstanceOf(ConflictException.class);
-    }
-
-    @Test
-    void expireStaleRunSkipsRunRedispatchedSinceSelection() {
-        MaintenanceWindowRun run = priorRun(MaintenanceRunStatus.RUNNING);
-        run.setId(99L);
-        run.setAttemptCount(2);
-        run.setUpdatedAt(NOW);
-        when(runRepository.findById(99L)).thenReturn(Optional.of(run));
-
-        assertThat(underTest.expireStaleRun(99L, UNACKNOWLEDGED_BEFORE_NOW, "stale")).isFalse();
-
-        assertThat(run.getStatus()).isEqualTo(MaintenanceRunStatus.RUNNING);
-        verify(runRepository, never()).saveAndFlush(any(MaintenanceWindowRun.class));
-    }
-
-    @Test
-    void expireStaleRunSkipsUnacknowledgedRunAcceptedSinceSelection() {
-        MaintenanceWindowRun run = staleRun(MaintenanceRunStatus.RUNNING);
-        run.setId(99L);
-        run.setDispatchAcceptedAt(NOW - 1L);
-        when(runRepository.findById(99L)).thenReturn(Optional.of(run));
-
-        assertThat(underTest.expireStaleRun(99L, UNACKNOWLEDGED_BEFORE_NOW, "stale")).isFalse();
-
-        verify(runRepository, never()).saveAndFlush(any(MaintenanceWindowRun.class));
-    }
-
-    @Test
-    void expireStaleRunSkipsAcceptedRunRedispatchedSinceSelection() {
-        MaintenanceWindowRun run = staleRun(MaintenanceRunStatus.RUNNING);
-        run.setId(99L);
-        run.setDispatchAcceptedAt(null);
-        when(runRepository.findById(99L)).thenReturn(Optional.of(run));
-
-        assertThat(underTest.expireStaleRun(99L, StaleRunCondition.acceptedBefore(NOW), "stale")).isFalse();
-
-        verify(runRepository, never()).saveAndFlush(any(MaintenanceWindowRun.class));
-    }
-
-    @Test
-    void expireStaleRunFailsAcceptedRunWithoutOutcome() {
-        MaintenanceWindowRun run = staleRun(MaintenanceRunStatus.RUNNING);
-        run.setId(99L);
-        run.setDispatchAcceptedAt(NOW - 60_000L);
-        when(runRepository.findById(99L)).thenReturn(Optional.of(run));
-
-        assertThat(underTest.expireStaleRun(99L, StaleRunCondition.acceptedBefore(NOW), "stale")).isTrue();
-
-        assertThat(run.getStatus()).isEqualTo(MaintenanceRunStatus.FAILED);
     }
 
     @Test
@@ -457,7 +321,7 @@ class MaintenanceWindowRunServiceTest {
                 .thenReturn(Optional.of(run));
         when(taskRepository.findByIdAndAccountId(oneShot.getId(), ACCOUNT_ID)).thenReturn(Optional.of(oneShot));
 
-        MaintenanceWindowRun saved = underTest.completeRun(ACCOUNT_ID, 99L, oneShot.getId(), null);
+        MaintenanceWindowRun saved = underTest.completeRun(ACCOUNT_ID, 99L, oneShot.getId());
 
         assertThat(saved.getStatus()).isEqualTo(MaintenanceRunStatus.COMPLETED);
         verify(taskRepository).saveAndFlush(oneShot);
@@ -468,7 +332,7 @@ class MaintenanceWindowRunServiceTest {
         when(runRepository.findByIdAndMaintenanceWindowTaskIdAndAccountId(99L, task.getId(), "other-account"))
                 .thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> underTest.completeRun("other-account", 99L, task.getId(), null))
+        assertThatThrownBy(() -> underTest.completeRun("other-account", 99L, task.getId()))
                 .isInstanceOf(NotFoundException.class);
     }
 
@@ -482,7 +346,7 @@ class MaintenanceWindowRunServiceTest {
         when(runRepository.saveAndFlush(run))
                 .thenThrow(new ObjectOptimisticLockingFailureException(MaintenanceWindowRun.class, 99L));
 
-        assertThatThrownBy(() -> underTest.completeRun(ACCOUNT_ID, 99L, task.getId(), null))
+        assertThatThrownBy(() -> underTest.completeRun(ACCOUNT_ID, 99L, task.getId()))
                 .isInstanceOf(ConflictException.class)
                 .hasMessage("Run was modified concurrently.");
     }
@@ -495,7 +359,7 @@ class MaintenanceWindowRunServiceTest {
                 .thenReturn(Optional.of(completed));
         when(taskRepository.findByIdAndAccountId(task.getId(), ACCOUNT_ID)).thenReturn(Optional.of(task));
 
-        MaintenanceWindowRun saved = underTest.completeRun(ACCOUNT_ID, 99L, task.getId(), null);
+        MaintenanceWindowRun saved = underTest.completeRun(ACCOUNT_ID, 99L, task.getId());
 
         assertThat(saved).isSameAs(completed);
         verify(runRepository, never()).saveAndFlush(completed);
@@ -509,7 +373,7 @@ class MaintenanceWindowRunServiceTest {
                 .thenReturn(Optional.of(failed));
         when(taskRepository.findByIdAndAccountId(task.getId(), ACCOUNT_ID)).thenReturn(Optional.of(task));
 
-        assertThatThrownBy(() -> underTest.completeRun(ACCOUNT_ID, 99L, task.getId(), null))
+        assertThatThrownBy(() -> underTest.completeRun(ACCOUNT_ID, 99L, task.getId()))
                 .isInstanceOf(ConflictException.class)
                 .hasMessage("Run 99 cannot transition from FAILED to COMPLETED");
     }
@@ -527,7 +391,7 @@ class MaintenanceWindowRunServiceTest {
                 .thenReturn(Optional.of(run));
         when(taskRepository.findByIdAndAccountId(oneShot.getId(), ACCOUNT_ID)).thenReturn(Optional.of(oneShot));
 
-        MaintenanceWindowRun saved = underTest.failRun(ACCOUNT_ID, 99L, oneShot.getId(), null, "boom");
+        MaintenanceWindowRun saved = underTest.failRun(ACCOUNT_ID, 99L, oneShot.getId(), "boom");
 
         assertThat(saved.getStatus()).isEqualTo(MaintenanceRunStatus.FAILED);
         assertThat(saved.getErrorDetail()).isEqualTo("boom");
@@ -554,7 +418,7 @@ class MaintenanceWindowRunServiceTest {
                 .thenReturn(Optional.of(run));
         when(taskRepository.findByIdAndAccountId(oneShot.getId(), ACCOUNT_ID)).thenReturn(Optional.of(oneShot));
 
-        MaintenanceWindowRun saved = underTest.failRun(ACCOUNT_ID, 99L, oneShot.getId(), null, "boom");
+        MaintenanceWindowRun saved = underTest.failRun(ACCOUNT_ID, 99L, oneShot.getId(), "boom");
 
         assertThat(saved.getStatus()).isEqualTo(MaintenanceRunStatus.FAILED);
         verify(taskRepository, never()).saveAndFlush(oneShot);
@@ -570,7 +434,7 @@ class MaintenanceWindowRunServiceTest {
                 .thenReturn(Optional.of(failed));
         when(taskRepository.findByIdAndAccountId(task.getId(), ACCOUNT_ID)).thenReturn(Optional.of(task));
 
-        MaintenanceWindowRun saved = underTest.failRun(ACCOUNT_ID, 99L, task.getId(), null, "retry detail");
+        MaintenanceWindowRun saved = underTest.failRun(ACCOUNT_ID, 99L, task.getId(), "retry detail");
 
         assertThat(saved).isSameAs(failed);
         assertThat(saved.getErrorDetail()).isEqualTo("original");
@@ -585,51 +449,9 @@ class MaintenanceWindowRunServiceTest {
                 .thenReturn(Optional.of(completed));
         when(taskRepository.findByIdAndAccountId(task.getId(), ACCOUNT_ID)).thenReturn(Optional.of(task));
 
-        assertThatThrownBy(() -> underTest.failRun(ACCOUNT_ID, 99L, task.getId(), null, "boom"))
+        assertThatThrownBy(() -> underTest.failRun(ACCOUNT_ID, 99L, task.getId(), "boom"))
                 .isInstanceOf(ConflictException.class)
                 .hasMessage("Run 99 cannot transition from COMPLETED to FAILED");
-    }
-
-    @Test
-    void completeRunRejectsReportForAttemptThatIsNoLongerCurrent() {
-        MaintenanceWindowRun redispatched = priorRun(MaintenanceRunStatus.RUNNING);
-        redispatched.setId(99L);
-        redispatched.setAttemptCount(2);
-        when(runRepository.findByIdAndMaintenanceWindowTaskIdAndAccountId(99L, task.getId(), ACCOUNT_ID))
-                .thenReturn(Optional.of(redispatched));
-
-        assertThatThrownBy(() -> underTest.completeRun(ACCOUNT_ID, 99L, task.getId(), 1))
-                .isInstanceOf(ConflictException.class)
-                .hasMessage("Outcome COMPLETED reported for attempt 1 of run 99, but the run is on attempt 2");
-        assertThat(redispatched.getStatus()).isEqualTo(MaintenanceRunStatus.RUNNING);
-        verify(runRepository, never()).saveAndFlush(any(MaintenanceWindowRun.class));
-    }
-
-    @Test
-    void failRunRejectsLateReportForExpiredAttemptInsteadOfTreatingItAsIdempotent() {
-        MaintenanceWindowRun failedRetry = priorRun(MaintenanceRunStatus.FAILED);
-        failedRetry.setId(99L);
-        failedRetry.setAttemptCount(2);
-        when(runRepository.findByIdAndMaintenanceWindowTaskIdAndAccountId(99L, task.getId(), ACCOUNT_ID))
-                .thenReturn(Optional.of(failedRetry));
-
-        assertThatThrownBy(() -> underTest.failRun(ACCOUNT_ID, 99L, task.getId(), 1, "late"))
-                .isInstanceOf(ConflictException.class)
-                .hasMessage("Outcome FAILED reported for attempt 1 of run 99, but the run is on attempt 2");
-    }
-
-    @Test
-    void completeRunAppliesReportForCurrentAttempt() {
-        MaintenanceWindowRun run = priorRun(MaintenanceRunStatus.RUNNING);
-        run.setId(99L);
-        run.setAttemptCount(2);
-        when(runRepository.findByIdAndMaintenanceWindowTaskIdAndAccountId(99L, task.getId(), ACCOUNT_ID))
-                .thenReturn(Optional.of(run));
-        when(taskRepository.findByIdAndAccountId(task.getId(), ACCOUNT_ID)).thenReturn(Optional.of(task));
-
-        MaintenanceWindowRun saved = underTest.completeRun(ACCOUNT_ID, 99L, task.getId(), 2);
-
-        assertThat(saved.getStatus()).isEqualTo(MaintenanceRunStatus.COMPLETED);
     }
 
     @Test
@@ -668,12 +490,6 @@ class MaintenanceWindowRunServiceTest {
         run.setWindowEnd(WINDOW_END);
         run.setStatus(status);
         run.setAttemptCount(1);
-        return run;
-    }
-
-    private MaintenanceWindowRun staleRun(MaintenanceRunStatus status) {
-        MaintenanceWindowRun run = priorRun(status);
-        run.setUpdatedAt(NOW - 60_000L);
         return run;
     }
 }

@@ -1,6 +1,5 @@
 package com.sequenceiq.maintenance.api.v1.task.model.request;
 
-import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
@@ -19,10 +18,6 @@ public class ReportMaintenanceWindowRunOutcomeRequest {
     @Schema(description = ModelDescriptions.RunOutcomeRequest.ERROR_DETAIL)
     private String errorDetail;
 
-    @Min(1)
-    @Schema(description = ModelDescriptions.RunOutcomeRequest.ATTEMPT)
-    private Integer attempt;
-
     public String getStatus() {
         return status;
     }
@@ -39,20 +34,11 @@ public class ReportMaintenanceWindowRunOutcomeRequest {
         this.errorDetail = errorDetail;
     }
 
-    public Integer getAttempt() {
-        return attempt;
-    }
-
-    public void setAttempt(Integer attempt) {
-        this.attempt = attempt;
-    }
-
     @Override
     public String toString() {
         return "ReportMaintenanceWindowRunOutcomeRequest{" +
                 "status='" + status + '\'' +
                 ", errorDetail='" + errorDetail + '\'' +
-                ", attempt=" + attempt +
                 '}';
     }
 }

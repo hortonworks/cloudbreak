@@ -172,7 +172,6 @@ class MaintenanceTaskSubmitterHttpClientTest {
         verify(builder).post(entityCaptor.capture());
         MaintenanceTaskDispatchRequest body = (MaintenanceTaskDispatchRequest) entityCaptor.getValue().getEntity();
         assertThat(body.idempotencyKey()).isEqualTo("99:2");
-        assertThat(body.attempt()).isEqualTo(2);
         assertThat(body.taskId()).isEqualTo(7L);
         assertThat(body.runId()).isEqualTo(99L);
         assertThat(body.windowStart()).isEqualTo(1L);

@@ -35,8 +35,8 @@ public class MaintenanceWindowRunReportService {
             ReportMaintenanceWindowRunOutcomeRequest request) {
         MaintenanceRunStatus terminalStatus = parseTerminalStatus(request.getStatus());
         MaintenanceWindowRun run = switch (terminalStatus) {
-            case COMPLETED -> runService.completeRun(accountId, runId, taskId, request.getAttempt());
-            case FAILED -> runService.failRun(accountId, runId, taskId, request.getAttempt(), requireErrorDetail(request));
+            case COMPLETED -> runService.completeRun(accountId, runId, taskId);
+            case FAILED -> runService.failRun(accountId, runId, taskId, requireErrorDetail(request));
             default -> throw new BadRequestException(TERMINAL_STATUS_REQUIRED);
         };
         return runConverter.toResponse(run, taskId);
