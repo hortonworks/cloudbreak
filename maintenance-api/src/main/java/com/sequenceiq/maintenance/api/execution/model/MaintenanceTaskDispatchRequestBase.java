@@ -38,13 +38,6 @@ public abstract class MaintenanceTaskDispatchRequestBase {
     @JsonProperty("idempotency_key")
     private String idempotencyKey;
 
-    /**
-     * The run's attempt within its occurrence. Send it back as {@code attempt} when reporting the run outcome, so a late report
-     * from an attempt that is no longer current is rejected instead of closing the current one.
-     */
-    @JsonProperty("attempt")
-    private Integer attempt;
-
     @NotBlank
     @JsonProperty("account_id")
     private String accountId;
@@ -102,14 +95,6 @@ public abstract class MaintenanceTaskDispatchRequestBase {
 
     public void setIdempotencyKey(String idempotencyKey) {
         this.idempotencyKey = idempotencyKey;
-    }
-
-    public Integer getAttempt() {
-        return attempt;
-    }
-
-    public void setAttempt(Integer attempt) {
-        this.attempt = attempt;
     }
 
     public String getAccountId() {
@@ -190,7 +175,6 @@ public abstract class MaintenanceTaskDispatchRequestBase {
                 "taskId=" + taskId +
                 ", runId=" + runId +
                 ", idempotencyKey='" + idempotencyKey + '\'' +
-                ", attempt=" + attempt +
                 ", accountId='" + accountId + '\'' +
                 ", resourceCrn='" + getResourceCrn() + '\'' +
                 ", taskType='" + taskType + '\'' +

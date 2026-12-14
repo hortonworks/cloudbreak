@@ -33,22 +33,4 @@ class ReportMaintenanceWindowRunOutcomeRequestValidationTest {
 
         assertThat(violations).anyMatch(v -> "errorDetail".equals(v.getPropertyPath().toString()));
     }
-
-    @Test
-    void acceptsPositiveAttempt() {
-        ReportMaintenanceWindowRunOutcomeRequest request = new ReportMaintenanceWindowRunOutcomeRequest();
-        request.setStatus("COMPLETED");
-        request.setAttempt(1);
-
-        assertThat(validator.validate(request)).isEmpty();
-    }
-
-    @Test
-    void rejectsNonPositiveAttempt() {
-        ReportMaintenanceWindowRunOutcomeRequest request = new ReportMaintenanceWindowRunOutcomeRequest();
-        request.setStatus("COMPLETED");
-        request.setAttempt(0);
-
-        assertThat(validator.validate(request)).anyMatch(v -> "attempt".equals(v.getPropertyPath().toString()));
-    }
 }

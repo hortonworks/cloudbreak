@@ -13,7 +13,6 @@ public record MaintenanceTaskDispatchRequest(
         @JsonProperty("task_id") Long taskId,
         @JsonProperty("run_id") Long runId,
         @JsonProperty("idempotency_key") String idempotencyKey,
-        @JsonProperty("attempt") Integer attempt,
         @JsonProperty("account_id") String accountId,
         @JsonProperty("resource_crn") String resourceCrn,
         @JsonProperty("task_type") String taskType,

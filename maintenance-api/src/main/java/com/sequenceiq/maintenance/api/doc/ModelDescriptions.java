@@ -471,10 +471,6 @@ public final class ModelDescriptions {
 
         public static final String ERROR_DETAIL = "Failure detail when status is FAILED (max 1024 characters)";
 
-        public static final String ATTEMPT = "Attempt from the dispatch request this outcome belongs to. When set and the run has "
-                + "moved on to another attempt, the report is rejected with 409 Conflict. When omitted, the outcome is applied to the "
-                + "run's current attempt";
-
         private RunOutcomeRequest() {
         }
     }
