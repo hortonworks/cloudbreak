@@ -1,5 +1,6 @@
 package com.sequenceiq.maintenance.repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -16,4 +17,7 @@ public interface MaintenanceWindowSkipRepository extends JpaRepository<Maintenan
     List<MaintenanceWindowSkip> findByMaintenanceWindowScheduleId(Long maintenanceWindowScheduleId);
 
     Optional<MaintenanceWindowSkip> findByMaintenanceWindowScheduleIdAndWindowStart(Long maintenanceWindowScheduleId, Long windowStart);
+
+    List<MaintenanceWindowSkip> findByMaintenanceWindowScheduleIdInAndWindowStartIn(
+            Collection<Long> maintenanceWindowScheduleIds, Collection<Long> windowStarts);
 }

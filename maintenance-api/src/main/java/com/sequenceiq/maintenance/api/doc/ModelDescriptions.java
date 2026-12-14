@@ -359,6 +359,9 @@ public final class ModelDescriptions {
 
         public static final String STATUS = "Task status";
 
+        public static final String RUN_STATUS = "Derived execution status of the task for its current/next maintenance "
+                + "occurrence (NOT_STARTED, IN_PROGRESS, SKIPPED, COMPLETED, FAILED, CANCELLED); computed on read, not stored";
+
         public static final String SUBMITTER_SERVICE = TaskRequest.SUBMITTER_SERVICE;
 
         public static final String TASK_PAYLOAD = TaskRequest.TASK_PAYLOAD;
@@ -399,6 +402,8 @@ public final class ModelDescriptions {
 
         public static final String TASKS = "Matching tasks for the authenticated account";
 
+        public static final String HAS_NEXT = "True when more tasks exist beyond this page (the result was cut off at size)";
+
         private TaskListResponse() {
         }
     }
@@ -436,6 +441,8 @@ public final class ModelDescriptions {
         public static final String TASK_KIND = TaskResponse.TASK_KIND;
 
         public static final String STATUS = TaskResponse.STATUS;
+
+        public static final String RUN_STATUS = TaskResponse.RUN_STATUS;
 
         public static final String PRIORITY = TaskResponse.PRIORITY;
 

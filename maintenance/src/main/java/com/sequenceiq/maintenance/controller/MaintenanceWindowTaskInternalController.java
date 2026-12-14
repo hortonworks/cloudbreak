@@ -4,6 +4,9 @@ import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriInfo;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Controller;
 
 import com.sequenceiq.authorization.annotation.InternalOnly;
@@ -40,8 +43,14 @@ public class MaintenanceWindowTaskInternalController implements MaintenanceWindo
 
     @Override
     @InternalOnly
-    public MaintenanceWindowTaskListResponse list(@AccountId String accountId, MaintenanceWindowTaskListParams params) {
-        return taskService.list(accountId, params);
+    public MaintenanceWindowTaskListResponse list(
+            @AccountId String accountId, MaintenanceWindowTaskListParams params, Integer page, Integer size) {
+        Page<MaintenanceWindowTaskResponse> tasks = taskService.list(
+                accountId, params, PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt", "id")));
+        MaintenanceWindowTaskListResponse response = new MaintenanceWindowTaskListResponse();
+        response.setTasks(tasks.getContent());
+        response.setHasNext(tasks.hasNext());
+        return response;
     }
 
     @Override

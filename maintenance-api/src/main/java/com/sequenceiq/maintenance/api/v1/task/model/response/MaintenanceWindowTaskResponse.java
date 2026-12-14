@@ -33,6 +33,9 @@ public class MaintenanceWindowTaskResponse {
     @Schema(description = ModelDescriptions.TaskResponse.STATUS)
     private String status;
 
+    @Schema(description = ModelDescriptions.TaskResponse.RUN_STATUS)
+    private String runStatus;
+
     @Schema(description = ModelDescriptions.TaskResponse.SUBMITTER_SERVICE)
     private String submitterService;
 
@@ -143,6 +146,14 @@ public class MaintenanceWindowTaskResponse {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    public String getRunStatus() {
+        return runStatus;
+    }
+
+    public void setRunStatus(String runStatus) {
+        this.runStatus = runStatus;
     }
 
     public String getSubmitterService() {
@@ -276,6 +287,7 @@ public class MaintenanceWindowTaskResponse {
                 ", workItemId='" + workItemId + '\'' +
                 ", taskKind='" + taskKind + '\'' +
                 ", status='" + status + '\'' +
+                ", runStatus='" + runStatus + '\'' +
                 ", submitterService='" + submitterService + '\'' +
                 ", taskPayload=" + taskPayload +
                 ", executionRef=" + executionRef +

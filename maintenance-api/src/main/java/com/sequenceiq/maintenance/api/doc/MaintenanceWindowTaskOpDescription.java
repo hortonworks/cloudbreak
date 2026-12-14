@@ -16,8 +16,12 @@ public final class MaintenanceWindowTaskOpDescription {
 
     public static final String LIST = "List maintenance window tasks";
 
-    public static final String LIST_NOTES = NOTES + " Expected cardinality is O(tens) per account; "
-            + "production callers should filter by resourceCrn, environmentCrn, or status=ACTIVE.";
+    public static final String LIST_NOTES = NOTES + " Bounded by page/size (default 50, max 200); "
+            + "callers should filter by resourceCrn, environmentCrn, or status=ACTIVE.";
+
+    public static final String PAGE = "Zero-based page index";
+
+    public static final String SIZE = "Page size (max 200)";
 
     public static final String GET = "Get a maintenance window task";
 

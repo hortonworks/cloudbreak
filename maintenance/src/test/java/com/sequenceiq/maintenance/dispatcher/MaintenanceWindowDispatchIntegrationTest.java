@@ -54,6 +54,7 @@ import com.sequenceiq.maintenance.service.MaintenanceWindowRunReportService;
 import com.sequenceiq.maintenance.service.MaintenanceWindowScheduleEligibilityService;
 import com.sequenceiq.maintenance.service.MaintenanceWindowTaskConverter;
 import com.sequenceiq.maintenance.service.MaintenanceWindowTaskRegistrationTxService;
+import com.sequenceiq.maintenance.service.MaintenanceWindowTaskRunStatusResolver;
 import com.sequenceiq.maintenance.service.MaintenanceWindowTaskService;
 import com.sequenceiq.maintenance.service.MaintenanceWindowTaskValidator;
 import com.sequenceiq.maintenance.service.model.WindowOccurrence;
@@ -157,6 +158,11 @@ class MaintenanceWindowDispatchIntegrationTest {
 
     @MockitoBean
     private MaintenanceTaskSubmitterClient submitterClient;
+
+    // Run-status derivation has its own unit test (MaintenanceWindowTaskRunStatusResolverTest); mock it here so this
+    // dispatch slice doesn't need the run-status dependency graph, which it never exercises.
+    @MockitoBean
+    private MaintenanceWindowTaskRunStatusResolver runStatusResolver;
 
     // Attached to the (process-wide) tick-service logger per test; relies on this class running its tests sequentially
     // (the default) - do not enable method-level parallel execution here or concurrent tests would share the appender.

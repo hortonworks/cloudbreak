@@ -34,7 +34,6 @@ import com.sequenceiq.maintenance.api.v1.task.model.request.MaintenanceWindowTas
 import com.sequenceiq.maintenance.api.v1.task.model.request.MaintenanceWindowTaskListParams;
 import com.sequenceiq.maintenance.api.v1.task.model.request.MaintenanceWindowTaskRequest;
 import com.sequenceiq.maintenance.api.v1.task.model.request.UpdateMaintenanceWindowTaskRequest;
-import com.sequenceiq.maintenance.api.v1.task.model.response.MaintenanceWindowTaskListResponse;
 import com.sequenceiq.maintenance.api.v1.task.model.response.MaintenanceWindowTaskResponse;
 import com.sequenceiq.maintenance.domain.MaintenanceTaskKind;
 import com.sequenceiq.maintenance.domain.MaintenanceTaskStatus;
@@ -65,6 +64,9 @@ class MaintenanceWindowTaskServiceTest {
     @Mock
     private Clock clock;
 
+    @Mock
+    private MaintenanceWindowTaskRunStatusResolver runStatusResolver;
+
     private MaintenanceWindowTaskValidator taskValidator;
 
     private MaintenanceWindowTaskConverter taskConverter;
@@ -76,7 +78,7 @@ class MaintenanceWindowTaskServiceTest {
         taskValidator = new MaintenanceWindowTaskValidator(new com.sequenceiq.maintenance.util.MaintenanceTaskResourceScope(), taskRepository);
         taskConverter = new MaintenanceWindowTaskConverter();
         taskService = new MaintenanceWindowTaskService(
-                taskRepository, registrationTxService, taskValidator, taskConverter, clock);
+                taskRepository, registrationTxService, taskValidator, taskConverter, runStatusResolver, clock);
     }
 
     @Test
@@ -145,6 +147,19 @@ class MaintenanceWindowTaskServiceTest {
     }
 
     @Test
+    void getPopulatesDerivedRunStatusFromResolver() {
+        MaintenanceWindowTask task = entityFromRequest(createRequest());
+        task.setId(5L);
+        task.setAccountId(ACCOUNT_ID);
+        when(taskRepository.findByIdAndAccountId(5L, ACCOUNT_ID)).thenReturn(Optional.of(task));
+        when(runStatusResolver.resolve(task)).thenReturn("IN_PROGRESS");
+
+        MaintenanceWindowTaskResponse response = taskService.get(ACCOUNT_ID, 5L);
+
+        assertThat(response.getRunStatus()).isEqualTo("IN_PROGRESS");
+    }
+
+    @Test
     void updateThrowsConflictOnOptimisticLockFailureWithoutDependency() {
         MaintenanceWindowTask task = entityFromRequest(createRequest());
         task.setId(5L);
@@ -199,14 +214,14 @@ class MaintenanceWindowTaskServiceTest {
         task.setId(1L);
         task.setAccountId(ACCOUNT_ID);
         when(taskRepository.findByAccountIdAndFilters(
-                any(), any(), any(), any(), any(), any(), any()))
-                .thenReturn(List.of(task));
+                any(), any(), any(), any(), any(), any(), any(), any()))
+                .thenReturn(new PageImpl<>(List.of(task)));
 
         MaintenanceWindowTaskListParams params = new MaintenanceWindowTaskListParams();
         params.setResourceCrn(DATAHUB_CRN);
         params.setStatus("ACTIVE");
 
-        assertThat(taskService.list(ACCOUNT_ID, params).getTasks()).hasSize(1);
+        assertThat(taskService.list(ACCOUNT_ID, params, PageRequest.of(0, 50)).getContent()).hasSize(1);
         verify(taskRepository, never()).findByIdAndAccountId(any(), eq(ACCOUNT_ID));
     }
 
@@ -226,14 +241,14 @@ class MaintenanceWindowTaskServiceTest {
 
         when(taskRepository.findByAccountIdAndFilters(
                 eq(ACCOUNT_ID), isNull(String.class), isNull(String.class), isNull(String.class), isNull(String.class),
-                isNull(MaintenanceTaskKind.class), isNull(MaintenanceTaskStatus.class)))
-                .thenReturn(List.of(dependent));
+                isNull(MaintenanceTaskKind.class), isNull(MaintenanceTaskStatus.class), eq(PageRequest.of(0, 50))))
+                .thenReturn(new PageImpl<>(List.of(dependent)));
         when(taskRepository.findByAccountIdAndIdIn(ACCOUNT_ID, Set.of(10L))).thenReturn(List.of(dependency));
 
-        MaintenanceWindowTaskListResponse response = taskService.list(ACCOUNT_ID, new MaintenanceWindowTaskListParams());
+        Page<MaintenanceWindowTaskResponse> response = taskService.list(ACCOUNT_ID, new MaintenanceWindowTaskListParams(), PageRequest.of(0, 50));
 
-        assertThat(response.getTasks()).hasSize(1);
-        assertThat(response.getTasks().get(0).getDependsOn().getTaskType()).isEqualTo("DATABASE_UPGRADE");
+        assertThat(response.getContent()).hasSize(1);
+        assertThat(response.getContent().get(0).getDependsOn().getTaskType()).isEqualTo("DATABASE_UPGRADE");
         verify(taskRepository).findByAccountIdAndIdIn(ACCOUNT_ID, Set.of(10L));
         verify(taskRepository, never()).findByIdAndAccountId(any(), eq(ACCOUNT_ID));
     }

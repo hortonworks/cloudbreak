@@ -12,6 +12,8 @@ public class MaintenanceWindowTaskListResponse {
 
     private List<MaintenanceWindowTaskResponse> tasks = new ArrayList<>();
 
+    private boolean hasNext;
+
     public MaintenanceWindowTaskListResponse() {
     }
 
@@ -22,5 +24,14 @@ public class MaintenanceWindowTaskListResponse {
 
     public void setTasks(List<MaintenanceWindowTaskResponse> tasks) {
         this.tasks = tasks;
+    }
+
+    @Schema(description = ModelDescriptions.TaskListResponse.HAS_NEXT)
+    public boolean isHasNext() {
+        return hasNext;
+    }
+
+    public void setHasNext(boolean hasNext) {
+        this.hasNext = hasNext;
     }
 }

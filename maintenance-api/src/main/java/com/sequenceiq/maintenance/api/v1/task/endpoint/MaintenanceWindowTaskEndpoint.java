@@ -1,10 +1,13 @@
 package com.sequenceiq.maintenance.api.v1.task.endpoint;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.ws.rs.BeanParam;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
+import jakarta.ws.rs.DefaultValue;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.PATCH;
 import jakarta.ws.rs.POST;
@@ -46,7 +49,9 @@ public interface MaintenanceWindowTaskEndpoint {
             @ApiResponse(responseCode = "400", description = "Invalid list filter")
     })
     MaintenanceWindowTaskListResponse list(@QueryParam("accountId") @NotEmpty String accountId,
-            @Valid @BeanParam MaintenanceWindowTaskListParams params);
+            @Valid @BeanParam MaintenanceWindowTaskListParams params,
+            @Parameter(description = MaintenanceWindowTaskOpDescription.PAGE) @QueryParam("page") @DefaultValue("0") @Min(0) Integer page,
+            @Parameter(description = MaintenanceWindowTaskOpDescription.SIZE) @QueryParam("size") @DefaultValue("50") @Min(1) @Max(200) Integer size);
 
     @GET
     @Path("{taskId}")

@@ -71,6 +71,11 @@ class MaintenanceWindowTaskServiceIntegrationTest {
     @MockitoBean
     private Clock clock;
 
+    // Run-status derivation has its own unit test (MaintenanceWindowTaskRunStatusResolverTest); mock it here so this
+    // task-CRUD slice doesn't need the eligibility/occurrence/skip dependency graph.
+    @MockitoBean
+    private MaintenanceWindowTaskRunStatusResolver runStatusResolver;
+
     @BeforeEach
     void setUp() {
         taskRepository.deleteAll();

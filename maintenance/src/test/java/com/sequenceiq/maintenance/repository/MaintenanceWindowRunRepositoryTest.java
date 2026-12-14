@@ -124,6 +124,24 @@ class MaintenanceWindowRunRepositoryTest {
     }
 
     @Test
+    void findLatestPerTaskReturnsTheNewestRunPerTaskAndIgnoresTasksNotRequested() {
+        MaintenanceWindowTask taskA = persistTask("wi-1");
+        MaintenanceWindowTask taskB = persistTask("wi-2");
+        MaintenanceWindowTask taskC = persistTask("wi-3");
+        persistRun(taskA, DATAHUB_CRN, 100L, MaintenanceRunStatus.COMPLETED);
+        MaintenanceWindowRun latestA = persistRun(taskA, DATAHUB_CRN, 300L, MaintenanceRunStatus.FAILED);
+        MaintenanceWindowRun latestB = persistRun(taskB, DATAHUB_CRN, 200L, MaintenanceRunStatus.RUNNING);
+        persistRun(taskC, DATAHUB_CRN, 500L, MaintenanceRunStatus.COMPLETED);
+        em.flush();
+        em.clear();
+
+        List<MaintenanceWindowRun> latest = underTest.findLatestPerTask(List.of(taskA.getId(), taskB.getId()));
+
+        assertThat(latest).extracting(MaintenanceWindowRun::getId)
+                .containsExactlyInAnyOrder(latestA.getId(), latestB.getId());
+    }
+
+    @Test
     void findDistinctResourceCrnsByAccountIdReturnsEachResourceOnce() {
         MaintenanceWindowTask taskA = persistTask("wi-1");
         persistRun(taskA, DATAHUB_CRN, 300L, MaintenanceRunStatus.COMPLETED);

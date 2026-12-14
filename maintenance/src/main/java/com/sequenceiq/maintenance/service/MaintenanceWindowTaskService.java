@@ -31,7 +31,6 @@ import com.sequenceiq.maintenance.api.v1.task.model.request.MaintenanceWindowTas
 import com.sequenceiq.maintenance.api.v1.task.model.request.MaintenanceWindowTaskListParams;
 import com.sequenceiq.maintenance.api.v1.task.model.request.MaintenanceWindowTaskRequest;
 import com.sequenceiq.maintenance.api.v1.task.model.request.UpdateMaintenanceWindowTaskRequest;
-import com.sequenceiq.maintenance.api.v1.task.model.response.MaintenanceWindowTaskListResponse;
 import com.sequenceiq.maintenance.api.v1.task.model.response.MaintenanceWindowTaskResponse;
 import com.sequenceiq.maintenance.domain.MaintenanceEnumValues;
 import com.sequenceiq.maintenance.domain.MaintenanceTaskStatus;
@@ -52,6 +51,8 @@ public class MaintenanceWindowTaskService {
 
     private final MaintenanceWindowTaskConverter taskConverter;
 
+    private final MaintenanceWindowTaskRunStatusResolver runStatusResolver;
+
     private final Clock clock;
 
     @Inject
@@ -60,11 +61,13 @@ public class MaintenanceWindowTaskService {
             MaintenanceWindowTaskRegistrationTxService registrationTxService,
             MaintenanceWindowTaskValidator taskValidator,
             MaintenanceWindowTaskConverter taskConverter,
+            MaintenanceWindowTaskRunStatusResolver runStatusResolver,
             Clock clock) {
         this.taskRepository = taskRepository;
         this.registrationTxService = registrationTxService;
         this.taskValidator = taskValidator;
         this.taskConverter = taskConverter;
+        this.runStatusResolver = runStatusResolver;
         this.clock = clock;
     }
 
@@ -120,16 +123,6 @@ public class MaintenanceWindowTaskService {
         return toResponse(findRequired(accountId, taskId));
     }
 
-    public MaintenanceWindowTaskListResponse list(String accountId, MaintenanceWindowTaskListParams params) {
-        List<MaintenanceWindowTask> tasks = resolveListQuery(accountId, params);
-        Map<Long, MaintenanceWindowTask> dependenciesById = loadDependencyTasks(accountId, tasks);
-        MaintenanceWindowTaskListResponse response = new MaintenanceWindowTaskListResponse();
-        response.setTasks(tasks.stream()
-                .map(task -> toResponse(task, dependencyTask(task, dependenciesById)))
-                .toList());
-        return response;
-    }
-
     @Transactional(TxType.REQUIRED)
     public Page<MaintenanceWindowTaskResponse> list(String accountId, MaintenanceWindowTaskListParams params, Pageable pageable) {
         Page<MaintenanceWindowTask> page = taskRepository.findByAccountIdAndFilters(
@@ -173,7 +166,8 @@ public class MaintenanceWindowTaskService {
 
     private Page<MaintenanceWindowTaskResponse> toResponsePage(String accountId, Page<MaintenanceWindowTask> page) {
         Map<Long, MaintenanceWindowTask> dependenciesById = loadDependencyTasks(accountId, page.getContent());
-        return page.map(task -> toResponse(task, dependencyTask(task, dependenciesById)));
+        Map<Long, String> runStatuses = runStatusResolver.resolveAll(page.getContent());
+        return page.map(task -> toResponse(task, dependencyTask(task, dependenciesById), runStatuses.get(task.getId())));
     }
 
     private static MaintenanceWindowTask dependencyTask(
@@ -249,7 +243,15 @@ public class MaintenanceWindowTaskService {
     }
 
     private MaintenanceWindowTaskResponse toResponse(MaintenanceWindowTask task, MaintenanceWindowTask dependencyTask) {
-        return taskConverter.toResponse(task, dependencyTask);
+        MaintenanceWindowTaskResponse response = taskConverter.toResponse(task, dependencyTask);
+        response.setRunStatus(runStatusResolver.resolve(task));
+        return response;
+    }
+
+    private MaintenanceWindowTaskResponse toResponse(MaintenanceWindowTask task, MaintenanceWindowTask dependencyTask, String runStatus) {
+        MaintenanceWindowTaskResponse response = taskConverter.toResponse(task, dependencyTask);
+        response.setRunStatus(runStatus);
+        return response;
     }
 
     private MaintenanceWindowTask loadDependencyTask(MaintenanceWindowTask task) {
@@ -269,17 +271,6 @@ public class MaintenanceWindowTaskService {
         }
         return taskRepository.findByAccountIdAndIdIn(accountId, dependencyIds).stream()
                 .collect(Collectors.toMap(MaintenanceWindowTask::getId, Function.identity()));
-    }
-
-    private List<MaintenanceWindowTask> resolveListQuery(String accountId, MaintenanceWindowTaskListParams params) {
-        return taskRepository.findByAccountIdAndFilters(
-                accountId,
-                StringUtils.trimToNull(params.getResourceCrn()),
-                StringUtils.trimToNull(params.getEnvironmentCrn()),
-                StringUtils.trimToNull(params.getTaskType()),
-                StringUtils.trimToNull(params.getWorkItemId()),
-                MaintenanceEnumValues.toTaskKind(StringUtils.trimToNull(params.getTaskKind())),
-                MaintenanceEnumValues.toTaskStatus(StringUtils.trimToNull(params.getStatus())));
     }
 
     private MaintenanceWindowTask findRequired(String accountId, Long taskId) {

@@ -56,25 +56,6 @@ public interface MaintenanceWindowTaskRepository extends JpaRepository<Maintenan
                 AND (:taskKind IS NULL OR t.taskKind = :taskKind)
                 AND (:status IS NULL OR t.status = :status)
             """)
-    List<MaintenanceWindowTask> findByAccountIdAndFilters(
-            @Param("accountId") String accountId,
-            @Param("resourceCrn") String resourceCrn,
-            @Param("environmentCrn") String environmentCrn,
-            @Param("taskType") String taskType,
-            @Param("workItemId") String workItemId,
-            @Param("taskKind") MaintenanceTaskKind taskKind,
-            @Param("status") MaintenanceTaskStatus status);
-
-    @Query("""
-            SELECT t FROM MaintenanceWindowTask t
-            WHERE t.accountId = :accountId
-                AND (:resourceCrn IS NULL OR t.resourceCrn = :resourceCrn)
-                AND (:environmentCrn IS NULL OR t.environmentCrn = :environmentCrn)
-                AND (:taskType IS NULL OR t.taskType = :taskType)
-                AND (:workItemId IS NULL OR t.workItemId = :workItemId)
-                AND (:taskKind IS NULL OR t.taskKind = :taskKind)
-                AND (:status IS NULL OR t.status = :status)
-            """)
     Page<MaintenanceWindowTask> findByAccountIdAndFilters(
             @Param("accountId") String accountId,
             @Param("resourceCrn") String resourceCrn,

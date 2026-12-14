@@ -67,6 +67,7 @@ public class MaintenanceWindowListV1Converter {
         response.setWorkItemId(task.getWorkItemId());
         response.setTaskKind(task.getTaskKind());
         response.setStatus(task.getStatus());
+        response.setRunStatus(task.getRunStatus());
         response.setPriority(task.getPriority());
         response.setDependsOn(projectDependency(task.getDependsOn(), readableDependencyResourceCrns));
         response.setRetryWithinOccurrence(task.isRetryWithinOccurrence());

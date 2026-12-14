@@ -23,6 +23,16 @@ public interface MaintenanceWindowRunRepository extends JpaRepository<Maintenanc
 
     Optional<MaintenanceWindowRun> findByMaintenanceWindowTaskIdAndWindowStart(Long maintenanceWindowTaskId, Long windowStart);
 
+    // Most recent run for a task by occurrence (windowStart is unique per task, so no secondary tie-breaker needed).
+    Optional<MaintenanceWindowRun> findTopByMaintenanceWindowTaskIdOrderByWindowStartDesc(Long maintenanceWindowTaskId);
+
+    // Batch form of the above: the single most recent run per task (one row each, windowStart unique per task), so a
+    // page of task run-statuses can be derived without a per-task query.
+    @Query("SELECT r FROM MaintenanceWindowRun r WHERE r.maintenanceWindowTask.id IN :taskIds "
+            + "AND r.windowStart = (SELECT MAX(r2.windowStart) FROM MaintenanceWindowRun r2 "
+            + "WHERE r2.maintenanceWindowTask.id = r.maintenanceWindowTask.id)")
+    List<MaintenanceWindowRun> findLatestPerTask(@Param("taskIds") Collection<Long> taskIds);
+
     Optional<MaintenanceWindowRun> findByIdAndMaintenanceWindowTaskIdAndAccountId(
             Long id, Long maintenanceWindowTaskId, String accountId);
 

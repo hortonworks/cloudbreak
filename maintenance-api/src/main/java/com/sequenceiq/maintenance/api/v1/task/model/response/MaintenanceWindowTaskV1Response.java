@@ -28,6 +28,9 @@ public class MaintenanceWindowTaskV1Response {
     @Schema(description = ModelDescriptions.TaskV1Response.STATUS)
     private String status;
 
+    @Schema(description = ModelDescriptions.TaskV1Response.RUN_STATUS)
+    private String runStatus;
+
     @Schema(description = ModelDescriptions.TaskV1Response.PRIORITY)
     private Integer priority;
 
@@ -118,6 +121,14 @@ public class MaintenanceWindowTaskV1Response {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    public String getRunStatus() {
+        return runStatus;
+    }
+
+    public void setRunStatus(String runStatus) {
+        this.runStatus = runStatus;
     }
 
     public Integer getPriority() {
@@ -218,6 +229,7 @@ public class MaintenanceWindowTaskV1Response {
                 ", workItemId='" + workItemId + '\'' +
                 ", taskKind='" + taskKind + '\'' +
                 ", status='" + status + '\'' +
+                ", runStatus='" + runStatus + '\'' +
                 ", priority=" + priority +
                 ", dependsOn=" + dependsOn +
                 ", retryWithinOccurrence=" + retryWithinOccurrence +
