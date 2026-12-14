@@ -14,6 +14,7 @@ import jakarta.inject.Inject;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import com.google.common.annotations.VisibleForTesting;
@@ -25,6 +26,7 @@ import com.sequenceiq.cloudbreak.cloud.aws.common.loadbalancer.LoadBalancerTypeC
 import com.sequenceiq.cloudbreak.cloud.aws.common.resource.volume.AwsResourceException;
 import com.sequenceiq.cloudbreak.cloud.aws.common.view.AwsNetworkView;
 import com.sequenceiq.cloudbreak.cloud.exception.CloudConnectorException;
+import com.sequenceiq.cloudbreak.cloud.exception.LoadBalancerPermissionMissingException;
 import com.sequenceiq.cloudbreak.cloud.model.CloudLoadBalancer;
 import com.sequenceiq.cloudbreak.cloud.model.Group;
 import com.sequenceiq.cloudbreak.cloud.model.GroupSubnet;
@@ -50,8 +52,19 @@ public class AwsLoadBalancerCommonService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(AwsLoadBalancerCommonService.class);
 
+    private static final String MODIFY_LOAD_BALANCER_ATTRIBUTES = "elasticloadbalancing:ModifyLoadBalancerAttributes";
+
+    private static final String CROSS_ZONE_PERMISSION_MISSING_MESSAGE = "Cross-zone load balancing and deletion protection could not be set on "
+            + "load balancer '%s', because the cross-account role is not authorized to perform %s. Without cross-zone load balancing the load "
+            + "balancer can only reach targets in its own availability zone, so clients may intermittently fail to connect. Enabling cross-zone "
+            + "load balancing manually is not enough, because the setting is applied on every load balancer operation. "
+            + "Please add the %s permission to the cross-account role (see the CDP minimal policy) and retry the operation.";
+
     @Inject
     private LoadBalancerTypeConverter loadBalancerTypeConverter;
+
+    @Value("${cb.aws.loadbalancer.crossZone.enforced:false}")
+    private boolean crossZoneEnforced;
 
     public List<AwsLoadBalancer> getAwsLoadBalancers(List<CloudLoadBalancer> cloudLoadBalancers, Map<String, List<String>> instanceIdsByGroupName,
             AwsNetworkView awsNetworkView) {
@@ -95,6 +108,29 @@ public class AwsLoadBalancerCommonService {
         arns.forEach(arn -> modifyLoadBalancerAttributes(client, arn, true));
     }
 
+    /**
+     * Sets the attributes (deletion protection, cross-zone load balancing) of a new or reused load balancer.
+     * Unlike {@link #modifyLoadBalancerAttributes(AmazonElasticLoadBalancingClient, String)}, a missing permission fails the call when
+     * {@code cb.aws.loadbalancer.crossZone.enforced} is on, because a load balancer without cross-zone load balancing can't reach the targets
+     * in other availability zones.
+     *
+     * @throws LoadBalancerPermissionMissingException if the permission is missing and cross-zone load balancing is enforced
+     */
+    public void modifyLoadBalancerAttributesEnforcingCrossZone(AmazonElasticLoadBalancingClient client, String loadBalancerName, String arn) {
+        try {
+            modifyLoadBalancerAttributes(client, arn, true, crossZoneEnforced);
+        } catch (ElasticLoadBalancingV2Exception e) {
+            if (isAccessDenied(e)) {
+                LOGGER.warn("Not allowed to set the attributes of load balancer '{}' ({}), failing because cross-zone load balancing is enforced",
+                        loadBalancerName, arn);
+                String message = String.format(CROSS_ZONE_PERMISSION_MISSING_MESSAGE, loadBalancerName, MODIFY_LOAD_BALANCER_ATTRIBUTES,
+                        MODIFY_LOAD_BALANCER_ATTRIBUTES);
+                throw new LoadBalancerPermissionMissingException(message, e);
+            }
+            throw e;
+        }
+    }
+
     public void modifyTargetGroupAttributes(AmazonElasticLoadBalancingClient client, String arn, boolean stickySession) {
         try {
             DescribeTargetGroupsResponse describeTargetGroupsResponse =
@@ -132,6 +168,11 @@ public class AwsLoadBalancerCommonService {
     }
 
     private void modifyLoadBalancerAttributes(AmazonElasticLoadBalancingClient client, String arn, boolean deletionProtection) {
+        modifyLoadBalancerAttributes(client, arn, deletionProtection, false);
+    }
+
+    private void modifyLoadBalancerAttributes(AmazonElasticLoadBalancingClient client, String arn, boolean deletionProtection,
+            boolean rethrowAccessDenied) {
         try {
             Set<LoadBalancerAttribute> loadBalancerAttributes = new HashSet<>();
             loadBalancerAttributes.add(LoadBalancerAttribute.builder()
@@ -158,14 +199,18 @@ public class AwsLoadBalancerCommonService {
             }
         } catch (AwsServiceException amazonServiceException) {
             LOGGER.warn("Failed to modify deletion protection flag of load balancer to value '{}'", deletionProtection, amazonServiceException);
-            if (amazonServiceException instanceof ElasticLoadBalancingV2Exception
-                    && ACCESS_DENIED.equals(amazonServiceException.awsErrorDetails().errorCode())) {
-                LOGGER.info("User has no right to edit loadbalancer to be deletionprotected. " +
-                        "The role needs elasticloadbalancing:ModifyLoadBalancerAttributes permission");
+            if (isAccessDenied(amazonServiceException) && !rethrowAccessDenied) {
+                LOGGER.warn("Not allowed to set deletion protection and cross-zone load balancing on load balancer '{}'. " +
+                        "The role needs elasticloadbalancing:ModifyLoadBalancerAttributes permission", arn);
             } else {
                 throw amazonServiceException;
             }
         }
+    }
+
+    private boolean isAccessDenied(AwsServiceException amazonServiceException) {
+        return amazonServiceException instanceof ElasticLoadBalancingV2Exception
+                && ACCESS_DENIED.equals(amazonServiceException.awsErrorDetails().errorCode());
     }
 
     @VisibleForTesting

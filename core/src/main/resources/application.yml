@@ -264,6 +264,8 @@ cb:
         retentionperiod: 0
     credential.cache.ttl: 60
     kms.delete.pendingWindowInDays: 7
+    # Data Lake and Data Hub reach the load balancer through its AWS DNS name, so a missing cross-zone permission is only logged
+    loadbalancer.crossZone.enforced: false
 
   azure:
     host.name.prefix.length: 255

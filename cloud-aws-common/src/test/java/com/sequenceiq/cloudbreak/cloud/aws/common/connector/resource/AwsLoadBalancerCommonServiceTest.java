@@ -12,8 +12,10 @@ import static java.util.stream.Collectors.toList;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
@@ -40,6 +42,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import com.sequenceiq.cloudbreak.cloud.aws.common.client.AmazonElasticLoadBalancingClient;
 import com.sequenceiq.cloudbreak.cloud.aws.common.loadbalancer.AwsListener;
@@ -50,6 +53,7 @@ import com.sequenceiq.cloudbreak.cloud.aws.common.loadbalancer.LoadBalancerTypeC
 import com.sequenceiq.cloudbreak.cloud.aws.common.resource.volume.AwsResourceException;
 import com.sequenceiq.cloudbreak.cloud.aws.common.view.AwsNetworkView;
 import com.sequenceiq.cloudbreak.cloud.exception.CloudConnectorException;
+import com.sequenceiq.cloudbreak.cloud.exception.LoadBalancerPermissionMissingException;
 import com.sequenceiq.cloudbreak.cloud.model.CloudLoadBalancer;
 import com.sequenceiq.cloudbreak.cloud.model.CloudResource;
 import com.sequenceiq.cloudbreak.cloud.model.Group;
@@ -97,6 +101,12 @@ class AwsLoadBalancerCommonServiceTest {
     private static final int HEALTH_CHECK_PORT = 8080;
 
     private static final String HEALTH_CHECK_PATH = "/";
+
+    private static final String LOAD_BALANCER_NAME = "freeipa-lb";
+
+    private static final String LOAD_BALANCER_ARN = "loadBalancerArn";
+
+    private static final String MODIFY_LOAD_BALANCER_ATTRIBUTES = "elasticloadbalancing:ModifyLoadBalancerAttributes";
 
     private boolean targetGroupStickyness;
 
@@ -390,6 +400,67 @@ class AwsLoadBalancerCommonServiceTest {
     }
 
     @Test
+    void testModifyLoadBalancerAttributesEnforcingCrossZoneWhenNoAccessAndCrossZoneNotEnforced() {
+        AmazonElasticLoadBalancingClient amazonElasticLoadBalancingClient = mockAccessDenied();
+
+        assertDoesNotThrow(() ->
+                underTest.modifyLoadBalancerAttributesEnforcingCrossZone(amazonElasticLoadBalancingClient, LOAD_BALANCER_NAME, LOAD_BALANCER_ARN));
+    }
+
+    @Test
+    void testModifyLoadBalancerAttributesEnforcingCrossZoneWhenNoAccessAndCrossZoneEnforced() {
+        ReflectionTestUtils.setField(underTest, "crossZoneEnforced", true);
+        AmazonElasticLoadBalancingClient amazonElasticLoadBalancingClient = mockAccessDenied();
+
+        LoadBalancerPermissionMissingException exception = assertThrows(LoadBalancerPermissionMissingException.class,
+                () -> underTest.modifyLoadBalancerAttributesEnforcingCrossZone(amazonElasticLoadBalancingClient, LOAD_BALANCER_NAME, LOAD_BALANCER_ARN));
+
+        assertTrue(exception.getMessage().contains(LOAD_BALANCER_NAME));
+        assertTrue(exception.getMessage().contains(MODIFY_LOAD_BALANCER_ATTRIBUTES));
+        assertInstanceOf(ElasticLoadBalancingV2Exception.class, exception.getCause());
+    }
+
+    @Test
+    void testModifyLoadBalancerAttributesEnforcingCrossZoneWhenOtherErrorAndCrossZoneEnforced() {
+        ReflectionTestUtils.setField(underTest, "crossZoneEnforced", true);
+        AmazonElasticLoadBalancingClient amazonElasticLoadBalancingClient = mock(AmazonElasticLoadBalancingClient.class);
+        ElasticLoadBalancingV2Exception throttling = (ElasticLoadBalancingV2Exception) ElasticLoadBalancingV2Exception.builder()
+                .awsErrorDetails(AwsErrorDetails.builder().errorCode("Throttling").build())
+                .build();
+        when(amazonElasticLoadBalancingClient.modifyLoadBalancerAttributes(any())).thenThrow(throttling);
+
+        ElasticLoadBalancingV2Exception exception = assertThrows(ElasticLoadBalancingV2Exception.class,
+                () -> underTest.modifyLoadBalancerAttributesEnforcingCrossZone(amazonElasticLoadBalancingClient, LOAD_BALANCER_NAME, LOAD_BALANCER_ARN));
+
+        assertSame(throttling, exception);
+    }
+
+    @Test
+    void testModifyLoadBalancerAttributesEnforcingCrossZoneWhenCrossZoneEnforced() {
+        ReflectionTestUtils.setField(underTest, "crossZoneEnforced", true);
+        AmazonElasticLoadBalancingClient amazonElasticLoadBalancingClient = mock(AmazonElasticLoadBalancingClient.class);
+
+        underTest.modifyLoadBalancerAttributesEnforcingCrossZone(amazonElasticLoadBalancingClient, LOAD_BALANCER_NAME, LOAD_BALANCER_ARN);
+
+        ArgumentCaptor<ModifyLoadBalancerAttributesRequest> requestCaptor = ArgumentCaptor.forClass(ModifyLoadBalancerAttributesRequest.class);
+        verify(amazonElasticLoadBalancingClient).modifyLoadBalancerAttributes(requestCaptor.capture());
+        assertEquals(LOAD_BALANCER_ARN, requestCaptor.getValue().loadBalancerArn());
+        assertTrue(requestCaptor.getValue().attributes().contains(LoadBalancerAttribute.builder()
+                .key("load_balancing.cross_zone.enabled").value("true").build()));
+        assertTrue(requestCaptor.getValue().attributes().contains(LoadBalancerAttribute.builder()
+                .key("deletion_protection.enabled").value("true").build()));
+    }
+
+    @Test
+    void testModifyLoadBalancerAttributesAndTerminationDoNotThrowOnNoAccessWhenCrossZoneEnforced() {
+        ReflectionTestUtils.setField(underTest, "crossZoneEnforced", true);
+        AmazonElasticLoadBalancingClient amazonElasticLoadBalancingClient = mockAccessDenied();
+
+        assertDoesNotThrow(() -> underTest.modifyLoadBalancerAttributes(amazonElasticLoadBalancingClient, LOAD_BALANCER_ARN));
+        assertDoesNotThrow(() -> underTest.disableDeletionProtection(amazonElasticLoadBalancingClient, LOAD_BALANCER_ARN));
+    }
+
+    @Test
     void testEnableDeletionProtectionWhenAwsServiceExceptionWasThrown() {
         AmazonElasticLoadBalancingClient amazonElasticLoadBalancingClient = mock(AmazonElasticLoadBalancingClient.class);
         when(amazonElasticLoadBalancingClient.modifyLoadBalancerAttributes(any())).thenThrow(AwsServiceException.builder().build());
@@ -595,5 +666,13 @@ class AwsLoadBalancerCommonServiceTest {
             params.put(ENDPOINT_GATEWAY_SUBNET_ID, endpointGatewaSubnetId);
         }
         return new Network(new Subnet(CIDR), params);
+    }
+
+    private AmazonElasticLoadBalancingClient mockAccessDenied() {
+        AmazonElasticLoadBalancingClient amazonElasticLoadBalancingClient = mock(AmazonElasticLoadBalancingClient.class);
+        when(amazonElasticLoadBalancingClient.modifyLoadBalancerAttributes(any())).thenThrow(ElasticLoadBalancingV2Exception.builder()
+                .awsErrorDetails(AwsErrorDetails.builder().errorCode("AccessDenied").build())
+                .build());
+        return amazonElasticLoadBalancingClient;
     }
 }

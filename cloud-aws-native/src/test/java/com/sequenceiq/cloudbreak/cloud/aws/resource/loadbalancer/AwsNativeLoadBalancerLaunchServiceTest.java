@@ -6,11 +6,15 @@ import static com.sequenceiq.cloudbreak.cloud.aws.common.AwsSdkErrorCodes.DUPLIC
 import static java.util.Collections.emptyList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -31,6 +35,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Answers;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -44,6 +49,7 @@ import com.sequenceiq.cloudbreak.cloud.aws.common.service.AwsResourceNameService
 import com.sequenceiq.cloudbreak.cloud.context.AuthenticatedContext;
 import com.sequenceiq.cloudbreak.cloud.context.CloudContext;
 import com.sequenceiq.cloudbreak.cloud.exception.CloudConnectorException;
+import com.sequenceiq.cloudbreak.cloud.exception.LoadBalancerPermissionMissingException;
 import com.sequenceiq.cloudbreak.cloud.model.CloudResource;
 import com.sequenceiq.cloudbreak.cloud.model.CloudResourceStatus;
 import com.sequenceiq.cloudbreak.cloud.model.CloudStack;
@@ -988,8 +994,38 @@ class AwsNativeLoadBalancerLaunchServiceTest {
         verify(persistenceNotifier).notifyDeletion(eq(staleLbResource), any());
         verify(loadBalancingClient).registerLoadBalancer(any());
         ArgumentCaptor<CloudResource> allocationCaptor = ArgumentCaptor.forClass(CloudResource.class);
+        InOrder inOrder = inOrder(persistenceNotifier, awsLoadBalancerCommonService);
+        inOrder.verify(persistenceNotifier).notifyAllocation(allocationCaptor.capture(), any());
+        inOrder.verify(awsLoadBalancerCommonService)
+                .modifyLoadBalancerAttributesEnforcingCrossZone(loadBalancingClient, LB_NAME_INTERNAL_NEW, "aNewLoadBalancerArn");
+        assertEquals("aNewLoadBalancerArn", allocationCaptor.getValue().getReference());
+        verify(awsLoadBalancerCommonService, never()).modifyLoadBalancerAttributes(any(), anyString());
+    }
+
+    @Test
+    void testLaunchLoadBalancerResourcesWhenNewLoadBalancerAttributesCanNotBeSetThenPermissionMessageIsKept() {
+        CloudStack stack = getCloudStack();
+        when(loadBalancerCommonService.getAwsLoadBalancers(any(), any(), any())).thenReturn(List.of(getAwsLoadBalancer()));
+        when(resourceNameService.loadBalancer(STACK_NAME, INTERNAL, authenticatedContext.getCloudContext())).thenReturn(LB_NAME_INTERNAL_NEW);
+        when(resourceRetriever.findAllByStatusAndTypeAndStack(CommonStatus.CREATED, ResourceType.ELASTIC_LOAD_BALANCER, STACK_ID))
+                .thenReturn(emptyList());
+        LoadBalancer awsLb = LoadBalancer.builder().loadBalancerArn("aNewLoadBalancerArn").build();
+        when(loadBalancingClient.registerLoadBalancer(any()))
+                .thenReturn(CreateLoadBalancerResponse.builder().loadBalancers(awsLb).build());
+        LoadBalancerPermissionMissingException permissionMissing = new LoadBalancerPermissionMissingException("permission missing",
+                new RuntimeException("AccessDenied"));
+        doThrow(permissionMissing).when(awsLoadBalancerCommonService)
+                .modifyLoadBalancerAttributesEnforcingCrossZone(loadBalancingClient, LB_NAME_INTERNAL_NEW, "aNewLoadBalancerArn");
+
+        CloudConnectorException exception = assertThrows(CloudConnectorException.class,
+                () -> underTest.launchLoadBalancerResources(authenticatedContext, stack, persistenceNotifier, loadBalancingClient, true));
+
+        assertSame(permissionMissing, exception.getCause());
+        assertEquals("Load balancer and its resources could not be created. permission missing", exception.getMessage());
+        ArgumentCaptor<CloudResource> allocationCaptor = ArgumentCaptor.forClass(CloudResource.class);
         verify(persistenceNotifier).notifyAllocation(allocationCaptor.capture(), any());
         assertEquals("aNewLoadBalancerArn", allocationCaptor.getValue().getReference());
+        verify(loadBalancingClient, never()).createTargetGroup(any());
     }
 
     @Test
@@ -1016,6 +1052,37 @@ class AwsNativeLoadBalancerLaunchServiceTest {
         verify(loadBalancingClient, never()).registerLoadBalancer(any());
         verify(persistenceNotifier, never()).notifyDeletion(any(), any());
         verify(persistenceNotifier, never()).notifyAllocation(any(), any());
+        verify(awsLoadBalancerCommonService).modifyLoadBalancerAttributesEnforcingCrossZone(loadBalancingClient, LB_NAME_INTERNAL,
+                "anExistingLoadBalancerArn");
+    }
+
+    @Test
+    void testLaunchLoadBalancerResourcesWhenReusedLoadBalancerAttributesCanNotBeSetThenPermissionMessageIsKept() {
+        CloudStack stack = mock(CloudStack.class);
+        AwsLoadBalancer loadBalancer = mock(AwsLoadBalancer.class);
+        when(loadBalancer.getScheme()).thenReturn(AwsLoadBalancerScheme.INTERNAL);
+        when(loadBalancerCommonService.getAwsLoadBalancers(any(), any(), any())).thenReturn(List.of(loadBalancer));
+        CloudResource existingLbResource = CloudResource.builder()
+                .withName(LB_NAME_INTERNAL)
+                .withReference("anExistingLoadBalancerArn")
+                .withType(ResourceType.ELASTIC_LOAD_BALANCER)
+                .build();
+        when(resourceRetriever.findAllByStatusAndTypeAndStack(CommonStatus.CREATED, ResourceType.ELASTIC_LOAD_BALANCER, STACK_ID))
+                .thenReturn(List.of(existingLbResource));
+        when(loadBalancingClient.describeLoadBalancers(any()))
+                .thenReturn(DescribeLoadBalancersResponse.builder().loadBalancers(
+                        LoadBalancer.builder().loadBalancerArn("anExistingLoadBalancerArn").build()).build());
+        LoadBalancerPermissionMissingException permissionMissing = new LoadBalancerPermissionMissingException("permission missing",
+                new RuntimeException("AccessDenied"));
+        doThrow(permissionMissing).when(awsLoadBalancerCommonService)
+                .modifyLoadBalancerAttributesEnforcingCrossZone(loadBalancingClient, LB_NAME_INTERNAL, "anExistingLoadBalancerArn");
+
+        CloudConnectorException exception = assertThrows(CloudConnectorException.class,
+                () -> underTest.launchLoadBalancerResources(authenticatedContext, stack, persistenceNotifier, loadBalancingClient, false));
+
+        assertSame(permissionMissing, exception.getCause());
+        assertEquals("Load balancer and its resources could not be created. permission missing", exception.getMessage());
+        verify(persistenceNotifier, never()).notifyDeletion(any(), any());
     }
 
     @Test

@@ -165,6 +165,8 @@ public class AwsNativeLoadBalancerLaunchService {
             loadBalancerArn = loadBalancerResource.getReference();
             LOGGER.info("Elastic load balancer resource has already been created for stack, proceeding forward with existing resource '{}'",
                     loadBalancerArn);
+            awsLoadBalancerCommonService.modifyLoadBalancerAttributesEnforcingCrossZone(context.getLoadBalancingClient(), loadBalancerResource.getName(),
+                    loadBalancerArn);
         } else {
             existingLoadBalancer.ifPresent(staleResource -> deleteStaleResource(context, staleResource));
             String loadBalancerName = resourceNameService.loadBalancer(context.getStackName(), scheme.resourceName(), context.cloudContext);
@@ -185,7 +187,6 @@ public class AwsNativeLoadBalancerLaunchService {
                     .findFirst()
                     .orElseThrow()
                     .loadBalancerArn();
-            awsLoadBalancerCommonService.modifyLoadBalancerAttributes(context.getLoadBalancingClient(), loadBalancerArn);
             context.setLoadBalancerArn(loadBalancerArn);
             Map<String, Object> params = Map.of(CloudResource.ATTRIBUTES,
                     Enum.valueOf(LoadBalancerTypeAttribute.class, awsLoadBalancer.getScheme().getLoadBalancerType().name()));
@@ -197,6 +198,7 @@ public class AwsNativeLoadBalancerLaunchService {
                     .withParameters(params)
                     .build();
             context.getPersistenceNotifier().notifyAllocation(loadBalancerResource, context.getCloudContext());
+            awsLoadBalancerCommonService.modifyLoadBalancerAttributesEnforcingCrossZone(context.getLoadBalancingClient(), loadBalancerName, loadBalancerArn);
         }
         context.setLoadBalancerArn(loadBalancerArn);
         CloudResourceStatus cloudResourceStatus = new CloudResourceStatus(loadBalancerResource, ResourceStatus.CREATED);

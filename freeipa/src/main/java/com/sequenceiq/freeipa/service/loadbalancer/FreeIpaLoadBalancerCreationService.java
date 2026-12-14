@@ -52,7 +52,7 @@ public class FreeIpaLoadBalancerCreationService {
             LOGGER.debug("FreeIPA load balancer provision finished.");
         } catch (Exception e) {
             LOGGER.error("FreeIPA load balancer provision failed.", e);
-            throw new CloudbreakServiceException(e);
+            throw new CloudbreakServiceException(e.getMessage(), e);
         }
     }
 

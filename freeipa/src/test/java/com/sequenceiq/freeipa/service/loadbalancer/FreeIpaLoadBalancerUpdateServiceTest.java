@@ -1,5 +1,7 @@
 package com.sequenceiq.freeipa.service.loadbalancer;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
@@ -20,6 +22,7 @@ import com.sequenceiq.cloudbreak.cloud.CloudConnector;
 import com.sequenceiq.cloudbreak.cloud.ResourceConnector;
 import com.sequenceiq.cloudbreak.cloud.context.AuthenticatedContext;
 import com.sequenceiq.cloudbreak.cloud.context.CloudContext;
+import com.sequenceiq.cloudbreak.cloud.exception.LoadBalancerPermissionMissingException;
 import com.sequenceiq.cloudbreak.cloud.init.CloudPlatformConnectors;
 import com.sequenceiq.cloudbreak.cloud.model.CloudCredential;
 import com.sequenceiq.cloudbreak.cloud.model.CloudStack;
@@ -124,6 +127,25 @@ class FreeIpaLoadBalancerUpdateServiceTest {
 
         assertThrows(CloudbreakServiceException.class, () -> underTest.updateLoadBalancer(request));
 
+        verifyNoInteractions(statusCheckFactory, syncPollingScheduler);
+    }
+
+    @Test
+    void testUpdateLoadBalancerShouldKeepTheMessageOfTheCause() throws Exception {
+        CloudContext cloudContext = createContext();
+        LoadBalancerUpdateRequest request = new LoadBalancerUpdateRequest(STACK_ID, cloudContext, cloudCredential, cloudStack);
+        when(cloudPlatformConnectors.get(PLATFORM, VARIANT)).thenReturn(connector);
+        when(connector.authentication()).thenReturn(authenticator);
+        when(authenticator.authenticate(cloudContext, cloudCredential)).thenReturn(authenticatedContext);
+        when(connector.resources()).thenReturn(resourceConnector);
+        LoadBalancerPermissionMissingException permissionMissing = new LoadBalancerPermissionMissingException("permission missing",
+                new RuntimeException("AccessDenied"));
+        when(resourceConnector.updateLoadBalancers(authenticatedContext, cloudStack, persistenceNotifier)).thenThrow(permissionMissing);
+
+        CloudbreakServiceException exception = assertThrows(CloudbreakServiceException.class, () -> underTest.updateLoadBalancer(request));
+
+        assertSame(permissionMissing, exception.getCause());
+        assertEquals("permission missing", exception.getMessage());
         verifyNoInteractions(statusCheckFactory, syncPollingScheduler);
     }
 
