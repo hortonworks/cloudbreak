@@ -55,6 +55,9 @@ public final class ModelDescriptions {
 
         public static final String TIMEZONE = "IANA timezone for local schedule fields";
 
+        public static final String VERSION = "Expected current schedule version for optimistic concurrency. When supplied,"
+                + " a stale value (another edit landed first) is rejected with 409 Conflict; omit it to keep last-write-wins.";
+
         private ScheduleUpdateRequest() {
         }
     }

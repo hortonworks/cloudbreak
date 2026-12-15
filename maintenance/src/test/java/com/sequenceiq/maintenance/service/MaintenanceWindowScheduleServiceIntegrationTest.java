@@ -4,6 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.time.DayOfWeek;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -21,8 +28,10 @@ import com.sequenceiq.maintenance.api.model.MaintenanceRecurrenceKind;
 import com.sequenceiq.maintenance.api.model.MaintenanceScopeType;
 import com.sequenceiq.maintenance.api.v1.schedule.model.request.MaintenanceWindowEffectiveScheduleParams;
 import com.sequenceiq.maintenance.api.v1.schedule.model.request.MaintenanceWindowScheduleRequest;
+import com.sequenceiq.maintenance.api.v1.schedule.model.request.UpdateMaintenanceWindowScheduleRequest;
 import com.sequenceiq.maintenance.api.v1.schedule.model.response.MaintenanceWindowScheduleResponse;
 import com.sequenceiq.maintenance.domain.MaintenanceWindowSchedule;
+import com.sequenceiq.maintenance.exception.ConflictException;
 import com.sequenceiq.maintenance.repository.MaintenanceWindowScheduleRepository;
 
 @MaintenanceJpaTest
@@ -162,6 +171,72 @@ class MaintenanceWindowScheduleServiceIntegrationTest {
         params.setResourceCrn(resourceCrn);
         params.setEnvironmentCrn(environmentCrn);
         return params;
+    }
+
+    @Test
+    void updateWithCurrentVersionSucceedsAndBumpsThenStaleVersionConflicts() {
+        scheduleService.create(environmentWeeklyRequest(), ACCOUNT_ID, USER_CRN);
+        int version = scheduleService.get(ACCOUNT_ID, MaintenanceScopeType.ENVIRONMENT, ENV_CRN).getVersion();
+
+        scheduleService.update(ACCOUNT_ID, MaintenanceScopeType.ENVIRONMENT, ENV_CRN, renameRequest("env-renamed", version), USER_CRN);
+
+        MaintenanceWindowScheduleResponse afterUpdate = scheduleService.get(ACCOUNT_ID, MaintenanceScopeType.ENVIRONMENT, ENV_CRN);
+        assertThat(afterUpdate.getName()).isEqualTo("env-renamed");
+        assertThat(afterUpdate.getVersion()).isEqualTo(version + 1);
+
+        // Re-using the now-stale version must be rejected rather than silently overwriting the bumped row.
+        assertThrows(ConflictException.class, () -> scheduleService.update(
+                ACCOUNT_ID, MaintenanceScopeType.ENVIRONMENT, ENV_CRN, renameRequest("env-again", version), USER_CRN));
+    }
+
+    @Test
+    void updateWithoutVersionIsLastWriteWins() {
+        scheduleService.create(environmentWeeklyRequest(), ACCOUNT_ID, USER_CRN);
+
+        // No version supplied: back-compatible, succeeds regardless of the current version.
+        scheduleService.update(ACCOUNT_ID, MaintenanceScopeType.ENVIRONMENT, ENV_CRN, renameRequest("env-renamed", null), USER_CRN);
+
+        assertThat(scheduleService.get(ACCOUNT_ID, MaintenanceScopeType.ENVIRONMENT, ENV_CRN).getName()).isEqualTo("env-renamed");
+    }
+
+    @Test
+    void concurrentUpdatesWithTheSameVersionLetExactlyOneWinAndConflictTheOther() throws Exception {
+        scheduleService.create(environmentWeeklyRequest(), ACCOUNT_ID, USER_CRN);
+        int version = scheduleService.get(ACCOUNT_ID, MaintenanceScopeType.ENVIRONMENT, ENV_CRN).getVersion();
+
+        CountDownLatch start = new CountDownLatch(1);
+        Callable<Boolean> update = () -> {
+            start.await(30, TimeUnit.SECONDS);
+            try {
+                scheduleService.update(ACCOUNT_ID, MaintenanceScopeType.ENVIRONMENT, ENV_CRN, renameRequest("renamed", version), USER_CRN);
+                return true;
+            } catch (ConflictException e) {
+                return false;
+            }
+        };
+
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            Future<Boolean> first = executor.submit(update);
+            Future<Boolean> second = executor.submit(update);
+            start.countDown();
+            List<Boolean> committed = List.of(first.get(30, TimeUnit.SECONDS), second.get(30, TimeUnit.SECONDS));
+
+            // Exactly one update commits (version bumps once); the loser is rejected with 409 — via the optimistic-lock
+            // catch when both read the pre-bump version, or the explicit check when the slower thread reads the bumped one.
+            assertThat(committed.stream().filter(Boolean::booleanValue).count()).isEqualTo(1);
+            assertThat(committed.stream().filter(outcome -> !outcome).count()).isEqualTo(1);
+            assertThat(scheduleService.get(ACCOUNT_ID, MaintenanceScopeType.ENVIRONMENT, ENV_CRN).getVersion()).isEqualTo(version + 1);
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    private UpdateMaintenanceWindowScheduleRequest renameRequest(String name, Integer version) {
+        UpdateMaintenanceWindowScheduleRequest request = new UpdateMaintenanceWindowScheduleRequest();
+        request.setName(name);
+        request.setVersion(version);
+        return request;
     }
 
     private MaintenanceWindowScheduleRequest environmentWeeklyRequest() {

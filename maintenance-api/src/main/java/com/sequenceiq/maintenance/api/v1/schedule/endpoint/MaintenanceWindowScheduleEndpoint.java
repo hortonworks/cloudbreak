@@ -114,7 +114,8 @@ public interface MaintenanceWindowScheduleEndpoint {
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Schedule updated", useReturnTypeSchema = true),
             @ApiResponse(responseCode = "400", description = "Invalid request"),
-            @ApiResponse(responseCode = "404", description = "Schedule not found")
+            @ApiResponse(responseCode = "404", description = "Schedule not found"),
+            @ApiResponse(responseCode = "409", description = "Schedule was modified concurrently")
     })
     MaintenanceWindowScheduleResponse update(
             @OneOfEnum(enumClass = MaintenanceScopeType.class, message = "Value must be one of the followings %s", fieldName = "scopeType")

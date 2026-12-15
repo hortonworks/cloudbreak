@@ -205,7 +205,7 @@ class MaintenanceWindowScheduleServiceTest {
         schedule.setId(1L);
         when(scheduleRepository.findByAccountIdAndScopeTypeAndScopeIdAndArchivedFalse(
                 ACCOUNT_ID, MaintenanceScopeType.TENANT, ACCOUNT_ID)).thenReturn(Optional.of(schedule));
-        when(scheduleRepository.save(any(MaintenanceWindowSchedule.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(scheduleRepository.saveAndFlush(any(MaintenanceWindowSchedule.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         UpdateMaintenanceWindowScheduleRequest updateRequest = updateRequest("updated-name", 180);
 
@@ -219,6 +219,42 @@ class MaintenanceWindowScheduleServiceTest {
         assertThat(response.getScopeId()).isEqualTo(ACCOUNT_ID);
         assertThat(schedule.getUpdatedAt()).isEqualTo(NOW);
         assertThat(schedule.getUpdatedBy()).isEqualTo(USER_CRN);
+        verify(scheduleValidator).validate(schedule);
+    }
+
+    @Test
+    void updateWithStaleVersionThrowsConflictAndDoesNotPersist() {
+        MaintenanceWindowSchedule schedule = entityFromRequest(request("tenant-default"));
+        schedule.setId(1L);
+        schedule.setVersion(5);
+        when(scheduleRepository.findByAccountIdAndScopeTypeAndScopeIdAndArchivedFalse(
+                ACCOUNT_ID, MaintenanceScopeType.TENANT, ACCOUNT_ID)).thenReturn(Optional.of(schedule));
+        UpdateMaintenanceWindowScheduleRequest updateRequest = updateRequest("updated-name", 180);
+        updateRequest.setVersion(4);
+
+        assertThrows(ConflictException.class, () -> scheduleService.update(
+                ACCOUNT_ID, MaintenanceScopeType.TENANT, ACCOUNT_ID, updateRequest, USER_CRN));
+
+        verify(scheduleRepository, never()).saveAndFlush(any(MaintenanceWindowSchedule.class));
+        verify(scheduleValidator, never()).validate(any());
+    }
+
+    @Test
+    void updateWithMatchingVersionProceeds() {
+        when(clock.getCurrentTimeMillis()).thenReturn(NOW);
+        MaintenanceWindowSchedule schedule = entityFromRequest(request("tenant-default"));
+        schedule.setId(1L);
+        schedule.setVersion(5);
+        when(scheduleRepository.findByAccountIdAndScopeTypeAndScopeIdAndArchivedFalse(
+                ACCOUNT_ID, MaintenanceScopeType.TENANT, ACCOUNT_ID)).thenReturn(Optional.of(schedule));
+        when(scheduleRepository.saveAndFlush(any(MaintenanceWindowSchedule.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        UpdateMaintenanceWindowScheduleRequest updateRequest = updateRequest("updated-name", 180);
+        updateRequest.setVersion(5);
+
+        MaintenanceWindowScheduleResponse response = scheduleService.update(
+                ACCOUNT_ID, MaintenanceScopeType.TENANT, ACCOUNT_ID, updateRequest, USER_CRN);
+
+        assertThat(response.getName()).isEqualTo("updated-name");
         verify(scheduleValidator).validate(schedule);
     }
 

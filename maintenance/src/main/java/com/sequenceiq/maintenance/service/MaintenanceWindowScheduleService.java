@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Locale;
 
 import jakarta.inject.Inject;
+import jakarta.persistence.OptimisticLockException;
 import jakarta.transaction.Transactional;
 import jakarta.transaction.Transactional.TxType;
 
@@ -14,6 +15,7 @@ import org.hibernate.exception.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 
 import com.sequenceiq.cloudbreak.auth.crn.Crn;
@@ -159,11 +161,31 @@ public class MaintenanceWindowScheduleService {
             UpdateMaintenanceWindowScheduleRequest request, String userCrn) {
         validateScope(scopeType, scopeId, accountId);
         MaintenanceWindowSchedule schedule = findRequired(accountId, scopeType, scopeId);
+        verifyExpectedVersion(request.getVersion(), schedule);
         scheduleConverter.applyUpdateRequest(schedule, request);
         scheduleValidator.validate(schedule);
         schedule.setUpdatedAt(clock.getCurrentTimeMillis());
         schedule.setUpdatedBy(userCrn);
-        return scheduleConverter.toResponse(scheduleRepository.save(schedule));
+        try {
+            // saveAndFlush so a concurrent write (two editors racing after both passed the version check) surfaces the
+            // optimistic-lock failure here as a clean 409 rather than at transaction commit.
+            return scheduleConverter.toResponse(scheduleRepository.saveAndFlush(schedule));
+        } catch (OptimisticLockException | ObjectOptimisticLockingFailureException e) {
+            throw new ConflictException("Maintenance schedule was modified concurrently.", e);
+        }
+    }
+
+    /**
+     * Optional optimistic concurrency for PATCH: when the caller supplies the version it read, a stale value (a newer
+     * edit already landed) is rejected with 409 up front instead of silently overwriting it. A {@code null} version
+     * keeps the legacy last-write-wins behaviour, so existing callers are unaffected.
+     */
+    private void verifyExpectedVersion(Integer expectedVersion, MaintenanceWindowSchedule schedule) {
+        if (expectedVersion != null && !expectedVersion.equals(schedule.getVersion())) {
+            throw new ConflictException(String.format(
+                    "Maintenance schedule was modified concurrently: expected version %d but current is %d.",
+                    expectedVersion, schedule.getVersion()));
+        }
     }
 
     /**
