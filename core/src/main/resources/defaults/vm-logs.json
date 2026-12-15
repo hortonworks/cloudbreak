@@ -358,6 +358,10 @@
     "label": "cm_agent_check_cert_expiration"
   },
   {
+    "path": "/var/log/csd_downloader.log",
+    "label": "csd_downloader"
+  },
+  {
     "path": "/var/log/jumpgate/access.log",
     "label": "jumpgate_agent_access"
   },

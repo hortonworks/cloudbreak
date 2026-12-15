@@ -70,6 +70,28 @@ class SaltErrorResolverTest {
     }
 
     @Test
+    void getCsdDownloaderErrorMessageFromStderrTest() {
+        SaltErrorResolver saltErrorResolver = new SaltErrorResolver();
+        saltErrorResolver.init();
+        String csdUrl = "https://archive.cloudera.com/p/csa/1.16.1.0/csd/SQL_STREAM_BUILDER-1.20.1-csa1.16.1.0.jar";
+        String failureLine = "11/12/2026 10:00:00 - Failed to download CSD files from: " + csdUrl + " . No CSD file was removed. ";
+        Map<String, String> error = new HashMap<>();
+        error.put("Name", "/opt/salt/scripts/csd-downloader.sh");
+        error.put("Comment", "Command \"/opt/salt/scripts/csd-downloader.sh\" run");
+        error.put("Stdout", String.join("\n",
+                "11/12/2026 10:00:00 - Downloading (" + csdUrl + ") ",
+                "curl: (22) The requested URL returned error: 404",
+                "11/12/2026 10:00:00 - Failed to download a complete CSD file from (" + csdUrl + ") "));
+        error.put("Stderr", failureLine);
+
+        Multimap<String, Map<String, String>> originalErrors = ArrayListMultimap.create();
+        originalErrors.put("node1", error);
+
+        Multimap<String, String> resolvedMessages = saltErrorResolver.resolveErrorMessages(originalErrors);
+        assertThat(resolvedMessages.get("node1"), contains(failureLine));
+    }
+
+    @Test
     void getTestCloudStorageUploadErrorMessageWithCauseFromStderrTest() {
         SaltErrorResolver saltErrorResolver = new SaltErrorResolver();
         saltErrorResolver.init();

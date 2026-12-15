@@ -1,5 +1,6 @@
 package com.sequenceiq.cloudbreak.core.cluster;
 
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
@@ -242,5 +243,21 @@ public class ClusterManagerUpgradeManagementServiceTest {
                 () -> underTest.upgradeClusterManager(new ClusterManagerUpgradeRequest(STACK_ID, UPGRADE_CANDIDATE_PRODUCTS, true, null, OsType.RHEL8)));
 
         verifyNoInteractions(clouderaManagerCsdDownloaderService, clusterUpgradeService, clusterManagerUpgradeService, clusterApiConnectors);
+    }
+
+    @Test
+    public void testUpgradeClusterManagerShouldNotStopServicesOrUpgradeCmWhenTheCsdDownloadFails() {
+        when(stackDto.getCluster()).thenReturn(cluster);
+        when(clouderaManagerRepo.getFullVersion()).thenReturn(CM_VERSION);
+        when(clusterComponentConfigProvider.getClouderaManagerRepoDetails(cluster.getId())).thenReturn(clouderaManagerRepo);
+        when(cmServerQueryService.queryCmVersion(stackDto)).thenReturn(Optional.of(OLD_CM_VERSION));
+        CloudbreakServiceException csdDownloadFailure = new CloudbreakServiceException("CSD download failed");
+        doThrow(csdDownloadFailure).when(clouderaManagerCsdDownloaderService).downloadCsdFiles(stackDto, true, UPGRADE_CANDIDATE_PRODUCTS, false);
+
+        CloudbreakServiceException exception = assertThrows(CloudbreakServiceException.class,
+                () -> underTest.upgradeClusterManager(new ClusterManagerUpgradeRequest(STACK_ID, UPGRADE_CANDIDATE_PRODUCTS, false, null, OsType.RHEL8)));
+
+        assertSame(csdDownloadFailure, exception);
+        verifyNoInteractions(clusterUpgradeService, clusterManagerUpgradeService, clusterApiConnectors);
     }
 }

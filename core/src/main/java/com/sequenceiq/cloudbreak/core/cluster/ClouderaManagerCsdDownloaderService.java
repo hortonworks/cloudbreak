@@ -10,6 +10,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import com.sequenceiq.cloudbreak.cloud.model.ClouderaManagerProduct;
+import com.sequenceiq.cloudbreak.common.exception.CloudbreakServiceException;
 import com.sequenceiq.cloudbreak.core.bootstrap.service.ClusterDeletionBasedExitCriteriaModel;
 import com.sequenceiq.cloudbreak.core.bootstrap.service.host.ClusterHostServiceRunner;
 import com.sequenceiq.cloudbreak.core.bootstrap.service.host.decorator.CsdParcelDecorator;
@@ -54,13 +55,17 @@ public class ClouderaManagerCsdDownloaderService {
         } else {
             try {
                 clusterHostServiceRunner.redeployStates(stack);
-                OrchestratorStateParams stateParams = saltStateParamsService.createStateParamsForReachableNodes(stack, STATE, MAX_RETRY, MAX_RETRY_ON_ERROR);
+                OrchestratorStateParams stateParams = saltStateParamsService.createStateParams(stack, STATE, true, MAX_RETRY, MAX_RETRY_ON_ERROR);
                 hostOrchestrator.saveCustomPillars(new SaltConfig(pillarProperties), createExitCriteriaModel(stack), stateParams);
                 LOGGER.debug("Running CSD file download with params {}", pillarProperties);
                 hostOrchestrator.runOrchestratorState(stateParams);
                 LOGGER.debug("CSD file package download finished");
             } catch (Exception e) {
                 LOGGER.error("Failed to download CSD files.", e);
+                String clusterManagerHost = stack.getPrimaryGatewayFQDN().orElse("unknown host");
+                throw new CloudbreakServiceException(String.format("Failed to download the CSD files on the Cloudera Manager server (%s). "
+                        + "If the CSD download script failed, it kept the existing CSD files, and /var/log/csd_downloader.log on that host has the details. "
+                        + "Cause: %s", clusterManagerHost, e.getMessage()), e);
             }
             if (clusterManagerUpgradeNecessary) {
                 LOGGER.debug("Cloudera Manager restart not necessary");
