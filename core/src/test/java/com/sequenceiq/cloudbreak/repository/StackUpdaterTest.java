@@ -2,6 +2,7 @@ package com.sequenceiq.cloudbreak.repository;
 
 import static com.sequenceiq.cloudbreak.common.mappable.CloudPlatform.AWS;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -15,9 +16,12 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -33,6 +37,8 @@ import com.sequenceiq.cloudbreak.common.imdupdate.InstanceMetadataUpdateType;
 import com.sequenceiq.cloudbreak.common.imdupdate.InstanceMetadataUpdateTypeMetadata;
 import com.sequenceiq.cloudbreak.common.imdupdate.InstanceMetadataUpdateTypeProperty;
 import com.sequenceiq.cloudbreak.common.json.Json;
+import com.sequenceiq.cloudbreak.common.service.TransactionService;
+import com.sequenceiq.cloudbreak.common.service.TransactionService.TransactionExecutionException;
 import com.sequenceiq.cloudbreak.converter.scheduler.StatusToPollGroupConverter;
 import com.sequenceiq.cloudbreak.domain.stack.Stack;
 import com.sequenceiq.cloudbreak.domain.stack.StackStatus;
@@ -66,6 +72,12 @@ public class StackUpdaterTest {
     @Mock
     private CloudPlatformTagKeyNormalizerProvider tagKeyNormalizerProvider;
 
+    @Mock
+    private TransactionService transactionService;
+
+    @Captor
+    private ArgumentCaptor<Supplier<Stack>> transactionCallback;
+
     @InjectMocks
     private StackUpdater underTest;
 
@@ -96,13 +108,14 @@ public class StackUpdaterTest {
     }
 
     @Test
-    public void updateStackStatusAndReason() {
+    public void updateStackStatusAndReason() throws TransactionExecutionException {
         Stack stack = TestUtil.stack(TestUtil.cluster());
 
         DetailedStackStatus newStatus = DetailedStackStatus.DELETE_COMPLETED;
         String newStatusReason = "test";
         when(stackService.getByIdWithTransaction(anyLong())).thenReturn(stack);
         when(stackService.save(any(Stack.class))).thenReturn(stack);
+        executeTransactionCallbacks();
 
         Stack newStack = underTest.updateStackStatus(1L, newStatus, newStatusReason);
         assertEquals(newStatus.getStatus(), newStack.getStatus());
@@ -112,11 +125,40 @@ public class StackUpdaterTest {
     }
 
     @Test
-    void skipNotificationWhenStatusChangesWithinSameNotificationTypeAndSeverity() {
+    void saveStackAndDeprecatedClusterStatusInOneTransaction() throws TransactionExecutionException {
+        Stack stack = TestUtil.stack(TestUtil.cluster());
+        when(stackService.getByIdWithTransaction(anyLong())).thenReturn(stack);
+        when(stackService.save(stack)).thenReturn(stack);
+        when(transactionService.required(transactionCallback.capture())).thenReturn(stack);
+
+        underTest.updateStackStatus(1L, DetailedStackStatus.DELETE_COMPLETED, "Stack was terminated");
+
+        verify(stackService, never()).save(any());
+        verify(clusterService, never()).save(any());
+        transactionCallback.getValue().get();
+        verify(stackService).save(stack);
+        verify(clusterService).save(stack.getCluster());
+        assertThat(stack.getCluster().getStatus()).isEqualTo(Status.DELETE_COMPLETED);
+    }
+
+    @Test
+    void rethrowOriginalExceptionWhenStatusSaveFails() throws TransactionExecutionException {
+        Stack stack = TestUtil.stack(TestUtil.cluster());
+        when(stackService.getByIdWithTransaction(anyLong())).thenReturn(stack);
+        IllegalStateException saveFailure = new IllegalStateException("Closed by interrupt");
+        when(transactionService.required(any(Supplier.class))).thenThrow(new TransactionExecutionException("Transaction failed", saveFailure));
+
+        assertThatThrownBy(() -> underTest.updateStackStatus(1L, DetailedStackStatus.DELETE_COMPLETED, "Stack was terminated")).isSameAs(saveFailure);
+        verify(stackNotificationAssembler, never()).notify(any(Stack.class));
+    }
+
+    @Test
+    void skipNotificationWhenStatusChangesWithinSameNotificationTypeAndSeverity() throws TransactionExecutionException {
         Stack stack = TestUtil.stack();
         stack.setStackStatus(new StackStatus(stack, DetailedStackStatus.NODE_FAILURE));
         when(stackService.getByIdWithTransaction(anyLong())).thenReturn(stack);
         when(stackService.save(any(Stack.class))).thenReturn(stack);
+        executeTransactionCallbacks();
         when(statusToPollGroupConverter.convert(any())).thenReturn(PollGroup.POLLABLE);
 
         Stack modifiedStack = underTest.updateStackStatus(1L, DetailedStackStatus.PROVIDER_NOT_RESPONDING, "provider not responding");
@@ -127,11 +169,12 @@ public class StackUpdaterTest {
     }
 
     @Test
-    void notifyWhenStatusChangesToDifferentNotification() {
+    void notifyWhenStatusChangesToDifferentNotification() throws TransactionExecutionException {
         Stack stack = TestUtil.stack();
         stack.setStackStatus(new StackStatus(stack, DetailedStackStatus.AVAILABLE));
         when(stackService.getByIdWithTransaction(anyLong())).thenReturn(stack);
         when(stackService.save(any(Stack.class))).thenReturn(stack);
+        executeTransactionCallbacks();
         when(statusToPollGroupConverter.convert(any())).thenReturn(PollGroup.POLLABLE);
 
         Stack modifiedStack = underTest.updateStackStatus(1L, DetailedStackStatus.NODE_FAILURE, "node failure");
@@ -178,6 +221,10 @@ public class StackUpdaterTest {
 
         assertThat(stack.getTags().getUnchecked(StackTags.class).getUserDefinedTags()).containsOnly(Map.entry("other", "value"));
         verify(stackService).save(stack);
+    }
+
+    private void executeTransactionCallbacks() throws TransactionExecutionException {
+        when(transactionService.required(any(Supplier.class))).thenAnswer(invocation -> invocation.getArgument(0, Supplier.class).get());
     }
 
     private void mockImdsUpdateTypes() {

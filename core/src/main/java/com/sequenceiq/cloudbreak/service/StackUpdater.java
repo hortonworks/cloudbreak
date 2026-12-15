@@ -22,6 +22,8 @@ import com.sequenceiq.cloudbreak.common.imdupdate.InstanceMetadataUpdateTypeMeta
 import com.sequenceiq.cloudbreak.common.json.Json;
 import com.sequenceiq.cloudbreak.common.mappable.CloudPlatform;
 import com.sequenceiq.cloudbreak.common.notification.NotificationState;
+import com.sequenceiq.cloudbreak.common.service.TransactionService;
+import com.sequenceiq.cloudbreak.common.service.TransactionService.TransactionExecutionException;
 import com.sequenceiq.cloudbreak.converter.scheduler.StatusToPollGroupConverter;
 import com.sequenceiq.cloudbreak.domain.SecurityConfig;
 import com.sequenceiq.cloudbreak.domain.stack.Stack;
@@ -66,6 +68,9 @@ public class StackUpdater {
 
     @Inject
     private CloudPlatformTagKeyNormalizerProvider tagKeyNormalizerProvider;
+
+    @Inject
+    private TransactionService transactionService;
 
     public Stack updateStackStatus(Long stackId, DetailedStackStatus detailedStatus) {
         return doUpdateStackStatus(stackId, detailedStatus.getStatus(), detailedStatus, "");
@@ -141,8 +146,7 @@ public class StackUpdater {
                     InMemoryStateStore.putCluster(cluster.getId(), statusToPollGroupConverter.convert(newStatus));
                 }
             }
-            stack = stackService.save(stack);
-            saveDeprecatedClusterStatus(statusReason, stack, newStatus);
+            stack = saveStackAndDeprecatedClusterStatus(stack, newStatus, statusReason);
             notifyIfNotificationChanged(stack, actualStackStatus.getStatus(), newStatus);
             usageLoggingUtil.logClusterStatusChangeUsageEvent(actualStackStatus.getStatus(), newStatus, cluster);
         } else {
@@ -168,6 +172,18 @@ public class StackUpdater {
                     stack.getId(), previousStatus, newStatus, newStatus.getNotificationType(), newStatus.getNotificationSeverity());
         } else {
             stackNotificationAssembler.notify(stack);
+        }
+    }
+
+    private Stack saveStackAndDeprecatedClusterStatus(Stack stack, Status newStatus, String statusReason) {
+        try {
+            return transactionService.required(() -> {
+                Stack savedStack = stackService.save(stack);
+                saveDeprecatedClusterStatus(statusReason, savedStack, newStatus);
+                return savedStack;
+            });
+        } catch (TransactionExecutionException e) {
+            throw e.getCause();
         }
     }
 

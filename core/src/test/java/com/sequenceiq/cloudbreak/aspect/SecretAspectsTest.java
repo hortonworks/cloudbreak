@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -86,6 +88,18 @@ class SecretAspectsTest {
         underTest.proceedOnRepositorySave(proceedingJoinPoint);
 
         verifySecretManagementIgnoredDuringSave(dummyEntity.secret);
+    }
+
+    @Test
+    void testProceedSaveDoesNotReadValueOfStoredSecret() throws Exception {
+        SecretProxy storedSecret = spy(new SecretProxy("stored-secret-path"));
+        DummyTenantAwareResourceEntity dummyEntity = new DummyTenantAwareResourceEntity(storedSecret);
+        when(proceedingJoinPoint.getArgs()).thenReturn(new Object[] { dummyEntity });
+
+        underTest.proceedOnRepositorySave(proceedingJoinPoint);
+
+        verify(storedSecret, never()).getRaw();
+        verify(secretService, never()).put(anyString(), anyString());
     }
 
     @Test

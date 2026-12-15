@@ -88,7 +88,7 @@ public class SecretAspects {
                             LOGGER.trace("Found SecretValue annotation on {}", field);
                             ReflectionUtils.makeAccessible(field);
                             Secret value = (Secret) field.get(entity);
-                            if (value != null && value.getRaw() != null && value.getSecret() == null) {
+                            if (value != null && value.getSecret() == null && value.getRaw() != null) {
                                 tenant = Optional.ofNullable(tenant).orElseGet(() -> findTenant(entity));
                                 String path = String.format("%s/%s/%s/%s-%s", tenant,
                                         entity.getClass().getSimpleName().toLowerCase(Locale.ROOT),
