@@ -571,6 +571,92 @@ public final class ModelDescriptions {
         }
     }
 
+    public static final class RunOccurrenceListParams {
+
+        public static final String PARAMS = "Filters for listing maintenance window run history by occurrence";
+
+        public static final String SCHEDULE_ID = "Filter by the maintenance window schedule id the occurrence belongs to";
+
+        public static final String ENVIRONMENT_CRN = "Filter by environment CRN: only runs of tasks registered for resources in this "
+                + "environment are counted";
+
+        public static final String WINDOW_START_FROM = "Only occurrences whose window start is at or after this timestamp (" + EPOCH_MS + ")";
+
+        public static final String WINDOW_START_TO = "Only occurrences whose window start is at or before this timestamp (" + EPOCH_MS + ")";
+
+        private RunOccurrenceListParams() {
+        }
+    }
+
+    public static final class RunOccurrenceV1Response {
+
+        public static final String RESPONSE = "One executed maintenance window occurrence, aggregated over its task runs";
+
+        public static final String SCHEDULE_ID = "Maintenance window schedule id of the occurrence";
+
+        public static final String WINDOW_START = "Scheduled start of the occurrence (" + EPOCH_MS + ")";
+
+        public static final String WINDOW_END = "Scheduled end of the occurrence (" + EPOCH_MS + "); the latest end across its runs";
+
+        public static final String WINDOW_EXECUTION_START = "Earliest execution start across the occurrence's runs that were not "
+                + "skipped (" + EPOCH_MS + "); absent when none of them started";
+
+        public static final String WINDOW_EXECUTION_END = "Latest execution end across the occurrence's runs that were not "
+                + "skipped (" + EPOCH_MS + "); absent when none of them finished";
+
+        public static final String DURATION_MS = "Execution duration in milliseconds, from the earliest execution start to the latest "
+                + "execution end (skipped runs excluded); absent while a run is still RUNNING or when every run was skipped";
+
+        public static final String TASK_COUNT = "Number of task runs in the occurrence (one per task; retries reuse the same run)";
+
+        public static final String COMPLETED_COUNT = "Number of the occurrence's runs that COMPLETED";
+
+        public static final String FAILED_COUNT = "Number of the occurrence's runs that FAILED";
+
+        public static final String SKIPPED_COUNT = "Number of the occurrence's runs that were SKIPPED";
+
+        public static final String RUNNING_COUNT = "Number of the occurrence's runs that are still RUNNING";
+
+        public static final String CANCELLED_COUNT = "Number of the occurrence's runs that were CANCELLED (interrupted before their "
+                + "outcome was known)";
+
+        public static final String OVERALL_STATUS = "Derived occurrence status: RUNNING if any run is running, else FAILED if any failed, "
+                + "else CANCELLED if any was cancelled, else COMPLETED if any completed, else SKIPPED";
+
+        private RunOccurrenceV1Response() {
+        }
+    }
+
+    public static final class RunStatusTotalsV1Response {
+
+        public static final String RESPONSE = "Task run counts by status across every occurrence matching the filter (all pages)";
+
+        public static final String TASK_RUN_COUNT = "Total number of task runs across the matching occurrences";
+
+        public static final String COMPLETED_COUNT = "Number of matching task runs that COMPLETED";
+
+        public static final String FAILED_COUNT = "Number of matching task runs that FAILED";
+
+        public static final String SKIPPED_COUNT = "Number of matching task runs that were SKIPPED";
+
+        public static final String RUNNING_COUNT = "Number of matching task runs that are still RUNNING";
+
+        public static final String CANCELLED_COUNT = "Number of matching task runs that were CANCELLED";
+
+        private RunStatusTotalsV1Response() {
+        }
+    }
+
+    public static final class RunOccurrenceV1ListResponse {
+
+        public static final String RESPONSE = "Paged list of maintenance window occurrences; paging counts occurrences, not task runs";
+
+        public static final String TOTALS = "Task run counts by status across every matching occurrence, not just this page";
+
+        private RunOccurrenceV1ListResponse() {
+        }
+    }
+
     public static final class TaskV1ListResponse {
 
         public static final String RESPONSE = "Paged list of maintenance window tasks";

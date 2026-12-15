@@ -13,10 +13,14 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import com.sequenceiq.maintenance.api.v1.task.model.request.MaintenanceWindowRunListParams;
+import com.sequenceiq.maintenance.api.v1.task.model.request.MaintenanceWindowRunOccurrenceListParams;
 import com.sequenceiq.maintenance.api.v1.task.model.response.MaintenanceWindowRunResponse;
 import com.sequenceiq.maintenance.domain.MaintenanceEnumValues;
 import com.sequenceiq.maintenance.domain.MaintenanceWindowRun;
 import com.sequenceiq.maintenance.repository.MaintenanceWindowRunRepository;
+import com.sequenceiq.maintenance.repository.model.MaintenanceRunOccurrenceSummary;
+import com.sequenceiq.maintenance.repository.model.MaintenanceRunStatusTotals;
+import com.sequenceiq.maintenance.service.model.MaintenanceRunOccurrenceListing;
 
 @Service
 public class MaintenanceWindowRunReadService {
@@ -72,8 +76,37 @@ public class MaintenanceWindowRunReadService {
         return toResponsePage(page);
     }
 
+    /**
+     * Run history aggregated per executed occurrence, restricted to runs of {@code readableResourceCrns}, plus the status
+     * totals over every matching occurrence. Page and totals are read in one transaction so they describe the same data.
+     * Returns an empty listing when the set is empty rather than issuing an {@code IN ()} query.
+     *
+     * @param pageable must be unsorted: the occurrence order (newest window first) is fixed by the query
+     */
+    @Transactional(TxType.REQUIRED)
+    public MaintenanceRunOccurrenceListing listOccurrences(
+            String accountId, MaintenanceWindowRunOccurrenceListParams params, Collection<String> readableResourceCrns, Pageable pageable) {
+        if (readableResourceCrns.isEmpty()) {
+            return MaintenanceRunOccurrenceListing.empty(pageable);
+        }
+        String environmentCrn = StringUtils.trimToNull(params.getEnvironmentCrn());
+        Page<MaintenanceRunOccurrenceSummary> page = runRepository.findOccurrenceSummaries(accountId, readableResourceCrns,
+                params.getScheduleId(), environmentCrn, params.getWindowStartFrom(), params.getWindowStartTo(), pageable);
+        MaintenanceRunStatusTotals totals = runRepository.findOccurrenceStatusTotals(accountId, readableResourceCrns,
+                params.getScheduleId(), environmentCrn, params.getWindowStartFrom(), params.getWindowStartTo());
+        return new MaintenanceRunOccurrenceListing(page, totals);
+    }
+
     public List<String> distinctResourceCrns(String accountId) {
         return runRepository.findDistinctResourceCrnsByAccountId(accountId);
+    }
+
+    /**
+     * Distinct resource CRNs with runs of tasks registered for {@code environmentCrn}; narrows the readable-resource check
+     * to one environment instead of the whole account.
+     */
+    public List<String> distinctResourceCrns(String accountId, String environmentCrn) {
+        return runRepository.findDistinctResourceCrnsByAccountIdAndEnvironmentCrn(accountId, environmentCrn);
     }
 
     private Page<MaintenanceWindowRunResponse> toResponsePage(Page<MaintenanceWindowRun> page) {

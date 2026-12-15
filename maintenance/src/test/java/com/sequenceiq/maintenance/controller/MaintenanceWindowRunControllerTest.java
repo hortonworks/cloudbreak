@@ -29,13 +29,19 @@ import org.springframework.data.domain.Sort;
 
 import com.sequenceiq.cloudbreak.auth.ThreadBasedUserCrnProvider;
 import com.sequenceiq.cloudbreak.common.exception.BadRequestException;
+import com.sequenceiq.maintenance.api.model.MaintenanceScopeType;
 import com.sequenceiq.maintenance.api.v1.task.model.request.MaintenanceWindowRunListParams;
+import com.sequenceiq.maintenance.api.v1.task.model.request.MaintenanceWindowRunOccurrenceListParams;
+import com.sequenceiq.maintenance.api.v1.task.model.response.MaintenanceWindowRunOccurrenceV1ListResponse;
 import com.sequenceiq.maintenance.api.v1.task.model.response.MaintenanceWindowRunResponse;
 import com.sequenceiq.maintenance.api.v1.task.model.response.MaintenanceWindowRunV1ListResponse;
 import com.sequenceiq.maintenance.authorization.MaintenanceWindowScheduleAuthorizationService;
 import com.sequenceiq.maintenance.authorization.MaintenanceWindowScheduleEntitlementService;
+import com.sequenceiq.maintenance.repository.model.MaintenanceRunOccurrenceSummary;
+import com.sequenceiq.maintenance.repository.model.MaintenanceRunStatusTotals;
 import com.sequenceiq.maintenance.service.MaintenanceWindowListV1Converter;
 import com.sequenceiq.maintenance.service.MaintenanceWindowRunReadService;
+import com.sequenceiq.maintenance.service.model.MaintenanceRunOccurrenceListing;
 
 @ExtendWith(MockitoExtension.class)
 class MaintenanceWindowRunControllerTest {
@@ -45,6 +51,8 @@ class MaintenanceWindowRunControllerTest {
     private static final String DATAHUB_CRN = "crn:cdp:datahub:us-west-1:acc-1:cluster:dh-1";
 
     private static final String UNREADABLE_DATAHUB_CRN = "crn:cdp:datahub:us-west-1:acc-1:cluster:dh-2";
+
+    private static final String ENVIRONMENT_CRN = "crn:cdp:environments:us-west-1:acc-1:environment:env-1";
 
     @Mock
     private MaintenanceWindowRunReadService runReadService;
@@ -195,6 +203,88 @@ class MaintenanceWindowRunControllerTest {
 
             assertThat(error.getMessage()).contains("scopeId must belong to the same account");
             verify(runReadService, never()).list(any(), any(), any());
+        }
+    }
+
+    @Test
+    void listOccurrencesWithoutEnvironmentFiltersAccountResourcesToReadableAndPagesUnsorted() {
+        MaintenanceWindowRunOccurrenceListParams params = new MaintenanceWindowRunOccurrenceListParams();
+        MaintenanceRunOccurrenceSummary summary = new MaintenanceRunOccurrenceSummary(7L, 1_000L, 2_000L, 1_100L, 1_400L,
+                1L, 1L, 0L, 0L, 0L, 0L);
+        MaintenanceRunOccurrenceListing listing = new MaintenanceRunOccurrenceListing(
+                new PageImpl<>(List.of(summary), Pageable.ofSize(20), 1), new MaintenanceRunStatusTotals(1L, 1L, 0L, 0L, 0L, 0L));
+        try (var userCrn = mockStatic(ThreadBasedUserCrnProvider.class)) {
+            userCrn.when(ThreadBasedUserCrnProvider::getAccountId).thenReturn(ACCOUNT_ID);
+            when(runReadService.distinctResourceCrns(ACCOUNT_ID)).thenReturn(List.of(DATAHUB_CRN, UNREADABLE_DATAHUB_CRN));
+            when(scheduleAuthorization.filterReadableResourceCrns(List.of(DATAHUB_CRN, UNREADABLE_DATAHUB_CRN)))
+                    .thenReturn(Set.of(DATAHUB_CRN));
+            when(runReadService.listOccurrences(eq(ACCOUNT_ID), eq(params), eq(Set.of(DATAHUB_CRN)), any(Pageable.class)))
+                    .thenReturn(listing);
+
+            MaintenanceWindowRunOccurrenceV1ListResponse result = underTest().listOccurrences(params, 2, 20);
+
+            assertThat(result.getItems()).singleElement().satisfies(occurrence -> {
+                assertThat(occurrence.getScheduleId()).isEqualTo(7L);
+                assertThat(occurrence.getOverallStatus()).isEqualTo("COMPLETED");
+            });
+            assertThat(result.getTotals().getTaskRunCount()).isEqualTo(1L);
+            verify(scheduleEntitlementService).verifyEntitled(ACCOUNT_ID);
+            verify(scheduleAuthorization, never()).authorizeScopeOrTenant(any(), any(), any(), any());
+            ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+            verify(runReadService).listOccurrences(eq(ACCOUNT_ID), eq(params), eq(Set.of(DATAHUB_CRN)), captor.capture());
+            assertThat(captor.getValue().getPageNumber()).isEqualTo(2);
+            assertThat(captor.getValue().getPageSize()).isEqualTo(20);
+            assertThat(captor.getValue().getSort().isUnsorted()).isTrue();
+        }
+    }
+
+    @Test
+    void listOccurrencesWithEnvironmentAuthorizesEnvironmentAndNarrowsCandidatesToIt() {
+        MaintenanceWindowRunOccurrenceListParams params = new MaintenanceWindowRunOccurrenceListParams();
+        params.setEnvironmentCrn(ENVIRONMENT_CRN);
+        try (var userCrn = mockStatic(ThreadBasedUserCrnProvider.class)) {
+            userCrn.when(ThreadBasedUserCrnProvider::getAccountId).thenReturn(ACCOUNT_ID);
+            when(runReadService.distinctResourceCrns(ACCOUNT_ID, ENVIRONMENT_CRN)).thenReturn(List.of(DATAHUB_CRN));
+            when(scheduleAuthorization.filterReadableResourceCrns(List.of(DATAHUB_CRN))).thenReturn(Set.of(DATAHUB_CRN));
+            when(runReadService.listOccurrences(eq(ACCOUNT_ID), eq(params), eq(Set.of(DATAHUB_CRN)), any(Pageable.class)))
+                    .thenReturn(MaintenanceRunOccurrenceListing.empty(Pageable.ofSize(50)));
+
+            underTest().listOccurrences(params, 0, 50);
+
+            verify(scheduleAuthorization).authorizeScopeOrTenant(ACCOUNT_ID, MaintenanceScopeType.ENVIRONMENT, ENVIRONMENT_CRN, READ);
+            verify(runReadService, never()).distinctResourceCrns(ACCOUNT_ID);
+        }
+    }
+
+    @Test
+    void listOccurrencesPropagatesEnvironmentAuthorizationFailureBeforeQuerying() {
+        MaintenanceWindowRunOccurrenceListParams params = new MaintenanceWindowRunOccurrenceListParams();
+        params.setEnvironmentCrn(ENVIRONMENT_CRN);
+        try (var userCrn = mockStatic(ThreadBasedUserCrnProvider.class)) {
+            userCrn.when(ThreadBasedUserCrnProvider::getAccountId).thenReturn(ACCOUNT_ID);
+            doThrow(new ForbiddenException("no read on environment")).when(scheduleAuthorization)
+                    .authorizeScopeOrTenant(ACCOUNT_ID, MaintenanceScopeType.ENVIRONMENT, ENVIRONMENT_CRN, READ);
+
+            assertThrows(ForbiddenException.class, () -> underTest().listOccurrences(params, 0, 50));
+
+            verify(runReadService, never()).distinctResourceCrns(any(), any());
+            verify(scheduleAuthorization, never()).filterReadableResourceCrns(any());
+            verify(runReadService, never()).listOccurrences(any(), any(), any(), any());
+        }
+    }
+
+    @Test
+    void listOccurrencesRejectsUnentitledAccountBeforeAuthorizingOrQuerying() {
+        MaintenanceWindowRunOccurrenceListParams params = new MaintenanceWindowRunOccurrenceListParams();
+        params.setEnvironmentCrn(ENVIRONMENT_CRN);
+        try (var userCrn = mockStatic(ThreadBasedUserCrnProvider.class)) {
+            userCrn.when(ThreadBasedUserCrnProvider::getAccountId).thenReturn(ACCOUNT_ID);
+            doThrow(new ForbiddenException("not entitled")).when(scheduleEntitlementService).verifyEntitled(ACCOUNT_ID);
+
+            assertThrows(ForbiddenException.class, () -> underTest().listOccurrences(params, 0, 50));
+
+            verify(scheduleAuthorization, never()).authorizeScopeOrTenant(any(), any(), any(), any());
+            verify(runReadService, never()).listOccurrences(any(), any(), any(), any());
         }
     }
 }

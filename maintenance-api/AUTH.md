@@ -58,6 +58,15 @@ For the **scoped** request (`resourceCrn` present) the CRN is validated (CRN bel
 
 For the **unscoped** request (no `resourceCrn` — for run history optionally narrowed by `taskId`/`scheduleId`) the service resolves the account's distinct task/run resource CRNs, keeps only those the caller may READ (one batched UMS `hasRights` call per distinct right, as for the unscoped schedule list), and constrains the paged query **and** its count to that set with a `resourceCrn IN (…)` predicate. Filtering is in SQL, so page counts stay exact and no unreadable resource's tasks/runs are returned — a caller denied `list(resourceCrn=B)` cannot see `B`'s rows by dropping `resourceCrn` or (for runs) narrowing only by `taskId`/`scheduleId`. A caller who can read no resources gets an empty page (not 403). These endpoints are **read-only**; task registration/dispatch stays on the internal API below.
 
+### Occurrence run history (`GET /v1/maintenance/runs/occurrences`)
+
+Aggregates the run history to one row per executed occurrence (schedule, window start) with per-status counts, plus status totals across all matching occurrences. Entitlement-gated like the endpoints above. The aggregate is computed **only over runs of resources the caller may READ** (the same per-resource filter as the unscoped list), so the counts never reveal activity on an unreadable resource; a caller who can read nothing gets an empty page with zero totals.
+
+| Request | Authorization |
+|---------|---------------|
+| Without `environmentCrn` (optionally narrowed by `scheduleId` / window start range) | Candidates are the account's distinct run resource CRNs, filtered to the readable ones |
+| With `environmentCrn` | The CRN is validated (environment CRN in the caller's account; **400** otherwise) and READ (`describeEnvironment`) on that environment is required (**403** otherwise). Candidates are then narrowed to that environment's run resource CRNs **before** the per-resource READ filter, so the UMS check stays bounded by the environment. Environment READ does not imply READ on its Data Hubs / Data Lake: they are still filtered individually. |
+
 ## Internal schedule APIs (`/internal/maintenance-schedules`)
 
 Service-to-service schedule lookups and compensation: **`@InternalOnly`** with `@AccountId`. Not callable by interactive users.

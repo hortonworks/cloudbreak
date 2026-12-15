@@ -17,9 +17,35 @@ import org.springframework.data.repository.query.Param;
 import com.sequenceiq.maintenance.domain.MaintenanceRunStatus;
 import com.sequenceiq.maintenance.domain.MaintenanceWindowRun;
 import com.sequenceiq.maintenance.repository.model.EndedOccurrence;
+import com.sequenceiq.maintenance.repository.model.MaintenanceRunOccurrenceSummary;
+import com.sequenceiq.maintenance.repository.model.MaintenanceRunStatusTotals;
 
 @Transactional(TxType.REQUIRED)
 public interface MaintenanceWindowRunRepository extends JpaRepository<MaintenanceWindowRun, Long> {
+
+    /**
+     * Shared FROM/WHERE of the occurrence (run-history) queries. The inner joins drop runs without a schedule (they belong
+     * to no occurrence) and expose the task's environment for the optional {@code environmentCrn} filter.
+     */
+    String OCCURRENCE_FROM_WHERE = """
+            FROM MaintenanceWindowRun r
+                JOIN r.maintenanceWindowSchedule s
+                JOIN r.maintenanceWindowTask t
+            WHERE r.accountId = :accountId
+                AND r.resourceCrn IN :resourceCrns
+                AND (:scheduleId IS NULL OR s.id = :scheduleId)
+                AND (:environmentCrn IS NULL OR t.environmentCrn = :environmentCrn)
+                AND (:windowStartFrom IS NULL OR r.windowStart >= :windowStartFrom)
+                AND (:windowStartTo IS NULL OR r.windowStart <= :windowStartTo)
+            """;
+
+    String OCCURRENCE_STATUS_SUMS = """
+            SUM(CASE WHEN r.status = :completed THEN 1L ELSE 0L END),
+            SUM(CASE WHEN r.status = :failed THEN 1L ELSE 0L END),
+            SUM(CASE WHEN r.status = :skipped THEN 1L ELSE 0L END),
+            SUM(CASE WHEN r.status = :running THEN 1L ELSE 0L END),
+            SUM(CASE WHEN r.status = :cancelled THEN 1L ELSE 0L END)
+            """;
 
     Optional<MaintenanceWindowRun> findByMaintenanceWindowTaskIdAndWindowStart(Long maintenanceWindowTaskId, Long windowStart);
 
@@ -197,4 +223,78 @@ public interface MaintenanceWindowRunRepository extends JpaRepository<Maintenanc
             + "WHERE r.id = :id AND r.maintenanceWindowTask.id = :taskId AND r.accountId = :accountId AND r.status = :running")
     int touchUpdatedAtIfRunning(@Param("id") Long id, @Param("taskId") Long taskId, @Param("accountId") String accountId,
             @Param("running") MaintenanceRunStatus running, @Param("now") long now);
+
+    @Query("SELECT DISTINCT r.resourceCrn FROM MaintenanceWindowRun r WHERE r.accountId = :accountId "
+            + "AND r.maintenanceWindowTask.environmentCrn = :environmentCrn")
+    List<String> findDistinctResourceCrnsByAccountIdAndEnvironmentCrn(
+            @Param("accountId") String accountId, @Param("environmentCrn") String environmentCrn);
+
+    /**
+     * Run history aggregated to one row per executed occurrence (schedule, window start) over the runs of
+     * {@code resourceCrns}, newest window first. Pass an unsorted {@code pageable}: the order is fixed here, and the page
+     * count is the number of occurrences, not runs.
+     * <p>
+     * Execution bounds ignore SKIPPED runs: the dispatcher stamps a skipped run's execution start and end with the skip
+     * time, which would otherwise give an all-skipped occurrence a duration and stretch a mixed one to a late skip.
+     */
+    @Query(value = "SELECT new com.sequenceiq.maintenance.repository.model.MaintenanceRunOccurrenceSummary("
+            + "s.id, r.windowStart, MAX(r.windowEnd), "
+            + "MIN(CASE WHEN r.status <> :skipped THEN r.windowExecutionStart END), "
+            + "MAX(CASE WHEN r.status <> :skipped THEN r.windowExecutionEnd END), COUNT(r), "
+            + OCCURRENCE_STATUS_SUMS + ") "
+            + OCCURRENCE_FROM_WHERE
+            + " GROUP BY s.id, r.windowStart ORDER BY r.windowStart DESC, s.id DESC",
+            countQuery = "SELECT COUNT(*) FROM (SELECT s.id AS scheduleId, r.windowStart AS windowStart "
+                    + OCCURRENCE_FROM_WHERE
+                    + " GROUP BY s.id, r.windowStart) o")
+    Page<MaintenanceRunOccurrenceSummary> findOccurrenceSummaries(
+            @Param("accountId") String accountId,
+            @Param("resourceCrns") Collection<String> resourceCrns,
+            @Param("scheduleId") Long scheduleId,
+            @Param("environmentCrn") String environmentCrn,
+            @Param("windowStartFrom") Long windowStartFrom,
+            @Param("windowStartTo") Long windowStartTo,
+            @Param("completed") MaintenanceRunStatus completed,
+            @Param("failed") MaintenanceRunStatus failed,
+            @Param("skipped") MaintenanceRunStatus skipped,
+            @Param("running") MaintenanceRunStatus running,
+            @Param("cancelled") MaintenanceRunStatus cancelled,
+            Pageable pageable);
+
+    default Page<MaintenanceRunOccurrenceSummary> findOccurrenceSummaries(String accountId, Collection<String> resourceCrns, Long scheduleId,
+            String environmentCrn, Long windowStartFrom, Long windowStartTo, Pageable pageable) {
+        return findOccurrenceSummaries(accountId, resourceCrns, scheduleId, environmentCrn, windowStartFrom, windowStartTo,
+                MaintenanceRunStatus.COMPLETED, MaintenanceRunStatus.FAILED, MaintenanceRunStatus.SKIPPED,
+                MaintenanceRunStatus.RUNNING, MaintenanceRunStatus.CANCELLED, pageable);
+    }
+
+    /**
+     * Task run counts by status over every occurrence {@link #findOccurrenceSummaries} matches (all pages).
+     */
+    @Query("SELECT new com.sequenceiq.maintenance.repository.model.MaintenanceRunStatusTotals(COUNT(r), "
+            + "COALESCE(SUM(CASE WHEN r.status = :completed THEN 1L ELSE 0L END), 0L), "
+            + "COALESCE(SUM(CASE WHEN r.status = :failed THEN 1L ELSE 0L END), 0L), "
+            + "COALESCE(SUM(CASE WHEN r.status = :skipped THEN 1L ELSE 0L END), 0L), "
+            + "COALESCE(SUM(CASE WHEN r.status = :running THEN 1L ELSE 0L END), 0L), "
+            + "COALESCE(SUM(CASE WHEN r.status = :cancelled THEN 1L ELSE 0L END), 0L)) "
+            + OCCURRENCE_FROM_WHERE)
+    MaintenanceRunStatusTotals findOccurrenceStatusTotals(
+            @Param("accountId") String accountId,
+            @Param("resourceCrns") Collection<String> resourceCrns,
+            @Param("scheduleId") Long scheduleId,
+            @Param("environmentCrn") String environmentCrn,
+            @Param("windowStartFrom") Long windowStartFrom,
+            @Param("windowStartTo") Long windowStartTo,
+            @Param("completed") MaintenanceRunStatus completed,
+            @Param("failed") MaintenanceRunStatus failed,
+            @Param("skipped") MaintenanceRunStatus skipped,
+            @Param("running") MaintenanceRunStatus running,
+            @Param("cancelled") MaintenanceRunStatus cancelled);
+
+    default MaintenanceRunStatusTotals findOccurrenceStatusTotals(String accountId, Collection<String> resourceCrns, Long scheduleId,
+            String environmentCrn, Long windowStartFrom, Long windowStartTo) {
+        return findOccurrenceStatusTotals(accountId, resourceCrns, scheduleId, environmentCrn, windowStartFrom, windowStartTo,
+                MaintenanceRunStatus.COMPLETED, MaintenanceRunStatus.FAILED, MaintenanceRunStatus.SKIPPED,
+                MaintenanceRunStatus.RUNNING, MaintenanceRunStatus.CANCELLED);
+    }
 }

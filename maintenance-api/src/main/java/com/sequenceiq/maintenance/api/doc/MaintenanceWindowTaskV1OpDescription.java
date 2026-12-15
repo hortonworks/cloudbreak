@@ -19,6 +19,13 @@ public final class MaintenanceWindowTaskV1OpDescription {
 
     public static final String LIST_RUNS_NOTES = "Paginated, filterable run history for the caller's account, newest window first. " + AUTH_NOTES;
 
+    public static final String LIST_RUN_OCCURRENCES = "List maintenance window run history by occurrence";
+
+    public static final String LIST_RUN_OCCURRENCES_NOTES = "Paginated run history aggregated to one row per executed schedule occurrence "
+            + "(schedule and window start), newest window first. Paging and totalElements count occurrences, not task runs. Only runs of "
+            + "resources the caller can describe are counted; when environmentCrn is supplied the caller must also be able to describe "
+            + "that environment. Requires the CDP_MAINTENANCE_WINDOW entitlement.";
+
     public static final String PAGE = "Zero-based page index";
 
     public static final String SIZE = "Page size (max 200)";
