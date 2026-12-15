@@ -4,7 +4,9 @@ import static com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.requests.Ss
 import static com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.requests.SslMode.ENABLED;
 import static com.sequenceiq.redbeams.api.endpoint.v4.databaseserver.responses.SslCertificateType.NONE;
 
-import java.text.SimpleDateFormat;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.Optional;
@@ -39,7 +41,7 @@ public class DatabaseServerConfigToDatabaseServerV4ResponseConverter {
 
     private static final String DATE_PATTERN = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'";
 
-    private static final SimpleDateFormat SIMPLE_DATE_FORMAT = new SimpleDateFormat(DATE_PATTERN);
+    private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern(DATE_PATTERN).withZone(ZoneId.systemDefault());
 
     @Inject
     private DatabaseServerSslCertificateConfig databaseServerSslCertificateConfig;
@@ -139,8 +141,7 @@ public class DatabaseServerConfigToDatabaseServerV4ResponseConverter {
 
     private void fillupExpirationDate(SslConfigV4Response sslConfigV4Response, long sslCertificateExpirationDate) {
         sslConfigV4Response.setSslCertificateExpirationDate(sslCertificateExpirationDate);
-        Date expirationDate = new Date(sslCertificateExpirationDate);
-        sslConfigV4Response.setSslCertificateExpirationDateAsDateString(SIMPLE_DATE_FORMAT.format(expirationDate));
+        sslConfigV4Response.setSslCertificateExpirationDateAsDateString(DATE_FORMATTER.format(Instant.ofEpochMilli(sslCertificateExpirationDate)));
     }
 
     private long updateEmptyExpirationDate(DatabaseServerConfig databaseServerConfig, SslConfig sslConfig, SslConfigV4Response sslConfigV4Response) {

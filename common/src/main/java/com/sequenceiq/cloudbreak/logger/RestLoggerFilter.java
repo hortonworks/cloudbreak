@@ -2,11 +2,10 @@ package com.sequenceiq.cloudbreak.logger;
 
 import java.io.IOException;
 import java.io.UnsupportedEncodingException;
-import java.text.DateFormat;
-import java.text.SimpleDateFormat;
-import java.util.Date;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.Objects;
-import java.util.TimeZone;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -27,7 +26,7 @@ public class RestLoggerFilter extends OncePerRequestFilter {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(RestLoggerFilter.class);
 
-    private static final DateFormat FORMATTER = new SimpleDateFormat("HH:mm:ss.SSS");
+    private static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("HH:mm:ss.SSS").withZone(ZoneOffset.UTC);
 
     private static final int MAX_SIZE = 30000;
 
@@ -51,7 +50,7 @@ public class RestLoggerFilter extends OncePerRequestFilter {
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
-        Date start = new Date(System.currentTimeMillis());
+        Instant start = Instant.now();
         ContentCachingRequestWrapper wrappedRequest = getWrappedRequest(request);
         ContentCachingResponseWrapper wrappedResponse = getWrappedResponse(response);
 
@@ -59,12 +58,11 @@ public class RestLoggerFilter extends OncePerRequestFilter {
 
         String requestPath = request.getRequestURI();
         if (restLoggerEnabled && !excludePathPattern(requestPath, response.getStatus())) {
-            FORMATTER.setTimeZone(TimeZone.getTimeZone("UTC"));
-            Date end = new Date(System.currentTimeMillis());
+            Instant end = Instant.now();
             String log = new StringBuilder(MAX_SIZE)
                     .append(appendLine(RestLoggerField.START_TIME, FORMATTER.format(start)))
                     .append(appendLine(RestLoggerField.END_TIME, FORMATTER.format(end)))
-                    .append(appendLine(RestLoggerField.DURATION, Math.abs(end.getTime() - start.getTime()) + " ms"))
+                    .append(appendLine(RestLoggerField.DURATION, Math.abs(end.toEpochMilli() - start.toEpochMilli()) + " ms"))
                     .append(appendLine(RestLoggerField.HTTP_METHOD, request.getMethod()))
                     .append(appendLine(RestLoggerField.PATH, request.getRequestURI()))
                     .append(appendLine(RestLoggerField.QUERY_STRING, request.getQueryString()))
