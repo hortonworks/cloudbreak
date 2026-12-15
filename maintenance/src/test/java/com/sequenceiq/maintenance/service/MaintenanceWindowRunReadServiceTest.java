@@ -78,6 +78,30 @@ class MaintenanceWindowRunReadServiceTest {
     }
 
     @Test
+    void listAcceptsAndSerializesCancelledStatus() {
+        // CANCELLED (written by the reconciler) must bridge api->domain for the filter and serialize back out for the UI.
+        MaintenanceWindowRunListParams params = new MaintenanceWindowRunListParams();
+        params.setStatus("CANCELLED");
+
+        MaintenanceWindowTask task = new MaintenanceWindowTask();
+        task.setId(42L);
+        MaintenanceWindowRun run = new MaintenanceWindowRun();
+        run.setId(9L);
+        run.setMaintenanceWindowTask(task);
+        run.setStatus(MaintenanceRunStatus.CANCELLED);
+        when(runRepository.findByAccountIdAndFilters(
+                ACCOUNT_ID, null, null, null, MaintenanceRunStatus.CANCELLED, null, null, PageRequest.of(0, 50)))
+                .thenReturn(new PageImpl<>(List.of(run)));
+
+        Page<MaintenanceWindowRunResponse> result = underTest.list(ACCOUNT_ID, params, PageRequest.of(0, 50));
+
+        assertThat(result.getContent()).singleElement()
+                .extracting(MaintenanceWindowRunResponse::getStatus).isEqualTo("CANCELLED");
+        verify(runRepository).findByAccountIdAndFilters(
+                ACCOUNT_ID, null, null, null, MaintenanceRunStatus.CANCELLED, null, null, PageRequest.of(0, 50));
+    }
+
+    @Test
     void listBlankResourceCrnAndNullStatusBecomeNullFilters() {
         MaintenanceWindowRunListParams params = new MaintenanceWindowRunListParams();
         params.setResourceCrn("   ");
