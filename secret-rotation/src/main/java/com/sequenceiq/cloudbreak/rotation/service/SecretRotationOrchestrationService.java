@@ -7,6 +7,7 @@ import static com.sequenceiq.cloudbreak.rotation.RotationFlowExecutionType.ROTAT
 import static com.sequenceiq.cloudbreak.rotation.config.PeriodicRotationProperties.IGNORE_PREVALIDATE_ERRORS;
 
 import java.util.Map;
+import java.util.Optional;
 
 import jakarta.inject.Inject;
 
@@ -60,10 +61,10 @@ public class SecretRotationOrchestrationService {
     /**
      * Runs pre-validation if needed. Any failure is logged and cleared from secretrotationprogressstep.
      *
-     * @return true if pre-validation succeeded or was not required
-     *         false if pre-validation failed (the flow is marked successful without rotating).
+     * @return empty if pre-validation succeeded or was not required; the pre-validation failure if it was suppressed
+     *         ({@code IGNORE_PREVALIDATE_ERRORS}), in which case the flow is marked successful without rotating
      */
-    public boolean preValidateIfNeeded(SecretType secretType, String resourceCrn, RotationFlowExecutionType executionType,
+    public Optional<Exception> preValidateIfNeeded(SecretType secretType, String resourceCrn, RotationFlowExecutionType executionType,
             Map<String, String> additionalProperties) {
         RotationMetadata rotationMetadata = getRotationMetadata(secretType, resourceCrn, executionType, PREVALIDATE, additionalProperties);
         if (executionDecisionProvider.executionRequired(rotationMetadata)) {
@@ -76,14 +77,14 @@ public class SecretRotationOrchestrationService {
                     LOGGER.warn("Secret rotation pre-validation failed; suppressing and closing flow without rotation "
                             + "(IGNORE_PREVALIDATE_ERRORS=true). resourceCrn={}, secretType={}",
                         resourceCrn, secretType, e);
-                    return false;
+                    return Optional.of(e);
                 }
                 LOGGER.warn("Secret rotation pre-validation failed; failing the flow. resourceCrn={}, secretType={}",
                     resourceCrn, secretType, e);
                 throw e;
             }
         }
-        return true;
+        return Optional.empty();
     }
 
     public void rotateIfNeeded(SecretType secretType, String resourceCrn, RotationFlowExecutionType executionType, Map<String, String> additionalProperties) {

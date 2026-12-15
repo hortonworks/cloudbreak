@@ -57,6 +57,10 @@ public class FlowChains {
     @Inject
     private FlowStatCache flowStatCache;
 
+    @Lazy
+    @Inject
+    private FlowEventChainFactoryResolver flowEventChainFactoryResolver;
+
     public void addNotSavedFlowChainLog(String flowChainId) {
         notSavedFlowChains.add(flowChainId);
     }
@@ -144,6 +148,7 @@ public class FlowChains {
                 if (selectable != null) {
                     sendEvent(flowTriggerEventQueue.getFlowChainName(), flowChainId, flowTriggerUserCrn, selectable, contextParams, operationType);
                 } else {
+                    notifyFlowChainSuccess(flowChainId, flowTriggerEventQueue);
                     String parentFlowChainId = getParentFlowChainId(flowChainId);
                     if (parentFlowChainId != null) {
                         flowChainMap.get(parentFlowChainId).getQueue().poll();
@@ -153,6 +158,18 @@ public class FlowChains {
                     triggerParentFlowChain(flowChainId, flowTriggerUserCrn, contextParams, operationType, finalizerCallback);
                 }
             }
+        }
+    }
+
+    private void notifyFlowChainSuccess(String flowChainId, FlowTriggerEventQueue flowTriggerEventQueue) {
+        String flowChainType = flowTriggerEventQueue.getFlowChainName();
+        try {
+            flowEventChainFactoryResolver.findByChainType(flowChainType).ifPresent(factory -> {
+                LOGGER.debug("Invoking onFlowChainSuccess on [{}] for chain [{}]", factory.getName(), flowChainId);
+                factory.onFlowChainSuccess(flowChainId, flowTriggerEventQueue.getTriggerEvent());
+            });
+        } catch (Exception e) {
+            LOGGER.error("Flow chain success callback failed for chain type [{}], chain [{}]", flowChainType, flowChainId, e);
         }
     }
 

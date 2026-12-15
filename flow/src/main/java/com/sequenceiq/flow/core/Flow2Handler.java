@@ -51,6 +51,7 @@ import com.sequenceiq.flow.core.cache.FlowStatCache;
 import com.sequenceiq.flow.core.chain.FlowChainHandler;
 import com.sequenceiq.flow.core.chain.FlowChains;
 import com.sequenceiq.flow.core.chain.FlowEventChainFactory;
+import com.sequenceiq.flow.core.chain.FlowEventChainFactoryResolver;
 import com.sequenceiq.flow.core.config.FlowConfiguration;
 import com.sequenceiq.flow.core.config.FlowFinalizerCallback;
 import com.sequenceiq.flow.core.exception.FlowNotFoundException;
@@ -74,9 +75,6 @@ public class Flow2Handler implements Consumer<Event<? extends Payload>> {
 
     @Resource
     private Map<String, FlowConfiguration<?>> flowConfigurationMap;
-
-    @Resource
-    private List<FlowEventChainFactory<?>> flowEventChainFactories;
 
     @Resource
     private Set<String> failHandledEvents;
@@ -107,6 +105,9 @@ public class Flow2Handler implements Consumer<Event<? extends Payload>> {
 
     @Inject
     private FlowChainLogService flowChainLogService;
+
+    @Inject
+    private FlowEventChainFactoryResolver flowEventChainFactoryResolver;
 
     @Override
     public void accept(Event<? extends Payload> event) {
@@ -207,10 +208,8 @@ public class Flow2Handler implements Consumer<Event<? extends Payload>> {
             LOGGER.debug("No flow chain type stored for chain [{}], skipping onFlowChainFailure callback", flowChainId);
             return;
         }
-        String leafChainType = flowChainType.substring(flowChainType.lastIndexOf('/') + 1);
-        Optional<FlowEventChainFactory<?>> factory = flowEventChainFactories.stream()
-                .filter(f -> f.getName().equals(leafChainType))
-                .findFirst();
+        String leafChainType = flowEventChainFactoryResolver.leafChainType(flowChainType);
+        Optional<FlowEventChainFactory<?>> factory = flowEventChainFactoryResolver.findByChainType(flowChainType);
         if (factory.isEmpty()) {
             LOGGER.debug("No FlowEventChainFactory matched leaf chain type [{}] (full chain type [{}]), skipping onFlowChainFailure callback",
                     leafChainType, flowChainType);

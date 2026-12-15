@@ -39,7 +39,7 @@ public class SecretRotationMaintenanceWindowTaskExecuteHandler implements Mainte
         String secretName = MaintenanceWindowSecretRotationSupport.resolveSecretName(
                 request.getWorkItemId(), request.getTaskPayload());
         Map<String, String> additionalProperties = MaintenanceWindowSecretRotationSupport.maintenanceWindowAdditionalProperties(
-                request.getAccountId(), request.getTaskId(), request.getRunId());
+                request.getTaskId(), request.getRunId(), request.getAttempt());
         FlowIdentifier flowIdentifier = stackRotationService.rotateSecrets(
                 request.getResourceCrn(), List.of(secretName), null, additionalProperties);
         LOGGER.info("Accepted maintenance window secret rotation taskId={} runId={} resourceCrn={} secret={} flow={}",

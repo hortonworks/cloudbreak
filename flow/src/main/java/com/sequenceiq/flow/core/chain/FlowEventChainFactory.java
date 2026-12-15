@@ -36,4 +36,14 @@ public interface FlowEventChainFactory<P extends Payload> {
      */
     default void onFlowChainFailure(FlowEventContext flowEventContext) {
     }
+
+    /**
+     * Is called once when every flow of this flowchain has finished without a failure, before a parent flowchain continues.
+     * Exceptions are logged and do not affect the flowchain.
+     *
+     * @param flowChainId  the id of the finished flowchain
+     * @param triggerEvent the event that started the flowchain
+     */
+    default void onFlowChainSuccess(String flowChainId, Payload triggerEvent) {
+    }
 }

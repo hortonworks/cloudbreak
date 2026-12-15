@@ -1,5 +1,7 @@
 package com.sequenceiq.cloudbreak.controller.v4;
 
+import static com.sequenceiq.cloudbreak.rotation.maintenance.MaintenanceWindowSecretRotationSupport.withoutMaintenanceWindowProperties;
+
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashSet;
@@ -741,7 +743,8 @@ public class StackV4Controller extends NotificationController implements StackV4
     @Override
     @InternalOnly
     public FlowIdentifier rotateSecrets(Long workspaceId, StackV4SecretRotationRequest request, @InitiatorUserCrn String initiatorUserCrn) {
-        return stackRotationService.rotateSecrets(request.getCrn(), List.of(request.getSecret()), request.getExecutionType(), request.getAdditionalProperties());
+        return stackRotationService.rotateSecrets(request.getCrn(), List.of(request.getSecret()), request.getExecutionType(),
+                withoutMaintenanceWindowProperties(request.getAdditionalProperties()));
     }
 
     @Override

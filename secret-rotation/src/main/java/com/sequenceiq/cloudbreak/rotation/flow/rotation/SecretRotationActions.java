@@ -4,6 +4,7 @@ import static com.sequenceiq.cloudbreak.rotation.RotationFlowExecutionType.FINAL
 import static com.sequenceiq.cloudbreak.rotation.RotationFlowExecutionType.PREVALIDATE;
 import static com.sequenceiq.cloudbreak.rotation.RotationFlowExecutionType.ROLLBACK;
 import static com.sequenceiq.cloudbreak.rotation.RotationFlowExecutionType.ROTATE;
+import static com.sequenceiq.cloudbreak.rotation.maintenance.MaintenanceWindowSecretRotationSupport.failureReason;
 
 import java.util.Map;
 import java.util.Optional;
@@ -31,6 +32,7 @@ import com.sequenceiq.cloudbreak.rotation.flow.rotation.event.RollbackRotationTr
 import com.sequenceiq.cloudbreak.rotation.flow.rotation.event.RotationEvent;
 import com.sequenceiq.cloudbreak.rotation.flow.rotation.event.RotationFailedEvent;
 import com.sequenceiq.cloudbreak.rotation.flow.rotation.event.SecretRotationTriggerEvent;
+import com.sequenceiq.cloudbreak.rotation.maintenance.MaintenanceWindowRotationOutcomeNotifier;
 import com.sequenceiq.cloudbreak.rotation.service.status.SecretRotationStatusService;
 import com.sequenceiq.cloudbreak.rotation.service.usage.SecretRotationUsageService;
 import com.sequenceiq.flow.core.AbstractAction;
@@ -46,6 +48,9 @@ public class SecretRotationActions {
 
     @Inject
     private SecretRotationUsageService secretRotationUsageService;
+
+    @Inject
+    private MaintenanceWindowRotationOutcomeNotifier maintenanceWindowRotationOutcomeNotifier;
 
     @Bean(name = "PRE_VALIDATE_ROTATION_STATE")
     public Action<?, ?> executePreValidationAction() {
@@ -166,6 +171,8 @@ public class SecretRotationActions {
                     secretRotationUsageService.rotationFailed(context.getSecretType(), resourceCrn, message, context.getExecutionType());
                     secretRotationStatusService.rotationFailed(resourceCrn, payload.getSecretType(), message);
                 }
+                maintenanceWindowRotationOutcomeNotifier.rotationFailed(resourceCrn, payload.getAdditionalProperties(),
+                        failureReason("Secret rotation failed at " + failedAt, exception));
                 sendEvent(context, RotationEvent.fromContext(SecretRotationStateSelectors.ROTATION_FAILURE_HANDLED_EVENT.event(), context));
             }
 

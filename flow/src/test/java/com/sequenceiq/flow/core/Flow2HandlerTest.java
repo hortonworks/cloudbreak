@@ -65,6 +65,7 @@ import com.sequenceiq.flow.core.cache.FlowStatCache;
 import com.sequenceiq.flow.core.chain.FlowChainHandler;
 import com.sequenceiq.flow.core.chain.FlowChains;
 import com.sequenceiq.flow.core.chain.FlowEventChainFactory;
+import com.sequenceiq.flow.core.chain.FlowEventChainFactoryResolver;
 import com.sequenceiq.flow.core.config.FlowConfiguration;
 import com.sequenceiq.flow.core.config.FlowFinalizerCallback;
 import com.sequenceiq.flow.core.exception.FlowNotTriggerableException;
@@ -193,7 +194,9 @@ class Flow2HandlerTest {
             return null;
         }).when(transactionService).required(any(Runnable.class));
         // @InjectMocks cannot reach @Resource-annotated List fields, so wire the spy explicitly.
-        ReflectionTestUtils.setField(underTest, "flowEventChainFactories", flowEventChainFactories);
+        FlowEventChainFactoryResolver flowEventChainFactoryResolver = new FlowEventChainFactoryResolver();
+        ReflectionTestUtils.setField(flowEventChainFactoryResolver, "flowEventChainFactories", flowEventChainFactories);
+        ReflectionTestUtils.setField(underTest, "flowEventChainFactoryResolver", flowEventChainFactoryResolver);
     }
 
     @Test

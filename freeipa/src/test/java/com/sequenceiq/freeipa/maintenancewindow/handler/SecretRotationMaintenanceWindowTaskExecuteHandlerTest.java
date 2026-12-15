@@ -1,7 +1,6 @@
 package com.sequenceiq.freeipa.maintenancewindow.handler;
 
 import static com.sequenceiq.cloudbreak.rotation.config.PeriodicRotationProperties.IGNORE_PREVALIDATE_ERRORS;
-import static com.sequenceiq.cloudbreak.rotation.config.PeriodicRotationProperties.MAINTENANCE_WINDOW_ACCOUNT_ID;
 import static com.sequenceiq.cloudbreak.rotation.config.PeriodicRotationProperties.MAINTENANCE_WINDOW_RUN_ID;
 import static com.sequenceiq.cloudbreak.rotation.config.PeriodicRotationProperties.MAINTENANCE_WINDOW_TASK_ID;
 import static com.sequenceiq.freeipa.maintenancewindow.MaintenanceTaskDispatchRequestTestBuilder.ACCOUNT_ID;
@@ -74,7 +73,7 @@ class SecretRotationMaintenanceWindowTaskExecuteHandlerTest {
                 .containsEntry(IGNORE_PREVALIDATE_ERRORS, "true")
                 .containsEntry(MAINTENANCE_WINDOW_TASK_ID, "10")
                 .containsEntry(MAINTENANCE_WINDOW_RUN_ID, "20")
-                .containsEntry(MAINTENANCE_WINDOW_ACCOUNT_ID, ACCOUNT_ID);
+                .doesNotContainKey("maintenance-window-account-id");
     }
 
     @Test

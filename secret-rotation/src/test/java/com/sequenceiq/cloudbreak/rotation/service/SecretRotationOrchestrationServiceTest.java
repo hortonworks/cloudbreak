@@ -3,7 +3,7 @@ package com.sequenceiq.cloudbreak.rotation.service;
 import static com.sequenceiq.cloudbreak.rotation.common.TestSecretType.TEST;
 import static com.sequenceiq.cloudbreak.rotation.common.TestSecretType.TEST_5;
 import static com.sequenceiq.cloudbreak.rotation.config.PeriodicRotationProperties.IGNORE_PREVALIDATE_ERRORS;
-import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -87,7 +87,7 @@ public class SecretRotationOrchestrationServiceTest {
     @Test
     public void testPreValidateWhenNotNeeded() {
         when(decisionProvider.executionRequired(any())).thenReturn(Boolean.FALSE);
-        assertTrue(underTest.preValidateIfNeeded(TEST, RESOURCE, null, null));
+        assertTrue(underTest.preValidateIfNeeded(TEST, RESOURCE, null, null).isEmpty());
 
         verifyNoInteractions(contextProvider, preValidateService, statusService, usageService);
     }
@@ -124,19 +124,20 @@ public class SecretRotationOrchestrationServiceTest {
     public void testPreValidate() {
         when(decisionProvider.executionRequired(any())).thenReturn(Boolean.TRUE);
         doNothing().when(preValidateService).preValidate(any());
-        assertTrue(underTest.preValidateIfNeeded(TEST, RESOURCE, null, null));
+        assertTrue(underTest.preValidateIfNeeded(TEST, RESOURCE, null, null).isEmpty());
 
         verify(preValidateService).preValidate(any());
         verifyNoInteractions(usageService, statusService);
     }
 
     @Test
-    public void testPreValidateFailureReturnsFalseWhenIgnorePrevalidateErrorsTrueAndDeletesProgress() {
+    public void testPreValidateFailureReturnsSuppressedFailureWhenIgnorePrevalidateErrorsTrueAndDeletesProgress() {
         when(decisionProvider.executionRequired(any())).thenReturn(Boolean.TRUE);
         doThrow(new SecretRotationException("prevalidate failed")).when(preValidateService).preValidate(any());
         doNothing().when(stepProgressService).deleteCurrentRotation(any());
 
-        assertFalse(underTest.preValidateIfNeeded(TEST, RESOURCE, null, Map.of(IGNORE_PREVALIDATE_ERRORS, "true")));
+        assertThat(underTest.preValidateIfNeeded(TEST, RESOURCE, null, Map.of(IGNORE_PREVALIDATE_ERRORS, "true")))
+                .hasValueSatisfying(e -> assertThat(e).hasMessage("prevalidate failed"));
 
         verify(preValidateService).preValidate(any());
         verify(stepProgressService, times(1)).deleteCurrentRotation(any());

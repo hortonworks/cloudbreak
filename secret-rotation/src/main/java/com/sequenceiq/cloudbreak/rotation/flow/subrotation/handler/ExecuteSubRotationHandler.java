@@ -44,9 +44,9 @@ public class ExecuteSubRotationHandler extends ExceptionCatcherEventHandler<Exec
         Map<String, String> additionalProperties = subRotationEvent.getAdditionalProperties();
         switch (executionType) {
             case PREVALIDATE -> {
-                boolean proceedWithRotation = secretRotationOrchestrationService.preValidateIfNeeded(secretType, resourceCrn,
-                    executionType, additionalProperties);
-                if (!proceedWithRotation) {
+                boolean preValidationSuppressed = secretRotationOrchestrationService.preValidateIfNeeded(secretType, resourceCrn,
+                    executionType, additionalProperties).isPresent();
+                if (preValidationSuppressed) {
                     return ExecuteSubRotationFinishedEvent.fromPayload(subRotationEvent);
                 }
             }

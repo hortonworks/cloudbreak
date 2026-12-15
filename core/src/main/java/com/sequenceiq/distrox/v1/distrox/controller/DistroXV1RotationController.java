@@ -2,6 +2,7 @@ package com.sequenceiq.distrox.v1.distrox.controller;
 
 import static com.sequenceiq.authorization.resource.AuthorizationResourceAction.ROTATE_DH_SECRETS;
 import static com.sequenceiq.authorization.resource.AuthorizationVariableType.CRN;
+import static com.sequenceiq.cloudbreak.rotation.maintenance.MaintenanceWindowSecretRotationSupport.withoutMaintenanceWindowProperties;
 
 import java.util.List;
 
@@ -36,7 +37,8 @@ public class DistroXV1RotationController implements DistroXV1RotationEndpoint {
     @Override
     @CheckPermissionByRequestProperty(type = CRN, path = "crn", action = ROTATE_DH_SECRETS)
     public FlowIdentifier rotateSecrets(@RequestObject DistroXSecretRotationRequest request) {
-        return stackRotationService.rotateSecrets(request.getCrn(), request.getSecrets(), request.getExecutionType(), request.getAdditionalProperties());
+        return stackRotationService.rotateSecrets(request.getCrn(), request.getSecrets(), request.getExecutionType(),
+                withoutMaintenanceWindowProperties(request.getAdditionalProperties()));
     }
 
     @Override

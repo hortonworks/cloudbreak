@@ -1,6 +1,7 @@
 package com.sequenceiq.freeipa.controller;
 
 import static com.sequenceiq.authorization.resource.AuthorizationResourceAction.ROTATE_FREEIPA_SECRETS;
+import static com.sequenceiq.cloudbreak.rotation.maintenance.MaintenanceWindowSecretRotationSupport.withoutMaintenanceWindowProperties;
 
 import java.util.List;
 
@@ -45,6 +46,7 @@ public class FreeIpaRotationV1Controller implements FreeIpaRotationV1Endpoint {
     @CheckPermissionByResourceCrn(action = ROTATE_FREEIPA_SECRETS)
     public FlowIdentifier rotateSecretsByCrn(@ResourceCrn String environmentCrn, FreeIpaSecretRotationRequest request) {
         String accountIdFrmCrn = Crn.safeFromString(environmentCrn).getAccountId();
+        request.setAdditionalProperties(withoutMaintenanceWindowProperties(request.getAdditionalProperties()));
         return freeIpaSecretRotationService.rotateSecretsByCrn(accountIdFrmCrn, environmentCrn, request);
     }
 

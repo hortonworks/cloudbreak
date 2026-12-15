@@ -41,7 +41,7 @@ public class SecretRotationMaintenanceWindowTaskExecuteHandler implements Mainte
         String secretName = MaintenanceWindowSecretRotationSupport.resolveSecretName(
                 request.getWorkItemId(), request.getTaskPayload());
         Map<String, String> additionalProperties = MaintenanceWindowSecretRotationSupport.maintenanceWindowAdditionalProperties(
-                request.getAccountId(), request.getTaskId(), request.getRunId());
+                request.getTaskId(), request.getRunId(), request.getAttempt());
         // rotateSecretsByCrn is env-scoped and reloads the stack; one FreeIPA per environment is assumed.
         String environmentCrn = freeIpaService.getViewByResourceCrn(request.getResourceCrn())
                 .orElseThrow(NotFoundException.notFound("FreeIPA", request.getResourceCrn()))

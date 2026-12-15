@@ -29,6 +29,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.common.StackType;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.dto.NameOrCrn;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.rotation.requests.StackDatabaseServerCertificateStatusV4Request;
+import com.sequenceiq.cloudbreak.api.endpoint.v4.rotation.requests.StackV4SecretRotationRequest;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.rotation.response.StackDatabaseServerCertificateStatusV4Response;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.rotation.response.StackDatabaseServerCertificateStatusV4Responses;
 import com.sequenceiq.cloudbreak.api.endpoint.v4.stacks.request.ChangeImageCatalogV4Request;
@@ -52,6 +53,7 @@ import com.sequenceiq.cloudbreak.service.migraterds.StackMigrateRdsService;
 import com.sequenceiq.cloudbreak.service.rotaterdscert.StackRotateRdsCertificateService;
 import com.sequenceiq.cloudbreak.service.stack.StackService;
 import com.sequenceiq.cloudbreak.service.stack.flow.StackOperationService;
+import com.sequenceiq.cloudbreak.service.stack.flow.StackRotationService;
 import com.sequenceiq.cloudbreak.service.upgrade.ccm.StackCcmUpgradeService;
 import com.sequenceiq.cloudbreak.structuredevent.CloudbreakRestRequestThreadLocalService;
 import com.sequenceiq.distrox.api.v1.distrox.model.upgrade.reinit.UpgradeReinitiateStatus;
@@ -96,6 +98,9 @@ class StackV4ControllerTest {
 
     @Mock
     private StackService stackService;
+
+    @Mock
+    private StackRotationService stackRotationService;
 
     @InjectMocks
     private StackV4Controller underTest;
@@ -384,5 +389,20 @@ class StackV4ControllerTest {
             underTest.updateNetworkCidrsByEnvironmentInternal(WORKSPACE_ID, envCrn, request);
         });
         verify(stackOperationService).updateNetworkCidrsForEnvironment(envCrn, networkCidrs);
+    }
+
+    @Test
+    void rotateSecretsDropsMaintenanceWindowProperties() {
+        StackV4SecretRotationRequest request = new StackV4SecretRotationRequest();
+        request.setCrn(STACK_CRN);
+        request.setSecret("SECRET_TYPE");
+        request.setAdditionalProperties(Map.of(
+                "maintenance-window-task-id", "10",
+                "maintenance-window-run-id", "20",
+                "ignore-prevalidate-errors", "true"));
+
+        underTest.rotateSecrets(WORKSPACE_ID, request, USER_CRN);
+
+        verify(stackRotationService).rotateSecrets(STACK_CRN, List.of("SECRET_TYPE"), null, Map.of("ignore-prevalidate-errors", "true"));
     }
 }

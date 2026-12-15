@@ -30,12 +30,13 @@ class MaintenanceServiceConditionsTest {
                         mock(MaintenanceWindowTaskEndpoint.class));
                 context.getBeanFactory().registerSingleton("stackDtoService", mock(StackDtoService.class));
             })
-            .withUserConfiguration(MaintenanceWindowSecretRotationTaskRegistrar.class);
+            .withUserConfiguration(MaintenanceWindowSecretRotationTaskRegistrar.class, MaintenanceWindowSecretRotationOutcomeReporter.class);
 
     @Test
     void servicesAreAbsentWhenUrlPropertyIsUnset() {
         contextRunner.run(context -> assertThat(context)
-                .doesNotHaveBean(MaintenanceWindowSecretRotationTaskRegistrar.class));
+                .doesNotHaveBean(MaintenanceWindowSecretRotationTaskRegistrar.class)
+                .doesNotHaveBean(MaintenanceWindowSecretRotationOutcomeReporter.class));
     }
 
     @Test
@@ -43,7 +44,8 @@ class MaintenanceServiceConditionsTest {
         contextRunner
                 .withPropertyValues(MaintenanceServiceConditions.URL_PROPERTY + "=")
                 .run(context -> assertThat(context)
-                        .doesNotHaveBean(MaintenanceWindowSecretRotationTaskRegistrar.class));
+                        .doesNotHaveBean(MaintenanceWindowSecretRotationTaskRegistrar.class)
+                        .doesNotHaveBean(MaintenanceWindowSecretRotationOutcomeReporter.class));
     }
 
     @Test
@@ -51,7 +53,8 @@ class MaintenanceServiceConditionsTest {
         contextRunner
                 .withPropertyValues(MaintenanceServiceConditions.URL_PROPERTY + "=   ")
                 .run(context -> assertThat(context)
-                        .doesNotHaveBean(MaintenanceWindowSecretRotationTaskRegistrar.class));
+                        .doesNotHaveBean(MaintenanceWindowSecretRotationTaskRegistrar.class)
+                        .doesNotHaveBean(MaintenanceWindowSecretRotationOutcomeReporter.class));
     }
 
     @Test
@@ -59,6 +62,7 @@ class MaintenanceServiceConditionsTest {
         contextRunner
                 .withPropertyValues(MaintenanceServiceConditions.URL_PROPERTY + "=http://localhost:8080")
                 .run(context -> assertThat(context)
-                        .hasSingleBean(MaintenanceWindowSecretRotationTaskRegistrar.class));
+                        .hasSingleBean(MaintenanceWindowSecretRotationTaskRegistrar.class)
+                        .hasSingleBean(MaintenanceWindowSecretRotationOutcomeReporter.class));
     }
 }

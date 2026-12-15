@@ -1,10 +1,8 @@
 package com.sequenceiq.cloudbreak.maintenancewindow.handler;
 
-import static com.sequenceiq.cloudbreak.maintenancewindow.MaintenanceTaskDispatchRequestTestBuilder.ACCOUNT_ID;
 import static com.sequenceiq.cloudbreak.maintenancewindow.MaintenanceTaskDispatchRequestTestBuilder.RESOURCE_CRN;
 import static com.sequenceiq.cloudbreak.maintenancewindow.MaintenanceTaskDispatchRequestTestBuilder.aDispatchRequest;
 import static com.sequenceiq.cloudbreak.rotation.config.PeriodicRotationProperties.IGNORE_PREVALIDATE_ERRORS;
-import static com.sequenceiq.cloudbreak.rotation.config.PeriodicRotationProperties.MAINTENANCE_WINDOW_ACCOUNT_ID;
 import static com.sequenceiq.cloudbreak.rotation.config.PeriodicRotationProperties.MAINTENANCE_WINDOW_RUN_ID;
 import static com.sequenceiq.cloudbreak.rotation.config.PeriodicRotationProperties.MAINTENANCE_WINDOW_TASK_ID;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -62,7 +60,7 @@ class SecretRotationMaintenanceWindowTaskExecuteHandlerTest {
                 .containsEntry(IGNORE_PREVALIDATE_ERRORS, "true")
                 .containsEntry(MAINTENANCE_WINDOW_TASK_ID, "10")
                 .containsEntry(MAINTENANCE_WINDOW_RUN_ID, "20")
-                .containsEntry(MAINTENANCE_WINDOW_ACCOUNT_ID, ACCOUNT_ID);
+                .doesNotContainKey("maintenance-window-account-id");
     }
 
     @Test

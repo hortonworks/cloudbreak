@@ -16,6 +16,8 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.Optional;
+
 import org.apache.commons.lang3.reflect.FieldUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,6 +32,7 @@ import com.sequenceiq.cloudbreak.eventbus.Event;
 import com.sequenceiq.cloudbreak.eventbus.EventBus;
 import com.sequenceiq.cloudbreak.rotation.RotationFlowExecutionType;
 import com.sequenceiq.cloudbreak.rotation.SecretType;
+import com.sequenceiq.cloudbreak.rotation.common.SecretRotationException;
 import com.sequenceiq.cloudbreak.rotation.flow.subrotation.event.ExecuteSubRotationFinishedEvent;
 import com.sequenceiq.cloudbreak.rotation.flow.subrotation.event.ExecuteSubRotationTriggerEvent;
 import com.sequenceiq.cloudbreak.rotation.flow.subrotation.event.SubRotationFailedEvent;
@@ -60,7 +63,7 @@ public class ExecuteSubRotationHandlerTest {
 
     @Test
     public void testHandlerWhenExecutionTypeIsPreValidate() {
-        when(secretRotationOrchestrationService.preValidateIfNeeded(any(), any(), any(), any())).thenReturn(true);
+        when(secretRotationOrchestrationService.preValidateIfNeeded(any(), any(), any(), any())).thenReturn(Optional.empty());
 
         underTest.accept(Event.wrap(getTriggerEvent(PREVALIDATE)));
 
@@ -105,7 +108,8 @@ public class ExecuteSubRotationHandlerTest {
 
     @Test
     public void testHandlerPreValidateFailureClosesSubFlowSuccessfully() {
-        when(secretRotationOrchestrationService.preValidateIfNeeded(any(), any(), eq(PREVALIDATE), any())).thenReturn(false);
+        when(secretRotationOrchestrationService.preValidateIfNeeded(any(), any(), eq(PREVALIDATE), any()))
+                .thenReturn(Optional.of(new SecretRotationException("prevalidate failed")));
 
         underTest.accept(Event.wrap(getTriggerEvent(PREVALIDATE)));
 

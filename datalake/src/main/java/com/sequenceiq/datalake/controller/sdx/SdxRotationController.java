@@ -2,6 +2,7 @@ package com.sequenceiq.datalake.controller.sdx;
 
 import static com.sequenceiq.authorization.resource.AuthorizationResourceAction.ROTATE_DL_SECRETS;
 import static com.sequenceiq.authorization.resource.AuthorizationVariableType.CRN;
+import static com.sequenceiq.cloudbreak.rotation.maintenance.MaintenanceWindowSecretRotationSupport.withoutMaintenanceWindowProperties;
 
 import java.util.List;
 
@@ -39,7 +40,8 @@ public class SdxRotationController implements SdxRotationEndpoint {
     @Override
     @CheckPermissionByRequestProperty(type = CRN, path = "crn", action = ROTATE_DL_SECRETS)
     public FlowIdentifier rotateSecrets(@RequestObject SdxSecretRotationRequest request) {
-        return sdxRotationService.triggerSecretRotation(request.getCrn(), request.getSecrets(), request.getExecutionType(), request.getAdditionalProperties());
+        return sdxRotationService.triggerSecretRotation(request.getCrn(), request.getSecrets(), request.getExecutionType(),
+                withoutMaintenanceWindowProperties(request.getAdditionalProperties()));
     }
 
     @Override

@@ -25,11 +25,17 @@ public class PeriodicRotationProperties {
 
     public static final String IGNORE_PREVALIDATE_ERRORS = "ignore-prevalidate-errors";
 
-    public static final String MAINTENANCE_WINDOW_TASK_ID = "maintenance-window-task-id";
+    /**
+     * Prefix of the additional properties that identify the maintenance window run behind a rotation. Only the maintenance
+     * window execute handlers may set them; the rotation endpoints strip them from user requests.
+     */
+    public static final String MAINTENANCE_WINDOW_PROPERTY_PREFIX = "maintenance-window-";
 
-    public static final String MAINTENANCE_WINDOW_RUN_ID = "maintenance-window-run-id";
+    public static final String MAINTENANCE_WINDOW_TASK_ID = MAINTENANCE_WINDOW_PROPERTY_PREFIX + "task-id";
 
-    public static final String MAINTENANCE_WINDOW_ACCOUNT_ID = "maintenance-window-account-id";
+    public static final String MAINTENANCE_WINDOW_RUN_ID = MAINTENANCE_WINDOW_PROPERTY_PREFIX + "run-id";
+
+    public static final String MAINTENANCE_WINDOW_RUN_ATTEMPT = MAINTENANCE_WINDOW_PROPERTY_PREFIX + "run-attempt";
 
     private static final Logger LOGGER = LoggerFactory.getLogger(PeriodicRotationProperties.class);
 
