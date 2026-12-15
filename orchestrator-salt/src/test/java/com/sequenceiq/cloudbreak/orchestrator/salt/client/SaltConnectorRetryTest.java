@@ -87,6 +87,8 @@ class SaltConnectorRetryTest {
 
     private static final String UPLOAD_PATH = "/saltboot/file/distribute";
 
+    private static final String DIAGNOSTICS_PATH = "/saltboot/diagnostics/distribute";
+
     @Autowired
     private SaltConnectorExecutor executor;
 
@@ -154,6 +156,26 @@ class SaltConnectorRetryTest {
 
             assertFalse(exception instanceof ClusterProxyWebApplicationException);
             assertEquals(1, calls(HEALTH_PATH));
+        }
+    }
+
+    @Test
+    void diagnosticsNotFoundIsUnsupportedAndNotRetriedEvenWithARetryableClusterProxyErrorBody() throws Exception {
+        startServer(RETRYABLE_ERROR, 0);
+        server.createContext(DIAGNOSTICS_PATH, exchange -> {
+            invocations.computeIfAbsent(DIAGNOSTICS_PATH, key -> new AtomicInteger()).incrementAndGet();
+            byte[] body = RETRYABLE_ERROR.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(404, body.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(body);
+            }
+        });
+
+        try (SaltConnector connector = connector()) {
+            assertThrows(SaltBootstrapDiagnosticsUnsupportedException.class, () -> connector.collectDiagnosticsResults(Set.of("10.0.0.1")));
+
+            assertEquals(1, calls(DIAGNOSTICS_PATH));
         }
     }
 

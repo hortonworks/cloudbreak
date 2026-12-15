@@ -86,6 +86,19 @@ public class Node {
         return temporaryStorage;
     }
 
+    /**
+     * @return true when the key is the private IP, the host name or the FQDN ({@code hostname.domain}) of this node; the host name and the FQDN are
+     *         compared case insensitively. A null or blank key never identifies a node.
+     */
+    public boolean isIdentifiedBy(String key) {
+        if (key == null || key.isBlank()) {
+            return false;
+        }
+        return key.equals(privateIp)
+                || key.equalsIgnoreCase(hostname)
+                || domain != null && (hostname + "." + domain).equalsIgnoreCase(key);
+    }
+
     @Override
     public String toString() {
         final StringBuilder sb = new StringBuilder("Node{");

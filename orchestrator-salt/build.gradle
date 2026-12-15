@@ -26,6 +26,7 @@ dependencies {
     implementation group: 'com.fasterxml.jackson.core',    name: 'jackson-databind',               version: "$jacksonVersion"
     implementation group: 'net.jcip',                      name: 'jcip-annotations',               version: '1.0'
     implementation group: 'com.dyngr',                     name: 'polling',                        version: "$dyngrPollingVersion"
+    implementation group: 'org.aspectj',                   name: 'aspectjweaver',                  version: "$aspectjVersion"
 
     testImplementation group: 'org.springframework.boot',  name: 'spring-boot-starter-test',       version: "$springBootVersion"
 

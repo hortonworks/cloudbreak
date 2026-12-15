@@ -27,6 +27,8 @@ public class OrchestratorStateParams implements Cloneable {
 
     private String errorMessage = "";
 
+    private boolean diagnosticsDisabled;
+
     public String getState() {
         return state;
     }
@@ -95,6 +97,18 @@ public class OrchestratorStateParams implements Cloneable {
         this.errorMessage = errorMessage;
     }
 
+    /**
+     * @return true when the failure of the state must not be followed by a salt-bootstrap diagnostics call: for callers whose state is expected to
+     * fail for reasons other than salt, e.g. the periodic trust status validation, which fails whenever the trust is broken
+     */
+    public boolean isDiagnosticsDisabled() {
+        return diagnosticsDisabled;
+    }
+
+    public void setDiagnosticsDisabled(boolean diagnosticsDisabled) {
+        this.diagnosticsDisabled = diagnosticsDisabled;
+    }
+
     @Override
     public OrchestratorStateParams clone() throws CloneNotSupportedException {
         return (OrchestratorStateParams) super.clone();
@@ -111,6 +125,7 @@ public class OrchestratorStateParams implements Cloneable {
                 ", stateParams=" + stateParams +
                 ", concurrent=" + concurrent +
                 ", errorMessage='" + errorMessage + '\'' +
+                ", diagnosticsDisabled=" + diagnosticsDisabled +
                 '}';
     }
 }

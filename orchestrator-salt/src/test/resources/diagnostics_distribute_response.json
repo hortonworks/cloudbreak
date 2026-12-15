@@ -1,0 +1,1184 @@
+{
+  "nodes": [
+    {
+      "address": "10.84.171.118:7070",
+      "statusCode": 500,
+      "errorText": "Post \"http://10.84.171.118:7070/saltboot/diagnostics?index=3\": dial tcp 10.84.171.118:7070: connect: connection refused"
+    },
+    {
+      "address": "10.84.163.180:7071",
+      "statusCode": 200,
+      "version": "0.14.7-2026-11-20T14:48:02",
+      "configFingerprint": "e621a37cb2915edc",
+      "probeDeadline": "10s",
+      "units": [
+        {
+          "name": "jumpgate-agent",
+          "loadState": "loaded",
+          "activeState": "inactive",
+          "subState": "dead",
+          "nRestarts": 0,
+          "mainPid": 0
+        },
+        {
+          "name": "salt-api",
+          "loadState": "loaded",
+          "activeState": "active",
+          "subState": "running",
+          "activeEnterTimestamp": "Fri 2026-11-20 07:53:46 UTC",
+          "nRestarts": 0,
+          "mainPid": 998,
+          "process": {
+            "state": "S (sleeping)",
+            "rssKb": 61420,
+            "threads": 1,
+            "openFds": 6,
+            "uptimeSeconds": 28087
+          }
+        },
+        {
+          "name": "salt-bootstrap",
+          "loadState": "loaded",
+          "activeState": "active",
+          "subState": "running",
+          "activeEnterTimestamp": "Fri 2026-11-20 14:07:05 UTC",
+          "nRestarts": 0,
+          "mainPid": 230720,
+          "process": {
+            "state": "R (running)",
+            "rssKb": 50232,
+            "threads": 19,
+            "openFds": 19,
+            "uptimeSeconds": 5688
+          }
+        },
+        {
+          "name": "salt-master",
+          "loadState": "loaded",
+          "activeState": "active",
+          "subState": "running",
+          "activeEnterTimestamp": "Fri 2026-11-20 07:53:47 UTC",
+          "nRestarts": 0,
+          "mainPid": 1002,
+          "process": {
+            "state": "S (sleeping)",
+            "rssKb": 64904,
+            "threads": 1,
+            "openFds": 50,
+            "uptimeSeconds": 28087
+          }
+        },
+        {
+          "name": "salt-minion",
+          "loadState": "loaded",
+          "activeState": "active",
+          "subState": "running",
+          "activeEnterTimestamp": "Fri 2026-11-20 07:53:47 UTC",
+          "nRestarts": 0,
+          "mainPid": 1003,
+          "process": {
+            "state": "S (sleeping)",
+            "rssKb": 51748,
+            "threads": 1,
+            "openFds": 5,
+            "uptimeSeconds": 28087
+          }
+        }
+      ],
+      "minion": {
+        "masters": [
+          {
+            "id": "10.84.163.180",
+            "ports": [
+              {
+                "port": 4505,
+                "reachable": true
+              },
+              {
+                "port": 4506,
+                "reachable": true
+              }
+            ]
+          },
+          {
+            "id": "10.84.185.17",
+            "ports": [
+              {
+                "port": 4505,
+                "reachable": false,
+                "error": "dial tcp 10.84.185.17:4505: connect: connection refused"
+              },
+              {
+                "port": 4506,
+                "reachable": false,
+                "error": "dial tcp 10.84.185.17:4506: connect: connection refused"
+              }
+            ]
+          }
+        ],
+        "cachedId": "b4-dbajzath-dh-manager0.hybrid.cloudera.org",
+        "fingerprint": "78:2c:8a:c9:5f:18:30:82:67:f3:14:a0:69:1e:be:bb:a9:0c:01:c9:34:f5:bb:50:bd:84:b5:14:eb:36:de:74",
+        "masterKeyFingerprint": "eb:cb:5a:00:57:df:2c:cd:09:f5:91:ac:9b:43:cc:07:64:cc:cc:93:d9:11:1b:fa:a9:e6:79:88:5d:dc:51:4c",
+        "masterSignKeyFingerprint": "72:64:7e:c5:a7:59:fa:0f:28:67:62:d5:34:2a:b1:a7:0e:b1:8c:f3:0d:eb:f4:d2:20:dd:a9:f4:e4:69:be:83",
+        "saltVersion": "3006.10",
+        "pythonVersion": "3.11",
+        "saltInstallPath": "/opt/salt_3006.10"
+      },
+      "time": {
+        "now": "2026-11-20T15:41:54Z",
+        "ntpEnabled": true,
+        "ntpSynchronized": true
+      },
+      "resources": {
+        "load": {
+          "cpuCount": 16,
+          "load1": 0,
+          "load5": 0.05,
+          "load15": 0.07,
+          "load1PerCpu": 0,
+          "load5PerCpu": 0,
+          "load15PerCpu": 0
+        },
+        "memory": {
+          "totalKb": 64852352,
+          "availableKb": 49416320,
+          "oomKills": 0
+        },
+        "disk": {
+          "root": {
+            "totalBytes": 320769863680,
+            "availableBytes": 265310797824,
+            "totalInodes": 156658624,
+            "freeInodes": 156145639
+          },
+          "mounts": [
+            {
+              "path": "/tmp",
+              "totalBytes": 12573614080,
+              "availableBytes": 11911499776,
+              "totalInodes": 786432,
+              "freeInodes": 786336
+            }
+          ]
+        },
+        "bootTime": "2026-11-20T07:53:40Z"
+      },
+      "master": {
+        "minions": [
+          {
+            "id": "b4-dbajzath-dh-compute0.hybrid.cloudera.org",
+            "keyState": "accepted",
+            "fingerprint": "79:0a:ae:4a:fe:3f:70:85:d9:82:5e:bc:e1:23:e9:e7:6f:52:c6:f8:88:34:54:7b:0b:17:02:58:b8:c7:4e:24"
+          },
+          {
+            "id": "b4-dbajzath-dh-manager0.hybrid.cloudera.org",
+            "keyState": "accepted",
+            "fingerprint": "78:2c:8a:c9:5f:18:30:82:67:f3:14:a0:69:1e:be:bb:a9:0c:01:c9:34:f5:bb:50:bd:84:b5:14:eb:36:de:74"
+          },
+          {
+            "id": "b4-dbajzath-dh-manager1.hybrid.cloudera.org",
+            "keyState": "accepted",
+            "fingerprint": "30:b0:0e:22:99:49:b7:66:da:f0:05:18:54:9e:43:a8:c7:66:cd:1e:ee:a1:44:dc:fd:82:1c:f2:22:4e:6d:54"
+          },
+          {
+            "id": "b4-dbajzath-dh-master0.hybrid.cloudera.org",
+            "keyState": "accepted",
+            "fingerprint": "15:08:bd:8c:a9:a4:2f:d2:d6:3a:a2:3d:f2:0b:35:e6:44:6a:b7:80:4a:89:0a:e8:d1:d2:bf:8c:79:de:d6:34"
+          },
+          {
+            "id": "b4-dbajzath-dh-master1.hybrid.cloudera.org",
+            "keyState": "accepted",
+            "fingerprint": "68:fa:b4:74:55:fe:39:ba:68:fc:d6:aa:10:f8:ca:0b:53:7f:7c:62:e4:e6:9b:6f:d2:8e:00:6a:9d:20:31:bc"
+          },
+          {
+            "id": "b4-dbajzath-dh-masterx0.hybrid.cloudera.org",
+            "keyState": "accepted",
+            "fingerprint": "ab:a0:11:19:14:0c:85:7c:e5:b4:81:d7:34:f3:bf:a1:77:2b:14:a2:ea:7d:9a:cf:e6:a4:aa:fd:8a:fe:9f:15"
+          },
+          {
+            "id": "b4-dbajzath-dh-worker0.hybrid.cloudera.org",
+            "keyState": "accepted",
+            "fingerprint": "45:7a:88:65:91:63:3c:1f:d5:e0:c9:7a:3c:3d:4d:4c:e2:f2:cd:17:db:e0:50:b0:35:d7:35:2d:70:14:c8:ee"
+          },
+          {
+            "id": "b4-dbajzath-dh-worker2.hybrid.cloudera.org",
+            "keyState": "accepted",
+            "fingerprint": "16:a3:a6:1e:26:59:db:da:47:7d:90:b9:3f:cd:63:e2:22:32:bc:d5:07:29:24:45:3a:01:f7:fa:9d:58:d4:1d"
+          }
+        ],
+        "keyFingerprint": "eb:cb:5a:00:57:df:2c:cd:09:f5:91:ac:9b:43:cc:07:64:cc:cc:93:d9:11:1b:fa:a9:e6:79:88:5d:dc:51:4c",
+        "saltVersion": "3006.10"
+      },
+      "saltUser": {
+        "present": true,
+        "locked": false,
+        "emptyPassword": false,
+        "passwordChangeRequired": false,
+        "lastChange": "2026-11-20",
+        "minDays": 7,
+        "maxDays": 365,
+        "warnDays": 7,
+        "inactiveDays": 30,
+        "passwordExpiresAt": "2027-11-20",
+        "passwordExpired": false,
+        "daysUntilPasswordExpiry": 365,
+        "passwordInactiveAt": "2027-12-20",
+        "accountExpired": false,
+        "passwdEntry": true,
+        "shadowNewLeftover": false,
+        "faillockFailures": 0,
+        "files": [
+          {
+            "path": "/etc/passwd",
+            "mode": "0644",
+            "uid": 0,
+            "gid": 0
+          },
+          {
+            "path": "/etc/shadow",
+            "mode": "0640",
+            "uid": 0,
+            "gid": 0
+          },
+          {
+            "path": "/etc/group",
+            "mode": "0644",
+            "uid": 0,
+            "gid": 0
+          }
+        ],
+        "passwordHashScheme": "sha512",
+        "passwordCheck": "match"
+      },
+      "host": {
+        "hostname": "b4-dbajzath-dh-manager0",
+        "fqdn": "b4-dbajzath-dh-manager0.hybrid.cloudera.org",
+        "etcHostname": "b4-dbajzath-dh-manager0",
+        "fqdnAddresses": [
+          "10.84.163.180"
+        ],
+        "addresses": [
+          "10.84.163.180"
+        ],
+        "nameservers": [
+          "127.0.0.1"
+        ],
+        "searchDomains": [
+          "hybrid.cloudera.org"
+        ],
+        "hostsEntries": [
+          "10.84.163.180 b4-dbajzath-dh-manager0.hybrid.cloudera.org b4-dbajzath-dh-manager0"
+        ],
+        "hostsMissingTrailingNewline": false
+      },
+      "jobs": {
+        "workerThreads": 12
+      },
+      "logs": [
+        {
+          "path": "/var/log/salt/api",
+          "lines": [
+            "2026-11-20 12:34:55,354 [salt.client      :284 ][DEBUG   ][2045] jid 20261120123455171233 found all minions {'b4-dbajzath-dh-master1.hybrid.cloudera.org', 'b4-dbajzath-dh-worker2.hybrid.cloudera.org', 'b4-dbajzath-dh-worker0.hybrid.cloudera.org', 'b4-dbajzath-dh-masterx0.hybrid.cloudera.org', 'b4-dbajzath-dh-worker1.hybrid.cloudera.org', 'b4-dbajzath-dh-manager0.hybrid.cloudera.org', 'b4-dbajzath-dh-compute0.hybrid.cloudera.org', 'b4-dbajzath-dh-master0.hybrid.cloudera.org', 'b4-dbajzath-dh-manager1.hybrid.cloudera.org'}",
+            "2026-11-20 12:34:55,354 [salt.transport.ipc:284 ][DEBUG   ][2045] Closing IPCMessageSubscriber instance",
+            "2026-11-20 12:34:55,354 [cherrypy.access.139885586431184:284 ][INFO    ][2045] 127.0.0.1 - - [20/Nov/2026:12:34:55] \"POST /run HTTP/1.0\" 200 486 \"\" \"Jersey/3.1.11 (HttpUrlConnection 21.0.8)\""
+          ],
+          "truncated": true
+        },
+        {
+          "path": "/var/log/salt/master",
+          "lines": [
+            "2026-11-20 15:41:24,827 [salt.transport.zeromq:284 ][DEBUG   ][2493] ZeroMQ event: {'event': <Event.DISCONNECTED: 512>, 'value': <Event.CONNECTED|CONNECT_DELAYED|CONNECT_RETRIED|LISTENING|ACCEPTED: 47>, 'endpoint': b'tcp://10.84.163.180:4505', 'description': 'EVENT_DISCONNECTED'}",
+            "2026-11-20 15:41:24,827 [salt.transport.zeromq:284 ][DEBUG   ][2493] ZeroMQ event: {'event': <Event.HANDSHAKE_FAILED_NO_DETAIL: 2048>, 'value': <Event.ACCEPTED: 32>, 'endpoint': b'tcp://10.84.163.180:4505', 'description': 'EVENT_HANDSHAKE_FAILED_NO_DETAIL'}",
+            "2026-11-20 15:41:24,827 [salt.transport.zeromq:284 ][DEBUG   ][2493] ZeroMQ event: {'event': <Event.DISCONNECTED: 512>, 'value': <Event.CONNECTED|ACCEPT_FAILED: 65>, 'endpoint': b'tcp://10.84.163.180:4505', 'description': 'EVENT_DISCONNECTED'}"
+          ],
+          "truncated": true
+        },
+        {
+          "path": "/var/log/salt/minion",
+          "lines": [
+            "2026-11-20 15:39:02,736 [salt.minion      :284 ][DEBUG   ][279673] minion return: {'success': True, 'return': True, 'retcode': 0, 'jid': '20261120153902653506', 'fun': 'test.ping', 'fun_args': [], 'user': 'root'}",
+            "2026-11-20 15:39:02,862 [salt.utils.process:284 ][DEBUG   ][2022] Subprocess ProcessPayload(jid=20261120153902653506) cleaned up",
+            "2026-11-20 15:39:07,770 [salt.channel.client:284 ][DEBUG   ][2022] PubChannel received: {'enc': 'aes', 'load': {'fun': 'saltutil.find_job', 'arg': ['20261120153902653506'], 'tgt': ['b4-dbajzath-dh-worker1.hybrid.cloudera.org'], 'jid': '20261120153907766820', 'ret': '', 'tgt_type': 'list', 'user': 'root'}, 'sig_algo': 'PKCS1v15-SHA1', 'sig': b'vvL\\xde\\xce\\xc7f\\t\\xbb\\xa4\\xaa\\x81\\xe4Jm\\x9c\\x80\\xfft\\xf7\\xd6f\\xc5\\x1c\\xd4\\xe4\\xf5Y\\xeep\\xee^,\\x99E\\xc3\\x93\\x82\\xd6;ZO\\x97\\x9e\\x10r\\x1c\\xed\\xf0\\x07\\x07\\xfa?b\\xd3\\xea\\x80\\xe8\"!\\x176\\xb3k2\\xc1\\x8e\\x11\\x18\\x7fnt\\xc5N+\\xf1\\xc6\\xf2,\\xcaDp\\x19\\x85\\xfb\\xb4\\xb5\\xb5U\\xaa3\\xd9SZza8\\xd0|\\x84\\x12.E\\x0c-\\x1f\\'\\x91\\xa6\\xbai\\xdbL\\xac\\x97\\xbf\\x1f\\x8f<\\x11\\xdc\\x0f%f/\\xde\\x9cn\\xc0E\\xacr\\xcc\\x87\\x8dM\\xc9\\xc5\\x0b nQf\\xac\\x89$\\x18\\x8c\\xd4\\x9c\\x9b{\\xa7\\xd8\\\\\\x80\\xc3\\xc6|I\\x8b@WR\\x9c\\x18F\\t\\xab\\x7feu\\x9a\\x03\\xbc\\x03\\xc8C\\xd4\\xcfd\\x88\\x1a&\\xad\\xa3\\xe1\\x07;\\x0bO\\xd1\\x99}\\xffGE\\x85/\\xb1\\xae\\xbc!YO=\\xb3M\\x1f\\xb3W\\x05!\\xbe.\\xf7\\xc1\\xa8\\x99\\x99\\x8b\\x03\\xac\\xa0E\\x19d\\xefd\\xbe\\x96\\x91\\x074 \\'\\xedH\\xdb...[truncated]"
+          ],
+          "truncated": true
+        },
+        {
+          "path": "/var/log/saltboot.log",
+          "lines": [
+            "2026/11/20 15:41:54 [sendRequestWithFallback] Could not reach the target using HTTPS. Falling back to HTTP.",
+            "2026/11/20 15:41:54 [DetermineHttpPort] SALTBOOT_PORT: 7070",
+            "2026/11/20 15:41:54 [DistributeRawRequest] [ERROR] Failed to send request to: 10.84.171.118, error: Post \"http://10.84.171.118:7070/saltboot/diagnostics?index=3\": dial tcp 10.84.171.118:7070: connect: connection refused"
+          ],
+          "truncated": true
+        }
+      ]
+    },
+    {
+      "address": "10.84.187.119:7071",
+      "statusCode": 200,
+      "version": "0.14.7-2026-11-20T14:31:31",
+      "configFingerprint": "bc292807b887b947",
+      "probeDeadline": "10s",
+      "units": [
+        {
+          "name": "jumpgate-agent",
+          "loadState": "loaded",
+          "activeState": "inactive",
+          "subState": "dead",
+          "nRestarts": 0,
+          "mainPid": 0
+        },
+        {
+          "name": "salt-api",
+          "loadState": "loaded",
+          "activeState": "inactive",
+          "subState": "dead",
+          "nRestarts": 0,
+          "mainPid": 0
+        },
+        {
+          "name": "salt-bootstrap",
+          "loadState": "loaded",
+          "activeState": "active",
+          "subState": "running",
+          "activeEnterTimestamp": "Fri 2026-11-20 13:37:15 UTC",
+          "nRestarts": 0,
+          "mainPid": 46977,
+          "process": {
+            "state": "S (sleeping)",
+            "rssKb": 48872,
+            "threads": 19,
+            "openFds": 10,
+            "uptimeSeconds": 7478
+          }
+        },
+        {
+          "name": "salt-master",
+          "loadState": "loaded",
+          "activeState": "inactive",
+          "subState": "dead",
+          "nRestarts": 0,
+          "mainPid": 0
+        },
+        {
+          "name": "salt-minion",
+          "loadState": "loaded",
+          "activeState": "active",
+          "subState": "running",
+          "activeEnterTimestamp": "Fri 2026-11-20 15:41:53 UTC",
+          "nRestarts": 1354,
+          "mainPid": 68370,
+          "process": {
+            "state": "S (sleeping)",
+            "rssKb": 53236,
+            "threads": 1,
+            "openFds": 5,
+            "uptimeSeconds": 0
+          }
+        }
+      ],
+      "minion": {
+        "masters": [
+          {
+            "id": "10.84.163.180",
+            "ports": [
+              {
+                "port": 4505,
+                "reachable": true
+              },
+              {
+                "port": 4506,
+                "reachable": true
+              }
+            ]
+          },
+          {
+            "id": "10.84.185.17",
+            "ports": [
+              {
+                "port": 4505,
+                "reachable": false,
+                "error": "dial tcp 10.84.185.17:4505: connect: connection refused"
+              },
+              {
+                "port": 4506,
+                "reachable": false,
+                "error": "dial tcp 10.84.185.17:4506: connect: connection refused"
+              }
+            ]
+          }
+        ],
+        "cachedId": "b4-dbajzath-dh-worker1.hybrid.cloudera.org",
+        "fingerprint": "3c:51:d4:38:c2:ff:be:93:a3:69:57:7b:ed:a1:14:6b:f9:22:99:79:46:da:0a:65:2f:94:ac:34:9c:20:5a:90",
+        "masterKeyFingerprint": "eb:cb:5a:00:57:df:2c:cd:09:f5:91:ac:9b:43:cc:07:64:cc:cc:93:d9:11:1b:fa:a9:e6:79:88:5d:dc:51:4c",
+        "masterSignKeyFingerprint": "72:64:7e:c5:a7:59:fa:0f:28:67:62:d5:34:2a:b1:a7:0e:b1:8c:f3:0d:eb:f4:d2:20:dd:a9:f4:e4:69:be:83",
+        "saltVersion": "3006.10",
+        "pythonVersion": "3.11",
+        "saltInstallPath": "/opt/salt_3006.10"
+      },
+      "time": {
+        "now": "2026-11-20T15:41:54Z",
+        "ntpEnabled": true,
+        "ntpSynchronized": true
+      },
+      "resources": {
+        "load": {
+          "cpuCount": 16,
+          "load1": 0.11,
+          "load5": 0.12,
+          "load15": 0.13,
+          "load1PerCpu": 0.01,
+          "load5PerCpu": 0.01,
+          "load15PerCpu": 0.01
+        },
+        "memory": {
+          "totalKb": 129962336,
+          "availableKb": 125291564,
+          "oomKills": 0
+        },
+        "disk": {
+          "root": {
+            "totalBytes": 213395681280,
+            "availableBytes": 160730443776,
+            "totalInodes": 104229824,
+            "freeInodes": 103742300
+          },
+          "mounts": [
+            {
+              "path": "/tmp",
+              "totalBytes": 12573614080,
+              "availableBytes": 11912327168,
+              "totalInodes": 786432,
+              "freeInodes": 786365
+            }
+          ]
+        },
+        "bootTime": "2026-11-20T07:53:42Z"
+      },
+      "master": {
+        "minions": [],
+        "keyFingerprint": "59:00:10:a9:40:b4:bb:ad:12:22:b4:27:5d:5b:53:73:c7:08:6a:36:cc:18:39:c3:6b:77:f0:20:48:f7:10:f2",
+        "signKeyFingerprint": "65:65:c3:46:a3:66:95:22:43:0e:0d:88:89:98:5c:b0:10:89:22:92:b0:9b:cb:63:90:5a:10:4e:c7:f9:27:e2",
+        "saltVersion": "3006.10"
+      },
+      "saltUser": {
+        "present": false,
+        "locked": false,
+        "emptyPassword": false,
+        "passwordChangeRequired": false,
+        "passwordExpired": false,
+        "accountExpired": false,
+        "passwdEntry": false,
+        "shadowNewLeftover": false,
+        "faillockFailures": 0,
+        "files": [
+          {
+            "path": "/etc/passwd",
+            "mode": "0644",
+            "uid": 0,
+            "gid": 0
+          },
+          {
+            "path": "/etc/shadow",
+            "mode": "0000",
+            "uid": 0,
+            "gid": 0
+          },
+          {
+            "path": "/etc/group",
+            "mode": "0644",
+            "uid": 0,
+            "gid": 0
+          }
+        ]
+      },
+      "host": {
+        "hostname": "b4-dbajzath-dh-worker1",
+        "fqdn": "b4-dbajzath-dh-worker1.hybrid.cloudera.org",
+        "etcHostname": "b4-dbajzath-dh-worker1",
+        "fqdnAddresses": [
+          "10.84.187.119"
+        ],
+        "addresses": [
+          "10.84.187.119"
+        ],
+        "nameservers": [
+          "127.0.0.1"
+        ],
+        "searchDomains": [
+          "hybrid.cloudera.org"
+        ],
+        "hostsEntries": [
+          "10.84.187.119 b4-dbajzath-dh-worker1.hybrid.cloudera.org b4-dbajzath-dh-worker1"
+        ],
+        "hostsMissingTrailingNewline": false
+      },
+      "jobs": {},
+      "logs": [
+        {
+          "path": "/var/log/salt/master",
+          "lines": [
+            "2026-11-20 12:10:46,496 [salt.utils.process:284 ][DEBUG   ][31272] ReqServer received a SIGTERM. Exiting",
+            "2026-11-20 12:10:46,499 [salt.utils.parsers:284 ][WARNING ][31093] Master received a SIGTERM. Exiting.",
+            "2026-11-20 12:10:46,499 [salt.cli.daemons :284 ][INFO    ][31093] The Salt Master is shut down"
+          ],
+          "truncated": true
+        },
+        {
+          "path": "/var/log/salt/minion",
+          "lines": [
+            "2026-11-20 13:37:45,024 [salt.transport.ipc:284 ][DEBUG   ][45452] Closing IPCMessageSubscriber instance",
+            "2026-11-20 13:37:45,024 [salt.utils.parsers:284 ][WARNING ][45452] Minion received a SIGTERM. Exiting.",
+            "2026-11-20 13:37:45,024 [salt.cli.daemons :284 ][INFO    ][45452] Shutting down the Salt Minion"
+          ],
+          "truncated": true
+        },
+        {
+          "path": "/var/log/saltboot.log",
+          "lines": [
+            "2026/11/20 15:41:24 [cmdExecutor] Execute command with 3s timeout: /bin/systemctl show salt-master --no-pager -p LoadState -p ActiveState -p SubState -p ActiveEnterTimestamp -p NRestarts -p MainPID",
+            "2026/11/20 15:41:24 [cmdExecutor] Execute command with 3s timeout: /bin/systemctl show salt-minion --no-pager -p LoadState -p ActiveState -p SubState -p ActiveEnterTimestamp -p NRestarts -p MainPID",
+            "2026/11/20 15:41:24 [DiagnosticsHandler] node diagnostics collected, timed out probes: []"
+          ],
+          "truncated": true
+        }
+      ]
+    },
+    {
+      "address": "10.84.185.17:7071",
+      "statusCode": 200,
+      "version": "0.14.7-2026-11-20T14:31:31",
+      "configFingerprint": "6726e0b094916bd3",
+      "probeDeadline": "10s",
+      "units": [
+        {
+          "name": "jumpgate-agent",
+          "loadState": "loaded",
+          "activeState": "inactive",
+          "subState": "dead",
+          "nRestarts": 0,
+          "mainPid": 0
+        },
+        {
+          "name": "salt-api",
+          "loadState": "loaded",
+          "activeState": "active",
+          "subState": "running",
+          "activeEnterTimestamp": "Fri 2026-11-20 07:53:46 UTC",
+          "nRestarts": 0,
+          "mainPid": 1004,
+          "process": {
+            "state": "S (sleeping)",
+            "rssKb": 60372,
+            "threads": 1,
+            "openFds": 6,
+            "uptimeSeconds": 28086
+          }
+        },
+        {
+          "name": "salt-bootstrap",
+          "loadState": "loaded",
+          "activeState": "active",
+          "subState": "running",
+          "activeEnterTimestamp": "Fri 2026-11-20 13:53:06 UTC",
+          "nRestarts": 0,
+          "mainPid": 79397,
+          "process": {
+            "state": "S (sleeping)",
+            "rssKb": 49172,
+            "threads": 20,
+            "openFds": 10,
+            "uptimeSeconds": 6528
+          }
+        },
+        {
+          "name": "salt-master",
+          "loadState": "loaded",
+          "activeState": "inactive",
+          "subState": "dead",
+          "activeEnterTimestamp": "Fri 2026-11-20 07:53:46 UTC",
+          "nRestarts": 0,
+          "mainPid": 0
+        },
+        {
+          "name": "salt-minion",
+          "loadState": "loaded",
+          "activeState": "active",
+          "subState": "running",
+          "activeEnterTimestamp": "Fri 2026-11-20 07:53:46 UTC",
+          "nRestarts": 0,
+          "mainPid": 1016,
+          "process": {
+            "state": "S (sleeping)",
+            "rssKb": 51320,
+            "threads": 1,
+            "openFds": 5,
+            "uptimeSeconds": 28086
+          }
+        }
+      ],
+      "minion": {
+        "masters": [
+          {
+            "id": "10.84.163.180",
+            "ports": [
+              {
+                "port": 4505,
+                "reachable": true
+              },
+              {
+                "port": 4506,
+                "reachable": true
+              }
+            ]
+          },
+          {
+            "id": "10.84.185.17",
+            "ports": [
+              {
+                "port": 4505,
+                "reachable": false,
+                "error": "dial tcp 10.84.185.17:4505: connect: connection refused"
+              },
+              {
+                "port": 4506,
+                "reachable": false,
+                "error": "dial tcp 10.84.185.17:4506: connect: connection refused"
+              }
+            ]
+          }
+        ],
+        "cachedId": "b4-dbajzath-dh-manager1.hybrid.cloudera.org",
+        "fingerprint": "30:b0:0e:22:99:49:b7:66:da:f0:05:18:54:9e:43:a8:c7:66:cd:1e:ee:a1:44:dc:fd:82:1c:f2:22:4e:6d:54",
+        "masterKeyFingerprint": "eb:cb:5a:00:57:df:2c:cd:09:f5:91:ac:9b:43:cc:07:64:cc:cc:93:d9:11:1b:fa:a9:e6:79:88:5d:dc:51:4c",
+        "masterSignKeyFingerprint": "72:64:7e:c5:a7:59:fa:0f:28:67:62:d5:34:2a:b1:a7:0e:b1:8c:f3:0d:eb:f4:d2:20:dd:a9:f4:e4:69:be:83",
+        "saltVersion": "3006.10",
+        "pythonVersion": "3.11",
+        "saltInstallPath": "/opt/salt_3006.10"
+      },
+      "time": {
+        "now": "2026-11-20T15:41:54Z",
+        "ntpEnabled": true,
+        "ntpSynchronized": true
+      },
+      "resources": {
+        "load": {
+          "cpuCount": 16,
+          "load1": 0.06,
+          "load5": 0.01,
+          "load15": 0,
+          "load1PerCpu": 0,
+          "load5PerCpu": 0,
+          "load15PerCpu": 0
+        },
+        "memory": {
+          "totalKb": 64852368,
+          "availableKb": 60586672,
+          "oomKills": 0
+        },
+        "disk": {
+          "root": {
+            "totalBytes": 320769863680,
+            "availableBytes": 267109785600,
+            "totalInodes": 156658624,
+            "freeInodes": 156169106
+          },
+          "mounts": [
+            {
+              "path": "/tmp",
+              "totalBytes": 12573614080,
+              "availableBytes": 11911888896,
+              "totalInodes": 786432,
+              "freeInodes": 786347
+            }
+          ]
+        },
+        "bootTime": "2026-11-20T07:53:40Z"
+      },
+      "master": {
+        "minions": [
+          {
+            "id": "b4-dbajzath-dh-compute0.hybrid.cloudera.org",
+            "keyState": "accepted",
+            "fingerprint": "79:0a:ae:4a:fe:3f:70:85:d9:82:5e:bc:e1:23:e9:e7:6f:52:c6:f8:88:34:54:7b:0b:17:02:58:b8:c7:4e:24"
+          },
+          {
+            "id": "b4-dbajzath-dh-manager0.hybrid.cloudera.org",
+            "keyState": "accepted",
+            "fingerprint": "78:2c:8a:c9:5f:18:30:82:67:f3:14:a0:69:1e:be:bb:a9:0c:01:c9:34:f5:bb:50:bd:84:b5:14:eb:36:de:74"
+          },
+          {
+            "id": "b4-dbajzath-dh-manager1.hybrid.cloudera.org",
+            "keyState": "accepted",
+            "fingerprint": "30:b0:0e:22:99:49:b7:66:da:f0:05:18:54:9e:43:a8:c7:66:cd:1e:ee:a1:44:dc:fd:82:1c:f2:22:4e:6d:54"
+          },
+          {
+            "id": "b4-dbajzath-dh-master0.hybrid.cloudera.org",
+            "keyState": "accepted",
+            "fingerprint": "15:08:bd:8c:a9:a4:2f:d2:d6:3a:a2:3d:f2:0b:35:e6:44:6a:b7:80:4a:89:0a:e8:d1:d2:bf:8c:79:de:d6:34"
+          },
+          {
+            "id": "b4-dbajzath-dh-master1.hybrid.cloudera.org",
+            "keyState": "accepted",
+            "fingerprint": "68:fa:b4:74:55:fe:39:ba:68:fc:d6:aa:10:f8:ca:0b:53:7f:7c:62:e4:e6:9b:6f:d2:8e:00:6a:9d:20:31:bc"
+          },
+          {
+            "id": "b4-dbajzath-dh-masterx0.hybrid.cloudera.org",
+            "keyState": "accepted",
+            "fingerprint": "ab:a0:11:19:14:0c:85:7c:e5:b4:81:d7:34:f3:bf:a1:77:2b:14:a2:ea:7d:9a:cf:e6:a4:aa:fd:8a:fe:9f:15"
+          },
+          {
+            "id": "b4-dbajzath-dh-worker0.hybrid.cloudera.org",
+            "keyState": "accepted",
+            "fingerprint": "45:7a:88:65:91:63:3c:1f:d5:e0:c9:7a:3c:3d:4d:4c:e2:f2:cd:17:db:e0:50:b0:35:d7:35:2d:70:14:c8:ee"
+          },
+          {
+            "id": "b4-dbajzath-dh-worker1.hybrid.cloudera.org",
+            "keyState": "accepted",
+            "fingerprint": "3c:51:d4:38:c2:ff:be:93:a3:69:57:7b:ed:a1:14:6b:f9:22:99:79:46:da:0a:65:2f:94:ac:34:9c:20:5a:90"
+          },
+          {
+            "id": "b4-dbajzath-dh-worker2.hybrid.cloudera.org",
+            "keyState": "accepted",
+            "fingerprint": "16:a3:a6:1e:26:59:db:da:47:7d:90:b9:3f:cd:63:e2:22:32:bc:d5:07:29:24:45:3a:01:f7:fa:9d:58:d4:1d"
+          }
+        ],
+        "keyFingerprint": "eb:cb:5a:00:57:df:2c:cd:09:f5:91:ac:9b:43:cc:07:64:cc:cc:93:d9:11:1b:fa:a9:e6:79:88:5d:dc:51:4c",
+        "saltVersion": "3006.10"
+      },
+      "saltUser": {
+        "present": true,
+        "locked": false,
+        "emptyPassword": false,
+        "passwordChangeRequired": false,
+        "lastChange": "2026-11-20",
+        "minDays": 7,
+        "maxDays": 365,
+        "warnDays": 7,
+        "inactiveDays": 30,
+        "passwordExpiresAt": "2027-11-20",
+        "passwordExpired": false,
+        "daysUntilPasswordExpiry": 365,
+        "passwordInactiveAt": "2027-12-20",
+        "accountExpired": false,
+        "passwdEntry": true,
+        "shadowNewLeftover": false,
+        "faillockFailures": 0,
+        "files": [
+          {
+            "path": "/etc/passwd",
+            "mode": "0644",
+            "uid": 0,
+            "gid": 0
+          },
+          {
+            "path": "/etc/shadow",
+            "mode": "0640",
+            "uid": 0,
+            "gid": 0
+          },
+          {
+            "path": "/etc/group",
+            "mode": "0644",
+            "uid": 0,
+            "gid": 0
+          }
+        ],
+        "passwordHashScheme": "sha512",
+        "passwordCheck": "mismatch"
+      },
+      "host": {
+        "hostname": "b4-dbajzath-dh-manager1",
+        "fqdn": "b4-dbajzath-dh-manager1.hybrid.cloudera.org",
+        "etcHostname": "b4-dbajzath-dh-manager1",
+        "fqdnAddresses": [
+          "10.84.185.17"
+        ],
+        "addresses": [
+          "10.84.185.17"
+        ],
+        "nameservers": [
+          "127.0.0.1"
+        ],
+        "searchDomains": [
+          "hybrid.cloudera.org"
+        ],
+        "hostsEntries": [
+          "10.84.185.17 b4-dbajzath-dh-manager1.hybrid.cloudera.org b4-dbajzath-dh-manager1"
+        ],
+        "hostsMissingTrailingNewline": false
+      },
+      "jobs": {
+        "minionJobs": [
+          {
+            "jid": "20261120135534744241",
+            "startedAt": "2026-11-20T13:55:34Z",
+            "ageSeconds": 6379
+          }
+        ],
+        "workerThreads": 12
+      },
+      "logs": [
+        {
+          "path": "/var/log/salt/api",
+          "lines": [
+            "2026-11-20 07:53:47,733 [cherrypy.error   :284 ][INFO    ][1910] [20/Nov/2026:07:53:47] ENGINE Serving on https://127.0.0.1:3080",
+            "2026-11-20 07:53:47,733 [cherrypy.error   :284 ][INFO    ][1910] [20/Nov/2026:07:53:47] ENGINE Bus STARTED",
+            "2026-11-20 07:53:47,748 [cherrypy.error   :284 ][INFO    ][1910] [20/Nov/2026:07:53:47] ENGINE Client ('127.0.0.1', 37610) lost — peer dropped the TLS connection suddenly, during handshake: (8, '[SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1006)')"
+          ],
+          "truncated": true
+        },
+        {
+          "path": "/var/log/salt/master",
+          "lines": [
+            "2026-11-20 13:39:49,729 [salt.utils.process:284 ][DEBUG   ][2352] ReqServer received a SIGTERM. Exiting",
+            "2026-11-20 13:39:49,731 [salt.utils.parsers:284 ][WARNING ][1009] Master received a SIGTERM. Exiting.",
+            "2026-11-20 13:39:49,731 [salt.cli.daemons :284 ][INFO    ][1009] The Salt Master is shut down"
+          ],
+          "truncated": true
+        },
+        {
+          "path": "/var/log/salt/minion",
+          "lines": [
+            "2026-11-20 15:39:02,736 [salt.minion      :284 ][DEBUG   ][89399] minion return: {'success': True, 'return': True, 'retcode': 0, 'jid': '20261120153902653506', 'fun': 'test.ping', 'fun_args': [], 'user': 'root'}",
+            "2026-11-20 15:39:02,923 [salt.utils.process:284 ][DEBUG   ][1810] Subprocess ProcessPayload(jid=20261120153902653506) cleaned up",
+            "2026-11-20 15:39:07,770 [salt.channel.client:284 ][DEBUG   ][1810] PubChannel received: {'enc': 'aes', 'load': {'fun': 'saltutil.find_job', 'arg': ['20261120153902653506'], 'tgt': ['b4-dbajzath-dh-worker1.hybrid.cloudera.org'], 'jid': '20261120153907766820', 'ret': '', 'tgt_type': 'list', 'user': 'root'}, 'sig_algo': 'PKCS1v15-SHA1', 'sig': b'vvL\\xde\\xce\\xc7f\\t\\xbb\\xa4\\xaa\\x81\\xe4Jm\\x9c\\x80\\xfft\\xf7\\xd6f\\xc5\\x1c\\xd4\\xe4\\xf5Y\\xeep\\xee^,\\x99E\\xc3\\x93\\x82\\xd6;ZO\\x97\\x9e\\x10r\\x1c\\xed\\xf0\\x07\\x07\\xfa?b\\xd3\\xea\\x80\\xe8\"!\\x176\\xb3k2\\xc1\\x8e\\x11\\x18\\x7fnt\\xc5N+\\xf1\\xc6\\xf2,\\xcaDp\\x19\\x85\\xfb\\xb4\\xb5\\xb5U\\xaa3\\xd9SZza8\\xd0|\\x84\\x12.E\\x0c-\\x1f\\'\\x91\\xa6\\xbai\\xdbL\\xac\\x97\\xbf\\x1f\\x8f<\\x11\\xdc\\x0f%f/\\xde\\x9cn\\xc0E\\xacr\\xcc\\x87\\x8dM\\xc9\\xc5\\x0b nQf\\xac\\x89$\\x18\\x8c\\xd4\\x9c\\x9b{\\xa7\\xd8\\\\\\x80\\xc3\\xc6|I\\x8b@WR\\x9c\\x18F\\t\\xab\\x7feu\\x9a\\x03\\xbc\\x03\\xc8C\\xd4\\xcfd\\x88\\x1a&\\xad\\xa3\\xe1\\x07;\\x0bO\\xd1\\x99}\\xffGE\\x85/\\xb1\\xae\\xbc!YO=\\xb3M\\x1f\\xb3W\\x05!\\xbe.\\xf7\\xc1\\xa8\\x99\\x99\\x8b\\x03\\xac\\xa0E\\x19d\\xefd\\xbe\\x96\\x91\\x074 \\'\\xedH\\xdb...[truncated]"
+          ],
+          "truncated": true
+        },
+        {
+          "path": "/var/log/saltboot.log",
+          "lines": [
+            "2026/11/20 15:41:24 [cmdExecutor] Execute command with 3s timeout: /bin/systemctl show salt-minion --no-pager -p LoadState -p ActiveState -p SubState -p ActiveEnterTimestamp -p NRestarts -p MainPID",
+            "2026/11/20 15:41:24 [cmdExecutor] Execute command with 3s timeout: /usr/sbin/faillock --user saltuser",
+            "2026/11/20 15:41:24 [DiagnosticsHandler] node diagnostics collected, timed out probes: []"
+          ],
+          "truncated": true
+        }
+      ]
+    },
+    {
+      "address": "10.84.178.125:7071",
+      "statusCode": 200,
+      "version": "0.14.7-2026-11-20T14:31:31",
+      "configFingerprint": "bc292807b887b947",
+      "probeDeadline": "10s",
+      "units": [
+        {
+          "name": "jumpgate-agent",
+          "loadState": "loaded",
+          "activeState": "inactive",
+          "subState": "dead",
+          "nRestarts": 0,
+          "mainPid": 0
+        },
+        {
+          "name": "salt-api",
+          "loadState": "loaded",
+          "activeState": "inactive",
+          "subState": "dead",
+          "nRestarts": 0,
+          "mainPid": 0
+        },
+        {
+          "name": "salt-bootstrap",
+          "loadState": "loaded",
+          "activeState": "active",
+          "subState": "running",
+          "activeEnterTimestamp": "Fri 2026-11-20 13:37:15 UTC",
+          "nRestarts": 3,
+          "mainPid": 41866,
+          "process": {
+            "state": "R (running)",
+            "rssKb": 48356,
+            "threads": 16,
+            "openFds": 10,
+            "uptimeSeconds": 7478
+          }
+        },
+        {
+          "name": "salt-master",
+          "loadState": "loaded",
+          "activeState": "inactive",
+          "subState": "dead",
+          "nRestarts": 0,
+          "mainPid": 0
+        },
+        {
+          "name": "salt-minion",
+          "loadState": "loaded",
+          "activeState": "active",
+          "subState": "running",
+          "activeEnterTimestamp": "Fri 2026-11-20 07:53:46 UTC",
+          "nRestarts": 0,
+          "mainPid": 1108,
+          "process": {
+            "state": "S (sleeping)",
+            "rssKb": 51880,
+            "threads": 1,
+            "openFds": 5,
+            "uptimeSeconds": 28086
+          }
+        }
+      ],
+      "minion": {
+        "masters": [
+          {
+            "id": "10.84.163.180",
+            "ports": [
+              {
+                "port": 4505,
+                "reachable": true,
+                "latencyMs": 15
+              },
+              {
+                "port": 4506,
+                "reachable": true,
+                "latencyMs": 15
+              }
+            ]
+          },
+          {
+            "id": "10.84.185.17",
+            "ports": [
+              {
+                "port": 4505,
+                "reachable": false,
+                "error": "dial tcp 10.84.185.17:4505: connect: connection refused"
+              },
+              {
+                "port": 4506,
+                "reachable": false,
+                "error": "dial tcp 10.84.185.17:4506: connect: connection refused"
+              }
+            ]
+          }
+        ],
+        "cachedId": "b4-dbajzath-dh-worker0.hybrid.cloudera.org",
+        "fingerprint": "45:7a:88:65:91:63:3c:1f:d5:e0:c9:7a:3c:3d:4d:4c:e2:f2:cd:17:db:e0:50:b0:35:d7:35:2d:70:14:c8:ee",
+        "masterKeyFingerprint": "eb:cb:5a:00:57:df:2c:cd:09:f5:91:ac:9b:43:cc:07:64:cc:cc:93:d9:11:1b:fa:a9:e6:79:88:5d:dc:51:4c",
+        "masterSignKeyFingerprint": "72:64:7e:c5:a7:59:fa:0f:28:67:62:d5:34:2a:b1:a7:0e:b1:8c:f3:0d:eb:f4:d2:20:dd:a9:f4:e4:69:be:83",
+        "saltVersion": "3006.10",
+        "pythonVersion": "3.11",
+        "saltInstallPath": "/opt/salt_3006.10"
+      },
+      "time": {
+        "now": "2026-11-20T15:51:53Z",
+        "ntpEnabled": false,
+        "ntpSynchronized": false
+      },
+      "resources": {
+        "load": {
+          "cpuCount": 16,
+          "load1": 16.06,
+          "load5": 16.15,
+          "load15": 16.08,
+          "load1PerCpu": 1,
+          "load5PerCpu": 1.01,
+          "load15PerCpu": 1
+        },
+        "memory": {
+          "totalKb": 129962324,
+          "availableKb": 124958872,
+          "oomKills": 0
+        },
+        "disk": {
+          "root": {
+            "totalBytes": 213395681280,
+            "availableBytes": 160717074432,
+            "totalInodes": 104229824,
+            "freeInodes": 103742326
+          },
+          "mounts": [
+            {
+              "path": "/tmp",
+              "totalBytes": 12573614080,
+              "availableBytes": 11912306688,
+              "totalInodes": 786432,
+              "freeInodes": 786367
+            }
+          ]
+        },
+        "bootTime": "2026-11-20T08:03:40Z"
+      },
+      "master": {
+        "minions": [],
+        "saltVersion": "3006.10"
+      },
+      "host": {
+        "hostname": "b4-dbajzath-dh-worker0",
+        "fqdn": "b4-dbajzath-dh-worker0.hybrid.cloudera.org",
+        "etcHostname": "b4-dbajzath-dh-worker0",
+        "fqdnAddresses": [
+          "10.84.178.125"
+        ],
+        "addresses": [
+          "10.84.178.125"
+        ],
+        "nameservers": [
+          "127.0.0.1"
+        ],
+        "searchDomains": [
+          "hybrid.cloudera.org"
+        ],
+        "hostsEntries": [
+          "10.84.178.125 b4-dbajzath-dh-worker0.hybrid.cloudera.org b4-dbajzath-dh-worker0"
+        ],
+        "hostsMissingTrailingNewline": false
+      },
+      "jobs": {},
+      "logs": [
+        {
+          "path": "/var/log/salt/minion",
+          "lines": [
+            "2026-11-20 15:49:02,359 [salt.minion      :284 ][DEBUG   ][51808] minion return: {'success': True, 'return': True, 'retcode': 0, 'jid': '20261120153902653506', 'fun': 'test.ping', 'fun_args': [], 'user': 'root'}",
+            "2026-11-20 15:49:02,991 [salt.utils.process:284 ][DEBUG   ][1931] Subprocess ProcessPayload(jid=20261120153902653506) cleaned up",
+            "2026-11-20 15:49:07,325 [salt.channel.client:284 ][DEBUG   ][1931] PubChannel received: {'enc': 'aes', 'load': {'fun': 'saltutil.find_job', 'arg': ['20261120153902653506'], 'tgt': ['b4-dbajzath-dh-worker1.hybrid.cloudera.org'], 'jid': '20261120153907766820', 'ret': '', 'tgt_type': 'list', 'user': 'root'}, 'sig_algo': 'PKCS1v15-SHA1', 'sig': b'vvL\\xde\\xce\\xc7f\\t\\xbb\\xa4\\xaa\\x81\\xe4Jm\\x9c\\x80\\xfft\\xf7\\xd6f\\xc5\\x1c\\xd4\\xe4\\xf5Y\\xeep\\xee^,\\x99E\\xc3\\x93\\x82\\xd6;ZO\\x97\\x9e\\x10r\\x1c\\xed\\xf0\\x07\\x07\\xfa?b\\xd3\\xea\\x80\\xe8\"!\\x176\\xb3k2\\xc1\\x8e\\x11\\x18\\x7fnt\\xc5N+\\xf1\\xc6\\xf2,\\xcaDp\\x19\\x85\\xfb\\xb4\\xb5\\xb5U\\xaa3\\xd9SZza8\\xd0|\\x84\\x12.E\\x0c-\\x1f\\'\\x91\\xa6\\xbai\\xdbL\\xac\\x97\\xbf\\x1f\\x8f<\\x11\\xdc\\x0f%f/\\xde\\x9cn\\xc0E\\xacr\\xcc\\x87\\x8dM\\xc9\\xc5\\x0b nQf\\xac\\x89$\\x18\\x8c\\xd4\\x9c\\x9b{\\xa7\\xd8\\\\\\x80\\xc3\\xc6|I\\x8b@WR\\x9c\\x18F\\t\\xab\\x7feu\\x9a\\x03\\xbc\\x03\\xc8C\\xd4\\xcfd\\x88\\x1a&\\xad\\xa3\\xe1\\x07;\\x0bO\\xd1\\x99}\\xffGE\\x85/\\xb1\\xae\\xbc!YO=\\xb3M\\x1f\\xb3W\\x05!\\xbe.\\xf7\\xc1\\xa8\\x99\\x99\\x8b\\x03\\xac\\xa0E\\x19d\\xefd\\xbe\\x96\\x91\\x074 \\'\\xedH\\xdb...[truncated]"
+          ],
+          "truncated": true
+        },
+        {
+          "path": "/var/log/saltboot.log",
+          "lines": [
+            "2026/11/20 15:51:24 [cmdExecutor] Execute command with 3s timeout: /bin/systemctl show salt-master --no-pager -p LoadState -p ActiveState -p SubState -p ActiveEnterTimestamp -p NRestarts -p MainPID",
+            "2026/11/20 15:51:24 [cmdExecutor] Execute command with 3s timeout: /bin/systemctl show salt-minion --no-pager -p LoadState -p ActiveState -p SubState -p ActiveEnterTimestamp -p NRestarts -p MainPID",
+            "2026/11/20 15:51:24 [DiagnosticsHandler] node diagnostics collected, timed out probes: []"
+          ],
+          "truncated": true
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "id": "node-reachable",
+      "status": "fail",
+      "message": "10.84.171.118: status 500: Post \"http://10.84.171.118:7070/saltboot/diagnostics?index=3\": dial tcp 10.84.17...",
+      "nodes": [
+        "10.84.171.118"
+      ]
+    },
+    {
+      "id": "timed-out-probes",
+      "status": "ok",
+      "message": "no probe timed out or failed"
+    },
+    {
+      "id": "config-consistent",
+      "status": "warn",
+      "message": "diagnostics configuration differs from the fan-out node on 3 nodes",
+      "nodes": [
+        "10.84.178.125",
+        "10.84.185.17",
+        "10.84.187.119"
+      ]
+    },
+    {
+      "id": "salt-units",
+      "status": "fail",
+      "message": "10.84.185.17: salt-master is inactive (dead); 10.84.187.119: salt-minion is crash-looping: restarted 1354 times, the current process is up 0s",
+      "nodes": [
+        "10.84.185.17",
+        "10.84.187.119"
+      ]
+    },
+    {
+      "id": "additional-units",
+      "status": "warn",
+      "message": "jumpgate-agent is inactive (dead) on 4 nodes",
+      "nodes": [
+        "10.84.163.180",
+        "10.84.178.125",
+        "10.84.185.17",
+        "10.84.187.119"
+      ]
+    },
+    {
+      "id": "master-ports",
+      "status": "fail",
+      "message": "master 10.84.185.17 ports 4505,4506 unreachable from 4 nodes",
+      "nodes": [
+        "10.84.163.180",
+        "10.84.178.125",
+        "10.84.185.17",
+        "10.84.187.119"
+      ]
+    },
+    {
+      "id": "master-keys-consistent",
+      "status": "ok",
+      "message": "all salt-masters share one key"
+    },
+    {
+      "id": "minion-master-key",
+      "status": "ok",
+      "message": "minions hold the key of their master"
+    },
+    {
+      "id": "minion-key-accepted",
+      "status": "fail",
+      "message": "master 10.84.163.180: keys absent for minions b4-dbajzath-dh-worker1.hybrid.cloudera.org",
+      "nodes": [
+        "10.84.163.180",
+        "10.84.187.119"
+      ]
+    },
+    {
+      "id": "unknown-accepted-keys",
+      "status": "warn",
+      "message": "10.84.163.180: accepted keys of unknown minions: b4-dbajzath-dh-compute0.hybrid.cloudera.org, b4-dbajzath-dh-master0.hybrid.cloudera.org, b4-dbajzath-dh-master1.hybrid.cloudera.org, b4-dbajzath-dh-masterx0.hybrid.cloudera.org, b4-dbajzath-dh-worker2.hybrid.cloudera.org; 10.84.185.17: accepted keys of unknown minions: b4-dbajzath-dh-compute0.hybrid.cloudera.org, b4-dbajzath-dh-master0.hybrid.cloudera.org, b4-dbajzath-dh-master1.hybrid.cloudera.org, b4-dbajzath-dh-masterx0.hybrid.cloudera.org, b4-dbajzath-dh-worker2.hybrid.cloudera.org (expected if only a subset of the cluster was targeted)",
+      "nodes": [
+        "10.84.163.180",
+        "10.84.185.17"
+      ]
+    },
+    {
+      "id": "minion-id",
+      "status": "ok",
+      "message": "minion ids are unique and match the FQDN"
+    },
+    {
+      "id": "host-resolution",
+      "status": "ok",
+      "message": "FQDNs resolve to the nodes"
+    },
+    {
+      "id": "salt-version",
+      "status": "ok",
+      "message": "salt versions are consistent"
+    },
+    {
+      "id": "salt-user",
+      "status": "fail",
+      "message": "10.84.185.17: password does not match",
+      "nodes": [
+        "10.84.185.17"
+      ]
+    },
+    {
+      "id": "salt-jobs",
+      "status": "warn",
+      "message": "10.84.185.17: minion job 20261120135534744241 running for 1h46m",
+      "nodes": [
+        "10.84.185.17"
+      ]
+    },
+    {
+      "id": "clock",
+      "status": "fail",
+      "message": "10.84.178.125: clock is 9m59s ahead of the median of the nodes; Kerberos rejects skew over 5 minutes; 10.84.178.125: NTP is disabled",
+      "nodes": [
+        "10.84.178.125"
+      ]
+    },
+    {
+      "id": "resources",
+      "status": "warn",
+      "message": "10.84.178.125: load5 per CPU is 1.01",
+      "nodes": [
+        "10.84.178.125"
+      ]
+    }
+  ],
+  "configFingerprint": "e621a37cb2915edc"
+}

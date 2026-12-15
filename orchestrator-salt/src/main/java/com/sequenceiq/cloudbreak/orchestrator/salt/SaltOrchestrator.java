@@ -116,6 +116,11 @@ import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 @Component
 public class SaltOrchestrator implements HostOrchestrator {
 
+    /**
+     * The answer salt gives instead of the output of a minion that did not return.
+     */
+    public static final String UNRESPONSIVE_MINION_MSG = "Minion did not return";
+
     private static final int SLEEP_TIME = 10000;
 
     private static final int SLEEP_TIME_IN_SEC = SLEEP_TIME / 1000;
@@ -225,6 +230,7 @@ public class SaltOrchestrator implements HostOrchestrator {
     }
 
     @Override
+    @SaltDiagnostics
     public void bootstrap(List<GatewayConfig> allGatewayConfigs, Set<Node> targets, BootstrapParams params,
             ExitCriteriaModel exitModel, boolean restartAll) throws CloudbreakOrchestratorException {
         LOGGER.debug("Start SaltBootstrap on nodes: {}", targets);
@@ -275,6 +281,7 @@ public class SaltOrchestrator implements HostOrchestrator {
 
     @Override
     @Retryable(backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 10000), maxAttempts = 5)
+    @SaltDiagnostics
     public void changePassword(List<GatewayConfig> allGatewayConfigs, String newPassword, String oldPassword) throws CloudbreakOrchestratorException {
         GatewayConfig primaryGateway = saltService.getPrimaryGatewayConfig(allGatewayConfigs);
         Set<String> gatewayTargets = getGatewayPrivateIps(allGatewayConfigs);
@@ -338,6 +345,7 @@ public class SaltOrchestrator implements HostOrchestrator {
 
     @Override
     @Retryable(backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 10000), maxAttempts = 5)
+    @SaltDiagnostics
     public void updateMountDiskPillar(OrchestratorAware stack, List<GatewayConfig> allGateway, Set<Node> allNodesWithDiskData, ExitCriteriaModel exitModel,
             String platformVariant, boolean xfsForEphemeralSupported) throws CloudbreakOrchestratorFailedException {
         GatewayConfig primaryGateway = saltService.getPrimaryGatewayConfig(allGateway);
@@ -353,6 +361,7 @@ public class SaltOrchestrator implements HostOrchestrator {
 
     @Override
     @Retryable(backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 10000), maxAttempts = 5)
+    @SaltDiagnostics
     public Map<String, Map<String, String>> formatAndMountDisksOnNodes(OrchestratorAware stack, List<GatewayConfig> allGateway, Set<Node> nodesWithDiskData,
             Set<Node> allNodes, ExitCriteriaModel exitModel) throws CloudbreakOrchestratorFailedException {
         GatewayConfig primaryGateway = saltService.getPrimaryGatewayConfig(allGateway);
@@ -425,6 +434,7 @@ public class SaltOrchestrator implements HostOrchestrator {
     }
 
     @Override
+    @SaltDiagnostics
     public void bootstrapNewNodes(List<GatewayConfig> allGatewayConfigs, Set<Node> targets, Set<Node> allNodes, byte[] stateConfigZip, BootstrapParams params,
             ExitCriteriaModel exitModel, boolean restartAll) throws CloudbreakOrchestratorException {
         LOGGER.info("Bootstrap new nodes: {}", targets);
@@ -464,6 +474,7 @@ public class SaltOrchestrator implements HostOrchestrator {
     }
 
     @Override
+    @SaltDiagnostics
     public void reBootstrapExistingNodes(List<GatewayConfig> allGatewayConfigs, Set<Node> targets, BootstrapParams params,
             ExitCriteriaModel exitModel) throws CloudbreakOrchestratorException {
         LOGGER.info("Re-bootstrap existing nodes: {}", targets.stream().map(Node::getHostname).collect(Collectors.toSet()));
@@ -489,6 +500,7 @@ public class SaltOrchestrator implements HostOrchestrator {
 
     @SuppressFBWarnings("REC_CATCH_EXCEPTION")
     @Override
+    @SaltDiagnostics
     public void initServiceRun(OrchestratorAware stack, List<GatewayConfig> allGateway, Set<Node> allNodes, Set<Node> reachableNodes, SaltConfig saltConfig,
             ExitCriteriaModel exitModel, String cloudPlatform) throws CloudbreakOrchestratorException {
         GatewayConfig primaryGateway = saltService.getPrimaryGatewayConfig(allGateway);
@@ -597,6 +609,7 @@ public class SaltOrchestrator implements HostOrchestrator {
     }
 
     @Override
+    @SaltDiagnostics
     public void initSaltConfig(OrchestratorAware stack, List<GatewayConfig> allGateway, Set<Node> allNodes, SaltConfig saltConfig, ExitCriteriaModel exitModel)
             throws CloudbreakOrchestratorFailedException {
         GatewayConfig primaryGateway = saltService.getPrimaryGatewayConfig(allGateway);
@@ -660,6 +673,7 @@ public class SaltOrchestrator implements HostOrchestrator {
 
     @SuppressFBWarnings("REC_CATCH_EXCEPTION")
     @Override
+    @SaltDiagnostics
     public void runService(List<GatewayConfig> allGateway, Set<Node> allNodes, ExitCriteriaModel exitModel)
             throws CloudbreakOrchestratorException {
         LOGGER.debug("Run Services on nodes: {}", allNodes);
@@ -710,6 +724,7 @@ public class SaltOrchestrator implements HostOrchestrator {
 
     @SuppressFBWarnings("REC_CATCH_EXCEPTION")
     @Override
+    @SaltDiagnostics
     public void validateCloudStorageBackup(GatewayConfig primaryGateway, List<GatewayConfig> allGatewayConfigs, Set<Node> allNodes,
             ExitCriteriaModel exitCriteriaModel) throws CloudbreakOrchestratorException {
         Set<String> targetHostnames = allNodes.stream().map(Node::getHostname).collect(Collectors.toSet());
@@ -740,6 +755,7 @@ public class SaltOrchestrator implements HostOrchestrator {
 
     @SuppressFBWarnings("REC_CATCH_EXCEPTION")
     @Override
+    @SaltDiagnostics
     public void installFreeIpa(GatewayConfig primaryGateway, List<GatewayConfig> allGatewayConfigs, Set<Node> allNodes,
             ExitCriteriaModel exitCriteriaModel) throws CloudbreakOrchestratorException {
         Set<String> freeIpaMasterHostname = new HashSet<>(
@@ -921,7 +937,8 @@ public class SaltOrchestrator implements HostOrchestrator {
     }
 
     @Override
-    public void restartClusterManagerOnMaster(GatewayConfig gatewayConfig, Set<String> target, ExitCriteriaModel exitCriteriaModel)
+    @SaltDiagnostics
+    public void restartClusterManagerOnMaster(GatewayConfig gatewayConfig, @DiagnosticsTargets Set<String> target, ExitCriteriaModel exitCriteriaModel)
             throws CloudbreakOrchestratorException {
         try (SaltConnector sc = saltService.createSaltConnector(gatewayConfig)) {
             executeSingleSaltState(target, exitCriteriaModel, Optional.empty(), Optional.empty(), sc, CM_SERVER_RESTART);
@@ -932,7 +949,8 @@ public class SaltOrchestrator implements HostOrchestrator {
     }
 
     @Override
-    public void restartClusterManagerAgents(GatewayConfig gatewayConfig, Set<String> target, ExitCriteriaModel exitCriteriaModel)
+    @SaltDiagnostics
+    public void restartClusterManagerAgents(GatewayConfig gatewayConfig, @DiagnosticsTargets Set<String> target, ExitCriteriaModel exitCriteriaModel)
             throws CloudbreakOrchestratorException {
         try (SaltConnector sc = saltService.createSaltConnector(gatewayConfig)) {
             executeSingleSaltState(target, exitCriteriaModel, Optional.empty(), Optional.empty(), sc, CM_AGENT_STOP);
@@ -944,6 +962,7 @@ public class SaltOrchestrator implements HostOrchestrator {
     }
 
     @Override
+    @SaltDiagnostics
     public void startClusterManagerWithItsAgents(GatewayConfig gatewayConfig, Set<Node> allNodes, ExitCriteriaModel exitCriteriaModel)
             throws CloudbreakOrchestratorException {
         LOGGER.debug("Start Cluster manager and its agents: [{}]", allNodes);
@@ -951,6 +970,7 @@ public class SaltOrchestrator implements HostOrchestrator {
     }
 
     @Override
+    @SaltDiagnostics
     public void stopClusterManagerWithItsAgents(GatewayConfig gatewayConfig, Set<Node> allNodes, ExitCriteriaModel exitCriteriaModel)
             throws CloudbreakOrchestratorException {
         LOGGER.debug("Stop Cluster manager and its agents: [{}]", allNodes);
@@ -981,7 +1001,8 @@ public class SaltOrchestrator implements HostOrchestrator {
     }
 
     @Override
-    public void updateAgentCertDirectoryPermission(GatewayConfig gatewayConfig, Set<String> target, ExitCriteriaModel exitCriteriaModel)
+    @SaltDiagnostics
+    public void updateAgentCertDirectoryPermission(GatewayConfig gatewayConfig, @DiagnosticsTargets Set<String> target, ExitCriteriaModel exitCriteriaModel)
             throws CloudbreakOrchestratorException {
         try (SaltConnector sc = saltService.createSaltConnector(gatewayConfig)) {
             executeSingleSaltState(target, exitCriteriaModel, Optional.empty(), Optional.empty(), sc, CM_AGENT_CERTDIR_PERMISSION);
@@ -993,6 +1014,7 @@ public class SaltOrchestrator implements HostOrchestrator {
 
     @SuppressFBWarnings("REC_CATCH_EXCEPTION")
     @Override
+    @SaltDiagnostics
     public void upgradeClusterManager(GatewayConfig gatewayConfig, Set<String> target, Set<Node> allNodes, SaltConfig pillarConfig,
             ExitCriteriaModel exitCriteriaModel) throws CloudbreakOrchestratorFailedException {
         try (SaltConnector sc = saltService.createSaltConnector(gatewayConfig)) {
@@ -1023,6 +1045,7 @@ public class SaltOrchestrator implements HostOrchestrator {
 
     @Retryable(backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 10000), maxAttempts = 5)
     @Override
+    @SaltDiagnostics
     public void tearDown(OrchestratorAware stack, List<GatewayConfig> allGatewayConfigs, Multimap<String, String> removeNodePrivateIPsByFQDN,
             Set<Node> remainingNodes, ExitCriteriaModel exitModel) throws CloudbreakOrchestratorException {
         LOGGER.debug("Tear down hosts: {},", removeNodePrivateIPsByFQDN);
@@ -1062,6 +1085,7 @@ public class SaltOrchestrator implements HostOrchestrator {
     }
 
     @Retryable(backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 10000), maxAttempts = 5)
+    @SaltDiagnostics
     public Map<String, Map<String, String>> getPackageVersionsFromAllHosts(GatewayConfig gateway, Map<String, Optional<String>> packages)
             throws CloudbreakOrchestratorFailedException {
         try (SaltConnector saltConnector = saltService.createSaltConnector(gateway)) {
@@ -1076,6 +1100,7 @@ public class SaltOrchestrator implements HostOrchestrator {
     }
 
     @Retryable(backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 10000), maxAttempts = 5)
+    @SaltDiagnostics
     public Map<String, List<PackageInfo>> getFullPackageVersionsFromAllHosts(GatewayConfig gateway, Map<String, Optional<String>> packages)
             throws CloudbreakOrchestratorFailedException {
         try (SaltConnector saltConnector = saltService.createSaltConnector(gateway)) {
@@ -1093,11 +1118,13 @@ public class SaltOrchestrator implements HostOrchestrator {
     }
 
     @Override
+    @SaltDiagnostics(checkResultForUnresponsiveMinions = true)
     public Map<String, String> runCommandOnAllHosts(GatewayConfig gateway, String command) throws CloudbreakOrchestratorFailedException {
         return runCommandOnAllHosts(gateway, command, RetryType.WITH_2_SEC_DELAY_MAX_15_TIMES);
     }
 
     @Override
+    @SaltDiagnostics(checkResultForUnresponsiveMinions = true)
     public Map<String, String> runCommandOnAllHosts(GatewayConfig gateway, String command, RetryType retryType)
             throws CloudbreakOrchestratorFailedException {
         try (SaltConnector saltConnector = saltService.createSaltConnector(gateway)) {
@@ -1109,14 +1136,16 @@ public class SaltOrchestrator implements HostOrchestrator {
     }
 
     @Override
-    public Map<String, String> runCommandOnHosts(List<GatewayConfig> allGatewayConfigs, Set<String> targetFqdns, String command)
+    @SaltDiagnostics(checkResultForUnresponsiveMinions = true)
+    public Map<String, String> runCommandOnHosts(List<GatewayConfig> allGatewayConfigs, @DiagnosticsTargets Set<String> targetFqdns, String command)
             throws CloudbreakOrchestratorFailedException {
         return runCommandOnHosts(allGatewayConfigs, targetFqdns, command, RetryType.WITH_2_SEC_DELAY_MAX_5_TIMES);
     }
 
     @Override
+    @SaltDiagnostics(checkResultForUnresponsiveMinions = true)
     public Map<String, String> runCommandOnHosts(
-            List<GatewayConfig> allGatewayConfigs, Set<String> targetFqdns, String command, RetryType retryType)
+            List<GatewayConfig> allGatewayConfigs, @DiagnosticsTargets Set<String> targetFqdns, String command, RetryType retryType)
             throws CloudbreakOrchestratorFailedException {
         GatewayConfig primaryGateway = saltService.getPrimaryGatewayConfig(allGatewayConfigs);
         Target<String> hosts = new HostList(targetFqdns);
@@ -1141,6 +1170,7 @@ public class SaltOrchestrator implements HostOrchestrator {
 
     @Override
     @Retryable(backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 10000), maxAttempts = 5)
+    @SaltDiagnostics
     public void removeDeadSaltMinions(GatewayConfig gateway, Set<String> remainingNodesFqdn) throws CloudbreakOrchestratorFailedException {
         try (SaltConnector saltConnector = saltService.createSaltConnector(gateway)) {
             MinionStatusSaltResponse minionStatusSaltResponse = saltStateService.collectNodeStatus(saltConnector);
@@ -1161,6 +1191,7 @@ public class SaltOrchestrator implements HostOrchestrator {
     }
 
     @Override
+    @SaltDiagnostics(checkResultForUnresponsiveMinions = true)
     public Map<String, String> replacePatternInFileOnAllHosts(GatewayConfig gatewayConfig, String file, String pattern, String replace)
             throws CloudbreakOrchestratorFailedException {
         try (SaltConnector saltConnector = saltService.createSaltConnector(gatewayConfig)) {
@@ -1194,6 +1225,7 @@ public class SaltOrchestrator implements HostOrchestrator {
     }
 
     @Override
+    @SaltDiagnostics
     public void uploadKeytabs(List<GatewayConfig> allGatewayConfigs, Set<KeytabModel> keytabModels, ExitCriteriaModel exitModel)
             throws CloudbreakOrchestratorFailedException {
         GatewayConfig primaryGatewayConfig = saltService.getPrimaryGatewayConfig(allGatewayConfigs);
@@ -1218,6 +1250,7 @@ public class SaltOrchestrator implements HostOrchestrator {
     }
 
     @Override
+    @SaltDiagnostics(checkResultForUnresponsiveMinions = true)
     public Map<String, String> runShellCommandOnNodes(OrchestratorRunParams runParams) {
         Map<String, String> result;
         try {
@@ -1272,6 +1305,7 @@ public class SaltOrchestrator implements HostOrchestrator {
     }
 
     @Override
+    @SaltDiagnostics
     public void stopClusterManagerAgent(OrchestratorAware stack, GatewayConfig gatewayConfig, Set<Node> allNodes, Set<Node> nodesUnderStopping,
             ExitCriteriaModel exitCriteriaModel, CmAgentStopFlags flags) throws CloudbreakOrchestratorFailedException {
         try (SaltConnector sc = saltService.createSaltConnector(gatewayConfig)) {
@@ -1325,6 +1359,7 @@ public class SaltOrchestrator implements HostOrchestrator {
     }
 
     @Override
+    @SaltDiagnostics
     public void uploadGatewayPillar(List<GatewayConfig> allGatewayConfigs, Set<Node> allNodes, ExitCriteriaModel exitModel, SaltConfig saltConfig)
             throws CloudbreakOrchestratorFailedException {
         GatewayConfig primaryGatewayConfig = saltService.getPrimaryGatewayConfig(allGatewayConfigs);
@@ -1346,6 +1381,7 @@ public class SaltOrchestrator implements HostOrchestrator {
         }
     }
 
+    @SaltDiagnostics
     public void leaveDomain(GatewayConfig gatewayConfig, Set<Node> allNodes, String roleToRemove, String roleToAdd, ExitCriteriaModel exitCriteriaModel)
             throws CloudbreakOrchestratorFailedException {
         try (SaltConnector sc = saltService.createSaltConnector(gatewayConfig)) {
@@ -1402,21 +1438,24 @@ public class SaltOrchestrator implements HostOrchestrator {
     }
 
     @Override
-    public void backupDatabase(GatewayConfig primaryGateway, Set<String> target, SaltConfig saltConfig, ExitCriteriaModel exitModel,
+    @SaltDiagnostics
+    public void backupDatabase(GatewayConfig primaryGateway, @DiagnosticsTargets Set<String> target, SaltConfig saltConfig, ExitCriteriaModel exitModel,
             int databaseMaxDurationInMin)
             throws CloudbreakOrchestratorFailedException {
         callBackupRestore(primaryGateway, target, saltConfig, exitModel, DATABASE_BACKUP, databaseMaxDurationInMin);
     }
 
     @Override
-    public void restoreDatabase(GatewayConfig primaryGateway, Set<String> target, SaltConfig saltConfig, ExitCriteriaModel exitModel,
+    @SaltDiagnostics
+    public void restoreDatabase(GatewayConfig primaryGateway, @DiagnosticsTargets Set<String> target, SaltConfig saltConfig, ExitCriteriaModel exitModel,
             int databaseMaxDurationInMin)
             throws CloudbreakOrchestratorFailedException {
         callBackupRestore(primaryGateway, target, saltConfig, exitModel, DATABASE_RESTORE, databaseMaxDurationInMin);
     }
 
     @Override
-    public void backupDryRunValidation(GatewayConfig primaryGateway, Set<String> target, SaltConfig saltConfig, ExitCriteriaModel exitModel,
+    @SaltDiagnostics
+    public void backupDryRunValidation(GatewayConfig primaryGateway, @DiagnosticsTargets Set<String> target, SaltConfig saltConfig, ExitCriteriaModel exitModel,
             int databaseMaxDurationInMin)
             throws CloudbreakOrchestratorFailedException {
         int maxDatabaseDrRetry = databaseMaxDurationInMin == 0 ? maxDatabaseDrRetryDefault :
@@ -1437,8 +1476,9 @@ public class SaltOrchestrator implements HostOrchestrator {
     }
 
     @Override
-    public void restoreDryRunValidation(GatewayConfig primaryGateway, Set<String> target, SaltConfig saltConfig, ExitCriteriaModel exitModel,
-            int databaseMaxDurationInMin)
+    @SaltDiagnostics
+    public void restoreDryRunValidation(GatewayConfig primaryGateway, @DiagnosticsTargets Set<String> target, SaltConfig saltConfig,
+            ExitCriteriaModel exitModel, int databaseMaxDurationInMin)
             throws CloudbreakOrchestratorFailedException {
         int maxDatabaseDrRetry = databaseMaxDurationInMin == 0 ? maxDatabaseDrRetryDefault :
                 databaseMaxDurationInMin * SECONDS_IN_MIN / DATABASE_DR_EACH_RETRY_IN_SEC;
@@ -1458,6 +1498,7 @@ public class SaltOrchestrator implements HostOrchestrator {
     }
 
     @Override
+    @SaltDiagnostics
     public void runOrchestratorState(OrchestratorStateParams stateParams) throws CloudbreakOrchestratorFailedException {
         try (SaltConnector sc = saltService.createSaltConnector(stateParams.getPrimaryGatewayConfig())) {
             StateRunner stateRunner = createStateRunner(stateParams);
@@ -1474,6 +1515,7 @@ public class SaltOrchestrator implements HostOrchestrator {
     }
 
     @Override
+    @SaltDiagnostics
     public void runOrchestratorGrainRunner(OrchestratorGrainRunnerParams grainRunnerParams) throws CloudbreakOrchestratorFailedException {
         try (SaltConnector sc = saltService.createSaltConnector(grainRunnerParams.getPrimaryGatewayConfig())) {
             Set<String> targetHostNames = grainRunnerParams.getTargetHostNames();
@@ -1752,6 +1794,7 @@ public class SaltOrchestrator implements HostOrchestrator {
     }
 
     @Override
+    @SaltDiagnostics
     public void uploadStates(List<GatewayConfig> allGatewayConfigs, ExitCriteriaModel exitModel) throws CloudbreakOrchestratorException {
         LOGGER.debug("Start upload to gateways: {}", allGatewayConfigs);
         GatewayConfig primaryGateway = saltService.getPrimaryGatewayConfig(allGatewayConfigs);
@@ -1766,13 +1809,9 @@ public class SaltOrchestrator implements HostOrchestrator {
     }
 
     @Override
-    public void uploadFile(
-            GatewayConfig primaryGateway,
-            Set<String> targets,
-            ExitCriteriaModel exitCriteriaModel,
-            String path,
-            String fileName,
-            byte[] content) throws CloudbreakOrchestratorFailedException {
+    @SaltDiagnostics
+    public void uploadFile(GatewayConfig primaryGateway, @DiagnosticsTargets Set<String> targets, ExitCriteriaModel exitCriteriaModel, String path,
+            String fileName, byte[] content) throws CloudbreakOrchestratorFailedException {
         try (SaltConnector sc = saltService.createSaltConnector(primaryGateway)) {
             uploadFileToTargets(sc, targets, exitCriteriaModel, path, fileName, content);
         } catch (Exception e) {
@@ -1802,7 +1841,8 @@ public class SaltOrchestrator implements HostOrchestrator {
     }
 
     @Override
-    public void createCronForUserHomeCreation(List<GatewayConfig> gatewayConfigs, Set<String> targets, ExitCriteriaModel exitModel)
+    @SaltDiagnostics
+    public void createCronForUserHomeCreation(List<GatewayConfig> gatewayConfigs, @DiagnosticsTargets Set<String> targets, ExitCriteriaModel exitModel)
             throws CloudbreakOrchestratorFailedException {
         LOGGER.info("Create cron for user home creation job on possible targets: {}", targets);
         GatewayConfig primaryGateway = saltService.getPrimaryGatewayConfig(gatewayConfigs);
@@ -1820,6 +1860,7 @@ public class SaltOrchestrator implements HostOrchestrator {
     }
 
     @Override
+    @SaltDiagnostics
     public List<Map<String, JsonNode>> applyOrchestratorState(OrchestratorStateParams stateParams) throws CloudbreakOrchestratorFailedException {
         GatewayConfig primaryGateway = stateParams.getPrimaryGatewayConfig();
         Target<String> gatewayHost = new HostList(stateParams.getTargetHostNames());
@@ -1833,7 +1874,8 @@ public class SaltOrchestrator implements HostOrchestrator {
     }
 
     @Override
-    public void removeSecurityConfigFromCMAgentsConfig(GatewayConfig gatewayConfig, Set<String> target)
+    @SaltDiagnostics
+    public void removeSecurityConfigFromCMAgentsConfig(GatewayConfig gatewayConfig, @DiagnosticsTargets Set<String> target)
             throws CloudbreakOrchestratorFailedException {
         try (SaltConnector sc = saltService.createSaltConnector(gatewayConfig)) {
             saltStateService.removeSecurityConfigFromCMAgentsConfig(sc, new HostList(target));
@@ -1844,7 +1886,8 @@ public class SaltOrchestrator implements HostOrchestrator {
     }
 
     @Override
-    public void executeSaltState(GatewayConfig gatewayConfig, Set<String> target, List<String> states, ExitCriteriaModel exitModel,
+    @SaltDiagnostics
+    public void executeSaltState(GatewayConfig gatewayConfig, @DiagnosticsTargets Set<String> target, List<String> states, ExitCriteriaModel exitModel,
             Optional<Integer> maxRetry, Optional<Integer> maxRetryOnError) throws CloudbreakOrchestratorFailedException {
         try (SaltConnector sc = saltService.createSaltConnector(gatewayConfig)) {
             for (String state : states) {
@@ -1894,6 +1937,7 @@ public class SaltOrchestrator implements HostOrchestrator {
     }
 
     @Retryable(backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 10000), maxAttempts = 5)
+    @SaltDiagnostics
     public void resizeDisksOnNodes(List<GatewayConfig> allGateway, Set<Node> allNodesInTargetGroup, ExitCriteriaModel exitModel)
             throws CloudbreakOrchestratorFailedException {
         GatewayConfig primaryGateway = saltService.getPrimaryGatewayConfig(allGateway);
@@ -1923,6 +1967,7 @@ public class SaltOrchestrator implements HostOrchestrator {
 
     @Override
     @Retryable(backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 10000), maxAttempts = 5)
+    @SaltDiagnostics
     public Map<String, Map<String, String>> unmountBlockStorageDisks(List<GatewayConfig> allGateway,
             Set<Node> nodesWithDiskData, Set<Node> allNodes, ExitCriteriaModel exitModel) throws CloudbreakOrchestratorFailedException {
         GatewayConfig primaryGateway = saltService.getPrimaryGatewayConfig(allGateway);
@@ -1948,6 +1993,7 @@ public class SaltOrchestrator implements HostOrchestrator {
 
     @Override
     @Retryable(backoff = @Backoff(delay = 1000, multiplier = 2, maxDelay = 10000), maxAttempts = 5)
+    @SaltDiagnostics
     public Map<String, Map<String, String>> formatAndMountDisksAfterModifyingVolumesOnNodes(List<GatewayConfig> allGateway,
             Set<Node> nodesWithDiskData, Set<Node> allNodes, ExitCriteriaModel exitModel) throws CloudbreakOrchestratorFailedException {
         GatewayConfig primaryGateway = saltService.getPrimaryGatewayConfig(allGateway);
@@ -1973,6 +2019,7 @@ public class SaltOrchestrator implements HostOrchestrator {
     }
 
     @Override
+    @SaltDiagnostics
     public void enableSeLinuxOnNodes(List<GatewayConfig> allGateway, Set<Node> allNodesInTargetGroup,
             ExitCriteriaModel exitModel) throws CloudbreakOrchestratorFailedException {
         GatewayConfig primaryGateway = saltService.getPrimaryGatewayConfig(allGateway);

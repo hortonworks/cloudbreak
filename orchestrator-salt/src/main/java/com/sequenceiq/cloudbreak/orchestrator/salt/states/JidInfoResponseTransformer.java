@@ -19,14 +19,13 @@ import org.slf4j.LoggerFactory;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.google.common.collect.ArrayListMultimap;
 import com.google.common.collect.Multimap;
+import com.sequenceiq.cloudbreak.orchestrator.salt.SaltOrchestrator;
 import com.sequenceiq.cloudbreak.orchestrator.salt.domain.JidInfoResponse;
 import com.sequenceiq.cloudbreak.orchestrator.salt.domain.RunnerInfo;
 
 public class JidInfoResponseTransformer {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(JidInfoResponseTransformer.class);
-
-    private static final String UNRESPONSIVE_MINION_MSG = "Minion did not return";
 
     private JidInfoResponseTransformer() {
     }
@@ -81,7 +80,8 @@ public class JidInfoResponseTransformer {
 
     private static List<String> getUnresponsiveMinions(JsonNode hostResults) {
         return iteratorToFiniteStream(hostResults.fields())
-                .filter(nodeEntry -> nodeEntry != null && nodeEntry.getValue().isTextual() && nodeEntry.getValue().asText().equals(UNRESPONSIVE_MINION_MSG))
+                .filter(nodeEntry -> nodeEntry != null && nodeEntry.getValue().isTextual()
+                        && nodeEntry.getValue().asText().equals(SaltOrchestrator.UNRESPONSIVE_MINION_MSG))
                 .map(Map.Entry::getKey)
                 .collect(Collectors.toList());
     }

@@ -70,6 +70,7 @@ class TrustStatusValidationServiceTest {
                 .containsEntry(KDC_FQDN, "ad.hybrid.cloudera.org")
                 .containsEntry(KDC_REALM, "HYBRID.CLOUDERA.ORG");
         verify(hostOrchestrator).runOrchestratorState(stateParams);
+        assertThat(stateParams.isDiagnosticsDisabled()).isTrue();
     }
 
     @Test

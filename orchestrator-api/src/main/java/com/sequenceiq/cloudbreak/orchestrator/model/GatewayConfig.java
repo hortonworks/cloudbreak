@@ -107,6 +107,13 @@ public final class GatewayConfig {
         return hostname;
     }
 
+    /**
+     * @return true when the key is the host name of this gateway, compared case insensitively. A null or blank key never identifies a gateway.
+     */
+    public boolean isIdentifiedBy(String key) {
+        return key != null && !key.isBlank() && key.equalsIgnoreCase(hostname);
+    }
+
     public Integer getGatewayPort() {
         return gatewayPort;
     }

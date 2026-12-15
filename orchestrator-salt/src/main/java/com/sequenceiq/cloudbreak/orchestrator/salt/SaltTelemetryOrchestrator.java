@@ -159,6 +159,7 @@ public class SaltTelemetryOrchestrator implements TelemetryOrchestrator {
     }
 
     @Override
+    @SaltDiagnostics
     public void updateTelemetryComponent(List<GatewayConfig> allGateways, Set<Node> nodes, ExitCriteriaModel exitModel, Map<String, Object> parameters)
             throws CloudbreakOrchestratorFailedException {
         runSaltState(allGateways, nodes, parameters, exitModel, TELEMETRY_UPGRADE,
@@ -253,6 +254,7 @@ public class SaltTelemetryOrchestrator implements TelemetryOrchestrator {
     }
 
     @Override
+    @SaltDiagnostics
     public void updatePartialSaltDefinition(byte[] partialSaltState, List<String> components, List<GatewayConfig> gatewayConfigs,
             ExitCriteriaModel exitModel) throws CloudbreakOrchestratorFailedException {
         saltPartialStateUpdater.updatePartialSaltDefinition(partialSaltState, components, gatewayConfigs, exitModel);

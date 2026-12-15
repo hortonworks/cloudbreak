@@ -21,6 +21,7 @@ import com.sequenceiq.cloudbreak.node.status.response.CdpDoctorMeteringStatusRes
 import com.sequenceiq.cloudbreak.node.status.response.CdpDoctorNetworkStatusResponse;
 import com.sequenceiq.cloudbreak.node.status.response.CdpDoctorServicesStatusResponse;
 import com.sequenceiq.cloudbreak.orchestrator.exception.CloudbreakOrchestratorFailedException;
+import com.sequenceiq.cloudbreak.orchestrator.host.OrchestratorDiagnosticsContext;
 import com.sequenceiq.cloudbreak.orchestrator.host.OrchestratorRunParams;
 import com.sequenceiq.cloudbreak.orchestrator.model.GatewayConfig;
 import com.sequenceiq.cloudbreak.orchestrator.salt.SaltOrchestrator;
@@ -30,6 +31,10 @@ import com.sequenceiq.cloudbreak.view.ClusterView;
 import com.sequenceiq.cloudbreak.view.InstanceMetadataView;
 import com.sequenceiq.common.api.type.InstanceGroupName;
 
+/**
+ * The cdp-doctor status probes (metering, network, services) run without the salt diagnostics: they are called by the conclusion checker on the failure
+ * path, where the failed step was already diagnosed, so the diagnostics would only repeat and delay the answer.
+ */
 @Service
 public class CdpDoctorService {
 
@@ -51,7 +56,9 @@ public class CdpDoctorService {
 
     public Map<String, CdpDoctorMeteringStatusResponse> getMeteringStatusForMinions(StackDtoDelegate stack) throws CloudbreakOrchestratorFailedException {
         GatewayConfig primaryGatewayConfig = gatewayConfigService.getPrimaryGatewayConfig(stack);
-        return saltOrchestrator.runCommandOnAllHosts(primaryGatewayConfig, DOCTOR_METERING_COMMAND, RetryType.WITH_1_SEC_DELAY_MAX_3_TIMES).entrySet().stream()
+        return OrchestratorDiagnosticsContext.withoutDiagnostics(
+                        () -> saltOrchestrator.runCommandOnAllHosts(primaryGatewayConfig, DOCTOR_METERING_COMMAND, RetryType.WITH_1_SEC_DELAY_MAX_3_TIMES))
+                .entrySet().stream()
                 .filter(entry -> JsonUtil.isValid(entry.getValue()))
                 .collect(Collectors.toMap(Map.Entry::getKey, entry -> JsonUtil.readValueUnchecked(entry.getValue(), CdpDoctorMeteringStatusResponse.class)));
     }
@@ -60,7 +67,8 @@ public class CdpDoctorService {
         GatewayConfig primaryGatewayConfig = gatewayConfigService.getPrimaryGatewayConfig(stack);
 
         Set<String> targetInstances = collectNewInstancesIfAny(stack);
-        return saltOrchestrator.runCommandOnHosts(List.of(primaryGatewayConfig), targetInstances, DOCTOR_NETWORK_COMMAND, RetryType.NO_RETRY)
+        return OrchestratorDiagnosticsContext.withoutDiagnostics(
+                        () -> saltOrchestrator.runCommandOnHosts(List.of(primaryGatewayConfig), targetInstances, DOCTOR_NETWORK_COMMAND, RetryType.NO_RETRY))
                 .entrySet()
                 .stream()
                 .filter(entry -> JsonUtil.isValid(entry.getValue()))
@@ -116,7 +124,9 @@ public class CdpDoctorService {
 
     public Map<String, CdpDoctorServicesStatusResponse> getServicesStatusForMinions(StackDtoDelegate stack) throws CloudbreakOrchestratorFailedException {
         GatewayConfig primaryGatewayConfig = gatewayConfigService.getPrimaryGatewayConfig(stack);
-        return saltOrchestrator.runCommandOnAllHosts(primaryGatewayConfig, DOCTOR_SERVICES_COMMAND, RetryType.WITH_1_SEC_DELAY_MAX_3_TIMES).entrySet().stream()
+        return OrchestratorDiagnosticsContext.withoutDiagnostics(
+                        () -> saltOrchestrator.runCommandOnAllHosts(primaryGatewayConfig, DOCTOR_SERVICES_COMMAND, RetryType.WITH_1_SEC_DELAY_MAX_3_TIMES))
+                .entrySet().stream()
                 .filter(entry -> JsonUtil.isValid(entry.getValue()))
                 .collect(Collectors.toMap(Map.Entry::getKey, entry -> JsonUtil.readValueUnchecked(entry.getValue(), CdpDoctorServicesStatusResponse.class)));
     }

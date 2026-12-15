@@ -18,6 +18,7 @@
     <suppress checks="IllegalThrow" files="ResponseModifierServiceTest.java"/>
     <suppress checks="IllegalThrow" files="MeasureAspects.java|FlowParametersAspects.java"/>
     <suppress checks="IllegalThrow" files="ThreadBasedUserCrnProvider.java"/>
+    <suppress checks="IllegalThrow" files="SaltOrchestratorDiagnosticsAspect.java|SaltOrchestratorDiagnosticsAspectTest.java"/>
     <suppress checks="RedundantModifier" files="CoreApi.java"/>
     <suppress checks="RegexpMultilineCheck" files="ShellConfiguration.java"/>
     <suppress checks="RegexpMultilineCheck" files="IntegrationTestApp.java"/>
@@ -52,6 +53,7 @@
     <suppress files="api[\\/]" checks="ExecutableStatementCount"/>
     <suppress files="BlueprintTestBase" checks="LineLength"/>
     <suppress files="SdxServiceTest.java" checks="FileLength"/>
+    <suppress files="SaltOrchestrator.java" checks="FileLength"/>
 
     <!-- suppressing checks in application runner classes -->
     <suppress id="sysout" files="VersionedApplication.java"/>

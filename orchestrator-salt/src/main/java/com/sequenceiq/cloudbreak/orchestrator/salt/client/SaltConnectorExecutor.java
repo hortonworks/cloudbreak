@@ -2,6 +2,7 @@ package com.sequenceiq.cloudbreak.orchestrator.salt.client;
 
 import java.io.IOException;
 import java.util.Collection;
+import java.util.Set;
 
 import org.springframework.retry.annotation.Backoff;
 import org.springframework.retry.annotation.Retryable;
@@ -12,6 +13,7 @@ import com.sequenceiq.cloudbreak.clusterproxy.ClusterProxyWebApplicationExceptio
 import com.sequenceiq.cloudbreak.orchestrator.model.GenericResponse;
 import com.sequenceiq.cloudbreak.orchestrator.model.GenericResponses;
 import com.sequenceiq.cloudbreak.orchestrator.salt.client.target.Target;
+import com.sequenceiq.cloudbreak.orchestrator.salt.domain.DiagnosticsResponse;
 import com.sequenceiq.cloudbreak.orchestrator.salt.domain.Pillar;
 import com.sequenceiq.cloudbreak.orchestrator.salt.domain.SaltAction;
 
@@ -75,5 +77,12 @@ public class SaltConnectorExecutor {
     public GenericResponses upload(SaltConnector connector, Iterable<String> targets, String path, String fileName, String permission, byte[] content)
             throws IOException {
         return connector.doUpload(targets, path, fileName, permission, content);
+    }
+
+    @Measure(SaltConnector.class)
+    @Retryable(value = ClusterProxyWebApplicationException.class, backoff = @Backoff(delayExpression = RETRY_DELAY_EXPRESSION))
+    public DiagnosticsResponse diagnostics(SaltConnector saltConnector, Iterable<String> targets, int logLines, Set<String> additionalUnits,
+            String saltUserPassword) {
+        return saltConnector.doDiagnostics(targets, logLines, additionalUnits, saltUserPassword);
     }
 }

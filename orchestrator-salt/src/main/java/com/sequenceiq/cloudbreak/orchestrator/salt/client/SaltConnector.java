@@ -11,6 +11,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import javax.net.ssl.SSLContext;
 
@@ -22,6 +23,7 @@ import jakarta.ws.rs.core.Form;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
+import org.apache.commons.lang3.StringUtils;
 import org.apache.http.HttpStatus;
 import org.glassfish.jersey.client.authentication.HttpAuthenticationFeature;
 import org.glassfish.jersey.media.multipart.FormDataMultiPart;
@@ -32,6 +34,7 @@ import org.slf4j.LoggerFactory;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.google.common.collect.Lists;
 import com.sequenceiq.cloudbreak.certificate.PkiUtil;
 import com.sequenceiq.cloudbreak.client.DisableProxyAuthFeature;
 import com.sequenceiq.cloudbreak.client.RestClientUtil;
@@ -40,8 +43,12 @@ import com.sequenceiq.cloudbreak.common.json.JsonUtil;
 import com.sequenceiq.cloudbreak.orchestrator.model.GatewayConfig;
 import com.sequenceiq.cloudbreak.orchestrator.model.GenericResponse;
 import com.sequenceiq.cloudbreak.orchestrator.model.GenericResponses;
+import com.sequenceiq.cloudbreak.orchestrator.model.OrchestratorDiagnosticsResult;
 import com.sequenceiq.cloudbreak.orchestrator.salt.SaltErrorResolver;
 import com.sequenceiq.cloudbreak.orchestrator.salt.client.target.Target;
+import com.sequenceiq.cloudbreak.orchestrator.salt.domain.DiagnosticsCheck;
+import com.sequenceiq.cloudbreak.orchestrator.salt.domain.DiagnosticsRequest;
+import com.sequenceiq.cloudbreak.orchestrator.salt.domain.DiagnosticsResponse;
 import com.sequenceiq.cloudbreak.orchestrator.salt.domain.FingerprintRequest;
 import com.sequenceiq.cloudbreak.orchestrator.salt.domain.FingerprintsResponse;
 import com.sequenceiq.cloudbreak.orchestrator.salt.domain.Pillar;
@@ -50,7 +57,13 @@ import com.sequenceiq.cloudbreak.util.JaxRSUtil;
 
 public class SaltConnector implements Closeable {
 
+    public static final String DIAGNOSTICS_ERROR_ID = "salt-bootstrap-diagnostics";
+
     private static final Logger LOGGER = LoggerFactory.getLogger(SaltConnector.class);
+
+    private static final int DIAGNOSTICS_LOG_LINES = 10;
+
+    private static final Set<String> DIAGNOSTICS_UNITS = Set.of("nginx");
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -153,6 +166,39 @@ public class SaltConnector implements Closeable {
         return executor.upload(this, targets, path, fileName, permission, content);
     }
 
+    /**
+     * Collects the diagnostics results of the salt-bootstrap diagnostics distribute endpoint for the given targets. The content of the response is
+     * converted to results, including the response level errors as {@link #DIAGNOSTICS_ERROR_ID} error results. The failures of the call itself
+     * (connection errors, timeouts, HTTP errors, unparsable responses, {@link SaltBootstrapDiagnosticsUnsupportedException}) are thrown to the caller.
+     */
+    public List<OrchestratorDiagnosticsResult> collectDiagnosticsResults(Collection<String> targets) {
+        if (targets == null || targets.isEmpty()) {
+            return List.of();
+        }
+        return toDiagnosticsResults(executor.diagnostics(this, targets, DIAGNOSTICS_LOG_LINES, DIAGNOSTICS_UNITS, saltPassword));
+    }
+
+    private List<OrchestratorDiagnosticsResult> toDiagnosticsResults(DiagnosticsResponse response) {
+        if (response == null) {
+            return List.of(OrchestratorDiagnosticsResult.error(DIAGNOSTICS_ERROR_ID, "salt-bootstrap returned no diagnostics response"));
+        }
+        List<OrchestratorDiagnosticsResult> results = new ArrayList<>();
+        List<DiagnosticsCheck> checks = response.checks();
+        for (DiagnosticsCheck check : checks) {
+            results.add(new OrchestratorDiagnosticsResult(check.id(), check.status(), check.message(), check.nodes()));
+        }
+        int statusCode = response.statusCode();
+        boolean badStatus = statusCode != 0 && (statusCode < HttpStatus.SC_OK || statusCode >= HttpStatus.SC_MULTIPLE_CHOICES);
+        if (StringUtils.isNotBlank(response.errorText()) || badStatus) {
+            results.add(OrchestratorDiagnosticsResult.error(DIAGNOSTICS_ERROR_ID,
+                    "salt-bootstrap diagnostics failed, statusCode: " + statusCode + ", errorText: " + response.errorText()));
+        } else if (checks.isEmpty()) {
+            results.add(OrchestratorDiagnosticsResult.error(DIAGNOSTICS_ERROR_ID,
+                    "salt-bootstrap diagnostics returned no checks, statusCode: " + statusCode));
+        }
+        return results;
+    }
+
     GenericResponse doHealth() {
         LOGGER.debug("Sending request to salt endpoint {}", SaltEndpoint.BOOT_HEALTH.getContextPath());
         Response response = saltTarget.path(SaltEndpoint.BOOT_HEALTH.getContextPath()).request().get();
@@ -252,6 +298,25 @@ public class SaltConnector implements Closeable {
         LOGGER.debug("Executing salt upload with permission. targets: {}, path: {}, fileName: {}, permission: {}", targets, path, fileName, permission);
         Response distributeResponse = upload(SaltEndpoint.BOOT_FILE_DISTRIBUTE.getContextPath(), targets, path, fileName, permission, content);
         return getGenericResponses(targets, path, fileName, content, distributeResponse);
+    }
+
+    public DiagnosticsResponse doDiagnostics(Iterable<String> targets, int logLines, Set<String> additionalUnits, String saltUserPassword) {
+        DiagnosticsRequest request = new DiagnosticsRequest(Lists.newArrayList(targets), logLines, additionalUnits, saltUserPassword, null);
+        LOGGER.debug("Executing salt-bootstrap diagnostics {}", request);
+        Response response = postSignedJsonSaltRequest(SaltEndpoint.BOOT_DIAGNOSTICS_DISTRIBUTE, request);
+        if (response.getStatus() == HttpStatus.SC_NOT_FOUND) {
+            response.close();
+            LOGGER.debug("Salt-bootstrap on gateway {} has no diagnostics endpoint, it does not support diagnostics", getHostname());
+            throw new SaltBootstrapDiagnosticsUnsupportedException("Salt-bootstrap on gateway " + getHostname() + " has no diagnostics endpoint");
+        }
+        // read the body once: it is logged in full, while DiagnosticsResponse only maps the checks
+        String responseBody = JaxRSUtil.response(response, String.class);
+        LOGGER.debug("Full result of salt-bootstrap diagnostics: {}", anonymize(responseBody));
+        try {
+            return MAPPER.readValue(responseBody, DiagnosticsResponse.class);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Failed to parse the salt-bootstrap diagnostics response", e);
+        }
     }
 
     private GenericResponses getGenericResponses(Iterable<String> targets, String path, String fileName, byte[] content, Response distributeResponse)

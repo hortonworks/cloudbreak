@@ -57,6 +57,8 @@ public class TrustStatusValidationService {
             stateParams.setStateParams(Map.of(FREEIPA, Map.of(TRUST_SETUP_PILLAR, Map.of(
                     KDC_FQDN, crossRealmTrust.getKdcFqdn(),
                     KDC_REALM, crossRealmTrust.getKdcRealm().toUpperCase(Locale.ROOT)))));
+            // runs from a periodic job, the failure is only a warning, so the salt-bootstrap diagnostics are not worth the extra calls
+            stateParams.setDiagnosticsDisabled(true);
             hostOrchestrator.runOrchestratorState(stateParams);
         } catch (Exception ex) {
             LOGGER.warn("Trust status validation failed for AD: {}", crossRealmTrust.getKdcFqdn());

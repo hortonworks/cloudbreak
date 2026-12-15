@@ -2,6 +2,7 @@ package com.sequenceiq.cloudbreak.node.status;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -11,6 +12,7 @@ import static org.mockito.Mockito.when;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -27,6 +29,7 @@ import com.sequenceiq.cloudbreak.node.status.response.CdpDoctorMeteringStatusRes
 import com.sequenceiq.cloudbreak.node.status.response.CdpDoctorNetworkStatusResponse;
 import com.sequenceiq.cloudbreak.node.status.response.CdpDoctorServicesStatusResponse;
 import com.sequenceiq.cloudbreak.orchestrator.exception.CloudbreakOrchestratorFailedException;
+import com.sequenceiq.cloudbreak.orchestrator.host.OrchestratorDiagnosticsContext;
 import com.sequenceiq.cloudbreak.orchestrator.host.OrchestratorRunParams;
 import com.sequenceiq.cloudbreak.orchestrator.model.GatewayConfig;
 import com.sequenceiq.cloudbreak.orchestrator.salt.SaltOrchestrator;
@@ -212,6 +215,37 @@ class CdpDoctorServiceTest {
         assertThat(result.get("h3").getCmServices()).hasSize(1);
         assertThat(result.get("h3").getCmServices().getFirst().getStatus()).isEqualTo(CdpDoctorCheckStatus.OK);
         verify(saltOrchestrator).runCommandOnAllHosts(gatewayConfig, SERVICES_CMD, RetryType.WITH_1_SEC_DELAY_MAX_3_TIMES);
+    }
+
+    @Test
+    @DisplayName("The cdp-doctor probes run with the salt diagnostics disabled")
+    void probesRunWithoutDiagnostics() throws Exception {
+        AtomicBoolean meteringDisabled = new AtomicBoolean();
+        AtomicBoolean servicesDisabled = new AtomicBoolean();
+        AtomicBoolean networkDisabled = new AtomicBoolean();
+        when(gatewayConfigService.getPrimaryGatewayConfig(stack)).thenReturn(gatewayConfig);
+        when(stack.getAllAvailableInstances()).thenReturn(List.of());
+        when(saltOrchestrator.runCommandOnAllHosts(gatewayConfig, METERING_CMD, RetryType.WITH_1_SEC_DELAY_MAX_3_TIMES)).thenAnswer(invocation -> {
+            meteringDisabled.set(OrchestratorDiagnosticsContext.isDiagnosticsDisabled());
+            return Map.of();
+        });
+        when(saltOrchestrator.runCommandOnAllHosts(gatewayConfig, SERVICES_CMD, RetryType.WITH_1_SEC_DELAY_MAX_3_TIMES)).thenAnswer(invocation -> {
+            servicesDisabled.set(OrchestratorDiagnosticsContext.isDiagnosticsDisabled());
+            return Map.of();
+        });
+        when(saltOrchestrator.runCommandOnHosts(any(), any(), any(), any())).thenAnswer(invocation -> {
+            networkDisabled.set(OrchestratorDiagnosticsContext.isDiagnosticsDisabled());
+            return Map.of();
+        });
+
+        underTest.getMeteringStatusForMinions(stack);
+        underTest.getServicesStatusForMinions(stack);
+        underTest.getNetworkStatusForMinions(stack);
+
+        assertTrue(meteringDisabled.get());
+        assertTrue(servicesDisabled.get());
+        assertTrue(networkDisabled.get());
+        assertFalse(OrchestratorDiagnosticsContext.isDiagnosticsDisabled());
     }
 
     private void mockGatewayAndResult(Set<String> expectedTargets) throws CloudbreakOrchestratorFailedException {
