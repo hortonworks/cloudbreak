@@ -1,6 +1,8 @@
 package com.sequenceiq.flow.core.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -9,6 +11,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -74,7 +77,7 @@ class AbstractFlowConfigurationTest {
     void setup() throws Exception {
         when(applicationContext.getBean(anyString(), any(Class.class))).thenReturn(action);
         when(applicationContext.getBean(eq(FlowEventListener.class), eq(State.INIT), eq(State.FINAL), anyString(),
-                anyString(), eq("flowChainId"), eq("flowId"), anyLong()))
+                anyString(), eq("flowChainId"), anyString(), anyLong()))
                 .thenReturn(flowEventListener);
         when(applicationContext.getBean(eq(FlowEventCommonListener.class), any(FlowTransitionContext.class))).thenReturn(flowEventCommonListener);
         transitions = new Builder<State, Event>()
@@ -147,6 +150,41 @@ class AbstractFlowConfigurationTest {
         flow.sendEvent(flowEventContext(Event.FAILURE.name()));
 
         verify(stateMachineListener).eventNotAccepted(any());
+    }
+
+    @Test
+    void testFailedFlowStaysFailedWhenRestoredFromItsVariables() {
+        flow.setFlowFailed(new IllegalStateException("failure"));
+
+        Flow restoredFlow = restoreFlowFromVariables(State.FAILED);
+
+        assertTrue(restoredFlow.isFlowFailed());
+    }
+
+    @Test
+    void testClearedFailureIsNotRestoredFromTheVariables() {
+        flow.setFlowFailed(new IllegalStateException("failure"));
+        flow.clearFlowFailed();
+
+        Flow restoredFlow = restoreFlowFromVariables(State.FAILED);
+
+        assertFalse(restoredFlow.isFlowFailed());
+    }
+
+    @Test
+    void testNextFlowInheritingTheVariablesOfAFailedFlowIsNotFailed() {
+        flow.setFlowFailed(new IllegalStateException("failure"));
+
+        Flow nextFlow = underTest.createFlow("nextFlowId", "flowChainId", 0L, "flowChainType");
+        nextFlow.initialize(new HashMap<>(flow.getVariables()));
+
+        assertFalse(nextFlow.isFlowFailed());
+    }
+
+    private Flow restoreFlowFromVariables(State state) {
+        Flow restoredFlow = underTest.createFlow("flowId", "flowChainId", 0L, "flowChainType");
+        restoredFlow.initialize(state.name(), new HashMap<>(flow.getVariables()));
+        return restoredFlow;
     }
 
     private FlowEventContext flowEventContext(String key) {

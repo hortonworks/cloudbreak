@@ -817,6 +817,36 @@ class Flow2HandlerTest {
     }
 
     @Test
+    void testFlowRestartedAfterItsFailureEndsTheFlowChain() {
+        Flow restartedFlow = restartHelloWorldFlowWithPersistedVariables(Map.of(FlowConstants.FAILED_FLOW_ID, FLOW_ID));
+
+        finalizeInFlowChain(restartedFlow);
+
+        verify(flowChains).removeFullFlowChain(FLOW_CHAIN_ID, false);
+        verify(flowChains, never()).triggerNextFlow(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void testFlowRestartedWithTheFailureOfAnotherFlowContinuesTheFlowChain() {
+        Flow restartedFlow = restartHelloWorldFlowWithPersistedVariables(Map.of(FlowConstants.FAILED_FLOW_ID, "previousFlowId"));
+
+        finalizeInFlowChain(restartedFlow);
+
+        verify(flowChains, never()).removeFullFlowChain(any(), anyBoolean());
+        verify(flowChains).triggerNextFlow(eq(FLOW_CHAIN_ID), any(), any(), any(), any());
+    }
+
+    @Test
+    void testFlowRestartedWithoutFailureContinuesTheFlowChain() {
+        Flow restartedFlow = restartHelloWorldFlowWithPersistedVariables(Map.of());
+
+        finalizeInFlowChain(restartedFlow);
+
+        verify(flowChains, never()).removeFullFlowChain(any(), anyBoolean());
+        verify(flowChains).triggerNextFlow(eq(FLOW_CHAIN_ID), any(), any(), any(), any());
+    }
+
+    @Test
     void testRestartFlowNoRestartAction() throws TransactionExecutionException {
         FlowLog flowLog = createFlowLog(FLOW_CHAIN_ID);
         Payload payload = new TestPayload(STACK_ID);
@@ -899,6 +929,31 @@ class Flow2HandlerTest {
         flowLog.setNextEvent(NEXT_EVENT);
         flowLog.setFlowTriggerUserCrn(FLOW_TRIGGER_USERCRN);
         return flowLog;
+    }
+
+    private Flow restartHelloWorldFlowWithPersistedVariables(Map<?, ?> persistedVariables) {
+        FlowLog flowLog = createFlowLog(FLOW_CHAIN_ID);
+        flowLog.setVariablesJackson(TypedJsonUtil.writeValueAsStringSilent(persistedVariables));
+        flowLog.setPayloadType(ClassValue.of(TestPayload.class));
+        flowLog.setPayloadJackson(JsonUtil.writeValueAsStringSilent(new TestPayload(STACK_ID)));
+        when(flowLogService.findFirstByFlowIdOrderByCreatedDesc(FLOW_ID)).thenReturn(Optional.of(flowLog));
+        HelloWorldFlowConfig helloWorldFlowConfig = new HelloWorldFlowConfig();
+        ReflectionTestUtils.setField(helloWorldFlowConfig, "defaultRestartAction", defaultRestartAction);
+        setUpFlowConfigCreateFlow(helloWorldFlowConfig);
+        ReflectionTestUtils.setField(underTest, "flowConfigs", List.of(helloWorldFlowConfig));
+
+        underTest.restartFlow(FLOW_ID);
+
+        ArgumentCaptor<Flow> restartedFlow = ArgumentCaptor.forClass(Flow.class);
+        verify(runningFlows).put(restartedFlow.capture(), eq(FLOW_CHAIN_ID));
+        return restartedFlow.getValue();
+    }
+
+    private void finalizeInFlowChain(Flow restartedFlow) {
+        given(runningFlows.remove(FLOW_ID)).willReturn(restartedFlow);
+        dummyEvent.setKey(FlowConstants.FLOW_FINAL);
+        dummyEvent.getHeaders().set(FlowConstants.FLOW_CHAIN_ID, FLOW_CHAIN_ID);
+        underTest.accept(dummyEvent);
     }
 
     private void setUpFlowConfigCreateFlow(HelloWorldFlowConfig helloWorldFlowConfig) {

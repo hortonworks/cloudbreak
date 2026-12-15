@@ -1,5 +1,7 @@
 package com.sequenceiq.flow.core;
 
+import static com.sequenceiq.flow.core.FlowConstants.FAILED_FLOW_ID;
+
 import java.util.List;
 import java.util.Map;
 
@@ -23,8 +25,6 @@ public class FlowAdapter<S extends FlowState, E extends FlowEvent> implements Fl
     private final Class<? extends FlowConfiguration<E>> flowConfigClass;
 
     private final FlowEventListener<S, E> flowEventListener;
-
-    private boolean flowFailed;
 
     public FlowAdapter(String flowId, StateMachine<S, E> flowMachine, MessageFactory<E> messageFactory, StateConverter<S> stateConverter,
             EventConverter<E> eventConverter, Class<? extends FlowConfiguration<E>> flowConfigClass, FlowEventListener<S, E> flowEventListener) {
@@ -90,18 +90,18 @@ public class FlowAdapter<S extends FlowState, E extends FlowEvent> implements Fl
 
     @Override
     public boolean isFlowFailed() {
-        return flowFailed;
+        return flowId.equals(getVariables().get(FAILED_FLOW_ID));
     }
 
     @Override
     public void setFlowFailed(Exception exception) {
-        flowFailed = true;
+        getVariables().put(FAILED_FLOW_ID, flowId);
         flowEventListener.setException(exception);
     }
 
     @Override
     public void clearFlowFailed() {
-        flowFailed = false;
+        getVariables().remove(FAILED_FLOW_ID);
         flowEventListener.setException(null);
     }
 }

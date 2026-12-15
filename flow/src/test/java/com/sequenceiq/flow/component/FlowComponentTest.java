@@ -64,6 +64,7 @@ import com.sequenceiq.cloudbreak.eventbus.EventBus;
 import com.sequenceiq.cloudbreak.eventbus.Promise;
 import com.sequenceiq.cloudbreak.logger.MDCBuilder;
 import com.sequenceiq.cloudbreak.quartz.configuration.scheduler.TransactionalScheduler;
+import com.sequenceiq.cloudbreak.service.flowlog.FlowLogUtil;
 import com.sequenceiq.cloudbreak.usage.UsageReportProcessor;
 import com.sequenceiq.flow.api.model.FlowCheckResponse;
 import com.sequenceiq.flow.api.model.FlowIdentifier;
@@ -428,6 +429,25 @@ public class FlowComponentTest {
     }
 
     @Test
+    public void flowChainEndsWhenItsFailedFlowIsRestartedFromTheFailHandledCheckpoint() throws InterruptedException {
+        long resourceId = getNextResourceId();
+        FlowAcceptResult acceptResult = startSleepFlowChain(new SleepChainTriggerEvent(resourceId, Lists.newArrayList(
+                new SleepConfig(SLEEP_TIME, SleepStartEvent.ALWAYS_FAIL),
+                new SleepConfig(SLEEP_TIME, SleepStartEvent.NEVER_FAIL)
+        )));
+        waitFlowChainToFail(SLEEP_TIME.multipliedBy(WAIT_FACTOR), acceptResult);
+        waitFlowChainToLeaveTheMemory(SLEEP_TIME, acceptResult.getAsFlowChainId());
+        FlowLog failHandledCheckpoint = rewindToTheFailHandledCheckpoint(resourceId);
+
+        flow2Handler.restartFlow(failHandledCheckpoint);
+
+        waitForFinishedFlowLog(SLEEP_TIME.multipliedBy(WAIT_FACTOR), failHandledCheckpoint.getFlowId());
+        assertEquals(failHandledCheckpoint.getFlowId(), failedFlowIdInTheFinishedFlowLog(failHandledCheckpoint.getFlowId()));
+        assertNoOtherFlowStarts(resourceId, failHandledCheckpoint.getFlowId());
+        assertTrue(flowService.getFlowChainState(acceptResult.getAsFlowChainId()).getLatestFlowFinalizedAndFailed());
+    }
+
+    @Test
     public void startingDifferentFlowChainFailsBeforeFirstCompletes() throws InterruptedException {
         long resourceId = getNextResourceId();
         SleepChainTriggerEvent sleepChainTriggerEvent1 = new SleepChainTriggerEvent(resourceId, Lists.newArrayList(
@@ -718,6 +738,46 @@ public class FlowComponentTest {
                     FlowCheckResponse flowState = flowService.getFlowChainState(acceptResult.getAsFlowChainId());
                     return !flowState.getHasActiveFlow() && flowState.getLatestFlowFinalizedAndFailed();
                 });
+    }
+
+    private void waitFlowChainToLeaveTheMemory(Duration timeout, String flowChainId) {
+        Map<?, ?> flowChainMap = (Map<?, ?>) getFieldValue(flowChains, "flowChainMap");
+        baseAwaitConfig("Expected flow chain to leave the memory: " + flowChainId, timeout)
+                .until(() -> !flowChainMap.containsKey(flowChainId));
+    }
+
+    private FlowLog rewindToTheFailHandledCheckpoint(long resourceId) {
+        List<FlowLog> flowLogs = flowLogRepository.findAllByResourceIdOrderByCreatedDesc(resourceId);
+        flowLogRepository.deleteAll(flowLogs.stream()
+                .filter(flowLog -> FlowConstants.FINISHED_STATE.equals(flowLog.getCurrentState()))
+                .toList());
+        return flowLogs.stream()
+                .filter(flowLog -> SleepEvent.SLEEP_FAIL_HANDLED_EVENT.event().equals(flowLog.getNextEvent()))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private void waitForFinishedFlowLog(Duration timeout, String flowId) {
+        baseAwaitConfig("Expected flow to finish: " + flowId, timeout)
+                .until(() -> flowLogRepository.findAllByFlowIdOrderByCreatedDesc(flowId).stream()
+                        .anyMatch(flowLog -> FlowConstants.FINISHED_STATE.equals(flowLog.getCurrentState())));
+    }
+
+    private Object failedFlowIdInTheFinishedFlowLog(String flowId) {
+        return flowLogRepository.findAllByFlowIdOrderByCreatedDesc(flowId).stream()
+                .filter(flowLog -> FlowConstants.FINISHED_STATE.equals(flowLog.getCurrentState()))
+                .findFirst()
+                .map(FlowLogUtil::deserializeVariables)
+                .orElseThrow()
+                .get(FlowConstants.FAILED_FLOW_ID);
+    }
+
+    private void assertNoOtherFlowStarts(long resourceId, String flowId) {
+        baseAwaitConfig("Expected no other flow than " + flowId + " for resource " + resourceId, SLEEP_TIME.multipliedBy(2))
+                .during(SLEEP_TIME)
+                .until(() -> flowLogRepository.findAllByResourceIdOrderByCreatedDesc(resourceId).stream()
+                        .map(FlowLog::getFlowId)
+                        .allMatch(flowId::equals));
     }
 
     private ConditionFactory baseAwaitConfig(String name, Duration timeout) {

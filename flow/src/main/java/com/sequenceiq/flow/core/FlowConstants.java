@@ -33,6 +33,8 @@ public class FlowConstants {
 
     public static final String FLOW_RESTARTED = "FLOW_RESTARTED";
 
+    public static final String FAILED_FLOW_ID = "FAILED_FLOW_ID";
+
     private FlowConstants() {
     }
 }
