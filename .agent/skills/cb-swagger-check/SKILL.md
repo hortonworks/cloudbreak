@@ -11,7 +11,7 @@ If the diff contains **breaking** changes that aren't suppressed by an allowlist
 fails and only admins can merge — which blocks *every other* PR too. This skill is how to
 reproduce that check locally and, when a break is intentional, allowlist it correctly.
 
-The single source of truth for all service metadata (name, module, S3 zone, spec path, the
+The single source of truth for all service metadata (name, S3 bucket/folder/zone, module, spec path, the
 oasdiff docker image) is `integration-test/scripts/service-registry.sh`. The mechanism is
 documented in `integration-test/openapi-breaking-allowlist/README.md`.
 

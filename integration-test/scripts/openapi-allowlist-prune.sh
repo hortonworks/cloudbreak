@@ -25,7 +25,7 @@ download_baseline() {
   local service=$1 build=$2
   local file="./apidefinitions/${service}-openapi-${build}.json"
   local status
-  status=$(curl -kSs --write-out "%{http_code}" "https://${service}-swagger.s3.${SERVICE_ZONE[$service]}.amazonaws.com/openapi-${build}.json" -o "${file}" 2>/dev/null || true)
+  status=$(curl -kSs --write-out "%{http_code}" "$(baseline_url "${service}" "${build}")" -o "${file}" 2>/dev/null || true)
   if [ "${status}" = "200" ]; then echo "${file}"; else rm -f "${file}"; fi
 }
 

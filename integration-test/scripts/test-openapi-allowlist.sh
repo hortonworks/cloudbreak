@@ -32,15 +32,15 @@ echo ""
 
 # --- Setup: download a real baseline from S3 ---
 echo "--- Setup: resolving baseline ---"
-BASELINE_BUILD=$(newest_published_build "2.111.0")
+BASELINE_BUILD=$(newest_published_build "2.118.0")
 if [ -z "${BASELINE_BUILD}" ]; then
-  echo "ERROR: could not resolve a published baseline for 2.111.0. Need network + S3 access."
+  echo "ERROR: could not resolve a published baseline for 2.118.0. Need network + S3 access."
   exit 1
 fi
 echo "Using baseline: ${BASELINE_BUILD}"
 
 SERVICE="cloudbreak"
-BASELINE_URL="https://${SERVICE}-swagger.s3.${SERVICE_ZONE[$SERVICE]}.amazonaws.com/openapi-${BASELINE_BUILD}.json"
+BASELINE_URL=$(baseline_url "${SERVICE}" "${BASELINE_BUILD}")
 BASELINE_FILE="${WORKDIR}/baseline.json"
 echo "Downloading: ${BASELINE_URL}"
 curl -kSs "${BASELINE_URL}" -o "${BASELINE_FILE}"

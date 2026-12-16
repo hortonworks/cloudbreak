@@ -218,3 +218,10 @@ in API POST /v4/{workspaceId}/stacks/internal/{name}/manual_repair the 'nodes/id
 in API POST /v4/{workspaceId}/stacks/{name}/manual_repair the 'nodes/ids' request property's minItems was increased to '1'
 in API PUT /v1/distrox/rotate_secret the 'secrets' request property's minItems was increased to '1'
 in API PUT /v4/{workspaceId}/stacks/internal/{envCrn}/update_network_cidrs the 'networkCidrs' request property's minItems was increased to '1'
+
+# Same cause (CB-35265): minLength now emitted from the existing @NotEmpty/@NotBlank annotations.
+# The gate did not check this service between CB-36113 and CB-36243, so these were not caught.
+in API PUT /v1/distrox/crn/{crn}/fallback_instance_types the 'group' request property's minLength was increased from '0' to '1'
+in API PUT /v1/distrox/name/{name}/fallback_instance_types the 'group' request property's minLength was increased from '0' to '1'
+in API PUT /v4/{workspaceId}/stacks/internal/{name}/fallback_instance_types for the 'query' request parameter 'initiatorUserCrn', the minLength was increased from '0' to '1'
+in API PUT /v4/{workspaceId}/stacks/internal/{name}/fallback_instance_types the 'group' request property's minLength was increased from '0' to '1'
