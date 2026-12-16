@@ -11,7 +11,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.sequenceiq.cloudbreak.common.json.Json;
@@ -31,8 +30,6 @@ import com.sequenceiq.maintenance.repository.model.EndedOccurrence;
  * monotonic watermark updates.
  */
 @MaintenanceJpaTest
-@Sql(scripts = {"/sql/maintenance_window_version_defaults.sql", "/sql/maintenance_window_schedule_version_default.sql"},
-        executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
 class MaintenanceNotificationQueriesRepositoryTest {
 
     private static final String ACCOUNT_ID = "acc-1";
