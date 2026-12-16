@@ -31,7 +31,7 @@ class GcpUnlabeledResourceActionsTest {
 
     private static final String PROJECT = "p";
 
-    private static final String REGION = "us-west1";
+    private static final String REGION = "us-west2";
 
     private static final String PREFIX = "//compute.googleapis.com/projects/p/";
 
@@ -75,23 +75,23 @@ class GcpUnlabeledResourceActionsTest {
                 PREFIX + "global/firewalls/fw-in",
                 PREFIX + "global/firewalls/fw-internal",
                 PREFIX + "global/firewalls/fw-hc",
-                PREFIX + "regions/us-west1/healthChecks/hc",
-                PREFIX + "regions/us-west1/backendServices/bs");
+                PREFIX + "regions/us-west2/healthChecks/hc",
+                PREFIX + "regions/us-west2/backendServices/bs");
         assertThat(requestedUrls).isEmpty();
     }
 
     @Test
     void testInstanceGroupsAreMappedWithTheZoneFoundOnTheProviderSide() {
         respond(OK, "{\"items\":{"
-                + "\"zones/us-west1-a\":{\"instanceGroups\":[{\"name\":\"ig-a\"},{\"name\":\"other\"}]},"
-                + "\"zones/us-west1-b\":{\"instanceGroups\":[{\"name\":\"ig-b\"}]},"
-                + "\"zones/us-west1-c\":{\"warning\":{\"code\":\"NO_RESULTS_ON_PAGE\"}},"
-                + "\"regions/us-west1\":{\"instanceGroups\":[{\"name\":\"ig-regional\"}]}}}");
+                + "\"zones/us-west2-a\":{\"instanceGroups\":[{\"name\":\"ig-a\"},{\"name\":\"other\"}]},"
+                + "\"zones/us-west2-b\":{\"instanceGroups\":[{\"name\":\"ig-b\"}]},"
+                + "\"zones/us-west2-c\":{\"warning\":{\"code\":\"NO_RESULTS_ON_PAGE\"}},"
+                + "\"regions/us-west2\":{\"instanceGroups\":[{\"name\":\"ig-regional\"}]}}}");
         List<ResourceV4Response> resources = List.of(resource(GCP_INSTANCE_GROUP, "ig-a"), resource(GCP_INSTANCE_GROUP, "ig-b"));
 
         assertThat(underTest.getFullResourceNames(resources, compute, PROJECT, REGION)).containsExactlyInAnyOrder(
-                PREFIX + "zones/us-west1-a/instanceGroups/ig-a",
-                PREFIX + "zones/us-west1-b/instanceGroups/ig-b");
+                PREFIX + "zones/us-west2-a/instanceGroups/ig-a",
+                PREFIX + "zones/us-west2-b/instanceGroups/ig-b");
         assertThat(requestedUrls).hasSize(1);
         assertThat(requestedUrls.get(0)).contains("/projects/p/aggregated/instanceGroups").contains("filter=");
     }

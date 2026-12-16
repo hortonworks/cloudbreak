@@ -32,13 +32,6 @@ integrationtest:
       minQuotaHeadroom: 8
     gcp:
       minQuotaHeadroom: 10
-      minCpuQuotaHeadroom: 64
-      # Estimated peak vCPU need of a parallel run (threadCount: 8) per quota metric, the default above is used for metrics not listed here
-      minCpuQuotaHeadroomByMetric:
-        CPUS: 320
-        C3_CPUS: 32
-        C3D_CPUS: 96
-        N4_CPUS: 64
     aws:
       minQuotaHeadroom: 25
     endpoints:
@@ -429,10 +422,10 @@ integrationtest:
   gcp:
     baseimage:
       imageId:
-    availabilityZone: us-west1-a
+    availabilityZone: us-west2-c
     externalDatabaseSslEnforcementSupported: false
-    region: us-west1
-    location: us-west1
+    region: us-west2
+    location: us-west2
     verticalScale:
       volumeType: pd-ssd
       supported: true
@@ -450,9 +443,9 @@ integrationtest:
       networkId: ent-private
       noPublicIp: true
       noFirewallRules: true
-      subnetId: private-us-west1
+      subnetId: private-us-west2
       subnetIds:
-        - private-us-west1
+        - private-us-west2
     credential:
       json:
         base64:
@@ -461,8 +454,8 @@ integrationtest:
         default: e2-highmem-8
         datalake:
           master: e2-highmem-8
-          idbroker: n4-standard-2
-          custom: c3d-highcpu-8
+          idbroker: e2-standard-2
+          custom: n2d-standard-8
       rootVolumeSize: 200
       volumeSize: 100
       volumeCount: 1
@@ -471,13 +464,12 @@ integrationtest:
       mixedInstanceType: c3-highmem-8
       hyperDiskBalanced: hyperdisk-balanced
       hyperDiskThroughput: hyperdisk-throughput
-    # No local-ssd on GCP: Cloudbreak supports it only on n1/n2/n2d, which count against the CPUS/N2/N2D quotas
     storageOptimizedInstance:
-      type: c3d-highmem-8
+      type: n2d-highmem-8
       rootVolumeSize: 200
-      volumeSize: 100
+      volumeSize: 375
       volumeCount: 2
-      volumeType: pd-balanced
+      volumeType: local-ssd
     securityAccess:
       knoxSecurityGroup: cloudbreak
       defaultSecurityGroup: cloudbreak
@@ -487,7 +479,7 @@ integrationtest:
       gcs:
         serviceAccountEmail:
     freeipa:
-      instanceType: n4-standard-2
+      instanceType: e2-standard-2
       arm64InstanceType:
       upgrade:
         single:
