@@ -283,7 +283,7 @@ integrationtest:
         instanceProfile:
       baseLocation:
       fileSystemType: S3
-    hybridCloudSecurityGroupID: sg-0876cd098fdd0f7be
+    hybridCloudSecurityGroupID: sg-07a9f68f89069dfc1
     freeipa:
       instanceType: m5.large
       arm64InstanceType: r7gd.large
