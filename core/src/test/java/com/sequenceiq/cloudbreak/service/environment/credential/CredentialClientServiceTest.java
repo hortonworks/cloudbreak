@@ -1,6 +1,7 @@
 package com.sequenceiq.cloudbreak.service.environment.credential;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -9,6 +10,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.HashMap;
+
+import jakarta.ws.rs.ProcessingException;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -19,6 +22,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.sequenceiq.cloudbreak.cloud.model.CloudCredential;
 import com.sequenceiq.cloudbreak.cloud.model.ExtendedCloudCredential;
+import com.sequenceiq.cloudbreak.common.exception.CloudbreakServiceException;
 import com.sequenceiq.cloudbreak.common.json.Json;
 import com.sequenceiq.cloudbreak.converter.spi.CredentialToCloudCredentialConverter;
 import com.sequenceiq.cloudbreak.converter.spi.CredentialToExtendedCloudCredentialConverter;
@@ -71,5 +75,17 @@ class CredentialClientServiceTest {
         ExtendedCloudCredential response = underTest.getExtendedCloudCredential(ENVIRONMENT_CRN);
         assertEquals(extendedCloudCredential, response);
         verify(credentialToExtendedCloudCredentialConverter, times(1)).convert(any());
+    }
+
+    @Test
+    void testGetByEnvironmentCrnWhenProcessingException() {
+        ProcessingException processingException = new ProcessingException("java.net.SocketException: Connection reset");
+        when(credentialEndpoint.getByEnvironmentCrn(eq(ENVIRONMENT_CRN))).thenThrow(processingException);
+
+        CloudbreakServiceException exception = assertThrows(CloudbreakServiceException.class, () -> underTest.getByEnvironmentCrn(ENVIRONMENT_CRN));
+
+        assertEquals("Failed to GET Credential by environment crn: environmentCrn, due to: 'java.net.SocketException: Connection reset' ",
+                exception.getMessage());
+        assertEquals(processingException, exception.getCause());
     }
 }

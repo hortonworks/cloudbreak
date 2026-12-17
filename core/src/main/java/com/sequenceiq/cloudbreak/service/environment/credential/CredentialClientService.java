@@ -67,7 +67,7 @@ public class CredentialClientService implements AuthorizationResourceCrnProvider
                     .doAsInternalActor(
                             () -> credentialEndpoint.getByEnvironmentCrn(envCrn));
             return credentialConverter.convert(credentialResponse);
-        } catch (WebApplicationException | IllegalStateException e) {
+        } catch (WebApplicationException | ProcessingException | IllegalStateException e) {
             String message = String.format("Failed to GET Credential by environment crn: %s, due to: '%s' ", envCrn, e.getMessage());
             LOGGER.error(message, e);
             throw new CloudbreakServiceException(message, e);
