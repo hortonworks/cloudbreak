@@ -55,13 +55,16 @@ empty_the_parcel_files_in_parcel_repo:
     - name: find /opt/cloudera/parcel-repo -name "*.parcel" | while read file; do :>$file; done
 {%- endif %}
 
+{% set cm_version = salt['pillar.get']('cloudera-manager:repo:version') ~ '-' ~ salt['pillar.get']('cloudera-manager:repo:buildNumber') %}
+{% set cm_package_release = cm_version + '.el' + grains['osmajorrelease'] | string %}
+
 upgrade-cloudera-agent:
-  pkg.latest:
+  pkg.installed:
     - pkgs:
-        - cloudera-manager-agent
-        - cloudera-manager-daemons
+        - cloudera-manager-agent: '{{ cm_package_release }}'
+        - cloudera-manager-daemons: '{{ cm_package_release }}'
     - refresh: True
-    - fromrepo: cloudera-manager-{{ salt['pillar.get']('cloudera-manager:repo:version') }}-{{ salt['pillar.get']('cloudera-manager:repo:buildNumber') }}
+    - fromrepo: cloudera-manager-{{ cm_version }}
     - failhard: True
     - require:
         - sls: cloudera.repo

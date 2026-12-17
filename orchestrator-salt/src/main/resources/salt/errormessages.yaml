@@ -8,3 +8,6 @@
 'check_logging_agent_running_systemctl': 'A running cdp-logging-agent or td-agent is required on your node(s) to collect and send diagnostics to ENG (engineering).'
 '/var/cb-init-executed': 'User data script failed, please check /var/log/user-data.log for more details.'
 '/var/log/user-data.log': 'User data script failed, please check /var/log/user-data.log for more details.'
+'download-cluster-manager-packages': 'Failed to download the target version of the Cloudera Manager packages (cloudera-manager-server, cloudera-manager-agent, cloudera-manager-daemons). Please verify that the node can reach the Cloudera Manager repository (network, proxy and paywall credentials). {commentCause}'
+'upgrade-cloudera-server': 'Failed to install the target version of the Cloudera Manager Server packages (cloudera-manager-server, cloudera-manager-daemons). Please verify that the node can reach the Cloudera Manager repository (network, proxy and paywall credentials). {commentCause}'
+'upgrade-cloudera-agent': 'Failed to install the target version of the Cloudera Manager Agent packages (cloudera-manager-agent, cloudera-manager-daemons). Please verify that the node can reach the Cloudera Manager repository (network, proxy and paywall credentials). {commentCause}'

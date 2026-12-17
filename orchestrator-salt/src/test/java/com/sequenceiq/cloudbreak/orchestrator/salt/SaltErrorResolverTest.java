@@ -3,6 +3,7 @@ package com.sequenceiq.cloudbreak.orchestrator.salt;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.Collections;
 import java.util.HashMap;
@@ -14,6 +15,14 @@ import com.google.common.collect.ArrayListMultimap;
 import com.google.common.collect.Multimap;
 
 class SaltErrorResolverTest {
+
+    private static final String SERVER_MESSAGE_PREFIX = "Failed to install the target version of the Cloudera Manager Server packages "
+            + "(cloudera-manager-server, cloudera-manager-daemons). Please verify that the node can reach the Cloudera Manager repository "
+            + "(network, proxy and paywall credentials). ";
+
+    private static final String AGENT_MESSAGE_PREFIX = "Failed to install the target version of the Cloudera Manager Agent packages "
+            + "(cloudera-manager-agent, cloudera-manager-daemons). Please verify that the node can reach the Cloudera Manager repository "
+            + "(network, proxy and paywall credentials). ";
 
     @Test
     void getResolvedErrorMessageTest() {
@@ -229,6 +238,190 @@ class SaltErrorResolverTest {
         assertThat(resolvedMessages.get("node1"),
                 contains(abfsMessage + "Cause: DefaultAzureCredential failed to retrieve a token from the included credentials."));
         assertThat(resolvedMessages.get("node2"), contains(abfsMessage + "Cause: 'NoneType' object has no attribute 'headers'"));
+    }
+
+    @Test
+    void getUpgradeClouderaAgentErrorMessageWithCommentCauseTest() {
+        SaltErrorResolver saltErrorResolver = new SaltErrorResolver();
+        saltErrorResolver.init();
+        Map<String, String> error = new HashMap<>();
+        error.put("Name", "upgrade-cloudera-agent");
+        error.put("Comment", "Error occurred installing package(s). Additional info follows:\n\nerrors:\n"
+                + "    - No version matching '7.13.1.1500-85241105.el8' found for package 'cloudera-manager-agent' (available: none)\n"
+                + "    - No version matching '7.13.1.1500-85241105.el8' found for package 'cloudera-manager-daemons' (available: none)");
+
+        Multimap<String, Map<String, String>> originalErrors = ArrayListMultimap.create();
+        originalErrors.put("node1", error);
+
+        Multimap<String, String> resolvedMessages = saltErrorResolver.resolveErrorMessages(originalErrors);
+        assertThat(resolvedMessages.get("node1"), contains("Failed to install the target version of the Cloudera Manager Agent packages "
+                + "(cloudera-manager-agent, cloudera-manager-daemons). Please verify that the node can reach the Cloudera Manager repository "
+                + "(network, proxy and paywall credentials). "
+                + "Cause: No version matching '7.13.1.1500-85241105.el8' found for package 'cloudera-manager-agent' (available: none); "
+                + "No version matching '7.13.1.1500-85241105.el8' found for package 'cloudera-manager-daemons' (available: none)"));
+    }
+
+    @Test
+    void getUpgradeClouderaServerErrorMessageWithCommentWithoutListItemsTest() {
+        SaltErrorResolver saltErrorResolver = new SaltErrorResolver();
+        saltErrorResolver.init();
+        Map<String, String> error = new HashMap<>();
+        error.put("Name", "upgrade-cloudera-server");
+        error.put("Comment", "The following packages failed to install/update:\n cloudera-manager-server");
+
+        Multimap<String, Map<String, String>> originalErrors = ArrayListMultimap.create();
+        originalErrors.put("node1", error);
+
+        Multimap<String, String> resolvedMessages = saltErrorResolver.resolveErrorMessages(originalErrors);
+        assertThat(resolvedMessages.get("node1"), contains("Failed to install the target version of the Cloudera Manager Server packages "
+                + "(cloudera-manager-server, cloudera-manager-daemons). Please verify that the node can reach the Cloudera Manager repository "
+                + "(network, proxy and paywall credentials). "
+                + "Cause: The following packages failed to install/update: cloudera-manager-server"));
+    }
+
+    @Test
+    void getUpgradeClouderaServerErrorMessageWithMultiLineCommentItemTest() {
+        SaltErrorResolver saltErrorResolver = new SaltErrorResolver();
+        saltErrorResolver.init();
+        Map<String, String> error = new HashMap<>();
+        error.put("Name", "upgrade-cloudera-server");
+        error.put("Comment", "Error occurred installing package(s). Additional info follows:\n\nerrors:\n"
+                + "    - Running scope as unit: run-r55f438cfb9ca42488ec1f4bb44051a4a.scope\n"
+                + "      Updating Subscription Management repositories.\n"
+                + "      Unable to read consumer identity\n"
+                + "      \n"
+                + "      This system is not registered with an entitlement server. You can use subscription-manager to register.\n"
+                + "      \n"
+                + "      Repository cloudera-manager-7.13.2.20000-83309838 is listed more than once in the configuration\n"
+                + "      No match for argument: cloudera-manager-server-7.13.2.20000-83309838\n"
+                + "      No match for argument: cloudera-manager-daemons-7.13.2.20000-83309838\n"
+                + "      Error: Unable to find a match: cloudera-manager-server-7.13.2.20000-83309838 cloudera-manager-daemons-7.13.2.20000-83309838");
+
+        Multimap<String, Map<String, String>> originalErrors = ArrayListMultimap.create();
+        originalErrors.put("node1", error);
+
+        Multimap<String, String> resolvedMessages = saltErrorResolver.resolveErrorMessages(originalErrors);
+        assertThat(resolvedMessages.get("node1"), contains("Failed to install the target version of the Cloudera Manager Server packages "
+                + "(cloudera-manager-server, cloudera-manager-daemons). Please verify that the node can reach the Cloudera Manager repository "
+                + "(network, proxy and paywall credentials). "
+                + "Cause: Unable to find a match: cloudera-manager-server-7.13.2.20000-83309838 cloudera-manager-daemons-7.13.2.20000-83309838"));
+    }
+
+    @Test
+    void getUpgradeClouderaServerErrorMessageWithMultiLineCommentItemWithoutErrorLineTest() {
+        SaltErrorResolver saltErrorResolver = new SaltErrorResolver();
+        saltErrorResolver.init();
+        Map<String, String> error = new HashMap<>();
+        error.put("Name", "upgrade-cloudera-server");
+        error.put("Comment", "Error occurred installing package(s). Additional info follows:\n\nerrors:\n"
+                + "    - Running scope as unit: run-r1.scope\n"
+                + "      Updating Subscription Management repositories.\n"
+                + "      \n"
+                + "      No match for argument: cloudera-manager-server-7.13.2.20000-83309838");
+
+        Multimap<String, Map<String, String>> originalErrors = ArrayListMultimap.create();
+        originalErrors.put("node1", error);
+
+        Multimap<String, String> resolvedMessages = saltErrorResolver.resolveErrorMessages(originalErrors);
+        assertThat(resolvedMessages.get("node1"), contains("Failed to install the target version of the Cloudera Manager Server packages "
+                + "(cloudera-manager-server, cloudera-manager-daemons). Please verify that the node can reach the Cloudera Manager repository "
+                + "(network, proxy and paywall credentials). "
+                + "Cause: No match for argument: cloudera-manager-server-7.13.2.20000-83309838"));
+    }
+
+    @Test
+    void getUpgradeClouderaAgentErrorMessageWithSingleLineAndMultiLineCommentItemsTest() {
+        SaltErrorResolver saltErrorResolver = new SaltErrorResolver();
+        saltErrorResolver.init();
+        Map<String, String> error = new HashMap<>();
+        error.put("Name", "upgrade-cloudera-agent");
+        error.put("Comment", "Error occurred installing package(s). Additional info follows:\n\nerrors:\n"
+                + "    - No version matching '7.13.2.20000-83309838' found for package 'cloudera-manager-agent' (available: none)\n"
+                + "    - Running scope as unit: run-r2.scope\n"
+                + "      Updating Subscription Management repositories.\n"
+                + "      Error: Unable to find a match: cloudera-manager-daemons-7.13.2.20000-83309838");
+
+        Multimap<String, Map<String, String>> originalErrors = ArrayListMultimap.create();
+        originalErrors.put("node1", error);
+
+        Multimap<String, String> resolvedMessages = saltErrorResolver.resolveErrorMessages(originalErrors);
+        assertThat(resolvedMessages.get("node1"), contains("Failed to install the target version of the Cloudera Manager Agent packages "
+                + "(cloudera-manager-agent, cloudera-manager-daemons). Please verify that the node can reach the Cloudera Manager repository "
+                + "(network, proxy and paywall credentials). "
+                + "Cause: No version matching '7.13.2.20000-83309838' found for package 'cloudera-manager-agent' (available: none); "
+                + "Unable to find a match: cloudera-manager-daemons-7.13.2.20000-83309838"));
+    }
+
+    @Test
+    void getUpgradeClouderaServerErrorMessageWithoutCommentTest() {
+        SaltErrorResolver saltErrorResolver = new SaltErrorResolver();
+        saltErrorResolver.init();
+        Map<String, String> error = Collections.singletonMap("Name", "upgrade-cloudera-server");
+
+        Multimap<String, Map<String, String>> originalErrors = ArrayListMultimap.create();
+        originalErrors.put("node1", error);
+
+        Multimap<String, String> resolvedMessages = saltErrorResolver.resolveErrorMessages(originalErrors);
+        assertThat(resolvedMessages.get("node1"), contains("Failed to install the target version of the Cloudera Manager Server packages "
+                + "(cloudera-manager-server, cloudera-manager-daemons). Please verify that the node can reach the Cloudera Manager repository "
+                + "(network, proxy and paywall credentials)."));
+    }
+
+    @Test
+    void getUpgradeClouderaAgentErrorMessageWithDnfDependencyErrorTest() {
+        String comment = "Error occurred installing package(s). Additional info follows:\n\nerrors:\n"
+                + "    - Running scope as unit: run-r1.scope\n"
+                + "      Updating Subscription Management repositories.\n"
+                + "      Error: \n"
+                + "       Problem: cannot install the best candidate for the job\n"
+                + "        - nothing provides python3.11 needed by cloudera-manager-agent-7.13.2.20000-83309838.el8.x86_64";
+
+        assertEquals(AGENT_MESSAGE_PREFIX + "Cause: Problem: cannot install the best candidate for the job; "
+                + "nothing provides python3.11 needed by cloudera-manager-agent-7.13.2.20000-83309838.el8.x86_64",
+                resolve("upgrade-cloudera-agent", comment));
+    }
+
+    @Test
+    void getUpgradeClouderaServerErrorMessageWithTracebackWithoutListItemsTest() {
+        String comment = "An exception occurred in this state: Traceback (most recent call last):\n"
+                + "  File \"/opt/saltstack/salt/lib/python3.10/site-packages/salt/state.py\", line 2428, in call\n"
+                + "    ret = self.states[cdata[\"full\"]](\n"
+                + "salt.exceptions.CommandExecutionError: Unable to list packages";
+
+        assertEquals(SERVER_MESSAGE_PREFIX + "Cause: salt.exceptions.CommandExecutionError: Unable to list packages",
+                resolve("upgrade-cloudera-server", comment));
+    }
+
+    @Test
+    void getUpgradeClouderaServerErrorMessageWithPlainCommentWithoutListItemsTest() {
+        String comment = "One or more requisite failed: cloudera.repo./etc/yum.repos.d/clustermanager.repo";
+
+        assertEquals(SERVER_MESSAGE_PREFIX + "Cause: " + comment, resolve("upgrade-cloudera-server", comment));
+    }
+
+    @Test
+    void getUpgradeClouderaServerErrorMessageWithEmptyErrorLineAndNoDetailsTest() {
+        String comment = "Error occurred installing package(s). Additional info follows:\n\nerrors:\n    - Error: ";
+
+        assertEquals(SERVER_MESSAGE_PREFIX.strip(), resolve("upgrade-cloudera-server", comment));
+    }
+
+    @Test
+    void getUpgradeClouderaServerErrorMessageWithTooLongCommentTest() {
+        String comment = "x".repeat(600);
+
+        assertEquals(SERVER_MESSAGE_PREFIX + "Cause: " + "x".repeat(500) + "...", resolve("upgrade-cloudera-server", comment));
+    }
+
+    private String resolve(String name, String comment) {
+        SaltErrorResolver saltErrorResolver = new SaltErrorResolver();
+        saltErrorResolver.init();
+        Map<String, String> error = new HashMap<>();
+        error.put("Name", name);
+        error.put("Comment", comment);
+        Multimap<String, Map<String, String>> originalErrors = ArrayListMultimap.create();
+        originalErrors.put("node1", error);
+        return saltErrorResolver.resolveErrorMessages(originalErrors).get("node1").iterator().next();
     }
 
 }
