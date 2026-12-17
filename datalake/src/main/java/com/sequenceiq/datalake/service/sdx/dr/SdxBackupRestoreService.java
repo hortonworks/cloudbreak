@@ -162,6 +162,10 @@ public class SdxBackupRestoreService {
     public SdxBackupResponse triggerDatalakeBackup(SdxCluster sdxCluster, String backupLocation, String backupName,
             DatalakeDrSkipOptions skipOptions, int fullDrMaxDurationInMin) {
         MDCBuilder.buildMdcContext(sdxCluster);
+        if (!datalakeDrConfig.isConfigured()) {
+            throw new BadRequestException("Data Lake backup is not available because the Data Lake disaster recovery service "
+                    + "is not configured in this Control Plane.");
+        }
         return triggerDatalakeBackupFlow(sdxCluster, backupLocation, backupName, skipOptions, fullDrMaxDurationInMin);
     }
 

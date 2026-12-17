@@ -1,7 +1,6 @@
 package com.sequenceiq.datalake.flow.dr.backup;
 
 import static com.sequenceiq.datalake.flow.dr.backup.DatalakeBackupEvent.DATALAKE_BACKUP_CANCEL_HANDLED_EVENT;
-import static com.sequenceiq.datalake.flow.dr.backup.DatalakeBackupEvent.DATALAKE_BACKUP_FAILED_EVENT;
 import static com.sequenceiq.datalake.flow.dr.backup.DatalakeBackupEvent.DATALAKE_BACKUP_FAILURE_HANDLED_EVENT;
 import static com.sequenceiq.datalake.flow.dr.backup.DatalakeBackupEvent.DATALAKE_BACKUP_FINALIZED_EVENT;
 import static com.sequenceiq.datalake.flow.dr.backup.DatalakeBackupEvent.DATALAKE_DATABASE_BACKUP_FAILURE_HANDLED_EVENT;
@@ -21,6 +20,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.statemachine.action.Action;
 
 import com.dyngr.exception.PollerStoppedException;
+import com.sequenceiq.cloudbreak.common.exception.CloudbreakServiceException;
 import com.sequenceiq.cloudbreak.datalakedr.model.DatalakeBackupStatusResponse;
 import com.sequenceiq.cloudbreak.event.ResourceEvent;
 import com.sequenceiq.datalake.entity.DatalakeStatusEnum;
@@ -103,7 +103,10 @@ public class DatalakeBackupActions {
                 variables.put(FULLDR_MAX_DURATION_IN_MIN, payload.getFullDrMaxDurationInMin());
                 payload.getDrStatus().setOperationId(backupStatusResponse.getBackupId());
                 if (backupStatusResponse.getState().isFailed()) {
-                    sendEvent(context, DATALAKE_BACKUP_FAILED_EVENT.event(), payload);
+                    String failureReason = backupStatusResponse.getFailureReason();
+                    LOGGER.warn("Data Lake backup could not be started for Data Lake with id {}, state: {}, reason: {}",
+                            payload.getResourceId(), backupStatusResponse.getState(), failureReason);
+                    sendEvent(context, DatalakeBackupFailedEvent.from(payload, new CloudbreakServiceException(failureReason)));
                 } else {
                     sendEvent(context, DatalakeDatabaseBackupStartEvent.from(payload, backupStatusResponse.getBackupId()));
                 }

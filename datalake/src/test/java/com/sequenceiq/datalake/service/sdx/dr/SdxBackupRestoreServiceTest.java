@@ -64,6 +64,7 @@ import com.sequenceiq.datalake.entity.operation.SdxOperationStatus;
 import com.sequenceiq.datalake.entity.operation.SdxOperationType;
 import com.sequenceiq.datalake.flow.SdxReactorFlowManager;
 import com.sequenceiq.datalake.flow.dr.backup.event.DatalakeDatabaseBackupStartEvent;
+import com.sequenceiq.datalake.flow.dr.backup.event.DatalakeTriggerBackupEvent;
 import com.sequenceiq.datalake.flow.dr.restore.event.DatalakeDatabaseRestoreStartEvent;
 import com.sequenceiq.datalake.repository.SdxBackupRestoreSettingsRepository;
 import com.sequenceiq.datalake.repository.SdxClusterRepository;
@@ -79,6 +80,7 @@ import com.sequenceiq.flow.api.model.FlowCheckResponse;
 import com.sequenceiq.flow.api.model.FlowIdentifier;
 import com.sequenceiq.flow.api.model.FlowType;
 import com.sequenceiq.sdx.api.model.DatalakeDatabaseDrStatus;
+import com.sequenceiq.sdx.api.model.SdxBackupResponse;
 import com.sequenceiq.sdx.api.model.SdxBackupRestoreSettingsRequest;
 import com.sequenceiq.sdx.api.model.SdxBackupRestoreSettingsResponse;
 import com.sequenceiq.sdx.api.model.SdxClusterShape;
@@ -183,6 +185,30 @@ public class SdxBackupRestoreServiceTest {
         assertNotNull(backupResponse);
         assertEquals(drOperationId, backupResponse.getBackupId());
         assertTrue(isUUID(backupResponse.getBackupId()));
+    }
+
+    @Test
+    public void triggerDatalakeBackupFailsWhenDatalakeDrIsNotConfigured() {
+        when(datalakeDrConfig.isConfigured()).thenReturn(false);
+
+        BadRequestException exception = assertThrows(BadRequestException.class, () -> ThreadBasedUserCrnProvider.doAs(USER_CRN,
+                () -> underTest.triggerDatalakeBackup(sdxCluster, BACKUP_LOCATION, BACKUP_NAME, new DatalakeDrSkipOptions(false, false, false, false), 0)));
+
+        assertEquals("Data Lake backup is not available because the Data Lake disaster recovery service is not configured in this Control Plane.",
+                exception.getMessage());
+        verifyNoInteractions(sdxReactorFlowManager);
+    }
+
+    @Test
+    public void triggerDatalakeBackupTriggersFlowWhenDatalakeDrIsConfigured() {
+        when(datalakeDrConfig.isConfigured()).thenReturn(true);
+        when(sdxReactorFlowManager.triggerDatalakeBackupFlow(any(DatalakeTriggerBackupEvent.class), eq(sdxCluster.getClusterName())))
+                .thenReturn(FLOW_IDENTIFIER);
+
+        SdxBackupResponse backupResponse = ThreadBasedUserCrnProvider.doAs(USER_CRN,
+                () -> underTest.triggerDatalakeBackup(sdxCluster, BACKUP_LOCATION, BACKUP_NAME, new DatalakeDrSkipOptions(false, false, false, false), 0));
+
+        assertEquals(FLOW_IDENTIFIER, backupResponse.getFlowIdentifier());
     }
 
     @Test
