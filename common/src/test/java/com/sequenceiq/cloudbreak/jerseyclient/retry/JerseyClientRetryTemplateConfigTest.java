@@ -2,6 +2,7 @@ package com.sequenceiq.cloudbreak.jerseyclient.retry;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import jakarta.ws.rs.InternalServerErrorException;
 import jakarta.ws.rs.ProcessingException;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -25,7 +26,8 @@ class JerseyClientRetryTemplateConfigTest {
     void testDefaultTemplate() {
         RetryTemplate retryTemplate = underTest.jerseyClientRetryTemplate();
 
-        assertThat(countAttempts(retryTemplate)).isEqualTo(6);
+        assertThat(countAttempts(retryTemplate, new ProcessingException("Connection reset"))).isEqualTo(6);
+        assertThat(countAttempts(retryTemplate, new InternalServerErrorException())).isEqualTo(6);
         assertBackOff(retryTemplate, 3000L, 60000L);
     }
 
@@ -33,25 +35,27 @@ class JerseyClientRetryTemplateConfigTest {
     void testQuartzTemplate() {
         RetryTemplate retryTemplate = underTest.quartzJerseyClientRetryTemplate();
 
-        assertThat(countAttempts(retryTemplate)).isEqualTo(6);
+        assertThat(countAttempts(retryTemplate, new ProcessingException("Connection reset"))).isEqualTo(6);
+        assertThat(countAttempts(retryTemplate, new InternalServerErrorException())).isEqualTo(6);
         assertBackOff(retryTemplate, 1000L, 5000L);
     }
 
     @Test
-    void testFlowTemplateRetriesLongerWithTheDefaultBackOff() {
+    void testFlowTemplateRetriesProcessingExceptionLongerWithTheDefaultBackOff() {
         RetryTemplate retryTemplate = underTest.flowJerseyClientRetryTemplate();
 
-        assertThat(countAttempts(retryTemplate)).isEqualTo(10);
+        assertThat(countAttempts(retryTemplate, new ProcessingException("Connection reset"))).isEqualTo(10);
+        assertThat(countAttempts(retryTemplate, new InternalServerErrorException())).isEqualTo(6);
         assertBackOff(retryTemplate, 3000L, 60000L);
     }
 
-    private int countAttempts(RetryTemplate retryTemplate) {
+    private int countAttempts(RetryTemplate retryTemplate, Throwable throwable) {
         RetryPolicy retryPolicy = (RetryPolicy) ReflectionTestUtils.getField(retryTemplate, "retryPolicy");
         RetryContext context = retryPolicy.open(null);
         int attempts = 0;
         while (retryPolicy.canRetry(context)) {
             attempts++;
-            retryPolicy.registerThrowable(context, new ProcessingException("Connection reset"));
+            retryPolicy.registerThrowable(context, throwable);
         }
         return attempts;
     }

@@ -21,7 +21,7 @@ public class JerseyClientRetryProperties {
 
     private static final int DEFAULT_RETRY_LIMIT = 5;
 
-    private static final int FLOW_RETRY_LIMIT = 9;
+    private static final int FLOW_PROCESSING_EXCEPTION_RETRY_LIMIT = 9;
 
     private Duration defaultInitialBackoffDuration = DEFAULT_INITIAL_BACKOFF_DURATION;
 
@@ -39,7 +39,7 @@ public class JerseyClientRetryProperties {
 
     private int quartzRetryLimit = DEFAULT_RETRY_LIMIT;
 
-    private int flowRetryLimit = FLOW_RETRY_LIMIT;
+    private int flowProcessingExceptionRetryLimit = FLOW_PROCESSING_EXCEPTION_RETRY_LIMIT;
 
     public Duration getDefaultInitialBackoffDuration() {
         return defaultInitialBackoffDuration;
@@ -105,11 +105,11 @@ public class JerseyClientRetryProperties {
         this.quartzRetryLimit = quartzRetryLimit;
     }
 
-    public int getFlowRetryLimit() {
-        return flowRetryLimit;
+    public int getFlowProcessingExceptionRetryLimit() {
+        return flowProcessingExceptionRetryLimit;
     }
 
-    public void setFlowRetryLimit(int flowRetryLimit) {
-        this.flowRetryLimit = flowRetryLimit;
+    public void setFlowProcessingExceptionRetryLimit(int flowProcessingExceptionRetryLimit) {
+        this.flowProcessingExceptionRetryLimit = flowProcessingExceptionRetryLimit;
     }
 }

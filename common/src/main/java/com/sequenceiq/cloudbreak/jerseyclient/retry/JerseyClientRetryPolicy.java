@@ -1,6 +1,8 @@
 package com.sequenceiq.cloudbreak.jerseyclient.retry;
 
+import jakarta.ws.rs.ProcessingException;
 import jakarta.ws.rs.WebApplicationException;
+import jakarta.ws.rs.client.ResponseProcessingException;
 import jakarta.ws.rs.core.Response;
 
 import org.slf4j.Logger;
@@ -15,8 +17,11 @@ public class JerseyClientRetryPolicy implements RetryPolicy {
 
     private final int retryLimit;
 
-    public JerseyClientRetryPolicy(int retryLimit) {
+    private final int processingExceptionRetryLimit;
+
+    public JerseyClientRetryPolicy(int retryLimit, int processingExceptionRetryLimit) {
         this.retryLimit = retryLimit;
+        this.processingExceptionRetryLimit = processingExceptionRetryLimit;
     }
 
     @Override
@@ -35,7 +40,13 @@ public class JerseyClientRetryPolicy implements RetryPolicy {
                 }
             }
         }
-        return context.getRetryCount() <= retryLimit;
+        return context.getRetryCount() <= getRetryLimit(lastThrowable);
+    }
+
+    private int getRetryLimit(Throwable lastThrowable) {
+        // A ResponseProcessingException means the response arrived but its entity could not be read, retrying won't help
+        boolean connectionError = lastThrowable instanceof ProcessingException && !(lastThrowable instanceof ResponseProcessingException);
+        return connectionError ? processingExceptionRetryLimit : retryLimit;
     }
 
     @Override
