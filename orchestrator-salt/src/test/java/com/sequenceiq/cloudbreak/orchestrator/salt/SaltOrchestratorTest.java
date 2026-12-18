@@ -2,6 +2,7 @@ package com.sequenceiq.cloudbreak.orchestrator.salt;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -156,6 +157,9 @@ class SaltOrchestratorTest {
     private CompressUtil compressUtil;
 
     @Mock
+    private SaltStateUploadFilter saltStateUploadFilter;
+
+    @Mock
     private Callable<Boolean> callable;
 
     @Mock
@@ -242,6 +246,7 @@ class SaltOrchestratorTest {
         // salt.zip, master_sign.pem, master_sign.pub
         verify(saltBootstrapFactory, times(1)).of(eq(saltConnector), eq(saltConnectors), eq(allGatewayConfigs), eq(targets), eq(targets),
                 eq(bootstrapParams));
+        verify(saltStateUploadFilter, never()).withoutPillarData(any());
     }
 
     @Test
@@ -316,6 +321,7 @@ class SaltOrchestratorTest {
         verify(saltRunner, times(7)).runnerWithConfiguredErrorCount(any(OrchestratorBootstrap.class), any(ExitCriteria.class), any(ExitCriteriaModel.class));
         verify(saltBootstrapFactory, times(1))
                 .of(eq(saltConnector), eq(saltConnectors), eq(Collections.singletonList(gatewayConfig)), eq(targets), eq(targets), eq(bootstrapParams));
+        verify(saltStateUploadFilter, never()).withoutPillarData(any());
     }
 
     @Test
@@ -1229,6 +1235,10 @@ class SaltOrchestratorTest {
 
     @Test
     void testUploadStates() throws Exception {
+        byte[] stateConfigZip = new byte[]{1, 2, 3};
+        byte[] filteredStateConfigZip = new byte[]{4, 5};
+        when(compressUtil.generateCompressedOutputFromFolders("salt-common", "salt")).thenReturn(stateConfigZip);
+        when(saltStateUploadFilter.withoutPillarData(stateConfigZip)).thenReturn(filteredStateConfigZip);
         List<GatewayConfig> allGatewayConfigs = Collections.singletonList(gatewayConfig);
         saltOrchestrator.uploadStates(allGatewayConfigs, exitCriteriaModel);
         ArgumentCaptor<SaltUpload> saltUploadCaptor = ArgumentCaptor.forClass(SaltUpload.class);
@@ -1236,6 +1246,7 @@ class SaltOrchestratorTest {
         verify(callable).call();
         SaltUpload saltUpload = saltUploadCaptor.getValue();
         assertEquals(Set.of(gatewayConfig.getPrivateAddress()), saltUpload.getTargets());
+        assertArrayEquals(filteredStateConfigZip, (byte[]) ReflectionTestUtils.getField(saltUpload, "content"));
     }
 
     @Test

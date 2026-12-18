@@ -212,6 +212,9 @@ public class SaltOrchestrator implements HostOrchestrator {
     private CompressUtil compressUtil;
 
     @Inject
+    private SaltStateUploadFilter saltStateUploadFilter;
+
+    @Inject
     private SaltStateService saltStateService;
 
     @Inject
@@ -233,7 +236,7 @@ public class SaltOrchestrator implements HostOrchestrator {
         List<SaltConnector> saltConnectors = saltService.createSaltConnector(allGatewayConfigs);
         try (SaltConnector sc = saltService.createSaltConnector(primaryGateway)) {
             uploadSaltMasterConfig(sc, params, gatewayTargets, exitModel);
-            uploadSaltConfig(sc, gatewayTargets, exitModel);
+            uploadSaltConfig(sc, gatewayTargets, getStateConfigZip(), exitModel);
             Set<String> allTargets = targets.stream().map(Node::getPrivateIp).collect(Collectors.toSet());
             uploadSaltKeys(sc, primaryGateway, gatewayTargets, allTargets, exitModel);
             SaltMastersStopResult saltMastersStop = SaltMastersStopResult.noStopRequested();
@@ -1638,11 +1641,6 @@ public class SaltOrchestrator implements HostOrchestrator {
         executeSingleSaltState(targetHostnames, exitCriteriaModel, Optional.of(maxRetry), Optional.empty(), sc, "recipes." + phase.value());
     }
 
-    private void uploadSaltConfig(SaltConnector saltConnector, Set<String> targets, ExitCriteriaModel exitCriteriaModel)
-            throws CloudbreakOrchestratorFailedException, IOException {
-        uploadSaltConfig(saltConnector, targets, null, exitCriteriaModel);
-    }
-
     private void uploadSaltConfig(SaltConnector saltConnector, Set<String> targets, byte[] stateConfigZip, ExitCriteriaModel exitCriteriaModel)
             throws CloudbreakOrchestratorFailedException, IOException {
         byte[] byteArray;
@@ -1757,7 +1755,7 @@ public class SaltOrchestrator implements HostOrchestrator {
         GatewayConfig primaryGateway = saltService.getPrimaryGatewayConfig(allGatewayConfigs);
         Set<String> gatewayTargets = getGatewayPrivateIps(allGatewayConfigs);
         try (SaltConnector sc = saltService.createSaltConnector(primaryGateway)) {
-            uploadSaltConfig(sc, gatewayTargets, exitModel);
+            uploadSaltConfig(sc, gatewayTargets, saltStateUploadFilter.withoutPillarData(getStateConfigZip()), exitModel);
         } catch (Exception e) {
             LOGGER.warn("Error occurred during the salt state upload", e);
             throw new CloudbreakOrchestratorFailedException(e.getMessage(), e);
