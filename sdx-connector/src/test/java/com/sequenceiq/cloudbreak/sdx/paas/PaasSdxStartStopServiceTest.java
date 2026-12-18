@@ -32,6 +32,10 @@ class PaasSdxStartStopServiceTest {
 
     private static final String POLL_TIMEOUT_MSG = "Data Lake start/stop timed out";
 
+    private static final int START_MAX_POLL_ATTEMPT = 3;
+
+    private static final int STOP_MAX_POLL_ATTEMPT = 2;
+
     @Mock
     private SdxEndpoint sdxEndpoint;
 
@@ -43,13 +47,10 @@ class PaasSdxStartStopServiceTest {
 
     @BeforeEach
     void setup() {
-        Field maxPollAttempt = ReflectionUtils.findField(PaasSdxStartStopService.class, "maxPollAttempt");
-        ReflectionUtils.makeAccessible(maxPollAttempt);
-        ReflectionUtils.setField(maxPollAttempt, paasSdxStartStopService, 1);
-
-        Field sleepTime = ReflectionUtils.findField(PaasSdxStartStopService.class, "pollSleepTime");
-        ReflectionUtils.makeAccessible(sleepTime);
-        ReflectionUtils.setField(sleepTime, paasSdxStartStopService, 1);
+        setField("startMaxPollAttempt", START_MAX_POLL_ATTEMPT);
+        setField("startPollSleepTime", 0);
+        setField("stopMaxPollAttempt", STOP_MAX_POLL_ATTEMPT);
+        setField("stopPollSleepTime", 0);
     }
 
     @Test
@@ -89,6 +90,7 @@ class PaasSdxStartStopServiceTest {
         RuntimeException e = assertThrows(RuntimeException.class, () -> paasSdxStartStopService.startSdx(SDX_CRN));
         assertEquals(POLL_TIMEOUT_MSG, e.getMessage());
         verify(sdxEndpoint).startByCrn(SDX_CRN);
+        verify(flowPollingService, times(START_MAX_POLL_ATTEMPT)).pollFlowIdAndReturnAttemptResult(any());
     }
 
     @Test
@@ -128,6 +130,13 @@ class PaasSdxStartStopServiceTest {
         RuntimeException e = assertThrows(RuntimeException.class, () -> paasSdxStartStopService.stopSdx(SDX_CRN));
         assertEquals(POLL_TIMEOUT_MSG, e.getMessage());
         verify(sdxEndpoint).stopByCrn(SDX_CRN);
+        verify(flowPollingService, times(STOP_MAX_POLL_ATTEMPT)).pollFlowIdAndReturnAttemptResult(any());
+    }
+
+    private void setField(String name, int value) {
+        Field field = ReflectionUtils.findField(PaasSdxStartStopService.class, name);
+        ReflectionUtils.makeAccessible(field);
+        ReflectionUtils.setField(field, paasSdxStartStopService, value);
     }
 
     private SdxClusterResponse getSdxClusterResponse(SdxClusterStatusResponse status) {
