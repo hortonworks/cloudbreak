@@ -149,13 +149,17 @@ class ShapeValidatorTest {
 
         when(entitlementService.isDataLakeShapesWithoutHBaseAndHDFSEnabled(any())).thenReturn(true);
 
-        // WITHOUT_HBASE checks the build-qualified runtime against the 7.3.2.10000 service-pack floor
         assertThrows(BadRequestException.class, () -> underTest.validateShape(shape, "7.3.2", "7.3.2", detailedEnvironmentResponse));
         assertThrows(BadRequestException.class, () -> underTest.validateShape(shape, "7.3.2", "7.3.2.100", detailedEnvironmentResponse));
         assertThrows(BadRequestException.class, () -> underTest.validateShape(shape, "7.3.1", "7.3.1", detailedEnvironmentResponse));
         assertThrows(BadRequestException.class, () -> underTest.validateShape(shape, "7.3.1", "7.3.1.20000", detailedEnvironmentResponse));
-        assertDoesNotThrow(() -> underTest.validateShape(shape, "7.3.2", "7.3.2.10000", detailedEnvironmentResponse));
+        BadRequestException ex = assertThrows(BadRequestException.class, () ->
+                underTest.validateShape(shape, "7.3.2", "7.3.2.10000", detailedEnvironmentResponse));
+        assertTrue(ex.getMessage().contains("greater than or equal to 7.3.3 and not 7.3.2.10000"));
+
+        assertDoesNotThrow(() -> underTest.validateShape(shape, "7.3.3", detailedEnvironmentResponse));
         assertDoesNotThrow(() -> underTest.validateShape(shape, "7.3.3", "7.3.3.0", detailedEnvironmentResponse));
+        assertDoesNotThrow(() -> underTest.validateShape(shape, "7.3.4", detailedEnvironmentResponse));
     }
 
     @ParameterizedTest(name = "with shape {0}")
