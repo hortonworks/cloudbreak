@@ -34,11 +34,17 @@ public class PaasSdxStartStopService extends AbstractPaasSdxService implements P
 
     private static final Set<SdxClusterStatusResponse> SKIP_START_OPERATION = Set.of(RUNNING, START_IN_PROGRESS);
 
+    @Value("${env.start.polling.attempt:1080}")
+    private Integer startMaxPollAttempt;
+
+    @Value("${env.start.polling.sleep.time:5}")
+    private Integer startPollSleepTime;
+
     @Value("${env.stop.polling.attempt:360}")
-    private Integer maxPollAttempt;
+    private Integer stopMaxPollAttempt;
 
     @Value("${env.stop.polling.sleep.time:5}")
-    private Integer pollSleepTime;
+    private Integer stopPollSleepTime;
 
     @Inject
     private SdxEndpoint sdxEndpoint;
@@ -57,8 +63,8 @@ public class PaasSdxStartStopService extends AbstractPaasSdxService implements P
         LOGGER.info("Calling start for Data Lake PaaS cluster {}", sdxCrn);
         FlowIdentifier flowId = ThreadBasedUserCrnProvider.doAsInternalActor(() -> sdxEndpoint.startByCrn(sdxCrn));
 
-        LOGGER.info("Polling start for Data Lake PaaS cluster {}", sdxCrn);
-        pollOperation(() -> flowPollingService.pollFlowIdAndReturnAttemptResult(flowId));
+        LOGGER.info("Polling start for Data Lake PaaS cluster {} with {} attempts every {} seconds", sdxCrn, startMaxPollAttempt, startPollSleepTime);
+        pollOperation(() -> flowPollingService.pollFlowIdAndReturnAttemptResult(flowId), startMaxPollAttempt, startPollSleepTime);
     }
 
     @Override
@@ -72,11 +78,11 @@ public class PaasSdxStartStopService extends AbstractPaasSdxService implements P
         LOGGER.info("Calling stop for Data Lake PaaS cluster {}", sdxCrn);
         FlowIdentifier flowId = ThreadBasedUserCrnProvider.doAsInternalActor(() -> sdxEndpoint.stopByCrn(sdxCrn));
 
-        LOGGER.info("Polling stop for Data Lake PaaS cluster {}", sdxCrn);
-        pollOperation(() -> flowPollingService.pollFlowIdAndReturnAttemptResult(flowId));
+        LOGGER.info("Polling stop for Data Lake PaaS cluster {} with {} attempts every {} seconds", sdxCrn, stopMaxPollAttempt, stopPollSleepTime);
+        pollOperation(() -> flowPollingService.pollFlowIdAndReturnAttemptResult(flowId), stopMaxPollAttempt, stopPollSleepTime);
     }
 
-    private void pollOperation(AttemptMaker<Object> pollingAttempt) {
+    private void pollOperation(AttemptMaker<Object> pollingAttempt, int maxPollAttempt, int pollSleepTime) {
         try {
             Polling.stopAfterAttempt(maxPollAttempt)
                     .stopIfException(false)

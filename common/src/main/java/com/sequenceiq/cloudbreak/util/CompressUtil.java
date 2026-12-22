@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeMap;
+import java.util.function.Predicate;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
@@ -77,6 +78,33 @@ public class CompressUtil {
                 writeNonMatchingComponentsToZipStreamFromBytes(bytesContent, zout, prefixList);
                 writeMatchingComponentsToZipStreamFromResources(classpathFolders, prefixList, zout);
             }
+            return bos.toByteArray();
+        }
+    }
+
+    /**
+     * Copies compressed content, keeping only the entries accepted by the filter.
+     * @param bytesContent compressed input.
+     * @param entryFilter called with the name of every entry (files and directories); entries it returns false for are left out.
+     * @return newly created compressed data in bytes
+     */
+    public byte[] filterCompressedContent(byte[] bytesContent, Predicate<String> entryFilter) throws IOException {
+        Optional.ofNullable(bytesContent).orElseThrow(() -> new IllegalArgumentException("compressed byte content cannot be empty."));
+        List<String> skippedEntries = new ArrayList<>();
+        try (ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
+            try (ZipInputStream zis = new ZipInputStream(new ByteArrayInputStream(bytesContent)); ZipOutputStream zos = new ZipOutputStream(bos)) {
+                ZipEntry ze;
+                while ((ze = zis.getNextEntry()) != null) {
+                    if (entryFilter.test(ze.getName())) {
+                        zos.putNextEntry(new ZipEntry(ze.getName()));
+                        zis.transferTo(zos);
+                        zos.closeEntry();
+                    } else {
+                        skippedEntries.add(ze.getName());
+                    }
+                }
+            }
+            LOGGER.debug("Entries left out of the compressed content: {}", skippedEntries);
             return bos.toByteArray();
         }
     }

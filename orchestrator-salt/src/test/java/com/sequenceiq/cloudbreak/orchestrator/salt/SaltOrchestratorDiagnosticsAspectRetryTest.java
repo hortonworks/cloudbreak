@@ -102,6 +102,9 @@ class SaltOrchestratorDiagnosticsAspectRetryTest {
     @MockitoBean
     private SaltBootstrapFactory saltBootstrapFactory;
 
+    @MockitoBean
+    private SaltStateUploadFilter saltStateUploadFilter;
+
     @Test
     void failingAnnotatedRetryableMethodIsDiagnosedOnceAfterAllAttemptsAndTheCallerGetsTheResults() throws Exception {
         GatewayConfig gatewayConfig = mock(GatewayConfig.class);

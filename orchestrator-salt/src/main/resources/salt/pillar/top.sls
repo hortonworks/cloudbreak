@@ -29,7 +29,7 @@ base:
 {{ include_if_exists('java') }}
 {{ include_if_exists('kernel-tuning') }}
 {{ include_if_exists('paywall') }}
-    - cdpluksvolumebackup
+{{ include_if_exists('cdpluksvolumebackup') }}
 
   'G@roles:ad_member or G@roles:ad_leave':
     - match: compound
