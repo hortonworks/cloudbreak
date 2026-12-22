@@ -431,12 +431,22 @@ public class AwsProperties {
     public static class TrustProperties {
         private Set<String> subnetIds;
 
+        private String securityGroupId;
+
         public Set<String> getSubnetIds() {
             return subnetIds;
         }
 
         public void setSubnetIds(Set<String> subnetIds) {
             this.subnetIds = subnetIds;
+        }
+
+        public String getSecurityGroupId() {
+            return securityGroupId;
+        }
+
+        public void setSecurityGroupId(String securityGroupId) {
+            this.securityGroupId = securityGroupId;
         }
     }
 }

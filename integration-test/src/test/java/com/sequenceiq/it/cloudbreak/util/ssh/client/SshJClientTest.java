@@ -106,4 +106,15 @@ class SshJClientTest {
 
         verify(command).join(120L, TimeUnit.SECONDS);
     }
+
+    @Test
+    void testExecuteWithLoggedCommandStillExecutesTheRealCommand() throws IOException {
+        when(command.getExitStatus()).thenReturn(0);
+
+        SshCommandOutcome outcome = underTest.execute(sshClient, INSTANCE_IP, COMMAND, "masked description", 120L);
+
+        assertThat(outcome.executed()).isTrue();
+        verify(session).exec(COMMAND);
+        verify(command).join(120L, TimeUnit.SECONDS);
+    }
 }

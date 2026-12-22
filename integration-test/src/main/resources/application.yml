@@ -305,6 +305,8 @@ integrationtest:
       subnetIds:
         - subnet-0a7f9d740f5e10cc6
         - subnet-05bbb3a6c02d0a76a
+      # All traffic from the env VPC and the Active Directory network, SSH/9443 from 10.0.0.0/8; used by HybridTrustTests.testTrustSetupExistingEnv
+      securityGroupId: sg-0188d282e1cbe7c46
 
   # azure parameters
   azure:

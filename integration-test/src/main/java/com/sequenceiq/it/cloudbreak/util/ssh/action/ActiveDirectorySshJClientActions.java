@@ -5,6 +5,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.Objects;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import jakarta.inject.Inject;
@@ -41,6 +43,10 @@ public class ActiveDirectorySshJClientActions {
 
     private static final String BATCH_FILENAME = "trustsetup-%s.bat";
 
+    private static final Pattern TRUST_SECRET_PATTERN = Pattern.compile("set \"TRUST_SECRET=([^\"\r\n]*)\"");
+
+    private static final String MASK = "***";
+
     private static final long EXIT_STATUS_WAIT_SEC = 120L;
 
     @Inject
@@ -58,22 +64,24 @@ public class ActiveDirectorySshJClientActions {
     public void executeActiveDirectoryCommands(String name, String commands, boolean validateError) {
         try (SSHClient sshClient = sshJClientFactory.createSshClient(
                 trustProperties.getActiveDirectoryIp(), trustProperties.getActiveDirectoryUser(), null, commonCloudProperties.getDefaultPrivateKeyFile())) {
+            String trustSecret = extractTrustSecret(commands);
             String batchCommands = Arrays.stream(commands.split("\n"))
                     .map(command -> '\'' + command + '\'')
                     .collect(Collectors.joining(","));
             String batchFileName = String.format(BATCH_FILENAME, name);
             String uploadBatchCommand = "powershell -EncodedCommand " + Base64.getEncoder().encodeToString(
                     String.format(SET_CONTENT_COMMAND, batchFileName, batchCommands).getBytes(StandardCharsets.UTF_16LE));
+            String uploadDescription = "upload " + batchFileName;
             SshCommandOutcome createScriptResult = sshJClient.execute(sshClient, trustProperties.getActiveDirectoryIp(), uploadBatchCommand,
-                    EXIT_STATUS_WAIT_SEC);
-            validateCommandResult(uploadBatchCommand, createScriptResult, validateError);
+                    uploadDescription, EXIT_STATUS_WAIT_SEC);
+            validateCommandResult(uploadDescription, createScriptResult, validateError, trustSecret);
 
             SimpleRetryWrapper.create(() -> {
                 try {
                     String executeBatchCommand = String.format(EXECUTE_BATCH_COMMAND, batchFileName);
                     SshCommandOutcome executeScriptResult = sshJClient.execute(sshClient, trustProperties.getActiveDirectoryIp(), executeBatchCommand,
                             EXIT_STATUS_WAIT_SEC);
-                    validateCommandResult(executeBatchCommand, executeScriptResult, validateError);
+                    validateCommandResult(executeBatchCommand, executeScriptResult, validateError, trustSecret);
                 } catch (IOException e) {
                     throw new RuntimeException(e);
                 }
@@ -82,7 +90,7 @@ public class ActiveDirectorySshJClientActions {
             String deleteBatchCommand = String.format(DELETE_BATCH_COMMAND, batchFileName);
             SshCommandOutcome deleteScriptResult = sshJClient.execute(sshClient, trustProperties.getActiveDirectoryIp(), deleteBatchCommand,
                     EXIT_STATUS_WAIT_SEC);
-            validateCommandResult(deleteBatchCommand, deleteScriptResult, false);
+            validateCommandResult(deleteBatchCommand, deleteScriptResult, false, trustSecret);
         } catch (IOException ex) {
             String errorMessage = String.format("Exception during ssh to active directory %s", trustProperties.getActiveDirectoryIp());
             LOGGER.error(errorMessage, ex);
@@ -90,12 +98,23 @@ public class ActiveDirectorySshJClientActions {
         }
     }
 
-    private void validateCommandResult(String command, SshCommandOutcome sshResult, boolean validateError) {
+    private void validateCommandResult(String commandDescription, SshCommandOutcome sshResult, boolean validateError,
+            String trustSecret) {
         String output = sshResult.commandOutput();
-        LOGGER.info("Result of the {} command:\nReturn code: {}\nOutput: {}", command, sshResult.returnCode(), output);
+        // masking is only for logging, the failure token check runs on the original output
+        LOGGER.info("Result of the {} command:\nReturn code: {}\nOutput: {}", commandDescription, sshResult.returnCode(), maskSecret(output, trustSecret));
         if (validateError && (!sshResult.returnCodeSuccess() || containsFailureToken(output))) {
-            throw new TestFailException("The command execution of '" + command + "' failed.");
+            throw new TestFailException("The command execution of '" + commandDescription + "' failed.");
         }
+    }
+
+    static String extractTrustSecret(String commands) {
+        Matcher matcher = TRUST_SECRET_PATTERN.matcher(Objects.requireNonNullElse(commands, ""));
+        return matcher.find() ? matcher.group(1) : null;
+    }
+
+    static String maskSecret(String text, String secret) {
+        return text == null || secret == null || secret.isBlank() ? text : text.replace(secret, MASK);
     }
 
     private boolean containsFailureToken(String output) {

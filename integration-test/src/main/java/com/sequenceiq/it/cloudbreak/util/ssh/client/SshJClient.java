@@ -51,8 +51,18 @@ public class SshJClient {
      * in time) is thrown to the caller.
      */
     public SshCommandOutcome execute(SSHClient ssh, String instanceIp, String command, long exitStatusWaitSec) throws IOException {
+        return execute(ssh, instanceIp, command, command, exitStatusWaitSec);
+    }
+
+    /**
+     * Same as {@link #execute(SSHClient, String, String, long)}, but logs {@code loggedCommand} instead of {@code command}. Use it when the
+     * command carries secrets.
+     */
+    public SshCommandOutcome execute(SSHClient ssh, String instanceIp, String command, String loggedCommand, long exitStatusWaitSec)
+            throws IOException {
         try (Session session = sessionStartRetryTemplate.execute(context -> startSshSession(ssh))) {
-            LOGGER.info("The following SSH command [{}] is going to be executed on host [{}]...", command, ssh.getConnection().getTransport().getRemoteHost());
+            LOGGER.info("The following SSH command [{}] is going to be executed on host [{}]...", loggedCommand,
+                    ssh.getConnection().getTransport().getRemoteHost());
             try (Command cmd = session.exec(command); ByteArrayOutputStream os = IOUtils.readFully(cmd.getInputStream())) {
                 cmd.join(exitStatusWaitSec, TimeUnit.SECONDS);
                 return SshCommandOutcome.executed(instanceIp, exitStatusOf(cmd), os.toString(StandardCharsets.UTF_8));

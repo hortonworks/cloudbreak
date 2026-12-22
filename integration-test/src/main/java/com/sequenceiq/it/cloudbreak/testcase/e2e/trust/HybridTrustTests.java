@@ -11,6 +11,7 @@ import org.testng.annotations.Test;
 import com.cloudera.thunderhead.service.environments2api.model.PrivateDatalakeDetails;
 import com.sequenceiq.common.api.type.ConfigStalenessState;
 import com.sequenceiq.common.api.type.EnvironmentType;
+import com.sequenceiq.environment.api.v1.environment.model.request.SecurityAccessRequest;
 import com.sequenceiq.environment.api.v1.environment.model.response.EnvironmentStatus;
 import com.sequenceiq.it.cloudbreak.ResourcePropertyProvider;
 import com.sequenceiq.it.cloudbreak.assertion.Assertion;
@@ -22,6 +23,7 @@ import com.sequenceiq.it.cloudbreak.client.FreeIpaTestClient;
 import com.sequenceiq.it.cloudbreak.client.RemoteEnvironmentTestClient;
 import com.sequenceiq.it.cloudbreak.client.SdxTestClient;
 import com.sequenceiq.it.cloudbreak.cloud.v4.CommonCloudProperties;
+import com.sequenceiq.it.cloudbreak.cloud.v4.aws.AwsProperties;
 import com.sequenceiq.it.cloudbreak.context.Description;
 import com.sequenceiq.it.cloudbreak.context.RunningParameter;
 import com.sequenceiq.it.cloudbreak.context.TestContext;
@@ -70,6 +72,9 @@ public class HybridTrustTests extends AbstractE2ETest {
 
     @Inject
     private CommonCloudProperties commonCloudProperties;
+
+    @Inject
+    private AwsProperties awsProperties;
 
     @Inject
     private HybridTrustAssertions hybridTrustAssertions;
@@ -176,6 +181,11 @@ public class HybridTrustTests extends AbstractE2ETest {
         testContext
                 .given(EnvironmentTestDto.class)
                 .withName(resourcePropertyProvider.getEnvironmentName("existingenv"))
+                // A non-hybrid environment opens only SSH on FreeIPA, so use a dedicated security group that also lets
+                // the Active Directory network reach FreeIPA. It must keep intra-VPC traffic open, because Cloudbreak
+                // creates no security group of its own when one is given
+                .withSecurityAccess(new SecurityAccessRequest())
+                .withDefaultSecurityGroup(awsProperties.getTrust().getSecurityGroupId())
                 .withTrustSetup();
         createDefaultEnvironment(testContext);
         createDatalakeWithoutDatabase(testContext);
