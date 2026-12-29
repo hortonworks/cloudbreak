@@ -4,12 +4,16 @@ import static com.sequenceiq.cloudbreak.api.endpoint.v4.common.Status.UPDATE_IN_
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.HashMap;
@@ -22,6 +26,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -29,6 +34,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import com.sequenceiq.cloudbreak.cloud.model.ClouderaManagerRepo;
 import com.sequenceiq.cloudbreak.cloud.model.catalog.ImagePackageVersion;
 import com.sequenceiq.cloudbreak.cluster.service.ClusterComponentConfigProvider;
+import com.sequenceiq.cloudbreak.common.exception.CloudbreakServiceException;
 import com.sequenceiq.cloudbreak.core.bootstrap.service.host.ClusterHostServiceRunner;
 import com.sequenceiq.cloudbreak.domain.stack.cluster.Cluster;
 import com.sequenceiq.cloudbreak.dto.StackDto;
@@ -93,6 +99,8 @@ class ClusterUpgradeCmPackageDownloaderServiceTest {
         underTest.downloadCmPackages(STACK_ID, properties);
 
         verifyNoInteractions(eventService, hostOrchestrator);
+        verify(clusterHostServiceRunner).redeployPillars(stackDto);
+        verifyNoMoreInteractions(clusterHostServiceRunner);
     }
 
     private ClusterUpgradeProperties properties(String buildNumber) {
@@ -134,7 +142,9 @@ class ClusterUpgradeCmPackageDownloaderServiceTest {
 
         underTest.downloadCmPackages(STACK_ID, properties(buildNumber));
 
-        verifyNoInteractions(eventService, hostOrchestrator, clusterHostServiceRunner, clusterManagerUpgradePreparationStateParamsProvider);
+        verifyNoInteractions(eventService, hostOrchestrator, clusterManagerUpgradePreparationStateParamsProvider);
+        verify(clusterHostServiceRunner).redeployPillars(stackDto);
+        verifyNoMoreInteractions(clusterHostServiceRunner);
     }
 
     @ParameterizedTest
@@ -154,6 +164,32 @@ class ClusterUpgradeCmPackageDownloaderServiceTest {
         verify(clusterHostServiceRunner).redeployStates(stackDto);
         verify(hostOrchestrator).saveCustomPillars(any(), any(), any());
         verify(hostOrchestrator).runOrchestratorState(any(OrchestratorStateParams.class));
+    }
+
+    @Test
+    void testDownloadCmPackagesRedeploysPillarsBeforeStatesAndRepoPrepare() throws Exception {
+        OrchestratorStateParams stateParams = mockDownloadPreparation();
+
+        underTest.downloadCmPackages(STACK_ID, properties("124"));
+
+        InOrder inOrder = inOrder(clusterHostServiceRunner, hostOrchestrator);
+        inOrder.verify(clusterHostServiceRunner).redeployPillars(stackDto);
+        inOrder.verify(clusterHostServiceRunner).redeployStates(stackDto);
+        inOrder.verify(hostOrchestrator).saveCustomPillars(any(), any(), any());
+        inOrder.verify(hostOrchestrator).runOrchestratorState(stateParams);
+    }
+
+    @Test
+    void testDownloadCmPackagesWhenPillarRedeployFails() throws Exception {
+        doThrow(new CloudbreakServiceException("pillar save failed")).when(clusterHostServiceRunner).redeployPillars(stackDto);
+
+        CloudbreakServiceException exception = assertThrows(CloudbreakServiceException.class,
+                () -> underTest.downloadCmPackages(STACK_ID, properties("124")));
+
+        assertTrue(exception.getMessage().contains("Failed to redeploy the Salt pillars before the upgrade preparation"));
+        assertTrue(exception.getMessage().contains("pillar save failed"));
+        verifyNoInteractions(clusterComponentConfigProvider, eventService, hostOrchestrator);
+        verify(clusterHostServiceRunner, never()).redeployStates(stackDto);
     }
 
     @Test
