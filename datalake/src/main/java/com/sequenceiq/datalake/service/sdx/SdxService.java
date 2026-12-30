@@ -1057,6 +1057,12 @@ public class SdxService implements ResourceIdProvider, PayloadContextProvider, H
         sdxClusterRepository.updateConfigStalenessState(id, configStalenessState, configStalenessDetails);
     }
 
+    public void modifyNotificationState(SdxCluster sdxCluster, NotificationState notificationState) {
+        stackService.modifyNotificationState(sdxCluster, notificationState);
+        LOGGER.info("Updating notification state to {} for Data Lake {}", notificationState, sdxCluster.getCrn());
+        sdxClusterRepository.updateNotificationState(sdxCluster.getId(), notificationState);
+    }
+
     @Override
     public Map<String, Optional<String>> getNamesByCrnsForMessage(Collection<String> crns) {
         Map<String, Optional<String>> result = new HashMap<>();

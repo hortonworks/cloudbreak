@@ -715,13 +715,13 @@ public class SdxController implements SdxEndpoint {
     @Override
     @CheckPermissionByResourceName(action =  AuthorizationResourceAction.MODIFY_DATALAKE)
     public void modifyNotificationStateByName(@ResourceName String name, NotificationState notificationState) {
-        stackService.modifyNotificationState(getSdxClusterByName(name), notificationState);
+        sdxService.modifyNotificationState(getSdxClusterByName(name), notificationState);
     }
 
     @Override
     @CheckPermissionByResourceCrn(action =  AuthorizationResourceAction.MODIFY_DATALAKE)
     public void modifyNotificationStateByCrn(@ResourceCrn String crn, NotificationState notificationState) {
-        stackService.modifyNotificationState(getSdxClusterByCrn(crn), notificationState);
+        sdxService.modifyNotificationState(getSdxClusterByCrn(crn), notificationState);
     }
 
     @Override
