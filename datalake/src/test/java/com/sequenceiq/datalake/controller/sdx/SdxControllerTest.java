@@ -13,6 +13,7 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.HashMap;
@@ -42,6 +43,7 @@ import com.sequenceiq.cloudbreak.auth.altus.EntitlementService;
 import com.sequenceiq.cloudbreak.cloud.model.BackupOperationType;
 import com.sequenceiq.cloudbreak.cloud.model.catalog.CloudbreakImageCatalogV3;
 import com.sequenceiq.cloudbreak.common.exception.BadRequestException;
+import com.sequenceiq.cloudbreak.common.notification.NotificationState;
 import com.sequenceiq.cloudbreak.validation.ValidationResult;
 import com.sequenceiq.common.model.AzureDatabaseType;
 import com.sequenceiq.common.model.SeLinux;
@@ -638,6 +640,28 @@ class SdxControllerTest {
         verify(seLinuxService).modifySeLinuxOnDatalake(sdxCluster, USER_CRN, SeLinux.ENFORCING);
         assertEquals(FlowType.FLOW, flowIdentifier.getType());
         assertEquals("FLOW_ID", flowIdentifier.getPollableId());
+    }
+
+    @Test
+    void testModifyNotificationStateByNameDelegatesToSdxService() {
+        SdxCluster sdxCluster = getValidSdxCluster();
+        when(sdxService.getByNameInAccountAllowDetached(USER_CRN, "TEST")).thenReturn(sdxCluster);
+
+        ThreadBasedUserCrnProvider.doAs(USER_CRN, () -> sdxController.modifyNotificationStateByName("TEST", NotificationState.ENABLED));
+
+        verify(sdxService).modifyNotificationState(sdxCluster, NotificationState.ENABLED);
+        verifyNoInteractions(stackService);
+    }
+
+    @Test
+    void testModifyNotificationStateByCrnDelegatesToSdxService() {
+        SdxCluster sdxCluster = getValidSdxCluster();
+        when(sdxService.getByCrn(USER_CRN, sdxCluster.getCrn())).thenReturn(sdxCluster);
+
+        ThreadBasedUserCrnProvider.doAs(USER_CRN, () -> sdxController.modifyNotificationStateByCrn(sdxCluster.getCrn(), NotificationState.ENABLED));
+
+        verify(sdxService).modifyNotificationState(sdxCluster, NotificationState.ENABLED);
+        verifyNoInteractions(stackService);
     }
 
     @Test

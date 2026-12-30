@@ -17,6 +17,7 @@ import com.sequenceiq.authorization.service.list.ResourceWithId;
 import com.sequenceiq.authorization.service.model.projection.ResourceCrnAndNameView;
 import com.sequenceiq.cloudbreak.common.dal.ResourceBasicView;
 import com.sequenceiq.cloudbreak.common.dal.repository.AccountAwareResourceRepository;
+import com.sequenceiq.cloudbreak.common.notification.NotificationState;
 import com.sequenceiq.cloudbreak.quartz.model.JobResource;
 import com.sequenceiq.cloudbreak.quartz.model.JobResourceRepository;
 import com.sequenceiq.cloudbreak.workspace.repository.EntityType;
@@ -94,6 +95,10 @@ public interface SdxClusterRepository extends AccountAwareResourceRepository<Sdx
     @Modifying
     @Query("UPDATE SdxCluster s SET s.providerSyncStates = :state WHERE s.id = :id")
     void updateProviderSyncStates(@Param("id") Long id, @Param("state") Set<ProviderSyncState> state);
+
+    @Modifying
+    @Query("UPDATE SdxCluster s SET s.notificationState = :state WHERE s.id = :id")
+    void updateNotificationState(@Param("id") Long id, @Param("state") NotificationState state);
 
     @Query("SELECT new com.sequenceiq.authorization.service.list.ResourceWithId(s.id, s.crn, s.envCrn) FROM SdxCluster s " +
             "WHERE s.accountId = :accountId AND s.deleted IS NULL")
