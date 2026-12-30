@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 import com.sequenceiq.cloudbreak.cloud.model.ClouderaManagerRepo;
 import com.sequenceiq.cloudbreak.cloud.model.catalog.ImagePackageVersion;
 import com.sequenceiq.cloudbreak.cluster.service.ClusterComponentConfigProvider;
+import com.sequenceiq.cloudbreak.common.exception.CloudbreakServiceException;
 import com.sequenceiq.cloudbreak.core.bootstrap.service.ClusterDeletionBasedExitCriteriaModel;
 import com.sequenceiq.cloudbreak.core.bootstrap.service.host.ClusterHostServiceRunner;
 import com.sequenceiq.cloudbreak.dto.StackDto;
@@ -58,8 +59,20 @@ public class ClusterUpgradeCmPackageDownloaderService {
     @Inject
     private ClusterManagerUpgradePreparationStateParamsProvider clusterManagerUpgradePreparationStateParamsProvider;
 
+    private void redeployAllPillars(StackDto stack) {
+        LOGGER.info("Redeploying all Salt pillars from the database before running the upgrade preparation states");
+        try {
+            clusterHostServiceRunner.redeployPillars(stack);
+        } catch (CloudbreakServiceException e) {
+            String message = "Failed to redeploy the Salt pillars before the upgrade preparation: " + e.getMessage();
+            LOGGER.warn(message, e);
+            throw new CloudbreakServiceException(message, e);
+        }
+    }
+
     public void downloadCmPackages(Long stackId, ClusterUpgradeProperties properties) throws Exception {
         StackDto stack = stackDtoService.getById(stackId);
+        redeployAllPillars(stack);
         Long clusterId = stack.getCluster().getId();
         ClouderaManagerRepo currentClouderaManagerRepo = clusterComponentConfigProvider.getClouderaManagerRepoDetails(clusterId);
         String candidateCmBuildNumber = properties.targetImage().packageVersions().get(ImagePackageVersion.CM_BUILD_NUMBER.getKey());
