@@ -161,8 +161,8 @@ integrationtest:
   ycloudTest: false
   runtimeVersion: 7.3.2
   latestRuntimeVersion: 7.3.2
-  proShapeRuntimeVersion: 7.3.2
-  proShapeMinimumQualifiedRuntimeVersion: 7.3.2.10000
+  proShapeRuntimeVersion: 7.3.3
+  proShapeMinimumQualifiedRuntimeVersion: 7.3.3
   upgrade:
     matrix:
       7.3.1: 7.2.18
